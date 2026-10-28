@@ -872,6 +872,88 @@ class FactQueueTests(unittest.TestCase):
             self.assertIsNone(restarted.write_fact(observation(1)))
             self.assertEqual(restarted.manifest_summary()["row_count"], 1)
 
+    def test_uncertain_fact_owner_preserves_changed_and_open_files(self):
+        original_open = Path.open
+        for fault in ("replacement", "tail_rewrite", "prefix_rewrite", "partial", "unclosed"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "facts.csv"
+                writer = SpotObservationFactWriter(path)
+                self.assertTrue(writer.ensure_initialized())
+                clock, held = [100.0], []
+
+                class FailedAppend:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def write(self, text):
+                        result = self.handle.write(text[:len(text)//2] if fault == "partial" else text)
+                        self.handle.flush()
+                        return result
+
+                    def __exit__(self, *args):
+                        if fault == "unclosed":
+                            held.append(self.handle)
+                        else:
+                            self.handle.close()
+                        raise OSError("synthetic uncertain append")
+
+                def failing_open(target, mode="r", *args, **kwargs):
+                    handle = original_open(target, mode, *args, **kwargs)
+                    return FailedAppend(handle) if target == path and mode == "a" else handle
+
+                try:
+                    with patch.object(Path, "open", failing_open), \
+                            patch("backend.FacilityData.spot_observation_queue.time.monotonic", side_effect=lambda: clock[0]):
+                        owner = SpotObservationQueue(lambda: writer)
+                        try:
+                            for _ in range(200):
+                                if owner.snapshot()["required_file_availability"] == "available":
+                                    break
+                                threading.Event().wait(.01)
+                            self.assertEqual(owner.snapshot()["required_file_availability"], "available")
+                            self.assertTrue(owner.enqueue(observation(1)))
+                            owner._queue.join()
+                            self.assertEqual(owner.snapshot()["spool_pending_count"], 1)
+                            spool = writer._active_spool_segment
+                            self.assertIsNotNone(spool)
+                            original_spool = spool.read_bytes()
+                            original = path.read_bytes()
+                            if fault == "replacement":
+                                replacement = path.with_suffix(".replacement")
+                                replacement.write_bytes(original)
+                                replacement.replace(path)
+                            elif fault in ("prefix_rewrite", "tail_rewrite"):
+                                offset = 5 if fault == "prefix_rewrite" else len(original) - 4
+                                path.write_bytes(original[:offset] + bytes([original[offset] ^ 1]) + original[offset+1:])
+                            retained = path.read_bytes()
+                            clock[0] = 101.0
+                            for _ in range(200):
+                                if owner.snapshot()["required_file_manual_recovery"]:
+                                    break
+                                threading.Event().wait(.01)
+                            state = owner.snapshot()
+                            self.assertTrue(state["required_file_manual_recovery"], "changed or open file was adopted")
+                            self.assertEqual(state["required_file_availability"], "blocked")
+                            self.assertEqual(state["spool_pending_count"], 1)
+                            self.assertFalse(state["writes_drained"])
+                            with self.assertRaises(FactPersistencePending):
+                                owner.manifest_summary()
+                            self.assertEqual(path.read_bytes(), retained)
+                            self.assertEqual(spool.read_bytes(), original_spool)
+                        finally:
+                            closed = owner.close(2)
+                        self.assertFalse(closed)
+                        self.assertFalse(owner.snapshot()["writer_alive"])
+                finally:
+                    for handle in held:
+                        handle.close()
+
     def test_spooled_bytes_remain_visible_until_owner_recovery(self):
         clock, blocked = [100.0], [True]
         original_open = Path.open

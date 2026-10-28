@@ -540,19 +540,22 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
             fact_path = Path(temp_dir) / "spot_observation_fact.csv"
             runtime_writer = SpotObservationFactWriter(fact_path)
             original_stat = Path.stat
-            fact_stat_count = 0
+            failed = False
 
             def fail_first_post_append_stat(
                 path: Path,
                 *args: object,
                 **kwargs: object,
             ):
-                nonlocal fact_stat_count
-                if path == fact_path:
-                    fact_stat_count += 1
-                    if fact_stat_count == 3:
-                        raise OSError("stat failed after durable append")
-                return original_stat(path, *args, **kwargs)
+                nonlocal failed
+                info = original_stat(path, *args, **kwargs)
+                # Identity lstat probes also run before append. Inject only at
+                # the ordinary size check after actual data has been written.
+                if (path == fact_path and kwargs.get("follow_symlinks", True)
+                        and info.st_size > 0 and not failed):
+                    failed = True
+                    raise OSError("stat failed after durable append")
+                return info
 
             snapshot = {
                 "spot_service_instance_id": "service-1",
@@ -566,6 +569,7 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
             with fact_path.open("r", encoding="utf-8-sig", newline="") as handle:
                 rows = list(csv.DictReader(handle))
 
+            self.assertTrue(failed, "post-append stat fault was not exercised")
             self.assertIsNotNone(first_write)
             self.assertIsNone(duplicate_write)
             self.assertEqual(len(rows), 1)

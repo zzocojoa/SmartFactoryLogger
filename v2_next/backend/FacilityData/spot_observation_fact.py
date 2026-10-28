@@ -475,13 +475,24 @@ class SpotObservationFactWriter:
                 opened = os.fstat(reader.fileno())
                 if _spool_file_stamp(opened) != expected:
                     raise RuntimeError("observation fact changed during retry read")
-                if opened.st_size == location.offset:
-                    return False
-                if opened.st_size != location.offset + location.length:
+                if opened.st_size not in (location.offset, location.offset + location.length):
                     raise RuntimeError("observation fact partial or changed retry extent")
-                reader.seek(location.offset)
+                if not self._manifest_state_ready or self._manifest_tracked_size != location.offset:
+                    raise RuntimeError("observation fact retry prefix is unverified")
+                prefix_digest = hashlib.sha256()
+                remaining = location.offset
+                while remaining:
+                    block = reader.read(min(remaining, io.DEFAULT_BUFFER_SIZE))
+                    if not block:
+                        raise RuntimeError("observation fact retry prefix read incomplete")
+                    prefix_digest.update(block)
+                    remaining -= len(block)
+                    del block
+                if prefix_digest.digest() != self._manifest_digest.digest():
+                    raise RuntimeError("observation fact retry prefix changed")
+                present = opened.st_size != location.offset
                 digest = hashlib.sha256()
-                remaining = location.length
+                remaining = location.length if present else 0
                 while remaining:
                     block = reader.read(min(remaining, io.DEFAULT_BUFFER_SIZE))
                     if not block:
@@ -489,11 +500,12 @@ class SpotObservationFactWriter:
                     digest.update(block)
                     remaining -= len(block)
                     del block
-                if digest.digest() != location.digest or _spool_file_stamp(os.fstat(reader.fileno())) != expected:
+                if ((present and digest.digest() != location.digest)
+                        or _spool_file_stamp(os.fstat(reader.fileno())) != expected):
                     raise RuntimeError("observation fact retry bytes changed")
             if self._initial_fact_identity() != expected:
                 raise RuntimeError("observation fact changed after retry read")
-            return True
+            return present
         except Exception as exc:
             if isinstance(exc, RuntimeError) or (reader is not None and not reader.closed):
                 self._append_manual_recovery = True

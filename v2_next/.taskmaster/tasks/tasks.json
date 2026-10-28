@@ -7,7 +7,7 @@
         "description": "닫기 오류 후 동일 온도 관측이 중복 저장되는 재현을 해결하고 부분 쓰기·내용 충돌·재시도의 저장 계약을 완성한다.",
         "details": "근거: docs/04-report/http-persistence-integrity-remaining-20261028.report.md U01; .taskmaster/docs/remaining-work.prd.md. 실제 경로: backend/FacilityData/spot_observation_fact.py write_fact/_append_fact/_flush_spool, backend/tests/test_spot_observation_fact.py. 계획 2·3단계, R03/R04, RV02/RV05. 첫 쓰기 전에 고정 ID·행 bytes·대상 파일 범위를 확보하고 기존 CSV 복구 패턴을 검토해 재사용한다. 이미 저장된 동일 행은 재append하지 않으며 손상/동일 ID 다른 내용/불확실 close는 원본을 보존하고 명시적 상태로 남긴다. 하위 작업마다 TDD 한 행동씩 수행하고 실제 파일/종료 결과를 확인한다. 제품 코드 작업은 현재 pending이며 서버/장비 접속·배포·전체 백업을 하지 않는다.",
         "testStrategy": "실제 임시 writer에서 첫 행 close 후 OSError 1회 → 다음 관측 저장 시 audit:1,audit:1,audit:2 재현을 RED로 고정. 수정 뒤 ID 중복 0; 부분 write/flush/close·재시작·같은 ID 다른 내용에서 원본 보존과 비정상 종료 상태를 확인. 실제 관련 unittest 명령/소스 commit/전체 로그/exit code를 기록한다.",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "high",
         "subtasks": [
@@ -53,16 +53,16 @@
             "title": "재시작·스풀 복구와 종료 근거를 일치",
             "description": "이전 시도의 데이터/증거 상태를 재시작에서도 같은 ID로 복구하고 미확정을 완료로 바꾸지 않는다.",
             "details": "코드/근거: spot_observation_fact.py 초기화/스풀/manifest; temperature fact queue 종료.\n검증·완료 조건: 재시작 전후 ID집합/고정 행·미복구 원본/실패 이력·종료 상태를 실제 파일로 대조.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [
               3
             ],
             "parentTaskId": 1,
             "parentId": "undefined",
-            "updatedAt": "2026-10-28T06:22:32.876Z"
+            "updatedAt": "2026-10-28T06:58:46.848Z"
           }
         ],
-        "updatedAt": "2026-10-28T06:22:32.876Z"
+        "updatedAt": "2026-10-28T06:58:46.848Z"
       },
       {
         "id": "2",
@@ -700,9 +700,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T06:22:32.876Z",
+      "lastModified": "2026-10-28T06:58:46.848Z",
       "taskCount": 12,
-      "completedCount": 0,
+      "completedCount": 1,
       "tags": [
         "master"
       ]

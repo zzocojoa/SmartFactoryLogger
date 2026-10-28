@@ -47,6 +47,14 @@
 
 GREEN에서 새 유입 없이 잔량 1→0, 실제 행 1개·내용 불변·append 추가 0회·이전 실패 이력 유지·실패 실행의 clean 종료 거부를 확인했다. 관련 fact/queue 110개 통과·0 skip, 24.235초, exit 0; ruff·mypy·diff 검사 exit 0. `1.4-idle-close-*.log`에 최초/중간 실패와 최종 결과를 모두 보존한다. 복구 확인 중 파일 교체·수정·미종료 writer의 차단 검증을 추가로 마친 뒤 1.4 완료 여부를 판단한다.
 
+### 1.4 파일 변경 차단과 연결 검사 완료
+
+실제 owner의 복구 시 파일 교체·끝부분 변경·앞부분 변경·부분 쓰기·미종료 writer를 대조했다. 앞부분이 변경됐는데도 행의 해시만 맞으면 복구하는 RED를 확인했고, 원래 확인한 파일 범위 전체의 해시도 비교하도록 보완했다. 변경/미종료 파일과 spool은 그대로 보존하고 정상 마감을 거부한다. `1.4-owner-preservation-red.log`와 `1.4-owner-preservation-green.log`에 실패와 5조건 통과를 보존한다.
+
+확대 검사 첫 실행의 실패 4건은 덮지 않고 원인을 분리했다. 기존 stat 오류 시험의 세 번째 호출은 새 코드에서 쓰기 전 identity 확인이었다. 실제 데이터가 생긴 뒤의 일반 stat에 오류를 주도록 시험 경계를 바로잡고, 원래 중복·실패·spool·manifest 검사는 유지했다. CSV 3건은 개발 PC 설정이 시험 모듈보다 먼저 import되어 `2.5.2`/추가 fact를 활성화한 결과였다. `scripts/run_backend_unittest.cjs`와 같은 시험 APPDATA/config를 프로세스 시작 전에 지정하자 제품 코드·기대값 변경 없이 통과했다. 설정 flag 대조는 `1.4-test-environment-diagnosis.json`에 있다.
+
+최종 fact/queue/종료/terminal/CSV 5개 모듈 **277개 통과·0 skip, 216.612초, exit 0**. F01 포함. 변경 관련 ruff와 프로젝트 mypy 13개 설정 소스 검사도 exit 0이며 `git diff --check`를 확인했다. 명령·환경·소스 해시·로그 해시와 1.1–1.4의 증거 대응은 [U01 완료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/u01-completion-verification.json)에 있다. 기존 실패 로그를 보존했다. 이 범위에서 1.4와 U01을 완료하며, 전체 health·새 설치본·운영 적용은 아직 완료하지 않았다.
+
 ## 현재 상태
 
-U01 진행 중. 나머지 U02–U09는 대기 상태다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01 완료. 다음 작업은 U02이며 U02–U09의 구현·검증·통합은 남아 있다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
