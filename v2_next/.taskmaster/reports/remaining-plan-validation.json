@@ -1,0 +1,179 @@
+{
+  "schema": "sfl-taskmaster-plan-validation-v1",
+  "scope": "PLAN_REGISTRATION_ONLY",
+  "source_head": "896727c2220f44b557a44917a8f633739144ec58",
+  "branch": "codex/production-release-risk-validation-20261010",
+  "checked_at_utc": "2026-10-28T05:42:40.7858957Z",
+  "files": [
+    {
+      "path": ".taskmaster/tasks/tasks.json",
+      "sha256": "28cfa5cc3310cc5648703b726e432ae05cb624d3106397ea05255aebbfadbfcf",
+      "bytes": 51770
+    },
+    {
+      "path": ".taskmaster/docs/remaining-work.prd.md",
+      "sha256": "2776173e5a98788dbe53ed59be44e7e698acff0d01fbcfefd46d57f23ca7e59f",
+      "bytes": 9465
+    },
+    {
+      "path": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "sha256": "28658a90ae24f8ea137048a422619db3e7aa8408bb27079b48a53668f6649870",
+      "bytes": 21375
+    },
+    {
+      "path": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "sha256": "53766dfcf05dd88ed612cab49eb17515fd9378cec6ffcc9477c11f63461bbea6",
+      "bytes": 17495
+    },
+    {
+      "path": "docs/01-plan/features/http-persistence-integrity.plan.md",
+      "sha256": "d638ad8b26875af443db06045728a826d21c4f44a8a9543118e45549d7c5df8d",
+      "bytes": 75728
+    },
+    {
+      "path": ".taskmaster/config.json",
+      "sha256": "1a191bb60e72106721cbb957bccd604afa69c712724275bbeb93304795b76ea7",
+      "bytes": 1173
+    }
+  ],
+  "product_changed": [],
+  "preserved_instructions": [],
+  "taskMaster": {
+    "mcpVersion": "0.43.1",
+    "cliVersion": "0.43.1",
+    "tag": "master",
+    "tagIsGitBranch": false,
+    "creationMode": "MCP_EXPLICIT_FIELDS",
+    "aiParsingOrExpansionUsed": false
+  },
+  "checks": {
+    "status": "PASS",
+    "errors": [],
+    "parents": 12,
+    "subtasks": 45,
+    "explicitDependencies": 55,
+    "allPending": true,
+    "uCoverage": {
+      "U01": [
+        1
+      ],
+      "U02": [
+        2
+      ],
+      "U03": [
+        3
+      ],
+      "U07": [
+        4,
+        5,
+        6
+      ],
+      "U05": [
+        7
+      ],
+      "U04": [
+        8
+      ],
+      "U06": [
+        9
+      ],
+      "U08": [
+        10,
+        11
+      ],
+      "U09": [
+        12
+      ]
+    },
+    "nextTask": 1,
+    "nextSubtask": "1.1",
+    "mcpFileFullContentEqual": true,
+    "parentAndChildDagsValid": true
+  },
+  "dependencyCli": {
+    "command": "task-master validate-dependencies --file .taskmaster/tasks/tasks.json --tag master",
+    "exitCode": 0,
+    "stdout": "[tag] master\n[INFO] Checking for invalid dependencies in task files...\n[INFO] Analyzing dependencies for 12 tasks and 45 subtasks...\n[SUCCESS] No invalid dependencies found - all dependencies are valid\n\n╭─────────────────────────────────────╮\n│                                     │\n│   All Dependencies Are Valid        │\n│                                     │\n│   Tasks checked: 12                 │\n│   Subtasks checked: 45              │\n│   Total dependencies verified: 55   │\n│                                     │\n╰─────────────────────────────────────╯\n\n\n╭──────────────────────────────────────────────────────────────────────────────╮\n│  FYI: Taskmaster now supports separate task lists per tag. Use the --tag     │\n│  flag to create/read/update/filter tasks by tag.                             │\n╰──────────────────────────────────────────────────────────────────────────────╯\n\n"
+  },
+  "nextTaskMcp": {
+    "taskId": 1,
+    "firstSubtask": "1.1",
+    "status": "pending",
+    "title": "[U01] 온도 fact의 불확실 쓰기를 같은 ID로 복구"
+  },
+  "originalAudit": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+  "implementationCompleted": false,
+  "productTestsRunThisPlanningStep": false,
+  "limits": [
+    "No product code, server state, operating settings or release result changed.",
+    "Plan validity does not establish implementation completion.",
+    "Full health/build/isolated install/master integration remain pending tasks."
+  ],
+  "initializationCleanup": {
+    "removedFiles": [
+      ".cursor/mcp.json",
+      ".cursor/commands/tm/add-dependency.md",
+      ".cursor/commands/tm/add-subtask.md",
+      ".cursor/commands/tm/add-task.md",
+      ".cursor/commands/tm/analyze-complexity.md",
+      ".cursor/commands/tm/analyze-project.md",
+      ".cursor/commands/tm/auto-implement-tasks.md",
+      ".cursor/commands/tm/command-pipeline.md",
+      ".cursor/commands/tm/complexity-report.md",
+      ".cursor/commands/tm/convert-task-to-subtask.md",
+      ".cursor/commands/tm/expand-all-tasks.md",
+      ".cursor/commands/tm/expand-task.md",
+      ".cursor/commands/tm/fix-dependencies.md",
+      ".cursor/commands/tm/help.md",
+      ".cursor/commands/tm/init-project-quick.md",
+      ".cursor/commands/tm/init-project.md",
+      ".cursor/commands/tm/install-taskmaster.md",
+      ".cursor/commands/tm/learn.md",
+      ".cursor/commands/tm/list-tasks-by-status.md",
+      ".cursor/commands/tm/list-tasks-with-subtasks.md",
+      ".cursor/commands/tm/list-tasks.md",
+      ".cursor/commands/tm/next-task.md",
+      ".cursor/commands/tm/parse-prd-with-research.md",
+      ".cursor/commands/tm/parse-prd.md",
+      ".cursor/commands/tm/project-status.md",
+      ".cursor/commands/tm/quick-install-taskmaster.md",
+      ".cursor/commands/tm/remove-all-subtasks.md",
+      ".cursor/commands/tm/remove-dependency.md",
+      ".cursor/commands/tm/remove-subtask.md",
+      ".cursor/commands/tm/remove-subtasks.md",
+      ".cursor/commands/tm/remove-task.md",
+      ".cursor/commands/tm/setup-models.md",
+      ".cursor/commands/tm/show-task.md",
+      ".cursor/commands/tm/smart-workflow.md",
+      ".cursor/commands/tm/sync-readme.md",
+      ".cursor/commands/tm/tm-main.md",
+      ".cursor/commands/tm/to-cancelled.md",
+      ".cursor/commands/tm/to-deferred.md",
+      ".cursor/commands/tm/to-done.md",
+      ".cursor/commands/tm/to-in-progress.md",
+      ".cursor/commands/tm/to-pending.md",
+      ".cursor/commands/tm/to-review.md",
+      ".cursor/commands/tm/update-single-task.md",
+      ".cursor/commands/tm/update-task.md",
+      ".cursor/commands/tm/update-tasks-from-id.md",
+      ".cursor/commands/tm/validate-dependencies.md",
+      ".cursor/commands/tm/view-models.md",
+      ".cursor/rules/cursor_rules.mdc",
+      ".cursor/rules/self_improve.mdc",
+      ".cursor/rules/taskmaster/dev_workflow.mdc",
+      ".cursor/rules/taskmaster/taskmaster.mdc",
+      ".env.example"
+    ],
+    "gitignoreRestored": true,
+    "taskTemplatesRetained": true
+  },
+  "documentLinks": {
+    "status": "PASS",
+    "localLinksChecked": 35,
+    "missing": [],
+    "hashMismatches": [],
+    "ignoredPlanningFiles": [],
+    "validationExitCode": 0,
+    "gitCheckIgnoreExitCode": 1
+  }
+}

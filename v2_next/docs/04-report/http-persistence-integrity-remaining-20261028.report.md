@@ -1,0 +1,159 @@
+# 현재 코드 기준으로 남은 작업
+
+검토일: 2026-10-28 · 브랜치: `codex/production-release-risk-validation-20261010`
+
+검토 기준 HEAD: `896727c2220f44b557a44917a8f633739144ec58`. 문서 작성 전 작업 트리는 깨끗했다. 아래는 [HTTP 저장 무결성 r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 실제 구현·시험을 대조한 **미완료 작업만**이다. 과거 진행 기록의 당시 “미완료” 문장을 그대로 옮기지 않았다.
+
+`구현 보완`은 현재 코드에서 부족한 처리를 확인한 항목, `검증 보완`은 결함이 확정되지 않았지만 완료 근거가 부족한 항목이다. 작은 시험 여러 개의 통과를 전체 시나리오 통과로 확대하지 않는다. 이번 작업에서는 제품 코드·설정·시험 코드를 변경하지 않았다.
+
+## 남은 작업 목록
+
+| ID | 해야 할 작업 | 구분 | 완료를 막는 이유 |
+|---|---|---|---|
+| U01 | 온도 원시 기록의 부분 쓰기·닫기 실패 재처리 보완 | 구현 보완 · 우선 | 실제 writer에서 동일 관측의 중복 저장을 재현함 |
+| U02 | 온도 원시 기록의 설정·저장 경로 전환 완성 | 구현 보완 | 새 접수가 기존 singleton owner의 경로로 계속 연결됨 |
+| U03 | 필수 CSV 메타데이터의 현재 저장 상태 연결 | 구현 보완 | sidecar 실패가 CSV·trace 가용성 집계에 독립적으로 반영되지 않음 |
+| U04 | 온도·이미지까지 포함한 생산–접수–저장 대조 완성 | 구현 보완 | CSV 범위 검증은 있으나 세 저장 경로의 전체 대조 계약은 미완성 |
+| U05 | 남은 임시 메모리·이력 비용과 접수 전 지연 계측 | 구현·검증 보완 | 현재 payload 예산으로 전체 메모리·처리 지연을 설명할 수 없음 |
+| U06 | 공개 상태·화면·검증기의 새 계약 연결 | 구현·검증 보완 | 내부 저장 제어 상태와 화면/최종 운영 판정 사이의 연결이 미완성 |
+| U07 | 파일 교체·owner 교체·시작 중단의 남은 경계 검증 | 검증 보완 후 필요 시 수정 | 기존 정상 복구/종료 시험으로 아래 경계까지 입증되지 않음 |
+| U08 | 17개 명세의 증거 대응과 최종 통합 검사·빌드 | 검증·산출물 미완료 | 최종 소스 전체의 계약 검증과 새 설치본 근거가 없음 |
+| U09 | 검증된 최종 작업 브랜치의 master 통합 | 통합 미완료 | 작업 브랜치와 master가 아직 분리돼 있음 |
+
+## U01 — 온도 원시 기록의 중복·부분 쓰기 복구
+
+**확인한 코드:** [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L302 `write_fact`, L335 `_append_fact`, L388 `_flush_spool`.
+
+- `_append_fact`는 실제 append와 파일 닫기가 끝난 뒤 `_record_manifest_row`로 저장 키를 기억한다.
+- 닫기에서 예외가 발생하면 `write_fact`는 같은 fact를 스풀에 넣는다. 실제 파일에 이미 쓰인 행과 스풀의 같은 ID를 먼저 대조하는 처리가 이 경로에는 없다.
+- 기존 키가 `_seen_keys`에 있으면 내용을 비교하지 않고 반환한다. 같은 ID·다른 내용의 충돌도 명시적 판정으로 연결해야 한다.
+
+**이번 검토에서 실제 재현:** 임시 디렉터리의 실제 `SpotObservationFactWriter`를 사용했다. 첫 행의 실제 쓰기·닫기 후 `OSError`를 한 번 발생시키고 두 번째 관측을 저장했다. 장비·서버·운영 파일은 사용하지 않았다.
+
+```json
+{
+  "first_returned_fact": false,
+  "spool_before_retry": 1,
+  "second_returned_fact": true,
+  "saved_keys": ["audit:1", "audit:1", "audit:2"],
+  "duplicate_first_key_count": 2,
+  "failure_count": 1,
+  "pending_after": 0
+}
+```
+
+진단 스크립트 종료 코드는 0이며, 이는 **재현 스크립트가 끝났다는 뜻**이다. 제품 동작의 PASS가 아니다. 실제 저장 키 중복을 확인했으나, 이 결과만으로 종료 판정이 거짓 PASS였다고 주장하지는 않는다.
+
+**해야 할 일:** 첫 쓰기 전에 고정 ID·행 내용·파일 범위를 연결하고, 쓰기/flush/close의 불확실한 결과를 재읽기로 대조한다. 동일 내용이 이미 있으면 다시 append하지 않고, 일부 행·손상 tail·내용 충돌·닫기 불확실은 보존하고 정상 종료를 막는다.
+
+**완료 조건:** 위 재현을 회귀 시험으로 고정한 뒤 동일 키가 한 번만 남고, 복구 불가능한 상태가 명시적으로 남는다. CSV logger에 이미 구현한 부분 쓰기 보호와 온도 fact writer를 혼동하지 않는다. 계획 2·3단계, R03/R04 및 RV02/RV05의 저장 불확실성 계약에 연결한다.
+
+## U02 — 설정 변경 전후 온도 fact의 경로·세대 분리
+
+**확인한 코드:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L250 `_get_spot_observation_queue`, L288 `_storage_pressure_samples`, L3062 `_write_spot_observation_fact_async`; [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L138 `enqueue_detailed`.
+
+큐는 처음 만들 때만 목적지를 고정한다. 이후 설정 경로가 바뀌어도 동일 큐를 반환하며 새 관측을 거기에 접수한다. 압력 상태 제공부도 현재 활성 여부를 기존 큐에 넘기고, 현재 설정 경로와 그 큐의 경로가 같은지 확인하지 않는다.
+
+**해야 할 일:** 변경 전에 접수한 자료는 이전 경로·계약으로 마감하고, 변경 뒤 접수한 자료는 새 경로·세대로 연결한다. 이전/현재 owner의 가용성·미해결 상태·종료 결과를 구분하되 건수/bytes 예산은 합산한다. owner를 무제한 늘리거나 새 접수를 계속 거절하는 것만으로 경로 전환 완료를 선언하지 않는다.
+
+**완료 조건:** 실제 writer를 사용해 저장을 켠 채 A→B 경로 변경, off→on, 이전 경로 실패를 검사한다. A에 접수한 자료는 A에, B에 접수한 자료는 B에만 남고, 이전 실패가 현재 정상 상태에 가려지지 않아야 한다. 기존 [시험](../../backend/tests/test_temperature_fact_queue.py) L29는 경로 변경과 함께 새 저장을 끄므로, 이 시험만으로 **저장을 켠 새 경로 접수**까지 입증되지 않는다. RV04/RR-T02와 연결한다.
+
+## U03 — 필수 sidecar의 저장 상태를 실제 제어에 연결
+
+**확인한 코드:** [repository.py](../../backend/FacilityData/repository.py) L1751 `_write_v2_sidecar`, L2092 부근 쓰기 예외 처리, L4089 `get_storage_pressure_samples`.
+
+sidecar는 이미 존재하면 생성 함수에서 건너뛰며, 쓰기 실패는 warning으로 기록된다. 현재 상태 제공부는 CSV 목적지와 trace를 합치지만 필수 `.metadata.json`의 쓰기 실패·복구 상태를 별도 required 상태로 합치지 않는다.
+
+**해야 할 일:** sidecar가 필수인 계약에서는 같은 설정 세대·CSV 파일에 결합된 상태를 제공한다. CSV 폴더가 정상이라는 이유로 sidecar 실패를 정상으로 처리하지 않으며, 필요한 파일의 누락·불일치·복구 상태를 독립 owner 검사와 종료 판정에 연결한다. 비활성/legacy 계약을 소급 변경하지 않는다.
+
+**완료 조건:** CSV 쓰기 성공/sidecar 실패, 기존 sidecar의 누락·변경, sidecar만 복구되는 경우를 실제 파일로 확인한다. 새로운 자료 유입이나 UI 요청 없이 가용성이 갱신되고 과거 실패는 남아야 한다. [기존 sidecar 최종 검증 시험](../../backend/tests/test_csv_logger_service.py) L148·L249 등은 재사용한다. 이들은 이미 있는 **종료 후 대조 검사**이며, 이번 잔여 항목은 **현재 저장 가용성 연결**이다. RR-T02/FR-T01 및 7단계와 연결한다.
+
+## U04 — 온도·이미지의 ID별 대조와 전체 무결성 판정
+
+**확인한 코드:** [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L138·L200, [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L1707·L1726·L3062, [persistence_validation.py](../../backend/FacilityData/persistence_validation.py) L894–925.
+
+온도 fact 접수 결과는 개별 영수증과 집계/로그에 남지만, 비활성인 실제 호출부는 바로 반환한다. 이미지도 접수 결과·저장/실패 계수와 종료 증거가 있으나, 모든 생산 ID의 정책 제외·거절·접수·필수 출력별 결과를 신규 계약으로 묶은 전체 대조는 남아 있다. CSV 독립 검증기의 범위는 `CSV_ADMISSION_AND_REQUIRED_SINK_EVIDENCE`이고 전체 `data_integrity_status`는 아직 `NOT_EVALUATED`다.
+
+**해야 할 일:** CSV에 구현한 대조를 유지하면서 온도 관측과 이미지 취득의 생산 시작/종료 경계, 제외/거절 범위, 접수 ID, 실제 fact/JPEG, 복구 잔량과 추적 증거를 연결한다. 재시도 횟수를 새 관측/취득 수로 더하지 않는다. ID별 세부 설명 한도를 넘으면 집계는 보존하고 상세는 INCOMPLETE로 남긴다.
+
+**완료 조건:** 첫·중간·마지막 거절, 자료만 있고 fact 없음, 같은 hash의 서로 다른 취득, 종료 경쟁, 세대 변경, 증거 저장 실패를 최종 파일과 대조할 수 있어야 한다. 기존 [이미지 파일 검사](../../scripts/validate_spot_image_files.py) L119는 선택한 fact와 복사된 이미지 하위 트리를 검사하므로 재사용하되, 이것만으로 전체 생산 범위 검증을 대신하지 않는다. 계획 2·4단계, RV02–RV05/RV09/RR-T03과 연결한다.
+
+## U05 — 예산 밖 비용과 접수 전 지연 확인
+
+**확인한 코드:** [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L211·L254·L851·L939, [repository.py](../../backend/FacilityData/repository.py) L715·L1751, [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L138, [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L1726.
+
+- 온도 fact 초기 읽기/추가 hash 읽기의 1MiB 버퍼, sidecar JSON 생성 등은 현재 pending payload 예약만으로 모두 설명되지 않는다. 실제 중첩 사본을 확인해 계획이 요구하는 임시 payload 범위에 포함한다.
+- `_seen_keys`, spool 파일별 사전, Python 컨테이너와 이력 인덱스는 계획대로 별도 계측해야 한다. 이미 제한한 payload 상한을 프로세스 RSS 상한으로 표현하지 않는다. 계획은 기존 과거 키 인덱스에 임의의 새 고정 한도를 요구하지 않는다.
+- 큐 접수 시각은 직렬화가 끝난 뒤 기록되는 경로가 있다. 직렬화/설정 잠금/접수 전 처리에서 지연돼도 현재 pending 예정 시각만으로는 그 구간을 관찰할 수 없다. 접수 전 비용을 별도 계측하고 실제 수집 유지에 영향을 주는지 확인한다.
+
+**완료 조건:** 실제 경계 크기·반복 복구·이력 증가에서 payload, workspace, 별도 인덱스/객체 비용과 처리 지연을 구분한 결과가 있어야 한다. 새 온도 관측이 유지되고, 메모리 부족이나 추적 한도 초과가 원래 ID의 명시적 결과로 남아야 한다. 기존 예산 시험을 재사용하며 RV01/RV02/RV09/RR-T01/RR-T03의 남은 범위를 연결한다.
+
+## U06 — 화면과 공개 판정 계약 완성
+
+**확인한 코드:** [service.py](../../backend/FacilityData/service.py) L551 `_spot_temperature_health`, [SpotWidget.tsx](../../frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx) L23, [spotService.types.ts](../../frontend/src/domains/FacilityData/api/spotService.types.ts) L3, [field_operational_assessment.py](../../scripts/field-v1028/field_operational_assessment.py) L83–97, [persistence_validation.py](../../backend/FacilityData/persistence_validation.py) L900.
+
+기존 health에는 freshness·온도 fact 일부 상태가 있고 이미지에는 억제 헤더/parser가 있다. 현장 평가 도구에도 `diagnostic_reference_ms`와 `operational_budget: null`의 구분이 이미 있다. 남은 일은 이를 새 저장 계약 전체와 일관되게 연결하는 것이다.
+
+**해야 할 일:**
+
+- 현재 목적지 가용성, 복구 대기, 과거 무결성, 설정 세대·출력별 상태·단계 지연·dispatch/억제 의미를 공개 스키마와 소비부에 연결한다.
+- 화면에서 온도 값이 최신인지와 저장에 실패했는지를 구분해 확인할 수 있게 한다.
+- 기존 poll ID·관측 시각을 유지하며 새 관측과 같은 관측의 반복 참조를 최종 검증기까지 연결한다.
+- 실제 설정·출처·build·도구 버전과 허용 목록 fingerprint를 계약에 연결한다. 인증정보와 원본 센서 URL을 새 공개 진단 필드에 노출하지 않는다.
+- 기존 200/500ms 필드의 호환 의미를 보존한다. budget 없음·flags 비활성·설치본 불명·계약 불일치·증거 누락을 신규 PASS로 채우지 않는다.
+
+**완료 조건:** 같은 온도의 서로 다른 poll 10건은 관측 10건, 같은 poll을 참조하는 통합 행 10개는 관측 1건/참조 10개로 설명된다. 화면·API·종료 manifest·검증기가 같은 계약을 해석하고 위 미평가 조건을 보존한다. 기존 ID 자체가 없다는 뜻은 아니다. 계획 6·7단계와 RR04/FR02/IC02–IC04 소비 계약에 연결한다.
+
+## U07 — 아직 완료로 인정할 수 없는 파일·생명주기 경계
+
+다음은 **이번 검토에서 운영 장애로 확정한 항목이 아니다.** 실제 구성요소를 사용한 경계 시험으로 먼저 판정하고 실패하는 부분만 수정한다.
+
+| 경계 | 현재 코드에서 확인한 범위 | 남은 검증·완료 조건 |
+|---|---|---|
+| 이미지 fact 초기 읽기 | [spot_image_fact.py](../../backend/FacilityData/spot_image_fact.py) L703은 초기 읽기의 `OSError`를 재시도 가능한 미준비 상태로 남긴다. L757/L598의 초기 hash/행 reader에는 온도 fact의 `_initial_fact_reader`와 같은 닫기 불확실성 구분이 없다. | 파일 열기 직전/도중 교체와 reader 닫기 오류를 구분한다. 자원 해제가 불확실한 상태가 자동 재시도 성공으로 지워지지 않아야 한다. 기존 transient read/시도 사이 교체 시험은 재사용한다. |
+| 이미지 owner 교체 | [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L738은 새 writer를 전역에 설치하고, L930/L979 부근 worker가 이전 writer의 retention scan을 닫는다. 정상 교체와 worker 최종 정리 실패 시험은 이미 있다. | 교체 도중 이전 scan의 close 실패, 이전 세대 미확정 상태를 가진 채 목적지 변경을 실제 owner로 확인한다. 이전 자원/실패 근거를 잃거나 새 owner를 정상으로 오인하지 않아야 한다. 단순히 “owner close가 없다”고 판정하지 않는다. |
+| spool append·완료 삭제 경쟁 | [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L388·L533은 기존 stamp 검사 후 append하거나 완료 segment를 unlink한다. 짧은 쓰기·닫기 실패·읽기 중 교체 검사는 이미 있다. | 마지막 검사와 실제 append/unlink 사이의 교체, unlink 실패를 재현한다. 다른 파일에 append/삭제하지 않고 원래 미해결 근거를 유지해야 한다. 전체 spool 복구가 미구현인 것으로 취급하지 않는다. |
+| 시작 실패·취소와 비-poll 잔여 task | [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L4495는 잔여 poll/monitor 등을 검사한다. journal 초기화의 `to_thread` await는 monitor 시작 try 이전에 있고, diagnostics/internal-temperature만 살아 있는 경우의 별도 선행 검사는 없다. | 실제 시작 중 취소/예외, poll은 끝났지만 다른 producer가 남은 상태의 재시작을 검사한다. task·writer·monitor 중복, 이전 종료 기록 초기화, 미정리 자원 방치가 없어야 한다. [기존 lifespan 시험](../../backend/tests/test_spot_api.py) L3015의 mock 기반 순서 검사와 구분한다. |
+
+FR-T01/RR-T02와 계획 3·5단계의 초기화·종료·복구 계약에 연결한다. 이미 수정된 “종료 중 poll을 정상 실행으로 재사용” 문제를 다시 미수정 항목으로 올리지 않는다.
+
+## U08 — 남은 명세의 증거 연결, 최종 검사와 설치본
+
+**해야 할 일:** 17개 추가 명세를 각 기대 결과별로 코드·시험·실행 결과에 연결하고 위 U01–U07 이후의 최종 상태를 검사한다. 이것은 “17개 시험을 모두 새로 만들거나 모두 처음부터 실행”하라는 뜻이 아니다.
+
+| 명세 묶음 | 최종 완료에 필요한 남은 연결 |
+|---|---|
+| RV01/RV02/RV09, RR-T01 | U01/U04/U05를 포함한 장기 실패·복구·거절 범위·단계 지연의 종합 증거. 기존 budget/controller/3회 복귀 시험은 재사용 |
+| RV03/RV04/RV05/RV06, RR-T02 | 기존 CSV 출력 분리·고정 행 시험을 재사용하고 U01–U04의 온도 fact/메타데이터/설정 전환까지 대조 |
+| RV07, RR-T03, FR-T01 | 실제 owner의 초기화/복구/큰 capture 시험을 재사용하고 U02/U03/U07의 교체·필수 파일·불확실 경계를 연결 |
+| RV08, RR-T04, FR-T02/FR-T03/FR-T04 | dispatch gate·다른 센서 캐시 차단·실제 effect/timer 시험을 재사용하고 U06의 공개/복원 계약 및 최종 회귀 결과와 대응 |
+
+[useSpotViewModelEffects.test.ts](../../frontend/src/domains/FacilityData/hooks/useSpotViewModelEffects.test.ts)에는 실제 visibility/config effect를 쓰는 검사가 이미 있다. `useSpotViewModel.integration.test.ts`의 effect mock만 보고 실제 effect 시험 전체를 미구현이라고 판단하지 않는다. FR-T04와 RR-T04의 같은 근거를 독립 성공 실적으로 중복 계산하지 않는다.
+
+**최종 완료 조건:**
+
+1. 각 미완료 항목의 실패 재현 → 최소 수정 → 관련 회귀 결과와 남은 제한이 기록돼 있다.
+2. 최종 소스에서 [package.json](../../package.json)의 `npm run health`와 변경한 검증 도구의 실제 pytest/PowerShell 절차가 통과한다. 실행 명령·종료 코드·전체 출력·소스 식별자를 보존한다.
+3. [scripts/deploy.ps1](../../scripts/deploy.ps1)의 프런트 빌드/PyInstaller 경로와 [package.json](../../package.json)의 `dist` 설치본 생성 경로를 검토해, 최종 소스로 새 산출물을 만들고 bundle·installer hash, build commit 및 설치/기동/정상 종료 검증을 연결한다. `deploy.ps1`은 portable/ZIP 생성도 하므로 이것만 실행하고 NSIS 설치본까지 확인했다고 보고하지 않는다.
+4. 기존 승인 운영 설치본과 새 개발 산출물을 구분한다. 이 문서는 서버 설치·새 운영 승격이나 기존 120분 현장 관찰의 자동 반복을 지시하지 않는다.
+
+**현재 검증의 한계:** 마지막 backend 전체 결과는 `a4e06036f95a872fe50cc46c2a4a67d987ad58cb`의 1,226개 통과·0 skip, 569.713초, exit 0이다. backend lint/typecheck·QA selftest도 exit 0이다. 이후 검토 HEAD까지는 문서만 변경됐다. 이번에는 이 결과 파일과 소스 동일성을 확인했으며 전체 시험을 다시 실행하지 않았다. 이 결과는 위 새로 확인한 결함이나 전체 r4 계약·최종 빌드의 통과 증거가 아니다.
+
+근거: `C:/Users/user/Desktop/SmartFactory/BRANCH_SYNC_20261026_4d2950c6/monitor-lifecycle/final-r2/checks-result.json` 및 `health-backend-test.log`. F01 전용 fixture 시험도 이 실행에 포함돼 있으므로 사용자에게 자료 준비를 다시 요구할 미완료가 아니다.
+
+## U09 — master 통합
+
+2026-10-28 `git ls-remote --heads origin codex/production-release-risk-validation-20261010 master`로 확인한 값:
+
+- 작업 브랜치: `896727c2220f44b557a44917a8f633739144ec58`
+- master: `eb9af6f1398d588733f3f1884411e2612496d267`
+
+**해야 할 일:** U01–U08의 최종 결과를 갖춘 뒤 변경 전체를 검토하고 master에 통합한다. 충돌이 있으면 해결한 최종 트리에서 영향받는 검사를 다시 수행하고 원격 반영을 확인한다. 기존 원본 자료·보호 stash·승인 운영 태그/설치본은 유지한다. 이미 끝난 원격 작업 브랜치 생성과 upstream 연결을 다시 할 필요는 없다.
+
+## 진행 순서와 문서 종료 기준
+
+실행 단계·선행 관계·완료 조건은 [Task Master 실행 계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)과 `.taskmaster/tasks/tasks.json`에 등록했다. 상위 작업 12개·하위 단계 45개이며 등록 시 모두 pending이다. 계획 등록을 구현 완료로 취급하지 않는다.
+
+우선 U01 → U02/U03 → U04를 진행한다. 그 과정에서 U05/U07의 관련 경계를 한 가지씩 확인하고, U06의 계약·소비부를 연결한 뒤 U08 → U09로 마무리한다. 같은 파일과 owner 상태를 동시에 변경하지 않는다.
+
+각 항목은 실제 코드 변경 또는 검증 결과, 해당 commit, 실행 명령/종료 코드, 완료 조건 충족 근거가 갖춰진 뒤 이 목록에서 내린다. 사용자 승인만으로 미검증을 PASS로 바꾸지 않는다. 이번 문서는 미완료를 식별한 결과이며 **위 수정 작업 자체가 완료됐다는 보고가 아니다.**
