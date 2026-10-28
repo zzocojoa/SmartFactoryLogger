@@ -26,6 +26,67 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unavailable_path_changes_bound_workers_and_resume(self):
+        blocked = [True]
+        file_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / str(number) / "spot_observation_fact.csv" for number in range(12)]
+            for path in paths:
+                self.assertTrue(SpotObservationFactWriter(path).ensure_initialized())
+
+            def unavailable(path, mode="r", *args, **kwargs):
+                if blocked[0] and path in paths and mode in ("a", "r+b"):
+                    raise PermissionError("test destination unavailable")
+                return file_open(path, mode, *args, **kwargs)
+
+            stack.enter_context(patch.object(Path, "open", unavailable))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = None
+            try:
+                for seq, path in enumerate(paths, 1):
+                    spot_api.config.LOG_PATH = str(path.parent)
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    current = spot_api._spot_observation_queue
+                    await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                    self.assertLessEqual(sum(owner.snapshot()["writer_alive"] for owner in current.owners()), 8,
+                                         "unavailable destinations created unbounded workers")
+                states = [owner.snapshot() for owner in current.owners()]
+                self.assertEqual(len(states), 8)
+                self.assertEqual(sum(state["spool_pending_count"] for state in states), 8)
+                health = spot_api.get_spot_observation_fact_health()
+                self.assertEqual(health["persistence"]["destination_rejected_count"], 4)
+                pending_key = health["persistence"]["pending_destination_key"]
+                self.assertTrue(pending_key)
+                samples = spot_api._storage_pressure_samples(lambda: ())
+                waiting = [sample for sample in samples if sample.destination_key == pending_key]
+                self.assertTrue(any(sample.enabled and sample.availability == "unknown" for sample in waiting))
+                blocked[0] = False
+                for _ in range(1000):
+                    if all(not owner.snapshot()["writer_alive"] for owner in current.owners()):
+                        break
+                    await asyncio.sleep(.01)
+                self.assertTrue(all(not owner.snapshot()["writer_alive"] for owner in current.owners()))
+                await spot_api._write_spot_observation_fact_async(observation(13))
+                current = spot_api._spot_observation_queue
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                self.assertEqual(current.destination_path, paths[-1].resolve())
+                self.assertIsNone(current.snapshot()["pending_destination_key"])
+                self.assertEqual(current.snapshot()["destination_rejected_count"], 4)
+                for seq, path in enumerate(paths, 1):
+                    with path.open(encoding="utf-8-sig", newline="") as handle:
+                        expected = [str(seq)] if seq <= 8 else ["13"] if seq == 12 else []
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], expected)
+                self.assertFalse(await asyncio.to_thread(current.close, 5))
+                self.assertTrue(all(not owner.snapshot()["writer_alive"] for owner in current.owners()))
+            finally:
+                blocked[0] = False
+                if current is not None:
+                    await asyncio.to_thread(current.close, 5)
+
     async def test_runtime_path_changes_retire_idle_previous_workers(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             for name in ("_spot_observation_queue", "_spot_observation_queue_path",

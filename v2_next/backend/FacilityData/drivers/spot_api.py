@@ -220,7 +220,9 @@ _spot_observation_seq = 0
 _spot_temperature_snapshot: Optional[Dict[str, Any]] = None
 _spot_observation_fact_writer_lock = threading.Lock()
 _spot_observation_fact_writer: Optional[SpotObservationFactWriter] = None
-from backend.FacilityData.spot_observation_queue import SpotObservationQueue, FactPersistencePending
+from backend.FacilityData.spot_observation_queue import (
+    FACT_DESTINATION_OWNER_LIMIT, FactDestinationLimit, FactPersistencePending, SpotObservationQueue,
+)
 
 _spot_observation_queue: Optional[SpotObservationQueue] = None
 _spot_observation_queue_path: Optional[Path] = None
@@ -258,9 +260,15 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
         # Unchanged configuration takes no filesystem path-resolution/probe on
         # the producer. Keep the requested spelling as well as the bound path.
         path_changed = (bool(config.SPOT_OBSERVATION_FACT_ENABLED)
-                        and previous_path != configured_path)
+                        and (previous_path != configured_path or (previous_owner is not None
+                                                                  and previous_owner.snapshot()["retiring"])))
         if previous_owner is None or path_changed:
             expected_path = configured_path.resolve()
+            if previous_owner is not None:
+                previous_owner.request_retirement()
+                if sum(owner.snapshot()["writer_alive"] for owner in previous_owner.owners()) >= FACT_DESTINATION_OWNER_LIMIT:
+                    previous_owner.defer_destination(expected_path)
+                    raise FactDestinationLimit(previous_owner)
             destination_predecessor = next((
                 owner for owner in previous_owner.owners() if owner.destination_path == expected_path
             ), None) if previous_owner is not None else None
@@ -283,8 +291,6 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
                 return writer
             # Bind the actual owner at creation; later settings cannot relabel
             # pending work or give a replacement owner the previous generation.
-            if previous_owner is not None:
-                previous_owner.request_retirement()
             _spot_observation_queue = SpotObservationQueue(
                 create_writer, config_generation=generation,
                 previous_owner=previous_owner, configured_path=configured_path,
@@ -320,6 +326,11 @@ def _storage_pressure_samples(
     if observation_queue is not None:
         for owner in observation_queue.owners():
             samples.extend(owner.storage_pressure_samples(enabled=enabled and owner is observation_queue))
+        pending_key = observation_queue.snapshot()["pending_destination_key"]
+        if enabled and pending_key is not None:
+            samples.append(StoragePressureSample(
+                "temperature_destination_transition", None, pending_key, True, "unknown",
+                writer_alive=False, admission_blocked_reason="destination_owner_limit"))
     elif enabled:
         samples.append(StoragePressureSample(
             "temperature_fact", None, "", True, "unknown", writer_alive=False))
@@ -3086,7 +3097,10 @@ def _write_spot_observation_fact_safely(snapshot: Dict[str, Any]) -> None:
 async def _write_spot_observation_fact_async(snapshot: Dict[str, Any]) -> None:
     if not bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
         return
-    admission = _get_spot_observation_queue().enqueue_detailed(snapshot)
+    try:
+        admission = _get_spot_observation_queue().enqueue_detailed(snapshot)
+    except FactDestinationLimit as exc:
+        admission = exc.owner.reject_destination(snapshot)
     if not admission.accepted:
         _logger.error("SPOT observation persistence rejected an event", extra={
             "code": "spot-fact-enqueue-rejected",
@@ -3098,7 +3112,8 @@ async def _write_spot_observation_fact_async(snapshot: Dict[str, Any]) -> None:
 
 def spot_observation_fact_writes_drained() -> bool:
     if _spot_observation_queue is not None:
-        return all(owner.snapshot()["writes_drained"] for owner in _spot_observation_queue.owners())
+        return (_spot_observation_queue.snapshot()["destination_rejected_count"] == 0
+                and all(owner.snapshot()["writes_drained"] for owner in _spot_observation_queue.owners()))
     if any(not task.done() for task in _spot_observation_fact_write_tasks):
         return False
     writer = _spot_observation_fact_writer
@@ -3177,6 +3192,7 @@ def get_spot_observation_fact_health() -> Dict[str, Any]:
     return {
         "enabled": bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)),
         "write_failure_count": (sum(state["write_failure_count"] + state["rejected_count"] for state in queue_states)
+                                + queue_states[0]["destination_rejected_count"]
                                 if queue_states else int(writer.failure_count) if writer is not None else 0),
         "spool_pending_count": (sum(state["spool_pending_count"] for state in queue_states) if queue_states
                                 else int(writer.spool_pending_count()) if writer is not None else 0),
@@ -3185,7 +3201,8 @@ def get_spot_observation_fact_health() -> Dict[str, Any]:
             not task.done()
             for task in _spot_observation_fact_write_tasks
         ),
-        "writes_drained": (all(state["writes_drained"] for state in queue_states)
+        "writes_drained": (queue_states[0]["destination_rejected_count"] == 0
+                           and all(state["writes_drained"] for state in queue_states)
                            if queue_states else spot_observation_fact_writes_drained()),
         "diagnostics_capture_status": diagnostics_status,
         "diagnostics_binding_status": diagnostics_binding_status,

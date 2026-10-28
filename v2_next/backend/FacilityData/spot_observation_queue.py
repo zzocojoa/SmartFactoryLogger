@@ -34,6 +34,9 @@ from backend.FacilityData.persistence_pressure import StoragePressureSample
 
 
 FACT_PENDING_PAYLOAD_BYTE_LIMIT = 16 * 1024**2
+# Runtime destination transitions share this process-local worker budget.
+# A full budget rejects new storage, never the temperature observation itself.
+FACT_DESTINATION_OWNER_LIMIT = 8
 _logger = logging.getLogger(__name__)
 FactAdmissionStatus = Literal[
     "ACCEPTED", "REJECTED_FULL", "REJECTED_LIMIT", "REJECTED_UNAVAILABLE",
@@ -64,6 +67,12 @@ class FactPersistencePending(RuntimeError):
     """Normal asynchronous work remains; it is not a disk failure."""
 
 
+class FactDestinationLimit(FactPersistencePending):
+    def __init__(self, owner: SpotObservationQueue):
+        super().__init__("observation destination owner budget is full")
+        self.owner = owner
+
+
 @dataclass(frozen=True)
 class _FactEvent:
     payload: bytes
@@ -78,6 +87,8 @@ class _FactQueueBudget:
         self.capacity = capacity
         self.pending_count = 0
         self.payload_bytes = 0
+        self.destination_rejected_count = 0
+        self.pending_destination_key: str | None = None
         self.lock = threading.RLock()
 
 
@@ -98,6 +109,8 @@ class SpotObservationQueue:
         self._destination_predecessor = destination_predecessor
         self._budget: _FactQueueBudget = (
             previous_owner._budget if previous_owner is not None else _FactQueueBudget(capacity))
+        with self._budget.lock:
+            self._budget.pending_destination_key = None
         self._queue: queue.Queue[_FactEvent] = queue.Queue(maxsize=capacity)
         # FIFO timestamps remain owned through the in-flight write, bounded by
         # the same admitted-item limit as the payload queue.
@@ -167,6 +180,22 @@ class SpotObservationQueue:
         while owner is not None:
             yield owner
             owner = owner.previous_owner
+
+    def defer_destination(self, path: Path) -> None:
+        with self._lock:
+            self._budget.pending_destination_key = hashlib.sha256(
+                os.fsencode(os.path.normcase(str(path)))).hexdigest()
+
+    def reject_destination(self, snapshot: Mapping[str, Any]) -> FactAdmissionResult:
+        try:
+            key = build_spot_observation_key(snapshot)
+        except (TypeError, ValueError, OverflowError):
+            key = ""
+        with self._lock:
+            # This is a rejected transition, not an event admitted to the old
+            # generation. Keep its failure once in the shared history.
+            self._budget.destination_rejected_count += 1
+        return FactAdmissionResult("REJECTED_LIMIT", "destination_owner_limit", key)
 
     def enqueue_detailed(self, snapshot: Mapping[str, Any]) -> FactAdmissionResult:
         observation_key = ""
@@ -250,6 +279,9 @@ class SpotObservationQueue:
             state["budget_count_limit"] = self._budget.capacity
             state["budget_pending_count"] = self._budget.pending_count
             state["budget_pending_bytes"] = self._budget.payload_bytes
+            state["destination_owner_limit"] = FACT_DESTINATION_OWNER_LIMIT
+            state["destination_rejected_count"] = self._budget.destination_rejected_count
+            state["pending_destination_key"] = self._budget.pending_destination_key
             state["storage_destinations"] = [dict(probe) for probe in self._storage_probes.values()]
             state["processing_stages"] = {sink: dict(stage) for sink, stage in self._processing_stages.items()}
             oldest = self._pending_enqueued_at[0] if self._pending_enqueued_at else None
@@ -415,7 +447,9 @@ class SpotObservationQueue:
         self._thread.join(max(0, timeout_sec))
         previous_closed = (self.previous_owner.close(max(0, deadline - time.monotonic()))
                            if self.previous_owner is not None else True)
-        return previous_closed and not self._thread.is_alive() and bool(self.snapshot()["writes_drained"])
+        state = self.snapshot()
+        return (previous_closed and not self._thread.is_alive() and bool(state["writes_drained"])
+                and state["destination_rejected_count"] == 0)
 
     def _destination_release_ready(self) -> bool:
         with self._lock:
