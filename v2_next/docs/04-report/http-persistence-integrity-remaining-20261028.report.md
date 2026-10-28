@@ -4,6 +4,8 @@
 
 후속 구현: 이전 경로 요약 조회 오류는 [2.4 첫 검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-retired-manifest-verification.json)의 수정·227개 회귀로 해결했다. 아래 재점검 스냅샷은 수정 전 상태를 보존하며, 2.4 전체는 계속 미완료다.
 
+후속 파일 식별 검증: 같은 내용·크기·mtime의 다른 파일로 교체됐을 때 현재/보관 세대 모두 거절하도록 수정했다. [128개 회귀 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-identity-verification.json)은 이 변경의 근거다. 여러 세대가 같은 파일을 정상 재사용하는 경우와 CSV 마감 연결은 남아 있다.
+
 **진행할 미완료는 U02–U09의 8개 묶음, 하위 단계 38개다.** 후속 회귀 337개와 완료 조건 대조로 [2.3을 완료](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-completion-verification.json)했다. 현재 진행 중은 U02/2.4 하나이며 37개는 대기 상태다. 38개는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
 
 검토 대상은 HEAD `063a8f3438fffc20f624f14e28880366799303f0`와 기존 미커밋 시험 1개(`test_retired_destination_manifest_preserves_file_and_link_evidence`)다. 함수 본문·호출부·시험·실행 로그와 Task Master 상태를 대조했다. 현재 파일 SHA256·함수 위치·남은 38개 단계·Git ref는 [재점검 기록](../../.taskmaster/reports/remaining-code-audit-20261028-r2.json)에 고정한다. [이전 점검 기록](../../.taskmaster/reports/remaining-code-audit-20261028.json)은 당시 39개 상태를 보존한 자료이며 현재 상태표가 아니다. 이번 재점검에서 제품 코드와 Task Master 상태는 바꾸지 않았다.
@@ -29,7 +31,7 @@
 
 - **2.4 / 구현·검증 보완:** 현재 경로뿐 아니라 이전 경로의 관측 ID·파일 범위·미저장 잔량을 최종 manifest와 연결한다. 같은 파일에 여러 세대가 이어 쓴 경우도 이전 증거를 보존하며 설명해야 한다. 경로 별칭을 쓰는 경우의 종료 유예 판단도 포함한다.
 
-**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. `get_spot_observation_fact_manifest_summary`는 요청 경로의 이전 세대도 조회하도록 연결했다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_RetiredFactGeneration.manifest_summary`는 보관한 요약과 실제 파일을 비교한다. 다만 파일 식별자·여러 세대가 같은 파일에 쓴 범위의 대조와 `spot_observation_fact_closeout_deferred`의 이전 경로 처리는 아직 남는다.
+**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. `get_spot_observation_fact_manifest_summary`는 요청 경로의 이전 세대도 조회하도록 연결했다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_RetiredFactGeneration.manifest_summary`는 보관한 요약·파일 식별자와 실제 파일을 비교한다. 다만 여러 세대가 같은 파일에 쓴 범위의 대조와 `spot_observation_fact_closeout_deferred`의 이전 경로 처리는 아직 남는다.
 
 **이미 보완한 범위:** A에 1건, B에 2건 저장한 뒤 A의 요약을 거절하던 [원래 RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-2.4-red-20261028-194122.log)는 보존했다. 후속 수정에서 A의 실제 해시·행 수·CSV 참조의 일치/누락 조회는 통과했다. 이 결과는 파일 유실을 복구했다는 뜻이 아니며, 아래 남은 마감 연결까지 완료한 것은 아니다.
 

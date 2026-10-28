@@ -28,6 +28,40 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_closed_generation_manifest_rejects_identical_replacement(self):
+        for retired in (False, True):
+            with self.subTest(retired=retired), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "A.csv"
+                current = SpotObservationQueue(lambda: SpotObservationFactWriter(path), destination_path=path)
+                try:
+                    self.assertTrue(current.enqueue(observation(1)))
+                    await asyncio.to_thread(current._queue.join)
+                    self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    if retired:
+                        other = Path(tmp) / "B.csv"
+                        current = SpotObservationQueue(lambda: SpotObservationFactWriter(other),
+                                                       previous_owner=current, destination_path=other)
+                        self.assertTrue(current.enqueue(observation(2)))
+                        await asyncio.to_thread(current._queue.join)
+                        self.assertTrue(await asyncio.to_thread(current.close, 3))
+                        current.retire_completed_owners()
+                    generation = next(owner for owner in current.owners() if owner.destination_path == path)
+                    original = path.read_bytes()
+                    self.assertEqual(generation.manifest_summary()["sha256"], hashlib.sha256(original).hexdigest())
+                    before = path.stat()
+                    replacement = Path(tmp) / "replacement.csv"
+                    replacement.write_bytes(original)
+                    os.utime(replacement, ns=(before.st_atime_ns, before.st_mtime_ns))
+                    replacement.replace(path)
+                    after = path.stat()
+                    self.assertNotEqual((before.st_dev, before.st_ino), (after.st_dev, after.st_ino))
+                    self.assertEqual((before.st_size, before.st_mtime_ns), (after.st_size, after.st_mtime_ns))
+                    with self.assertRaisesRegex(RuntimeError, "(identity|changed|captured manifest)"):
+                        generation.manifest_summary()
+                    self.assertEqual(path.read_bytes(), original)
+                finally:
+                    await asyncio.to_thread(current.close, 3)
+
     async def test_retired_destination_manifest_preserves_file_and_link_evidence(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]

@@ -189,6 +189,12 @@ Task Master 2.3만 done으로 변경했다. 부모 U02는 진행 중이고 **2.4
 
 이는 2.4의 첫 조회 연결만 검증한 결과다. 파일 식별자/동일 경로 재사용·이전 경로 초기화 확인·CSV 전환 마감 유예와 전체 최종 마감은 남아 있다. U05에서는 종료 시 재조회 비용도 함께 계측한다. Task Master 2.4는 계속 in-progress다.
 
+### 2.4 종료 파일의 식별자 검증
+
+이전 경로 요약 연결은 `3bf6014d`에 커밋했다. `test_closed_generation_manifest_rejects_identical_replacement`에서 정상 종료 후 내용·크기·mtime가 같은 다른 파일로 교체하면 현재 큐와 보관된 세대 모두 교체를 놓치는 RED 2건을 확인했다. 기존 worker가 확인한 파일 device/inode/size/mtime를 보관·최종 조회에 재사용하고, 중복된 size/mtime 전용 상태는 제거했다.
+
+정상 조회는 통과하고 두 교체 경우는 모두 거절한다. 교체된 파일의 바이트도 변경하지 않는다. 최종 온도 큐·fact **128개 통과·0 skip·38.580초·exit 0**, ruff·mypy(13개 소스) exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-identity-verification.json)에 실제 파일 교체 RED/GREEN과 소스·로그 hash를 남겼다. 동일 파일의 여러 세대 범위 및 CSV 전환·마감 연결은 계속 미완료다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

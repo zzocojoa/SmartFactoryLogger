@@ -90,7 +90,7 @@ class _RetiredFactGeneration:
     destination_path: Path | None
     state: dict[str, Any]
     manifest: dict[str, Any] | None
-    file_stamp: tuple[int, int] | None
+    file_identity: tuple[int, int, int, int] | None
 
     def snapshot(self) -> dict[str, Any]:
         return copy.deepcopy(self.state)
@@ -98,15 +98,13 @@ class _RetiredFactGeneration:
     def manifest_summary(self, *, realtime_rows=None) -> dict[str, Any]:
         if not self.state["writes_drained"] or self.manifest is None or self.destination_path is None:
             raise FactPersistencePending("retired observation persistence is not confirmed")
-        before = self.destination_path.stat()
-        if self.file_stamp != (before.st_size, before.st_mtime_ns):
+        if self.file_identity != _required_file_identity(self.destination_path.lstat()):
             raise RuntimeError("retired observation fact changed outside its manifest generation")
         # Closeout only. Reuse the disk-backed summary join rather than
         # restoring a writer or retaining the retired generation's key index.
         summary = summarize_spot_observation_fact(
             fact_path=self.destination_path, realtime_rows=realtime_rows)
-        after = self.destination_path.stat()
-        if (self.file_stamp != (after.st_size, after.st_mtime_ns)
+        if (self.file_identity != _required_file_identity(self.destination_path.lstat())
                 or any(summary.get(key) != value for key, value in self.manifest.items()
                        if key != "link_coverage")):
             raise RuntimeError("retired observation fact does not match its captured manifest")
@@ -156,7 +154,6 @@ class SpotObservationQueue:
         self._writer: SpotObservationFactWriter | None = None
         self._worker_failure_count = 0
         self._summary: dict[str, Any] | None = None
-        self._file_stamp: tuple[int, int] | None = None
         self._required_file_identity: tuple[int, int, int, int] | None = None
         self._required_file_probe_at: float | None = 0.0
         self._required_file_probe_delay = 1.0
@@ -234,7 +231,7 @@ class SpotObservationQueue:
                         and owner._destination_release_ready()):
                     self._budget.generations[index] = _RetiredFactGeneration(
                         owner.configured_path, owner.destination_path, owner.snapshot(),
-                        copy.deepcopy(owner._summary), owner._file_stamp)
+                        copy.deepcopy(owner._summary), owner._required_file_identity)
 
     def defer_destination(self, path: Path) -> None:
         with self._lock:
@@ -471,7 +468,7 @@ class SpotObservationQueue:
         with self._lock:
             summary = copy.deepcopy(self._summary)
             writer = self._writer
-            stamp = self._file_stamp
+            identity = self._required_file_identity
         if summary is None or writer is None:
             raise FactPersistencePending("observation writer is initializing")
         # The worker owns insertions; membership checks perform no file I/O.
@@ -488,8 +485,9 @@ class SpotObservationQueue:
         after = self.snapshot()
         if not after["writes_drained"] or before["accepted_count"] != after["accepted_count"]:
             raise FactPersistencePending("observation manifest generation changed during closeout")
-        stat = writer.output_path.stat()  # Closeout only; never on poll/health path.
-        if stamp != (stat.st_size, stat.st_mtime_ns):
+        # Closeout only; never on poll/health path. Equal bytes or timestamps
+        # cannot authorize a different file to inherit this generation.
+        if identity != _required_file_identity(writer.output_path.lstat()):
             raise RuntimeError("observation fact changed outside the captured manifest generation")
         summary["_persistence_generation"] = after["accepted_count"]
         return summary
@@ -569,7 +567,6 @@ class SpotObservationQueue:
         stat = writer.output_path.stat()
         with self._lock:
             self._summary = summary
-            self._file_stamp = (stat.st_size, stat.st_mtime_ns)
             self._required_file_identity = _required_file_identity(stat)
 
     def _probe_required_file_access(self, writer: SpotObservationFactWriter) -> None:
