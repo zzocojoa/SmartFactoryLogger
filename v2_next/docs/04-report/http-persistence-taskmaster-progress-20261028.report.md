@@ -19,6 +19,10 @@
 - fact/queue 관련 105개 통과·0 skip, 24.388초, exit 0. ruff·mypy·diff 검사 exit 0. 전체 로그는 위 증거 폴더의 `1.2-reader-*.log`다.
 - 이 결과는 읽기 close 경계의 완료이며, 1.2의 부분 write/flush 행 보존 대조를 이어서 진행한다.
 
+### 1.2 추가 대조 완료
+
+`test_failed_fact_write_preserves_fixed_row_or_uncertain_tail`에서 부분 write 후 예외·짧은 write·완료 후 flush 오류·쓰기 전 오류·닫히지 않은 writer의 5가지 경계를 실제 파일로 대조했다. 첫 실행부터 통과했으므로 새로운 RED라고 부르지 않는다. 손상/닫기 불확실 원본과 spool을 보존하고 정상 manifest를 차단하며, 완전 행/미기록 행만 동일 내용으로 재사용·복구했다. multiline·한글·비BMP 문자를 포함한다. 단일 시험 exit 0, ruff exit 0; 직전 구현 상태의 105개 회귀와 mypy 결과를 함께 사용한다. 1.2 완료, 1.3/1.4는 미완료다.
+
 ## 현재 상태
 
 U01 진행 중. 나머지 U02–U09는 대기 상태다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

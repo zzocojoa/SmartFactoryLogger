@@ -27,13 +27,13 @@
             "title": "부분 write·flush 실패의 고정 행 복구",
             "description": "일부 bytes만 기록된 상태의 원래 ID/내용/파일 범위를 고정하고 재시도와 손상 tail 처리 계약을 완성한다.",
             "details": "코드/근거: spot_observation_fact.py _append_fact/_flush_spool; 기존 CSV 부분 쓰기 패턴을 먼저 비교.\n검증·완료 조건: partial write/flush 오류에서 설명 없는 누락·중복0; 불확실한 tail은 원본 보존 및 정상 종료 차단.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 1,
             "parentId": "undefined",
-            "updatedAt": "2026-10-28T06:00:52.531Z"
+            "updatedAt": "2026-10-28T06:04:52.674Z"
           },
           {
             "id": 3,
@@ -60,7 +60,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-28T06:00:52.531Z"
+        "updatedAt": "2026-10-28T06:04:52.674Z"
       },
       {
         "id": "2",
@@ -698,7 +698,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T06:00:52.531Z",
+      "lastModified": "2026-10-28T06:04:52.674Z",
       "taskCount": 12,
       "completedCount": 0,
       "tags": [

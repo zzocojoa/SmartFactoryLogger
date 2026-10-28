@@ -224,6 +224,81 @@ class SpotObservationFactTests(unittest.TestCase):
                 for handle in held_readers:
                     handle.close()
 
+    def test_failed_fact_write_preserves_fixed_row_or_uncertain_tail(self) -> None:
+        snapshot = {
+            "spot_service_instance_id": "audit", "spot_poll_seq": 1,
+            "spot_observation_seq": 1, "spot_poll_status": "success",
+            "spot_raw_validity": "valid_temperature", "spot_raw_value_text": "450.0",
+            "spot_last_poll_completed_at": "2026-06-26T00:00:00Z",
+            "instrument_info": '금형,"확인"\n🌡',
+        }
+        for fault in ("partial_raise", "short_write", "flush_after_complete", "before_write", "unclosed"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "facts.csv"
+                writer = SpotObservationFactWriter(output)
+                self.assertTrue(writer.ensure_initialized())
+                original_open = Path.open
+                held = []
+
+                class FaultyAppend:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        if fault == "unclosed":
+                            held.append(self.handle)
+                            raise OSError("injected unclosed writer")
+                        self.handle.close()
+
+                    def write(self, text):
+                        if fault == "before_write":
+                            raise OSError("injected before write")
+                        if fault in ("partial_raise", "short_write"):
+                            written = self.handle.write(text[:len(text) // 2])
+                            if fault == "short_write":
+                                return written
+                            raise OSError("injected partial write")
+                        written = self.handle.write(text)
+                        self.handle.flush()
+                        if fault == "flush_after_complete":
+                            raise OSError("injected after flush")
+                        return written
+
+                def fail_write(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    return FaultyAppend(handle) if path == output and mode == "a" else handle
+
+                try:
+                    with patch.object(Path, "open", fail_write):
+                        self.assertIsNone(writer.write_fact(snapshot))
+                    original = output.read_bytes()
+                    self.assertEqual(writer.spool_pending_count(), 1)
+                    if fault in ("partial_raise", "short_write", "unclosed"):
+                        with self.assertRaises(RuntimeError):
+                            writer._flush_spool()
+                        self.assertEqual(output.read_bytes(), original)
+                        self.assertEqual(writer.spool_pending_count(), 1)
+                        with self.assertRaises(RuntimeError):
+                            writer.manifest_summary()
+                    else:
+                        writer._flush_spool()
+                        with output.open("r", encoding="utf-8-sig", newline="") as handle:
+                            self.assertEqual(list(csv.DictReader(handle)), [build_spot_observation_fact(snapshot)])
+                        self.assertEqual(writer.spool_pending_count(), 0)
+                        self.assertEqual(writer.manifest_summary()["row_count"], 1)
+                        if fault == "flush_after_complete":
+                            self.assertEqual(output.read_bytes(), original)
+                    self.assertEqual(writer.failure_count, 1)
+                finally:
+                    for handle in held:
+                        handle.close()
+
     def test_writer_initializes_header_only_fact_before_first_poll(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_path = Path(tmp) / "spot_observation_fact.csv"
