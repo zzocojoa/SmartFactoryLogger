@@ -440,6 +440,7 @@ class SpotObservationFactWriter:
             encoder = None
 
     def _pending_fact_exists(self, location: _FactAppendLocation) -> bool:
+        reader = None
         try:
             expected = self._initial_fact_identity()
             if expected is None or expected[:2] != (location.device, location.inode):
@@ -467,8 +468,9 @@ class SpotObservationFactWriter:
             if self._initial_fact_identity() != expected:
                 raise RuntimeError("observation fact changed after retry read")
             return True
-        except RuntimeError:
-            self._append_manual_recovery = True
+        except Exception as exc:
+            if isinstance(exc, RuntimeError) or (reader is not None and not reader.closed):
+                self._append_manual_recovery = True
             raise
 
     def _finish_fact_append(self, fact: Mapping[str, str], location: _FactAppendLocation) -> None:

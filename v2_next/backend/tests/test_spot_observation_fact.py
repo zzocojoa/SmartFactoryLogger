@@ -165,6 +165,65 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertEqual(writer.spool_pending_count(), 0)
             self.assertEqual(writer.failure_count, 1)
 
+    def test_fact_retry_reader_close_failure_stays_unconfirmed(self) -> None:
+        snapshot = {
+            "spot_service_instance_id": "audit", "spot_poll_seq": 1,
+            "spot_observation_seq": 1, "spot_poll_status": "success",
+            "spot_raw_validity": "valid_temperature", "spot_raw_value_text": "450.0",
+            "spot_last_poll_completed_at": "2026-06-26T00:00:00Z",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "facts.csv"
+            writer = SpotObservationFactWriter(output)
+            self.assertTrue(writer.ensure_initialized())
+            original_open = Path.open
+            held_readers = []
+
+            class FailedClose:
+                def __init__(self, handle, leave_open):
+                    self.handle, self.leave_open = handle, leave_open
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    if not self.leave_open:
+                        self.handle.close()
+                    raise OSError("injected unconfirmed close")
+
+            def fail_append_close(path, mode="r", *args, **kwargs):
+                handle = original_open(path, mode, *args, **kwargs)
+                return FailedClose(handle, False) if path == output and mode == "a" else handle
+
+            def fail_reader_close(path, mode="r", *args, **kwargs):
+                handle = original_open(path, mode, *args, **kwargs)
+                if path == output and mode == "rb" and kwargs.get("buffering") == 0:
+                    held_readers.append(handle)
+                    return FailedClose(handle, True)
+                return handle
+
+            try:
+                with patch.object(Path, "open", fail_append_close):
+                    self.assertIsNone(writer.write_fact(snapshot))
+                original = output.read_bytes()
+                with patch.object(Path, "open", fail_reader_close):
+                    with self.assertRaisesRegex(OSError, "unconfirmed close"):
+                        writer._flush_spool()
+                self.assertTrue(held_readers)
+                self.assertFalse(held_readers[0].closed)
+                with self.assertRaisesRegex(RuntimeError, "manual recovery"):
+                    writer._flush_spool()
+                self.assertEqual(output.read_bytes(), original)
+                self.assertEqual(writer.spool_pending_count(), 1)
+                with self.assertRaises(RuntimeError):
+                    writer.manifest_summary()
+            finally:
+                for handle in held_readers:
+                    handle.close()
+
     def test_writer_initializes_header_only_fact_before_first_poll(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_path = Path(tmp) / "spot_observation_fact.csv"
