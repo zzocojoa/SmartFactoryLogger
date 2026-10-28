@@ -492,6 +492,7 @@ class _CSVSidecarReceipt:
     unclosed_handle: TextIO | BinaryIO | None = None
     reservation: Optional[ContextManager[None]] = None
     registration: Optional[tuple[tuple[int, int, int, int], V2CsvContract]] = None
+    suppression_request: Optional[tuple[bool, str]] = None
 
 
 class CSVLoggerService:
@@ -1756,11 +1757,10 @@ class CSVLoggerService:
         metadata_path = csv_path.with_suffix(".metadata.json")
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
             return None
-        if not metadata_path.exists():
-            return None
         try:
-            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_update_source(metadata_path)
-        except (OSError, json.JSONDecodeError) as exc:
+            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_suppression(
+                csv_path, writes_drained=writes_drained, reason=reason)
+        except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
             self.logger.warning(
                 "Failed to read CSV v2 sidecar for observation fact suppression: %s",
                 exc,
@@ -1783,6 +1783,50 @@ class CSVLoggerService:
             )
             return None
         return metadata_path
+
+    def _read_csv_metadata_for_suppression(
+        self, csv_path: Path, *, writes_drained: bool, reason: str,
+    ) -> tuple[dict[str, Any], tuple[int, int, int, int], str]:
+        path = csv_path.with_suffix(".metadata.json")
+        reservation = None
+        reserved = retained = False
+        with self._csv_sidecar_update_lock:
+            with self._runtime_lock:
+                generation = self._csv_sidecar_generations.get(csv_path)
+                receipt = self._csv_sidecar_receipts.get((generation, path)) if generation is not None else None
+            if generation is None or receipt is None:
+                # Compatibility/offline calls have no registered owner identity.
+                return self._read_csv_metadata_update_source(path)
+            try:
+                if receipt.registration is not None:
+                    raise _CSVRecordUncertain("metadata_update_before_registration")
+                workspace = 9 * (receipt.expected_bytes + 1) + io.DEFAULT_BUFFER_SIZE
+                reservation = self._reserve_csv_output(workspace)
+                reservation.__enter__()
+                reserved = True
+                payload, stamp, digest = self._read_csv_metadata_update_source(path, receipt)
+                if (stamp[:2] != receipt.created_identity or digest != receipt.expected_sha256
+                        or self._sidecar_file_identity(csv_path.lstat()) != receipt.csv_identity
+                        or not isinstance(payload, dict)):
+                    raise _CSVRecordUncertain("metadata_update_source_identity_changed")
+                return payload, stamp, digest
+            except Exception as exc:
+                self._record_csv_sidecar_write_failure(csv_path, exc, generation=generation)
+                with self._runtime_lock:
+                    state = self._csv_sidecar_pending[(generation, path)]
+                    state["manual_recovery_required"] |= (
+                        not isinstance(exc, (OSError, CSVOutputBudgetExceeded))
+                        or isinstance(exc, (FileNotFoundError, _CSVRecordUncertain)))
+                    receipt.suppression_request = writes_drained, reason
+                    receipt.next_check_at = time.monotonic() + receipt.retry_delay
+                    if reserved and receipt.unclosed_handle is not None:
+                        receipt.reservation = reservation
+                        state["recovery_payload_bytes"] = workspace
+                        retained = True
+                raise
+            finally:
+                if reserved and not retained and reservation is not None:
+                    reservation.__exit__(None, None, None)
 
     @classmethod
     def _sidecar_file_stamp(cls, info: os.stat_result) -> tuple[int, int, int, int]:
@@ -2462,6 +2506,17 @@ class CSVLoggerService:
                 return
             key, receipt = min(due, key=lambda pair: pair[1].next_check_at)
         generation, path = key
+        if receipt.suppression_request is not None:
+            writes_drained, reason = receipt.suppression_request
+            if self._suppress_spot_observation_fact_manifest_for_csv(
+                receipt.csv_path, writes_drained=writes_drained, reason=reason,
+            ) is None:
+                with self._runtime_lock:
+                    receipt.retry_delay = min(30.0, receipt.retry_delay * 2.0)
+                    receipt.next_check_at = time.monotonic() + receipt.retry_delay
+            # Publishing the requested update, not a successful read probe,
+            # is what clears its pending state and replaces this receipt.
+            return
         workspace = (9 if receipt.registration is not None else 1) * (receipt.expected_bytes + 1) + io.DEFAULT_BUFFER_SIZE
         reservation = self._reserve_csv_output(workspace)
         reserved = retained = False

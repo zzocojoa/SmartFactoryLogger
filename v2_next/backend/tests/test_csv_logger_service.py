@@ -69,6 +69,79 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_update_read_failure_recovers_latest_intent_without_arrivals(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+
+            def wait_for(predicate, message):
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    state = service.get_runtime_state()
+                    if predicate(state):
+                        return state
+                    time.sleep(.01)
+                self.fail(message)
+
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                initial = wait_for(lambda state: state["pending_event_count"] == 0
+                                   and state["pending_payload_bytes"] == 0, "CSV row did not finish")
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                original_csv, original_metadata = csv_path.read_bytes(), metadata.read_bytes()
+                original_open = Path.open
+                caller = threading.get_ident()
+                denied, owner_read = [], threading.Event()
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == metadata and mode == "rb":
+                        if threading.get_ident() == caller:
+                            denied.append(path)
+                            raise PermissionError("injected metadata update read denial")
+                        owner_read.set()
+                    return original_open(path, mode, *args, **kwargs)
+
+                with patch.object(Path, "open", open_file):
+                    self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                        csv_path, reason="first-request", writes_drained=False))
+                    self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                        csv_path, reason="last-request", writes_drained=True))
+                    failed = service.get_runtime_state()
+                    self.assertTrue(failed["csv_sidecar_pending"], "Metadata update read failure was not published")
+                    pending, = failed["csv_sidecar_pending"]
+                    self.assertFalse(pending["manual_recovery_required"])
+                    self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                    self.assertEqual(len(denied), 2)
+                    self.assertEqual(StoragePressureController().evaluate(
+                        service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                    ).current_storage_availability, "blocked")
+                    self.assertEqual(csv_path.read_bytes(), original_csv)
+                    with original_open(metadata, "rb") as stream:
+                        self.assertEqual(stream.read(), original_metadata)
+                    # Only the actual CSV owner can resume the failed read and
+                    # publish the latest requested update; no new arrival.
+                    self.assertTrue(owner_read.wait(5), "Pending update did not retry on its owner")
+                    recovered = wait_for(lambda state: not state["csv_sidecar_pending"]
+                                         and state["pending_payload_bytes"] == 0,
+                                         "Metadata update intent did not recover")
+                    with original_open(metadata, "rb") as stream:
+                        updated = json.load(stream)
+                    self.assertEqual(updated["spot_observation_fact_closeout"], {
+                        "finalized": False, "writes_drained": True, "reason": "last-request",
+                    }, "A file-read probe replaced the pending update instead of publishing it")
+                    self.assertNotIn("csv_closeout", updated)
+                    self.assertEqual(csv_path.read_bytes(), original_csv)
+                    self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
+                                            failed["csv_sidecar_write_failure_count"])
+                    self.assertEqual(len(denied), 2, "State query performed metadata I/O")
+                self.assertFalse(service.stop(timeout_sec=5), "Update recovery erased failure history")
+            finally:
+                if service.running:
+                    service.stop(timeout_sec=5)
+
     def test_reopened_sidecar_registration_recovers_after_budget_pressure(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             first = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
