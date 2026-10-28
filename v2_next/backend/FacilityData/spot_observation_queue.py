@@ -471,17 +471,23 @@ class SpotObservationQueue:
             identity = self._required_file_identity
         if summary is None or writer is None:
             raise FactPersistencePending("observation writer is initializing")
-        # The worker owns insertions; membership checks perform no file I/O.
-        total = linked = 0
-        for row in realtime_rows or ():
-            key = str(row.get("spot_observation_key") or "").strip()
-            if key:
-                total += 1
-                linked += int(key in writer._seen_keys)
-        summary["link_coverage"] = {
-            "realtime_rows_with_observation_key": total, "linked_rows": linked,
-            "missing_fact_key_rows": total-linked, "coverage_pct": round(linked / total * 100, 6) if total else 0.0,
-        }
+        if not before["writer_alive"]:
+            summary = _RetiredFactGeneration(
+                self.configured_path, writer.output_path, before, summary, identity,
+            ).manifest_summary(realtime_rows=realtime_rows)
+        else:
+            # Active runtime summaries use the worker-owned index. Only final
+            # closeout rereads actual bytes against the captured generation.
+            total = linked = 0
+            for row in realtime_rows or ():
+                key = str(row.get("spot_observation_key") or "").strip()
+                if key:
+                    total += 1
+                    linked += int(key in writer._seen_keys)
+            summary["link_coverage"] = {
+                "realtime_rows_with_observation_key": total, "linked_rows": linked,
+                "missing_fact_key_rows": total-linked, "coverage_pct": round(linked / total * 100, 6) if total else 0.0,
+            }
         after = self.snapshot()
         if not after["writes_drained"] or before["accepted_count"] != after["accepted_count"]:
             raise FactPersistencePending("observation manifest generation changed during closeout")

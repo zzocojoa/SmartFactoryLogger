@@ -2,11 +2,7 @@
 
 재점검 기준: 2026-10-28 19:41 KST · 브랜치: `codex/production-release-risk-validation-20261010`
 
-후속 구현: 이전 경로 요약 조회 오류는 [2.4 첫 검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-retired-manifest-verification.json)의 수정·227개 회귀로 해결했다. 아래 재점검 스냅샷은 수정 전 상태를 보존하며, 2.4 전체는 계속 미완료다.
-
-후속 파일 식별 검증: 같은 내용·크기·mtime의 다른 파일로 교체됐을 때 현재/보관 세대 모두 거절하도록 수정했다. [128개 회귀 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-identity-verification.json)은 이 변경의 근거다. 여러 세대가 같은 파일을 정상 재사용하는 경우와 CSV 마감 연결은 남아 있다.
-
-후속 CSV 연결: A→B 전환 시 이전 경로 마감 유예와 초기화 조회를 연결하고, 실제 두 CSV·fact·설명 파일의 최종 마감을 [429개 회귀](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-csv-destination-closeout-verification.json)로 확인했다. 남은 2.4는 동일 경로 재사용·최종 바이트 대조·세대 변경/미확정 마감 경계다.
+후속 구현은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 구분했다. 이전 경로 조회·파일 교체 검출·A→B CSV 마감·종료 파일의 실제 바이트 대조는 보완됐으며, 아래 목록에는 그 뒤 남은 작업을 반영한다. 최초 재점검 스냅샷은 수정 전 상태를 보존한다.
 
 **진행할 미완료는 U02–U09의 8개 묶음, 하위 단계 38개다.** 후속 회귀 337개와 완료 조건 대조로 [2.3을 완료](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-completion-verification.json)했다. 현재 진행 중은 U02/2.4 하나이며 37개는 대기 상태다. 38개는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
 
@@ -31,9 +27,9 @@
 
 **남은 작업**
 
-- **2.4 / 구현·검증 보완:** 현재 경로뿐 아니라 이전 경로의 관측 ID·파일 범위·미저장 잔량을 최종 manifest와 연결한다. 같은 파일에 여러 세대가 이어 쓴 경우도 이전 증거를 보존하며 설명해야 한다. 경로 별칭을 쓰는 경우의 종료 유예 판단도 포함한다.
+- **2.4 / 구현·검증 보완:** A→B→A 재사용 시 이전 파일 범위/내용을 확인하고 변경된 파일을 새 기준으로 채택하지 않는다. 현재 CSV에 나타나지 않은 이전 목적지도 전체 마감에서 검산한다. 요약 반환과 metadata 공개 사이 root/설정 세대가 바뀌면 접수 건수가 같아도 거절하고, 미확정 이전 세대의 실제 CSV 마감이 확정되지 않는지 대조한다. 경로 별칭을 쓰는 경우도 포함한다.
 
-**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. `get_spot_observation_fact_manifest_summary`, `ensure_spot_observation_fact_initialized`, `spot_observation_fact_closeout_deferred`는 알려진 이전 경로도 처리한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_RetiredFactGeneration.manifest_summary`는 보관한 요약·파일 식별자와 실제 파일을 비교한다. 현재 큐의 종료 요약은 아직 캐시된 digest와 파일 식별자를 사용하므로 최종 실제 바이트 대조와 여러 세대가 같은 파일에 쓴 범위 확인이 남는다.
+**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. `get_spot_observation_fact_manifest_summary`, `ensure_spot_observation_fact_initialized`, `spot_observation_fact_closeout_deferred`는 알려진 이전 경로도 처리한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_RetiredFactGeneration.manifest_summary`는 보관한 요약·파일 식별자와 실제 파일을 비교하며 종료한 현재 큐도 이를 사용한다. 새 writer 생성 전에 이전 범위/내용을 확인하는 연결과 요청 경로 외 모든 목적지 검산은 아직 남는다.
 
 **이미 보완한 범위:** A에 1건, B에 2건 저장한 뒤 A의 요약을 거절하던 [원래 RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-2.4-red-20261028-194122.log)는 보존했다. 후속 수정에서 A의 실제 해시·행 수·CSV 참조의 일치/누락 조회는 통과했다. 이 결과는 파일 유실을 복구했다는 뜻이 아니며, 아래 남은 마감 연결까지 완료한 것은 아니다.
 
@@ -119,7 +115,7 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 - **11.1–11.2:** 남은 수정 후 최종 소스의 `npm run health`와 변경 검증 도구의 실제 pytest/PowerShell 검사를 실행한다. 명령·종료 코드·전체 로그·소스 식별자를 남긴다.
 - **11.3–11.4:** 최종 프런트/PyInstaller/NSIS 산출물을 만들고 격리 환경에서 설치·기동·데이터 보존·정상 종료를 확인한다. [deploy.ps1](../../scripts/deploy.ps1)의 portable/ZIP과 [package.json](../../package.json)의 `npm run dist` NSIS 설치본을 구분한다.
 
-**현재 재사용 근거:** 2.4 첫 수정의 온도 큐·fact·CSV logger **227개 통과·0 skip·167.549초·exit 0**을 [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-retired-manifest-verification.json)에 연결했다. 2.3의 337개 결과는 이전 소스의 근거로 보존하며 서로 더해 시험 수를 보고하지 않는다. **현재 작업 전체 통과가 아니다.** 전체 health·17개 명세 전체·최종 설치본은 미완료다.
+**현재 재사용 근거:** 종료 파일의 실제 바이트 대조 후 온도 큐·fact **130개 통과·0 skip·40.687초·exit 0**을 [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-bytes-verification.json)에 연결했다. 직전 소스의 [429개 확대 회귀](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-csv-destination-closeout-verification.json)는 별도 범위로 보존하며 서로 더해 시험 수를 보고하지 않는다. **현재 작업 전체 통과가 아니다.** 전체 health·17개 명세 전체·최종 설치본은 미완료다.
 
 **자료 준비 때문에 대기하지 않는다.** F01은 [이미 보유한 시험 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)다. 존재와 SHA256을 재확인했으며 사용자 조작은 필요 없다. 최종 검사에서는 아래 환경을 지정한다.
 

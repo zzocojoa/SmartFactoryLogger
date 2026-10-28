@@ -28,6 +28,40 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_closed_generation_manifest_rechecks_actual_bytes(self):
+        for retired in (False, True):
+            with self.subTest(retired=retired), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "A.csv"
+                current = SpotObservationQueue(lambda: SpotObservationFactWriter(path), destination_path=path)
+                try:
+                    self.assertTrue(current.enqueue(observation(1)))
+                    await asyncio.to_thread(current._queue.join)
+                    self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    if retired:
+                        other = Path(tmp) / "B.csv"
+                        current = SpotObservationQueue(lambda: SpotObservationFactWriter(other),
+                                                       previous_owner=current, destination_path=other)
+                        self.assertTrue(current.enqueue(observation(2)))
+                        await asyncio.to_thread(current._queue.join)
+                        self.assertTrue(await asyncio.to_thread(current.close, 3))
+                        current.retire_completed_owners()
+                    generation = next(owner for owner in current.owners() if owner.destination_path == path)
+                    original = path.read_bytes()
+                    self.assertEqual(generation.manifest_summary()["sha256"], hashlib.sha256(original).hexdigest())
+                    before = path.stat()
+                    changed = original.replace(b",500,", b",501,", 1)
+                    self.assertNotEqual(changed, original)
+                    path.write_bytes(changed)
+                    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+                    after = path.stat()
+                    self.assertEqual((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns),
+                                     (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns))
+                    with self.assertRaisesRegex(RuntimeError, "captured manifest"):
+                        generation.manifest_summary()
+                    self.assertEqual(path.read_bytes(), changed)
+                finally:
+                    await asyncio.to_thread(current.close, 3)
+
     async def test_logger_path_change_finalizes_previous_destination_metadata(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             directories = [Path(tmp) / name for name in ("A", "B")]
