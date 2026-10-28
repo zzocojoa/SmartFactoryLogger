@@ -69,6 +69,101 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_existing_sidecar_uncertainty_preserves_manual_recovery(self) -> None:
+        for fault in ("missing", "corrupt", "replaced", "close_before", "close_after"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                handles = []
+
+                def wait_for(predicate, message):
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        state = service.get_runtime_state()
+                        if predicate(state):
+                            return state
+                        time.sleep(.01)
+                    self.fail(message)
+
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    initial = wait_for(lambda state: state["pending_event_count"] == 0, "CSV row did not finish")
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_path.with_suffix(".metadata.json")
+                    csv_bytes, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+                    identity = metadata.stat().st_ino
+                    original_open = Path.open
+                    caller = threading.get_ident()
+
+                    class Reader:
+                        def __init__(self, handle):
+                            self.handle = handle
+
+                        def __getattr__(self, name):
+                            return getattr(self.handle, name)
+
+                        def close(self):
+                            if fault == "close_after":
+                                self.handle.close()
+                            raise OSError("injected continuous metadata reader close failure")
+
+                    def open_file(path, mode="r", *args, **kwargs):
+                        handle = original_open(path, mode, *args, **kwargs)
+                        if (path == metadata and mode == "rb" and fault.startswith("close")
+                                and threading.get_ident() != caller):
+                            handles.append(handle)
+                            return Reader(handle)
+                        return handle
+
+                    if fault == "missing":
+                        metadata.unlink()
+                    elif fault == "corrupt":
+                        metadata_bytes = b"[" + metadata_bytes[1:]
+                        metadata.write_bytes(metadata_bytes)
+                        self.assertEqual(metadata.stat().st_ino, identity)
+                    elif fault == "replaced":
+                        replacement = tmp_dir / "foreign.json"
+                        replacement.write_bytes(metadata_bytes)
+                        replacement.replace(metadata)
+                        self.assertNotEqual(metadata.stat().st_ino, identity)
+
+                    with patch.object(Path, "open", open_file):
+                        failed = wait_for(
+                            lambda state: bool(state["csv_sidecar_pending"])
+                            and state["csv_sidecar_pending"][0]["manual_recovery_required"],
+                            "Existing metadata uncertainty was not retained")
+                        pending, = failed["csv_sidecar_pending"]
+                        self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                        self.assertGreater(pending["failure_count"], 0)
+                        pressure = StoragePressureController().evaluate(
+                            service.get_storage_pressure_samples(), now_monotonic=time.monotonic())
+                        self.assertEqual(pressure.current_storage_availability, "blocked")
+                        self.assertFalse(service.stop(timeout_sec=5))
+                    after = service.get_runtime_state()
+                    self.assertTrue(after["csv_sidecar_pending"][0]["manual_recovery_required"])
+                    self.assertGreaterEqual(after["csv_sidecar_write_failure_count"],
+                                            failed["csv_sidecar_write_failure_count"])
+                    self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                    self.assertEqual(metadata.exists(), fault != "missing")
+                    if fault != "missing":
+                        self.assertEqual(metadata.read_bytes(), metadata_bytes)
+                    if fault.startswith("close"):
+                        self.assertEqual(len(handles), 1)
+                        self.assertEqual(handles[0].closed, fault == "close_after")
+                    if fault == "close_before":
+                        reserved = after["csv_sidecar_pending"][0]["recovery_payload_bytes"]
+                        self.assertGreater(reserved, len(metadata_bytes))
+                        self.assertEqual(after["pending_payload_bytes"], reserved)
+                    with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                        service.start()
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+                    for handle in handles:
+                        handle.close()
+
     def test_existing_sidecar_access_recovers_without_arrivals(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)

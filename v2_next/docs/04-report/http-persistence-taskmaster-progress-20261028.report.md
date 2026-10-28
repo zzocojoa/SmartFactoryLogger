@@ -357,6 +357,13 @@ A 원본 metadata 바이트 보존, A·B CSV 각각 정확히 1행, B metadata �
 
 RED 1개·5.308초·exit 1 후 GREEN 1개·4.447초·exit 0, 최종 관련 **204개·0 skip·232.871초·exit 0**, ruff·mypy(13개 소스) exit 0이다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-verification.json)에 소스·전체 로그·종료 코드를 연결했다. 기존 파일 건너뛰기 경로, 새 검사에서의 파일 변경/닫기, 초기·임시 쓰기/닫기와 rename 경쟁, 예산/재시도/종료 경계 및 3.3은 남아 있다. 3.2는 계속 in-progress이며 서버·설정·배포·원격 ref는 변경하지 않았다.
 
+
+### 3.2 주기 검사에서 실제 파일의 불확실성 보존
+
+지속 접근 검사는 `440ee646`에 커밋했다. `test_existing_sidecar_uncertainty_preserves_manual_recovery`에서 실제 metadata 누락·같은 파일 손상·동일 내용의 다른 파일 교체·읽기 닫기 전후 오류 5가지를 확인했다. 원래 CSV와 변경된 metadata를 보존하며 원래 세대의 수동 복구 상태, 정상 종료 실패, 재시작 거절을 유지했다. 닫히지 않은 reader는 실제 handle과 예약을 보존했다.
+
+처음부터 **1개 시험/5개 경우·10.569초·exit 0**, ruff exit 0으로 제품 수정은 없다. 제품 바이트와 기존 시험 전체 AST를 대조해 직전 204개 회귀 근거를 재사용했다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-continuous-uncertainty-verification.json)을 남겼다. 최초/임시 쓰기·닫기, 기존 metadata 건너뛰기, 최종 rename 경쟁, 예산·재시도·종료 경계와 3.3은 남으며 3.2는 in-progress다.
+
 ## 현재 상태
 
 U01·U02 및 U03/3.1 완료. U03/3.2 진행 중, 나머지는 대기다. 하위 단계 완료 9개·진행 1개·대기 35개이며 남은 단계는 36개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
