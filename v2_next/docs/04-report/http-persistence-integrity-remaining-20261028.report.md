@@ -30,10 +30,10 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다. 최�
 
 | 단계 | 실제 코드에서 확인한 미완료 | 해야 할 일·완료 조건 |
 |---|---|---|
-| 3.2 | [갱신 준비](../../backend/FacilityData/repository.py#L1810)·[게시](../../backend/FacilityData/repository.py#L1870)·[복구](../../backend/FacilityData/repository.py#L2364)를 연결했지만 임시 파일 쓰기/flush/close, 마지막 rename 직전 파일 교체 경쟁과 연속 갱신의 경계 검증은 남았다. 갱신 임시 파일은 여전히 `write_text`를 사용해 닫기 실패 때 실제 쓰기 handle을 보관하는 경로가 없다. 최초 쓰기 닫기 전후 오류는 수정·검증했고, 최초 부분 쓰기/flush·존재 확인과 생성 사이 교체는 남아 있다. | 실제 파일과 보존된 마지막 요청 내용·원래 세대를 대조한다. 다른 파일을 덮어쓰지 않고 닫힘/소유권 불확실성은 보존한다. 실제 실패를 재현한 뒤 필요한 처리만 수정한다. stat/hash의 사전 확인만으로 마지막 교체 경쟁까지 해결됐다고 주장하지 않는다. |
+| 3.2 | [갱신 준비](../../backend/FacilityData/repository.py#L1810)·[게시](../../backend/FacilityData/repository.py#L1870)·[복구](../../backend/FacilityData/repository.py#L2364)를 연결했지만 임시 파일 쓰기/flush/close, 마지막 rename 직전 파일 교체 경쟁과 연속 갱신의 경계 검증은 남았다. 갱신 임시 파일은 여전히 `write_text`를 사용해 닫기 실패 때 실제 쓰기 handle을 보관하는 경로가 없다. 최초 쓰기 닫기 전후 오류는 수정·검증했고, 최초 부분 쓰기/flush는 원문 보존과 자동 재쓰기 차단을 확인했으며, 존재 확인과 생성 사이 교체는 남아 있다. | 실제 파일과 보존된 마지막 요청 내용·원래 세대를 대조한다. 다른 파일을 덮어쓰지 않고 닫힘/소유권 불확실성은 보존한다. 실제 실패를 재현한 뒤 필요한 처리만 수정한다. stat/hash의 사전 확인만으로 마지막 교체 경쟁까지 해결됐다고 주장하지 않는다. |
 | 3.2 | [기존 metadata 처리](../../backend/FacilityData/repository.py#L1915)는 파일 존재/캐시만으로 건너뛴다. 현재 실행이 새로 생성하거나 복구한 metadata의 주기 검사는 연결했다. 이미 존재하는 파일을 캐시/존재만으로 건너뛰는 경로의 소유권 확인·검사 편입은 남았다. 갱신·미완료 표시의 파일 없음/읽기·JSON 실패 경로는 `None`을 반환하며 쓰기 실패와 같은 미해결 상태 등록을 하지 않는다. | 새 입력·화면 조회가 없어도 필수 파일의 누락·손상·교체를 감지한다. 읽기 실패·종료 실패와 실행 중 필수 파일 상태를 연결한다. [종료 함수](../../backend/FacilityData/repository.py#L3895)가 실패를 반환하는 기존 보호는 유지하며, 다른 경로나 세대의 정상 결과를 차용하지 않는다. |
 | 3.2 | [주기 검사](../../backend/FacilityData/repository.py#L2369)의 예산 포화·재시도 상한·종료 경쟁 검증이 남았다. 파일 누락·손상·동일 내용 교체·읽기 닫기 전후 오류는 실제 파일 시험으로 확인했으므로 재실행 대상으로 올리지 않는다. | 실제 파일과 자원으로 시험한다. 닫힘/소유권이 불확실하면 원문과 잔량을 보존하고 자동 정상 판정을 막는다. 원래 세대·예약·실패 이력도 함께 대조한다. |
-| 3.3 | 실행 중 상태와 [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 내용·해시·계약 판정을 연결한 전체 경계 시험이 남았다. 검증기의 누락·해시 변경·오래된 마감 거절 자체는 [기존 시험](../../backend/tests/test_csv_logger_service.py#L918)에 있으므로 새 구현으로 반복하지 않는다. | 3.2 복구 전후와 설정/날짜 전환을 거친 같은 파일·세대를 실행 중 상태와 최종 검증기 양쪽에서 대조한다. CSV 행·metadata·원래 세대와 종료 결과가 일치해야 한다. 비필수·legacy 계약은 소급 변경하지 않는다. |
+| 3.3 | 실행 중 상태와 [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 내용·해시·계약 판정을 연결한 전체 경계 시험이 남았다. 검증기의 누락·해시 변경·오래된 마감 거절 자체는 [기존 시험](../../backend/tests/test_csv_logger_service.py#L997)에 있으므로 새 구현으로 반복하지 않는다. | 3.2 복구 전후와 설정/날짜 전환을 거친 같은 파일·세대를 실행 중 상태와 최종 검증기 양쪽에서 대조한다. CSV 행·metadata·원래 세대와 종료 결과가 일치해야 한다. 비필수·legacy 계약은 소급 변경하지 않는다. |
 
 중복 작업을 피하기 위해 재사용할 근거: [최초 복구의 외부 파일 보존](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-foreign-verification.json), [최초 복구의 읽기·닫기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-readback-verification.json), [마지막 갱신 내용의 복구](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-verification.json), [재시도 전 파일 교체](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-replacement-verification.json), [정상 파일의 무유입 읽기 장애·회복](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-verification.json). 이 근거가 다루는 범위는 다시 미완료로 올리지 않으며, 마지막 rename 경쟁이나 위 남은 경계까지 통과한 것으로 확대하지 않는다.
 
@@ -41,6 +41,8 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다. 최�
 
 
 [최초 쓰기 닫기 불확실성 수정·검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-initial-close-verification.json): 실제 열린 writer와 파일 신원이 빠지는 RED 1개/2개 경우를 수정했다. 관련 206개·0 skip·246.763초·exit 0 후 타입 선언만 정정했으며, 실행 AST 동등성을 확인하고 최종 3개·9.729초 및 ruff·mypy(13개 소스)를 다시 통과했다. 원문·예약·실패 이력은 유지한다. 기존 생성 내용 캡처 시험은 실제 JSON 직렬화/파일 열기 경계로 옮겼으며 무유입 복구 검증 조건은 유지했다.
+
+[최초 쓰기·flush 경계](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-initial-write-verification.json)는 실제 부분 쓰기·부분 쓰기 뒤 예외·flush 오류 3개 경우를 처음부터 통과했다(1개 시험·3.479초·exit 0, ruff exit 0). 제품 바이트와 기존 시험 AST는 직전 검산과 같으며, 별도 전체 회귀를 재실행하지 않았다.
 
 ## U07 — 파일 교체·정리·시작 중단 경계
 
@@ -139,12 +141,12 @@ npm run health
 
 ## 이번 점검의 식별값과 제외 범위
 
-아래 소스는 최초 쓰기 닫기 수정의 최종 3개 검사·정적 검사와 결합한다. 앞선 관련 206개 검사와의 차이는 파일 모드 타입 선언뿐이며 검산 기록의 실행 AST 대조로 구분한다. 현재 소스의 전체 health는 아직 실행하지 않았다.
+아래 제품 소스는 최초 쓰기 닫기 수정의 최종 3개 검사·정적 검사와 결합한다. 시험 소스는 이후 부분 쓰기/flush 경계 추가를 별도 검산으로 구분한다. 앞선 관련 206개 검사와의 차이는 파일 모드 타입 선언뿐이며 검산 기록의 실행 AST 대조로 구분한다. 현재 소스의 전체 health는 아직 실행하지 않았다.
 
 | 파일 | SHA256 |
 |---|---|
 | `backend/FacilityData/repository.py` | `f99ad6be7690c923bd50adf657c99f465bb14e451373bad68035c37701399eca` |
-| `backend/tests/test_csv_logger_service.py` | `05865aa3163180b6217065742377ad8c75e27f91259bb4d008c63a980c42a0a5` |
+| `backend/tests/test_csv_logger_service.py` | `1cb8271f322eed9e13b5c1eb35eee68ec721b93f24cbcd59513ce482b080db36` |
 | `backend/FacilityData/drivers/spot_api.py` | `8ea6a04a8da0447a34fd79d45b775d3b96ce3e2225ff0953a07d45ff6da4ff49` |
 | `backend/tests/test_temperature_followup_polling.py` | `a59d9d5de2ea2383e99c34441d5601679330c330f2f48bae15c8dfcc56289e42` |
 | `backend/Configuration/Configuration_DB_Manager.py` | `6268cf4e44f7e62c0794a43df2abf0a4847b515e4db72d84fe10ccbeaaaeae58` |

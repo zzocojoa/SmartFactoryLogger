@@ -69,6 +69,85 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_initial_sidecar_partial_write_and_flush_stay_uncertain(self) -> None:
+        for fault in ("short_write", "write_error", "flush_error"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                original_open = Path.open
+                reached = threading.Event()
+                attempted, writers = [], []
+
+                class Writer:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def write(self, text):
+                        attempted.append(text)
+                        if fault == "flush_error":
+                            return self.handle.write(text)
+                        count = self.handle.write(text[:23])
+                        reached.set()
+                        if fault == "write_error":
+                            raise OSError("injected metadata error after partial write")
+                        return count
+
+                    def flush(self):
+                        self.handle.flush()
+                        reached.set()
+                        raise OSError("injected metadata flush error")
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    if path.parent == tmp_dir and path.name.endswith(".metadata.json") and mode in ("w", "x"):
+                        writers.append(handle)
+                        return Writer(handle)
+                    return handle
+
+                with patch.object(Path, "open", open_file):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                        self.assertTrue(reached.wait(5), "Actual metadata write/flush was not reached")
+                        deadline = time.monotonic() + 5
+                        while True:
+                            state = service.get_runtime_state()
+                            if state["pending_event_count"] == 0 and state["csv_sidecar_pending"]:
+                                break
+                            if time.monotonic() >= deadline:
+                                self.fail("Uncertain metadata write did not settle into pending")
+                            time.sleep(.01)
+                        pending, = state["csv_sidecar_pending"]
+                        self.assertTrue(pending["manual_recovery_required"])
+                        self.assertEqual(len(attempted), 1)
+                        self.assertEqual(len(writers), 1)
+                        self.assertTrue(writers[0].closed)
+                        csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                        metadata = csv_path.with_suffix(".metadata.json")
+                        expected = attempted[0] if fault == "flush_error" else attempted[0][:23]
+                        self.assertEqual(metadata.read_bytes(), expected.encode("utf-8"))
+                        csv_bytes = csv_path.read_bytes()
+                        recovery, = service._csv_sidecar_recovery.values()
+                        self.assertEqual(recovery.content, attempted[0])
+                        self.assertIsNone(recovery.unclosed_handle)
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        self.assertEqual(len(attempted), 1, "Uncertain metadata was rewritten during closeout")
+                        self.assertEqual(metadata.read_bytes(), expected.encode("utf-8"))
+                        self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                        self.assertEqual(service.get_runtime_state()["pending_payload_bytes"],
+                                         pending["recovery_payload_bytes"])
+                        with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                            service.start()
+                    finally:
+                        if service.running:
+                            service.stop(timeout_sec=5)
+                        for writer in writers:
+                            writer.close()
+
     def test_initial_sidecar_write_close_preserves_owner(self) -> None:
         for closed in (False, True):
             with self.subTest(closed=closed), self.create_temp_dir() as tmp_dir:
