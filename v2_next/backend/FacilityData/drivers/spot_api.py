@@ -312,7 +312,8 @@ def _storage_pressure_samples(
     enabled = bool(config.SPOT_OBSERVATION_FACT_ENABLED)
     observation_queue = _spot_observation_queue
     if observation_queue is not None:
-        samples.extend(observation_queue.storage_pressure_samples(enabled=enabled))
+        for owner in observation_queue.owners():
+            samples.extend(owner.storage_pressure_samples(enabled=enabled and owner is observation_queue))
     elif enabled:
         samples.append(StoragePressureSample(
             "temperature_fact", None, "", True, "unknown", writer_alive=False))

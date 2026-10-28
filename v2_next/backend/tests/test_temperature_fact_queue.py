@@ -26,6 +26,87 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pressure_samples_preserve_previous_destination_until_recovery(self):
+        deny_append = [False]
+        original_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            first_path = first / "spot_observation_fact.csv"
+
+            def failing_open(path, mode="r", *args, **kwargs):
+                if path == first_path and mode in ("a", "r+b") and deny_append[0]:
+                    raise PermissionError("previous destination cannot write")
+                return original_open(path, mode, *args, **kwargs)
+
+            stack.enter_context(patch.object(Path, "open", failing_open))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(first)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            previous = current = spot_api._get_spot_observation_queue()
+
+            async def wait_state(owner, key, expected):
+                for _ in range(500):
+                    if owner.snapshot()[key] == expected:
+                        return
+                    await asyncio.sleep(.01)
+                self.assertEqual(owner.snapshot()[key], expected)
+
+            def temperature_samples():
+                return tuple(sample for sample in spot_api._storage_pressure_samples(lambda: ())
+                             if sample.sink_id in ("temperature_fact", "temperature_spool"))
+
+            try:
+                await wait_state(previous, "required_file_availability", "available")
+                deny_append[0] = True
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                await asyncio.wait_for(asyncio.to_thread(previous._queue.join), 5)
+                await wait_state(previous, "required_file_availability", "blocked")
+                self.assertEqual(previous.snapshot()["spool_pending_count"], 1)
+                spot_api.config.LOG_PATH = str(second)
+                await spot_api._write_spot_observation_fact_async(observation(2))
+                current = spot_api._get_spot_observation_queue()
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                await wait_state(current, "required_file_availability", "available")
+                samples = temperature_samples()
+                facts = {sample.config_generation: sample for sample in samples if sample.sink_id == "temperature_fact"}
+                old_generation = previous.snapshot()["config_generation"]
+                new_generation = current.snapshot()["config_generation"]
+                self.assertIn(old_generation, facts, "previous destination is absent from pressure samples")
+                self.assertEqual(facts[old_generation].availability, "blocked")
+                self.assertEqual(facts[new_generation].availability, "available")
+                controller = StoragePressureController()
+                decision = controller.evaluate(samples, now_monotonic=time.monotonic())
+                self.assertEqual(decision.state, "PERSISTENCE_BLOCKED")
+                self.assertEqual(decision.pending_recovery, 1)
+                spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = False
+                disabled = StoragePressureController().evaluate(temperature_samples(), now_monotonic=time.monotonic())
+                self.assertEqual(disabled.state, "PERSISTENCE_BLOCKED", "disabling erased admitted recovery")
+                deny_append[0] = False
+                await wait_state(previous, "spool_pending_count", 0)
+                await wait_state(previous, "required_file_availability", "available")
+                spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = True
+                recovery_decisions = []
+                for _ in range(3):
+                    # Owners also publish live probe stages. Advancing only the
+                    # controller clock would falsely age an in-flight probe.
+                    await asyncio.sleep(1.01)
+                    recovered_samples = temperature_samples()
+                    decision = controller.evaluate(recovered_samples, now_monotonic=time.monotonic())
+                    recovery_decisions.append((decision, recovered_samples))
+                self.assertEqual(decision.state, "NORMAL",
+                                 f"historical failure prevented current availability recovery: {recovery_decisions}")
+                self.assertGreaterEqual(spot_api.get_spot_observation_fact_health()["write_failure_count"], 1)
+                for path, expected in ((first_path, ["1"]), (second / first_path.name, ["2"])):
+                    with path.open(encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], expected)
+            finally:
+                deny_append[0] = False
+                await asyncio.to_thread(current.close, 5)
+                self.assertFalse(previous.snapshot()["writer_alive"])
+                self.assertFalse(current.snapshot()["writer_alive"])
+
     async def test_path_generations_share_serialization_payload_budget(self):
         started, release = threading.Event(), threading.Event()
         hold_append = [False]

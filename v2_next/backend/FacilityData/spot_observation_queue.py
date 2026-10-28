@@ -263,6 +263,10 @@ class SpotObservationQueue:
 
     def storage_pressure_samples(self, *, enabled: bool = True) -> list[StoragePressureSample]:
         state = self.snapshot()
+        # Configuration disables only new admissions. Both original destinations
+        # remain required while admitted data or its spool still needs recovery.
+        required = enabled or bool(state["pending_write_count"] or state["spool_pending_count"]
+                                   or state["spool_pending_bytes"])
         destinations = {item["sink_id"]: item for item in state["storage_destinations"]}
         samples = []
         for sink_id in ("temperature_fact", "temperature_spool"):
@@ -292,7 +296,7 @@ class SpotObservationQueue:
                 if fact else stage.get("bytes", 0))
             samples.append(StoragePressureSample(
                 sink_id=sink_id, config_generation=state["config_generation"],
-                destination_key=probe.get("destination_key", ""), enabled=enabled, availability=availability,
+                destination_key=probe.get("destination_key", ""), enabled=required, availability=availability,
                 pending_count=state["pending_write_count"] if fact else 0,
                 pending_bytes=pending_bytes,
                 count_limit=state["queue_capacity"], byte_limit=state["pending_payload_byte_limit"],

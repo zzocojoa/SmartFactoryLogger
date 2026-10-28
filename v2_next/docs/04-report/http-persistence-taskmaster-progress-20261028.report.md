@@ -99,6 +99,14 @@ GREEN에서 B의 초과 접수를 `pending_byte_limit`로 거절하고, A 완료
 
 이 변경은 기존에 예약하던 메모리를 세대 전체로 합산한다. 디스크 스풀 한도·모든 세대의 압력 집계·owner 수 제한/경로 재사용과 U05의 미예약 scratch·이력 비용은 미완료다. 2.3은 계속 진행 중이다.
 
+### 2.3 이전 세대의 압력 상태 연결
+
+공유 메모리 변경은 `aaaae128`에 커밋했다. `test_pressure_samples_preserve_previous_destination_until_recovery`에서 A의 실제 쓰기 실패/스풀 대기 후 B로 전환하면 A가 압력 표본에서 사라지는 RED를 확인했다. 모든 이전 owner의 표본을 연결하고, 이미 접수한 자료가 남으면 설정 OFF 후에도 원래 fact/spool 목적지를 필수로 확인한다.
+
+첫 GREEN 시도는 live probe가 진행 중인데 시험의 제어기 시각만 앞당겨 `stage_overdue`가 되는 오류였다. 128-byte probe와 각 판정 사유를 확인하고, 실제 1초 대기·실제 시각으로 시험을 수정했다. 제품 임계값이나 필수 조건은 바꾸지 않았고 원래 실패 로그도 보존했다. 최종 GREEN은 A blocked/B available, OFF 중 차단 유지, 무유입 복구 후 3회 정상 확인, 과거 실패 이력 보존과 A ID 1/B ID 2 실제 파일 대조를 충족했다.
+
+최종 큐/SPOT 호출부 **263개 통과·0 skip·103.962초·exit 0**, ruff 및 mypy exit 0. [압력 연결 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-previous-pressure-verification.json). 공유 예산 점유 전달·디스크 스풀 bytes 합산·owner 수 제한/이전 경로 재사용은 남아 있으며 2.3은 진행 중이다.
+
 ## 현재 상태
 
-U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산·이전 세대 압력 연결 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
