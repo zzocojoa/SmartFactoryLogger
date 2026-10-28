@@ -75,10 +75,16 @@ class _FactEvent:
 
 class SpotObservationQueue:
     def __init__(self, factory: Callable[[], SpotObservationFactWriter], capacity: int = 256,
-                 *, config_generation: int | None = None):
+                 *, config_generation: int | None = None,
+                 previous_owner: SpotObservationQueue | None = None,
+                 configured_path: Path | None = None):
         if isinstance(capacity, bool) or capacity <= 0:
             raise ValueError("capacity must be positive")
         self._factory = factory
+        # Ownership survives a runtime destination change. The previous writer
+        # must finish its admitted payloads and recovery at its original path.
+        self.previous_owner = previous_owner
+        self.configured_path = configured_path
         self._queue: queue.Queue[_FactEvent] = queue.Queue(maxsize=capacity)
         # FIFO timestamps remain owned through the in-flight write, bounded by
         # the same admitted-item limit as the payload queue.
@@ -357,11 +363,14 @@ class SpotObservationQueue:
         return summary
 
     def close(self, timeout_sec: float) -> bool:
+        deadline = time.monotonic() + max(0, timeout_sec)
         with self._lock:
             self._state["accepting"] = False
         self._stop.set()
         self._thread.join(max(0, timeout_sec))
-        return not self._thread.is_alive() and bool(self.snapshot()["writes_drained"])
+        previous_closed = (self.previous_owner.close(max(0, deadline - time.monotonic()))
+                           if self.previous_owner is not None else True)
+        return previous_closed and not self._thread.is_alive() and bool(self.snapshot()["writes_drained"])
 
     def _refresh_state(self, writer: SpotObservationFactWriter) -> None:
         # All stat/read/manifest work is performed by the single owner thread.

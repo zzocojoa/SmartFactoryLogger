@@ -70,7 +70,7 @@
         "description": "변경 전 접수는 A, 변경 후 접수는 B로 저장하고 이전/현재 owner의 상태와 마감을 분리한다. 단순 재명명·무제한 owner 생성·영구 신규 거절로 완료하지 않는다.",
         "details": "spot_api.py _get_spot_observation_queue/_storage_pressure_samples, spot_observation_queue.py; RV04/RR-T02.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "저장 ON의 A→B, off→on, 이전 경로 실패, 전환/종료 경쟁에서 ID/파일/세대/합산 예약을 검사한다.",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [
           "1"
         ],
@@ -81,10 +81,11 @@
             "title": "저장 ON의 A→B 변경을 새 접수에 적용",
             "description": "기존 singleton 고정 경로 문제를 재현한 뒤 새 관측을 새 경로/세대로 접수시킨다.",
             "details": "코드/근거: spot_api.py _get_spot_observation_queue/_write_spot_observation_fact_async.\n검증·완료 조건: 변경 이전 A행과 이후 B행이 각 목적지에만 존재. 새 접수를 영구 거절해 시험을 우회하지 않는다.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-28T07:27:31.672Z"
           },
           {
             "id": 2,
@@ -122,7 +123,8 @@
             "parentTaskId": 2,
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-10-28T07:27:31.672Z"
       },
       {
         "id": "3",
@@ -700,7 +702,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T06:58:46.848Z",
+      "lastModified": "2026-10-28T07:27:31.672Z",
       "taskCount": 12,
       "completedCount": 1,
       "tags": [

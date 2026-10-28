@@ -55,6 +55,22 @@ GREEN에서 새 유입 없이 잔량 1→0, 실제 행 1개·내용 불변·appe
 
 최종 fact/queue/종료/terminal/CSV 5개 모듈 **277개 통과·0 skip, 216.612초, exit 0**. F01 포함. 변경 관련 ruff와 프로젝트 mypy 13개 설정 소스 검사도 exit 0이며 `git diff --check`를 확인했다. 명령·환경·소스 해시·로그 해시와 1.1–1.4의 증거 대응은 [U01 완료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/u01-completion-verification.json)에 있다. 기존 실패 로그를 보존했다. 이 범위에서 1.4와 U01을 완료하며, 전체 health·새 설치본·운영 적용은 아직 완료하지 않았다.
 
+U01 최종 commit: `f4e34e20d04236b395fc543b518e8a87a4339141`.
+
+## 2.1 진행 — 저장 ON의 A→B 경로 변경 재현
+
+`test_runtime_fact_path_change_routes_new_admissions`는 실제 runtime queue와 임시 파일로 관측 1을 A에 접수한 뒤 저장을 켠 상태에서 경로를 B로 바꾸고 관측 2를 접수한다. A에는 `1`만 있어야 하지만 실제로 `1,2`가 남는 RED(exit 1)를 확인했다. 기존 off 전환 시험과 다른 경계다. 로그: `C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-path-change-red.log`. 제품 코드 수정과 GREEN은 아직 미완료다.
+
+Task Master의 `next_task`는 독립 작업 3을 추천했지만, 승인된 명시 순서 1→2→3을 따라 선행 1이 완료된 2.1에 착수했다. 기존 owner의 pending/실패/종료 근거를 버리지 않고 새 접수의 목적지·세대를 분리해야 한다. poll에서 동기 close/join으로 기다리거나 이전 스풀 복구를 끊는 전환은 피한다. 2.2–2.4의 off→on·이전 실패·합산 예산·owner 수 제한·전체 마감은 그대로 필수로 남는다.
+
+### 2.1 경로 전환 수정과 연결 검사 완료
+
+새 경로의 큐가 자기 경로·세대에 고정된 writer를 생성하도록 바꿨다. 늦게 초기화된 이전 세대가 현재 writer를 덮어쓰지 않으며, 설정이 같으면 poll에서 경로 resolve/probe를 반복하지 않는다. 이전 owner 참조는 유지하고 종료 요청도 전달하므로 전환 자체가 이전 복구를 중단하거나 자료를 버리지 않는다.
+
+첫 GREEN에서 A에는 관측 1, B에는 관측 2만 남고 세대가 증가했다. 최종 소스의 `test_temperature_fact_queue`·`test_spot_api` **259개 통과·0 skip, 95.623초, exit 0**, ruff·mypy·diff 검사 exit 0. 초기 mypy 반환형 오류와 수정 전 로그도 보존했다. 명령·환경·소스/로그 해시: [2.1 완료 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-completion-verification.json).
+
+2.1만 완료다. 이전 owner를 잇는 현재 구현은 중간 단계이며, 이전 실패의 공개 상태·합산 예산·owner 수 제한·이전 경로 재사용·전체 세대 manifest는 2.2–2.4에서 계속 보완한다. 이 상태를 최종 운영 산출물로 취급하지 않는다.
+
 ## 현재 상태
 
-U01 완료. 다음 작업은 U02이며 U02–U09의 구현·검증·통합은 남아 있다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01과 U02/2.1 완료. U02/2.2–2.4 및 U03–U09의 구현·검증·통합은 남아 있다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

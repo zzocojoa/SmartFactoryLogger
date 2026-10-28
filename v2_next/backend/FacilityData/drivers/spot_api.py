@@ -251,23 +251,40 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
     global _spot_observation_queue, _spot_observation_queue_path
     global _spot_observation_storage_generation
     with _spot_observation_queue_lock:
-        if _spot_observation_queue is None:
-            expected_path = _spot_observation_fact_path().resolve()
+        configured_path = _spot_observation_fact_path()
+        previous_owner = _spot_observation_queue
+        previous_path = (previous_owner.configured_path if previous_owner is not None
+                         and previous_owner.configured_path is not None else _spot_observation_queue_path)
+        # Unchanged configuration takes no filesystem path-resolution/probe on
+        # the producer. Keep the requested spelling as well as the bound path.
+        path_changed = (bool(config.SPOT_OBSERVATION_FACT_ENABLED)
+                        and previous_path != configured_path)
+        if previous_owner is None or path_changed:
+            expected_path = configured_path.resolve()
+            # The closure owns one writer. A late initialization from an older
+            # generation cannot borrow or replace the new generation's writer.
+            initial_writer = _spot_observation_fact_writer if previous_owner is None else None
             _spot_observation_queue_path = expected_path
+            _spot_observation_storage_generation += 1
+            generation = _spot_observation_storage_generation
             def create_writer():
                 global _spot_observation_fact_writer
+                writer = initial_writer
+                if writer is None:
+                    writer = SpotObservationFactWriter(expected_path)
+                if not _observation_fact_path_matches(writer.output_path, expected_path):
+                    raise RuntimeError("observation writer belongs to a different path")
                 with _spot_observation_fact_writer_lock:
-                    if _spot_observation_fact_writer is None:
-                        _spot_observation_fact_writer = SpotObservationFactWriter(expected_path)
-                    if not _observation_fact_path_matches(_spot_observation_fact_writer.output_path, expected_path):
-                        raise RuntimeError("observation writer belongs to a different path")
-                    return _spot_observation_fact_writer
+                    if _spot_observation_storage_generation == generation:
+                        _spot_observation_fact_writer = writer
+                return writer
             # Bind the actual owner at creation; later settings cannot relabel
             # pending work or give a replacement owner the previous generation.
-            _spot_observation_storage_generation += 1
             _spot_observation_queue = SpotObservationQueue(
-                create_writer, config_generation=_spot_observation_storage_generation)
-        return _spot_observation_queue
+                create_writer, config_generation=generation,
+                previous_owner=previous_owner, configured_path=configured_path)
+            return _spot_observation_queue
+        return previous_owner
 
 
 _spot_observation_fact_write_tasks: set[asyncio.Task[None]] = set()
