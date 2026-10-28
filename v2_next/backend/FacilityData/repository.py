@@ -1,6 +1,6 @@
 import csv
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 import hashlib
 import io
@@ -473,6 +473,11 @@ class _CSVSidecarRecovery:
     retry_delay: float = 1.0
     created_identity: Optional[tuple[int, int]] = None
     unclosed_handle: TextIO | BinaryIO | None = None
+    source_stamp: Optional[tuple[int, int, int, int]] = None
+    source_sha256: Optional[str] = None
+    staged_path: Optional[Path] = None
+    staged_stamp: Optional[tuple[int, int, int, int]] = None
+    closeout_summary: Optional[dict[str, Any]] = None
 
 
 class CSVLoggerService:
@@ -498,6 +503,7 @@ class CSVLoggerService:
         self._csv_sidecar_generations: dict[Path, int] = {}
         self._csv_sidecar_pending: dict[tuple[int, Path], dict[str, Any]] = {}
         self._csv_sidecar_recovery: dict[tuple[int, Path], _CSVSidecarRecovery] = {}
+        self._csv_sidecar_update_lock = threading.RLock()
         self._csv_sidecar_write_failure_count = 0
         self._csv_recovery_sinks: set[tuple[int, str]] = set()
         self._csv_probe_failure_count = 0
@@ -1596,7 +1602,7 @@ class CSVLoggerService:
         if not metadata_path.exists():
             return None
         try:
-            payload = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
+            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_update_source(metadata_path)
         except (OSError, json.JSONDecodeError) as exc:
             self.logger.warning("Failed to read CSV v2 sidecar for observation fact refresh: %s", exc)
             return None
@@ -1692,21 +1698,16 @@ class CSVLoggerService:
             "final_persisted_sample_seq": final_persisted_sample_seq,
             "persisted_at": persisted_at,
         }
-        temp_path = metadata_path.with_name(f"{metadata_path.name}.tmp")
         try:
-            temp_path.write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True),
-                encoding="utf-8",
-            )
-            with spot_api_module.spot_observation_fact_closeout_guard(runtime_summary) as current_generation:
+            with self._stage_csv_sidecar_update(csv_path, payload, metadata_stamp, metadata_hash,
+                                                closeout_summary=runtime_summary) as update:
+                current_generation = self._publish_csv_sidecar_update(metadata_path, update)
                 if current_generation:
-                    temp_path.replace(metadata_path)
+                    self._record_csv_metadata_commit(csv_path, metadata_path)
             if not current_generation:
                 self._suppress_spot_observation_fact_manifest_for_csv(csv_path, reason="observation-persistence-pending")
                 return None
-            self._record_csv_metadata_commit(csv_path, metadata_path)
         except (OSError, RuntimeError) as exc:
-            self._record_csv_sidecar_write_failure(csv_path, exc)
             self.logger.warning("Failed to write refreshed CSV v2 observation fact manifest: %s", exc)
             return None
         return metadata_path
@@ -1743,7 +1744,7 @@ class CSVLoggerService:
         if not metadata_path.exists():
             return None
         try:
-            payload = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
+            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_update_source(metadata_path)
         except (OSError, json.JSONDecodeError) as exc:
             self.logger.warning(
                 "Failed to read CSV v2 sidecar for observation fact suppression: %s",
@@ -1757,21 +1758,134 @@ class CSVLoggerService:
             "writes_drained": writes_drained,
             "reason": reason,
         }
-        temp_path = metadata_path.with_name(f"{metadata_path.name}.tmp")
         try:
-            temp_path.write_text(
-                json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True),
-                encoding="utf-8",
-            )
-            temp_path.replace(metadata_path)
-        except OSError as exc:
-            self._record_csv_sidecar_write_failure(csv_path, exc)
+            with self._stage_csv_sidecar_update(csv_path, payload, metadata_stamp, metadata_hash) as update:
+                self._publish_csv_sidecar_update(metadata_path, update)
+        except (OSError, RuntimeError) as exc:
             self.logger.warning(
                 "Failed to suppress unsafe CSV v2 observation fact manifest: %s",
                 exc,
             )
             return None
         return metadata_path
+
+    @classmethod
+    def _sidecar_file_stamp(cls, info: os.stat_result) -> tuple[int, int, int, int]:
+        return *cls._sidecar_file_identity(info), info.st_size, info.st_mtime_ns
+
+    def _read_csv_metadata_update_source(
+        self, path: Path, recovery: Optional[_CSVSidecarRecovery] = None,
+    ) -> tuple[dict[str, Any], tuple[int, int, int, int], str]:
+        handle = path.open("rb")
+        try:
+            stamp = self._sidecar_file_stamp(os.fstat(handle.fileno()))
+            raw = handle.read(TRACE_SEGMENT_BYTE_LIMIT + 1)
+            if (len(raw) > TRACE_SEGMENT_BYTE_LIMIT
+                    or self._sidecar_file_stamp(os.fstat(handle.fileno())) != stamp):
+                raise _CSVRecordUncertain("metadata_update_source_changed")
+        finally:
+            if recovery is None:
+                handle.close()
+            else:
+                self._close_sidecar_recovery_handle(recovery, handle)
+        if self._sidecar_file_stamp(path.lstat()) != stamp:
+            raise _CSVRecordUncertain("metadata_update_source_replaced")
+        return json.loads(raw), stamp, hashlib.sha256(raw).hexdigest()
+
+    @contextmanager
+    def _stage_csv_sidecar_update(
+        self, csv_path: Path, payload: dict[str, Any], source_stamp: tuple[int, int, int, int], source_hash: str,
+        *, closeout_summary: Optional[dict[str, Any]] = None,
+    ) -> Iterator[_CSVSidecarRecovery]:
+        path = csv_path.with_suffix(".metadata.json")
+        reservation = None
+        update = None
+        reserved = retained = False
+        with self._csv_sidecar_update_lock:
+            with self._runtime_lock:
+                generation = self._csv_sidecar_generations.get(csv_path)
+            try:
+                if self._csv_sidecar_requires_manual_recovery(path):
+                    raise _CSVRecordUncertain("metadata_update_requires_manual_recovery")
+                content = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
+                size = decoded_string_bytes(content) + 8 * len(content) + 2 * io.DEFAULT_BUFFER_SIZE
+                reservation = self._reserve_csv_output(size)
+                reservation.__enter__()
+                reserved = True
+                raw = content.encode("utf-8")
+                if len(raw) > TRACE_SEGMENT_BYTE_LIMIT:
+                    raise _CSVRecordUncertain("metadata_update_exceeds_readback_limit")
+                update = _CSVSidecarRecovery(
+                    csv_path, self._sidecar_file_identity(csv_path.lstat()), content, len(raw),
+                    hashlib.sha256(raw).hexdigest(), reservation, time.monotonic() + 1.0,
+                    source_stamp=source_stamp, source_sha256=source_hash,
+                    staged_path=path.with_name(f"{path.name}.tmp"), closeout_summary=closeout_summary)
+                raw = b""
+                if self._sidecar_file_stamp(path.lstat()) != source_stamp:
+                    raise _CSVRecordUncertain("metadata_update_source_replaced")
+                assert update.staged_path is not None
+                update.staged_path.write_text(content, encoding="utf-8", newline="\n")
+                update.staged_stamp = self._sidecar_file_stamp(update.staged_path.lstat())
+                yield update
+            except Exception as exc:
+                self._record_csv_sidecar_write_failure(csv_path, exc, recovering=True)
+                if generation is not None:
+                    key = generation, path
+                    previous = None
+                    with self._runtime_lock:
+                        state = self._csv_sidecar_pending[key]
+                        if (update is not None and update.staged_stamp is not None
+                                and not state["manual_recovery_required"]):
+                            previous = self._csv_sidecar_recovery.get(key)
+                            self._csv_sidecar_recovery[key] = update
+                            state["recovery_payload_bytes"] = size
+                            retained = True
+                        if not retained or isinstance(exc, _CSVRecordUncertain):
+                            state["manual_recovery_required"] = True
+                    if previous is not None:
+                        previous.content = ""
+                        previous.reservation.__exit__(None, None, None)
+                raise
+            else:
+                if generation is not None and update is not None and update.created_identity is not None:
+                    self._complete_csv_sidecar_recovery((generation, path))
+            finally:
+                if reserved and not retained and reservation is not None:
+                    reservation.__exit__(None, None, None)
+
+    def _publish_csv_sidecar_update(self, path: Path, update: _CSVSidecarRecovery) -> bool:
+        assert update.staged_path is not None and update.staged_stamp is not None
+        if self._sidecar_file_identity(update.csv_path.lstat()) != update.csv_identity:
+            raise _CSVRecordUncertain("metadata_csv_replaced")
+        _, stamp, digest = self._read_csv_metadata_update_source(path, update)
+        if stamp != update.source_stamp or digest != update.source_sha256:
+            raise _CSVRecordUncertain("metadata_update_source_changed")
+        self._verify_csv_sidecar_recovery_file(update.staged_path, update, update.staged_stamp[:2])
+        if self._sidecar_file_stamp(update.staged_path.lstat()) != update.staged_stamp:
+            raise _CSVRecordUncertain("metadata_update_staging_changed")
+        from backend.FacilityData.drivers import spot_api
+
+        guard = (spot_api.spot_observation_fact_closeout_guard(update.closeout_summary)
+                 if update.closeout_summary is not None else nullcontext(True))
+        with guard as current_generation:
+            if not current_generation:
+                return False
+            update.staged_path.replace(path)
+            update.created_identity = update.staged_stamp[:2]
+        self._verify_csv_sidecar_recovery_file(path, update, update.created_identity)
+        return True
+
+    def _complete_csv_sidecar_recovery(self, key: tuple[int, Path]) -> None:
+        with self._runtime_lock:
+            state = self._csv_sidecar_pending.get(key)
+            if state is not None and state["manual_recovery_required"]:
+                return
+            self._sidecar_paths_written.add(str(key[1]))
+            self._csv_sidecar_pending.pop(key, None)
+            previous = self._csv_sidecar_recovery.pop(key, None)
+        if previous is not None:
+            previous.content = ""
+            previous.reservation.__exit__(None, None, None)
 
 
     def _resolve_clean_git_commit(self) -> Optional[str]:
@@ -2202,6 +2316,10 @@ class CSVLoggerService:
             raise _CSVRecordUncertain("metadata_close_unconfirmed") from exc
 
     def _retry_csv_sidecar_if_due(self) -> None:
+        with self._csv_sidecar_update_lock:
+            self._retry_csv_sidecar_once()
+
+    def _retry_csv_sidecar_once(self) -> None:
         with self._runtime_lock:
             if not self.running:
                 return
@@ -2215,7 +2333,10 @@ class CSVLoggerService:
         try:
             if self._sidecar_file_identity(recovery.csv_path.lstat()) != recovery.csv_identity:
                 raise _CSVRecordUncertain("metadata_csv_replaced")
-            if recovery.created_identity is None:
+            if recovery.created_identity is None and recovery.source_stamp is not None:
+                if not self._publish_csv_sidecar_update(path, recovery):
+                    raise _CSVRecordUncertain("metadata_closeout_generation_changed")
+            elif recovery.created_identity is None:
                 # Exclusive create never truncates another file or an uncertain
                 # partial initial write. Such files need explicit reconciliation.
                 write_handle = path.open("x", encoding="utf-8", newline="\n")
@@ -2228,43 +2349,43 @@ class CSVLoggerService:
                     raise _CSVRecordUncertain("metadata_write_unconfirmed") from exc
                 finally:
                     self._close_sidecar_recovery_handle(recovery, write_handle)
-            if self._sidecar_file_identity(path.lstat()) != recovery.created_identity:
-                raise _CSVRecordUncertain("metadata_replaced")
-            read_handle = path.open("rb")
-            raw = b""
-            try:
-                before = os.fstat(read_handle.fileno())
-                if self._sidecar_file_identity(before) != recovery.created_identity:
-                    raise _CSVRecordUncertain("metadata_opened_file_replaced")
-                raw = read_handle.read(recovery.expected_bytes + 1)
-                after = os.fstat(read_handle.fileno())
-                if (len(raw) != recovery.expected_bytes or hashlib.sha256(raw).hexdigest() != recovery.expected_sha256
-                        or (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns)):
-                    raise _CSVRecordUncertain("metadata_content_changed")
-            finally:
-                raw = b""
-                self._close_sidecar_recovery_handle(recovery, read_handle)
-            current = path.lstat()
-            if (self._sidecar_file_identity(current) != recovery.created_identity
-                    or (current.st_size, current.st_mtime_ns) != (after.st_size, after.st_mtime_ns)
-                    or self._sidecar_file_identity(recovery.csv_path.lstat()) != recovery.csv_identity):
-                raise _CSVRecordUncertain("metadata_identity_changed_after_close")
+            self._verify_csv_sidecar_recovery_file(path, recovery, recovery.created_identity)
+            if recovery.closeout_summary is not None:
+                self._record_csv_metadata_commit(recovery.csv_path, path)
         except Exception as exc:
             self._record_csv_sidecar_write_failure(recovery.csv_path, exc, generation=generation, recovering=True)
             with self._runtime_lock:
-                if isinstance(exc, (FileExistsError, FileNotFoundError, _CSVRecordUncertain)):
+                if isinstance(exc, (FileExistsError, FileNotFoundError, _CSVRecordUncertain, json.JSONDecodeError)):
                     self._csv_sidecar_pending[key]["manual_recovery_required"] = True
                 recovery.retry_delay = min(30.0, recovery.retry_delay * 2)
                 recovery.next_retry_at = time.monotonic() + recovery.retry_delay
             return
-        with self._runtime_lock:
-            if self._csv_sidecar_pending[key]["manual_recovery_required"]:
-                return
-            self._sidecar_paths_written.add(str(path))
-            del self._csv_sidecar_pending[key]
-            del self._csv_sidecar_recovery[key]
-            recovery.content = ""
-        recovery.reservation.__exit__(None, None, None)
+        self._complete_csv_sidecar_recovery(key)
+
+    def _verify_csv_sidecar_recovery_file(
+        self, path: Path, recovery: _CSVSidecarRecovery, identity: Optional[tuple[int, int]],
+    ) -> None:
+        if self._sidecar_file_identity(path.lstat()) != identity:
+            raise _CSVRecordUncertain("metadata_replaced")
+        read_handle = path.open("rb")
+        raw = b""
+        try:
+            before = os.fstat(read_handle.fileno())
+            if self._sidecar_file_identity(before) != identity:
+                raise _CSVRecordUncertain("metadata_opened_file_replaced")
+            raw = read_handle.read(recovery.expected_bytes + 1)
+            after = os.fstat(read_handle.fileno())
+            if (len(raw) != recovery.expected_bytes or hashlib.sha256(raw).hexdigest() != recovery.expected_sha256
+                    or (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns)):
+                raise _CSVRecordUncertain("metadata_content_changed")
+        finally:
+            raw = b""
+            self._close_sidecar_recovery_handle(recovery, read_handle)
+        current = path.lstat()
+        if (self._sidecar_file_identity(current) != identity
+                or (current.st_size, current.st_mtime_ns) != (after.st_size, after.st_mtime_ns)
+                or self._sidecar_file_identity(recovery.csv_path.lstat()) != recovery.csv_identity):
+            raise _CSVRecordUncertain("metadata_identity_changed_after_close")
 
     def _build_row(self, data: FactoryData, timestamp: datetime) -> list:
         local_timestamp = self._to_local_timestamp(timestamp)

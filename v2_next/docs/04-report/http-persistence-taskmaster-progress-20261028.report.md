@@ -327,6 +327,20 @@ A 원본 metadata 바이트 보존, A·B CSV 각각 정확히 1행, B metadata �
 
 **처음 실행부터 1개 시험/3개 경우 통과·6.023초·exit 0**이며 제품 코드 변경은 없다. 기존 제품 hash와 기존 시험 전체 AST가 같음을 확인해 직전 200개 회귀·mypy 근거를 재사용하고, 현재 시험 파일 ruff exit 0을 확인했다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-readback-verification.json)에 범위와 소스를 연결했다. 생성/쓰기·flush·쓰기 handle 닫기, 예산 포화·재시도 상한, 갱신/마감 복구·계속적인 파일 검사는 남아 있다. 3.2는 계속 in-progress다.
 
+### 3.2 갱신 복구의 다음 RED 확인
+
+읽기 경계 시험은 `62cbbed3`에 커밋했다. 다음 `test_sidecar_update_recovers_last_intent_without_arrivals`는 실제 A CSV를 닫고 B CSV를 기록하는 동안 A metadata 교체만 거부한다. 마지막 요청은 정상 마감 실패 뒤의 미완료 표시이며, 권한 회복 후에는 새 입력이나 상태 조회 없이 실제 파일 내용만 확인한다. 마지막 요청 내용으로 회복되지 않는 예상 실패를 확인했다. **1개·8.294초·exit 1**이며 [로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-red.log)와 [실행 소스/종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-red-exit.json)를 보존했다. 현재 시험 파일 ruff는 exit 0이다.
+
+새 시험은 미커밋이며 제품 코드는 아직 변경하지 않았다. 다음 구현은 원래 CSV/metadata 신원과 설정 세대, 마지막 요청 내용, 예약·재시도·실제 readback을 결합해야 한다. 오래된 최초 생성/정상 마감 내용을 최신 미완료 표시의 복구로 대신하거나 과거 실패를 지우면 안 된다. 현재 3.2 진행 중이며 기존 200개/읽기 경계 통과를 이 새 시험까지 통과한 것으로 표현하지 않는다.
+
+### 3.2 마지막 갱신 내용의 무유입 복구 — 2026-10-29
+
+기존 RED의 원인은 최초 생성 실패만 복구 대상으로 보관하고 이후 갱신·미완료 표시 교체 실패는 같은 경로로 복구하지 않는 것이었다. 갱신 내용을 원래 경로·세대·CSV 신원·기존 metadata hash와 결합하고, 실제 임시 파일과 게시된 파일을 검산한 뒤 미해결 상태를 해제하도록 연결했다. 더 최신의 미완료 표시가 실패하면 이전 정상 마감 요청을 대체하며, 보관 예약은 CSV 공통 예산에 포함한다. 과거 실패와 종료 실패는 유지한다. 최종 마감 게시에는 기존 owner 세대 guard를 그대로 적용한다.
+
+첫 GREEN은 1개·4.457초·exit 0이었다. 검토 중 복구의 중복 metadata commit 기록을 제거하고 원본 읽기 handle의 닫기 불확실성이 복구 소유자에 남도록 정비했다. 최종 소스로 CSV logger·온도 fact queue·저장 압력 **202개 통과·0 skip·223.860초·exit 0**, ruff·mypy(13개 소스) exit 0을 확인했다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-verification.json)에 이전 RED·첫 GREEN·최종 검사 로그와 실제 소스 hash를 결합했다. 이전 검사 수와 합산하지 않는다.
+
+임시 파일 쓰기/flush/close와 파일 교체/마지막 rename 경쟁, 예산 포화·재시도 상한·종료 경쟁, 계속적인 필수 파일 확인과 3.3은 남아 있다. 특히 사전 stat/hash 검사만으로 최종 rename 경쟁이 해결된 것으로 기록하지 않는다. U05의 JSON 생성·원본 읽기·summary 객체 비용도 별도 남겨 둔다. 3.2는 계속 in-progress이며 서버·배포·master·원격 ref는 변경하지 않았다.
+
 ## 현재 상태
 
 U01·U02 및 U03/3.1 완료. U03/3.2 진행 중, 나머지는 대기다. 하위 단계 완료 9개·진행 1개·대기 35개이며 남은 단계는 36개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

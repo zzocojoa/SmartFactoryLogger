@@ -69,6 +69,87 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_update_recovers_last_intent_without_arrivals(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            before, after = tmp_dir / "before", tmp_dir / "after"
+            service = self.create_service(before, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+
+            def wait_for_rows():
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    state = service.get_runtime_state()
+                    if state["pending_event_count"] == 0:
+                        return state
+                    time.sleep(.01)
+                self.fail("Accepted CSV rows did not finish")
+
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                original_generation = wait_for_rows()["csv_config_generation"]
+                csv_before, = before.glob("Factory_Integrated_Log*.csv")
+                metadata_before = csv_before.with_suffix(".metadata.json")
+                initial_metadata = metadata_before.read_bytes()
+                original_replace = os.replace
+                blocked = threading.Event()
+                blocked.set()
+                refused_updates = []
+
+                def replace_metadata(source, destination, *args, **kwargs):
+                    if Path(destination) == metadata_before and blocked.is_set():
+                        refused_updates.append(json.loads(Path(source).read_bytes()))
+                        raise PermissionError("injected previous metadata update denial")
+                    return original_replace(source, destination, *args, **kwargs)
+
+                with patch.object(os, "replace", replace_metadata):
+                    service.apply_config(log_path=after)
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:26.000", 40.0))["status"], "ACCEPTED")
+                    state = wait_for_rows()
+                    self.assertGreaterEqual(len(refused_updates), 2)
+                    expected = refused_updates[-1]
+                    self.assertNotIn("csv_closeout", expected)
+                    self.assertEqual(expected["spot_observation_fact_closeout"], {
+                        "finalized": False, "writes_drained": True, "reason": "manifest-refresh-failed"})
+                    self.assertEqual(metadata_before.read_bytes(), initial_metadata)
+                    pending = state["csv_sidecar_pending"]
+                    self.assertEqual(len(pending), 1)
+                    self.assertEqual(pending[0]["config_generation"], original_generation)
+                    failures = state["csv_sidecar_write_failure_count"]
+                    csv_after, = after.glob("Factory_Integrated_Log*.csv")
+                    original_csv = {path: path.read_bytes() for path in (csv_before, csv_after)}
+                    blocked.clear()
+                    # File observation only: no arrivals or state/UI reads trigger recovery.
+                    deadline = time.monotonic() + 6
+                    actual = None
+                    while time.monotonic() < deadline:
+                        try:
+                            actual = json.loads(metadata_before.read_bytes())
+                        except (OSError, ValueError):
+                            pass
+                        if actual == expected:
+                            break
+                        time.sleep(.01)
+                    self.assertEqual(actual, expected,
+                                     "Closed CSV metadata did not recover its latest update without arrivals")
+                    deadline = time.monotonic() + 3
+                    while time.monotonic() < deadline:
+                        state = service.get_runtime_state()
+                        if not state["csv_sidecar_pending"]:
+                            break
+                        time.sleep(.01)
+                    self.assertFalse(state["csv_sidecar_pending"])
+                    self.assertGreaterEqual(state["csv_sidecar_write_failure_count"], failures)
+                    for path, content in original_csv.items():
+                        self.assertEqual(path.read_bytes(), content)
+                        with path.open(encoding="utf-8-sig", newline="") as stream:
+                            self.assertEqual(len(list(csv.DictReader(stream))), 1)
+            finally:
+                closed = service.stop(timeout_sec=5)
+            self.assertFalse(closed, "Update recovery must preserve the historical failure")
+
     def test_sidecar_recovery_readback_failures_preserve_pending(self) -> None:
         for fault in ("read", "close_before", "close_after"):
             with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
