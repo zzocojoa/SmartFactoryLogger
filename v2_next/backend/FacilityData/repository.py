@@ -1658,9 +1658,13 @@ class CSVLoggerService:
         payload.pop("spot_observation_fact_closeout", None)
         if enabled and health.get("persistence") is not None:
             current_health = spot_api_module.get_spot_observation_fact_health()
-            if (not current_health.get("writes_drained") or current_health["persistence"].get("accepting") or
-                current_health["persistence"].get("writer_alive") or
-                current_health["persistence"]["accepted_count"] != runtime_summary.get("_persistence_generation")):
+            current_persistence = current_health.get("persistence") or {}
+            if (not current_health.get("writes_drained") or current_persistence.get("accepting") or
+                current_persistence.get("writer_alive") or
+                current_persistence.get("accepted_count") != runtime_summary.get("_persistence_generation") or
+                not current_persistence.get("owner_instance_id") or
+                current_persistence.get("owner_instance_id") != runtime_summary.get("_persistence_owner_instance_id") or
+                current_persistence.get("config_generation") != runtime_summary.get("_persistence_config_generation")):
                 self._suppress_spot_observation_fact_manifest_for_csv(csv_path, reason="observation-persistence-pending")
                 return None
         payload["spot_observation_fact_manifest"] = observation_fact_manifest

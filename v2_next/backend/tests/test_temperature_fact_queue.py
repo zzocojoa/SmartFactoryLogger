@@ -28,6 +28,66 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_csv_closeout_rejects_replaced_root_with_equal_admission_count(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+            owners = []
+            try:
+                for seq, path in enumerate(paths, 1):
+                    owner = SpotObservationQueue(lambda path=path: SpotObservationFactWriter(path),
+                                                 destination_path=path, config_generation=1)
+                    owners.append(owner)
+                    self.assertTrue(owner.enqueue(observation(seq)))
+                    await asyncio.to_thread(owner._queue.join)
+                    self.assertTrue(await asyncio.to_thread(owner.close, 3))
+                self.assertEqual(owners[0].snapshot()["accepted_count"], owners[1].snapshot()["accepted_count"])
+                stack.enter_context(patch.object(spot_api, "_spot_observation_queue", owners[0]))
+                stack.enter_context(patch.object(spot_api, "_spot_observation_queue_path", paths[0]))
+                stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+                csv_path = paths[0].parent / "realtime.csv"
+                csv_path.write_text("sample_seq,spot_observation_key\n1,synthetic-A:1\n", encoding="utf-8")
+                metadata_path = csv_path.with_suffix(".metadata.json")
+                metadata_path.write_text("{}", encoding="utf-8")
+                logger = CSVLoggerService(require_runtime_manifest_state=True)
+                logger._v2_persisted_sample_seq_by_path[str(csv_path)] = 1
+                logger._v2_persisted_at_by_path[str(csv_path)] = "2026-09-09T00:00:00Z"
+                self.assertEqual(logger.refresh_spot_observation_fact_manifest_for_csv(csv_path), metadata_path)
+                self.assertTrue(json.loads(metadata_path.read_text())["csv_closeout"]["finalized"])
+                originals = {path: path.read_bytes() for path in (*paths, csv_path)}
+                original_open = Path.open
+                switched = []
+
+                class SwitchOnClose:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __enter__(self):
+                        return self.handle.__enter__()
+
+                    def __exit__(self, *args):
+                        result = self.handle.__exit__(*args)
+                        spot_api._spot_observation_queue = owners[1]
+                        spot_api._spot_observation_queue_path = paths[1]
+                        switched.append(True)
+                        return result
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    return SwitchOnClose(handle) if path == csv_path and mode == "r" else handle
+
+                with patch.object(Path, "open", open_file):
+                    result = logger.refresh_spot_observation_fact_manifest_for_csv(csv_path)
+                self.assertTrue(switched)
+                self.assertIsNone(result)
+                metadata = json.loads(metadata_path.read_text())
+                self.assertNotIn("csv_closeout", metadata)
+                self.assertNotIn("spot_observation_fact_manifest", metadata)
+                self.assertFalse(metadata["spot_observation_fact_closeout"]["finalized"])
+                self.assertEqual({path: path.read_bytes() for path in originals}, originals)
+            finally:
+                for owner in owners:
+                    await asyncio.to_thread(owner.close, 3)
+
     async def test_final_manifest_preserves_history_across_destination_reuse(self):
         for changed_during_handoff in (False, True):
             with self.subTest(changed_during_handoff=changed_during_handoff), tempfile.TemporaryDirectory() as tmp:

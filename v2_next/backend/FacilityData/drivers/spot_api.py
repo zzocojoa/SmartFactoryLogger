@@ -3886,6 +3886,8 @@ def get_spot_observation_fact_manifest_summary(
         # CSV closeout checks this token against the current root, including
         # when the requested file belongs to a previously released generation.
         summary["_persistence_generation"] = after["accepted_count"]
+        summary["_persistence_owner_instance_id"] = after["owner_instance_id"]
+        summary["_persistence_config_generation"] = after["config_generation"]
         return summary
     writer = _get_spot_observation_fact_writer()
     if fact_path is not None and not _observation_fact_path_matches(writer.output_path, fact_path):

@@ -20,6 +20,7 @@ import stat
 import threading
 import time
 from typing import Any, Callable, Iterator, Literal, Mapping
+from uuid import uuid4
 
 from backend.FacilityData.persistence_payload import (
     PayloadBudgetExceeded as _PayloadBudgetExceeded, prepare_json_payload as _prepare_json_payload,
@@ -195,6 +196,7 @@ class SpotObservationQueue:
         self._storage_probes: dict[str, dict[str, Any]] = {}
         self._processing_stages: dict[str, dict[str, Any]] = {}
         self._state: dict[str, Any] = {
+            "owner_instance_id": uuid4().hex,
             "config_generation": config_generation,
             "queue_capacity": capacity, "accepted_count": 0, "completed_count": 0,
             "rejected_count": 0, "write_failure_count": 0, "spool_failure_count": 0,
