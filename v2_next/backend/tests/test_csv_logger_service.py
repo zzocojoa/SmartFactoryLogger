@@ -69,6 +69,83 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_required_sidecar_recovers_without_arrivals(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            blocked = threading.Event()
+            blocked.set()
+            attempted = []
+            original_write_text = Path.write_text
+            original_open = Path.open
+
+            def open_metadata(path, mode="r", *args, **kwargs):
+                if (path.parent == tmp_dir and path.name.endswith(".metadata.json")
+                        and any(flag in mode for flag in "wax") and blocked.is_set()):
+                    raise PermissionError("injected metadata access denial")
+                return original_open(path, mode, *args, **kwargs)
+
+            def write_metadata(path, data, *args, **kwargs):
+                if path.parent == tmp_dir and path.name.endswith(".metadata.json"):
+                    attempted.append(data)
+                    if blocked.is_set():
+                        raise PermissionError("injected initial metadata access denial")
+                return original_write_text(path, data, *args, **kwargs)
+
+            with patch.object(Path, "write_text", write_metadata), patch.object(Path, "open", open_metadata):
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))["status"],
+                                     "ACCEPTED")
+                    deadline = time.perf_counter() + 5
+                    while time.perf_counter() < deadline:
+                        state = service.get_runtime_state()
+                        if state["pending_event_count"] == 0 and state["csv_sidecar_pending"]:
+                            break
+                        time.sleep(.01)
+                    self.assertEqual(state["pending_event_count"], 0)
+                    self.assertTrue(state["csv_sidecar_pending"])
+                    initial_content = attempted[0]
+                    failures = state["csv_sidecar_write_failure_count"]
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    original_csv = csv_path.read_bytes()
+                    metadata_path = csv_path.with_suffix(".metadata.json")
+                    self.assertFalse(metadata_path.exists())
+                    service.apply_config(log_path=tmp_dir / "new-config", csv_v2_sidecar_enabled=False)
+                    blocked.clear()
+                    # No new producer event, pressure-reader call or UI request triggers this recovery.
+                    deadline = time.perf_counter() + 5
+                    recovered_content = None
+                    while time.perf_counter() < deadline:
+                        try:
+                            recovered_content = metadata_path.read_text(encoding="utf-8")
+                        except (OSError, UnicodeError):
+                            pass
+                        if recovered_content == initial_content:
+                            break
+                        time.sleep(.01)
+                    self.assertEqual(recovered_content, initial_content,
+                                     "Required metadata did not recover without new arrivals")
+                    deadline = time.perf_counter() + 3
+                    while time.perf_counter() < deadline:
+                        state = service.get_runtime_state()
+                        if not state["csv_sidecar_pending"]:
+                            break
+                        time.sleep(.01)
+                    self.assertFalse(state["csv_sidecar_pending"])
+                    self.assertGreaterEqual(state["csv_sidecar_write_failure_count"], failures)
+                    self.assertEqual(csv_path.read_bytes(), original_csv)
+                    with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+                        self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(stream)], [30.0])
+                    self.assertFalse(list((tmp_dir / "new-config").glob("*.metadata.json")))
+                    with patch.object(Path, "open", side_effect=AssertionError("state reader must not perform I/O")):
+                        samples = service.get_storage_pressure_samples()
+                    decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                    self.assertEqual(decision.current_storage_availability, "available")
+                finally:
+                    closed = service.stop(timeout_sec=5)
+                self.assertFalse(closed, "Recovery must not erase the historical incomplete-write result")
+
     def test_required_sidecar_refresh_failure_blocks_original_destination(self) -> None:
         for deny_refresh in (True, False):
             with self.subTest(deny_refresh=deny_refresh), self.create_temp_dir() as tmp_dir:
@@ -147,7 +224,8 @@ class CSVLoggerServiceTests(unittest.TestCase):
                 denied = []
 
                 def open_file(path, mode="r", *args, **kwargs):
-                    if path.parent == tmp_dir and path.name.endswith(".metadata.json") and mode == "w" and deny_metadata:
+                    if (path.parent == tmp_dir and path.name.endswith(".metadata.json")
+                            and any(flag in mode for flag in "wax") and deny_metadata):
                         denied.append(path)
                         raise PermissionError("injected required sidecar write denial")
                     return original_open(path, mode, *args, **kwargs)
@@ -182,7 +260,11 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         self.assertEqual(decision.current_storage_availability,
                                          "blocked" if failure_expected else "available",
                                          "CSV data success concealed required metadata write failure")
-                        self.assertEqual(state.get("csv_sidecar_write_failure_count", 0), int(failure_expected))
+                        failure_count = state.get("csv_sidecar_write_failure_count", 0)
+                        if failure_expected:
+                            self.assertGreaterEqual(failure_count, 1)  # Autonomous retries preserve every failed attempt.
+                        else:
+                            self.assertEqual(failure_count, 0)
                         if failure_expected:
                             self.assertEqual(decision.state, "PERSISTENCE_BLOCKED")
                     finally:
