@@ -219,6 +219,12 @@ CSV 경로 전환 연결은 `338ee7bb`에 커밋했다. `test_closed_generation_
 
 남은 2.4는 모든 목적지의 최종 검산, 동일 파일의 여러 세대 범위 대조, 요약 반환 이후 설정 세대 변경, 미확정 이전 세대의 실제 CSV 마감 거절이다. 단계 상태는 계속 in-progress이며 이번 문서 작업에서 제품 코드·Task Master 상태를 추가 변경하지 않았다.
 
+### 2.4 요청하지 않은 이전 목적지의 최종 검산
+
+A 재진입 전 검사는 `37222b30`에 커밋했다. `test_final_manifest_rejects_changed_unrequested_destination`에서 A·B 저장 후 B 마감만 요청하면 A의 동일 크기·mtime 내용 변경을 놓치는 RED를 확인했다. 최종 마감에서 모든 세대의 종료 상태를 확인하고 각 실제 목적지의 최신 완료 세대를 검산하도록 연결했다. 실행 중 요약에는 전체 파일 재조회를 추가하지 않았다.
+
+변조 전 정상 요약, A 변조 후 B 마감 거절, 원본 보존, 이전 CSV 마감을 확인했다. 최종 큐·fact·CSV logger·SPOT API 회귀 **432개 통과·0 skip·244.072초·exit 0**, ruff·mypy(13개 소스) exit 0이다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-all-destinations-verification.json)에 원래 실패·명령·소스/로그 hash를 남겼다. 같은 파일을 재사용한 여러 세대는 현재 최신 세대의 파일만 검산하므로 이전 바이트 범위 대조는 다음 작업이다. Task Master 2.4는 계속 진행 중이다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

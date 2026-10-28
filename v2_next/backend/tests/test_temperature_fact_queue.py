@@ -28,6 +28,42 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_final_manifest_rejects_changed_unrequested_destination(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(paths[0].parent)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = None
+            try:
+                for seq, path in enumerate(paths, 1):
+                    spot_api.config.LOG_PATH = str(path.parent)
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    current = spot_api._spot_observation_queue
+                    await asyncio.to_thread(current._queue.join)
+                self.assertTrue(await asyncio.to_thread(current.close, 3))
+                current.retire_completed_owners()
+                original = {path: path.read_bytes() for path in paths}
+                summary = spot_api.get_spot_observation_fact_manifest_summary(
+                    fact_path=paths[1], allow_offline_rebuild=False)
+                self.assertEqual(summary["row_count"], 1)
+                self.assertEqual(summary["sha256"], hashlib.sha256(original[paths[1]]).hexdigest())
+                before = paths[0].stat()
+                changed = original[paths[0]].replace(b",500,", b",501,", 1)
+                self.assertNotEqual(changed, original[paths[0]])
+                paths[0].write_bytes(changed)
+                os.utime(paths[0], ns=(before.st_atime_ns, before.st_mtime_ns))
+                with self.assertRaisesRegex(RuntimeError, "captured manifest"):
+                    spot_api.get_spot_observation_fact_manifest_summary(
+                        fact_path=paths[1], allow_offline_rebuild=False)
+                self.assertEqual(paths[0].read_bytes(), changed)
+                self.assertEqual(paths[1].read_bytes(), original[paths[1]])
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 3)
+
     async def test_returning_destination_rejects_changed_retired_history(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]

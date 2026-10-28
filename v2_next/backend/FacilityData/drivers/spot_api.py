@@ -3853,14 +3853,31 @@ def get_spot_observation_fact_manifest_summary(
     if _spot_observation_queue is not None:
         root = _spot_observation_queue
         before = root.snapshot()
+        owners = tuple(root.owners())
+        selected_owner = owners[0]
         if fact_path is not None and not _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
-            previous_owner = next((candidate for candidate in root.owners()
+            previous_owner = next((candidate for candidate in owners
                                    if _observation_fact_path_matches(candidate.destination_path, fact_path)), None)
             if previous_owner is None:
                 raise RuntimeError("observation queue path does not match manifest path")
-            summary = previous_owner.manifest_summary(realtime_rows=realtime_rows)
-        else:
-            summary = root.manifest_summary(realtime_rows=realtime_rows)
+            selected_owner = previous_owner
+        summary = selected_owner.manifest_summary(realtime_rows=realtime_rows)
+        if not before["accepting"]:
+            # Final closeout covers all owned destinations, including those
+            # absent from this CSV. Runtime summaries remain a single lookup.
+            checked_paths = [selected_owner.destination_path] if selected_owner.destination_path is not None else []
+            for owner in owners:
+                state = owner.snapshot()
+                if state["accepting"] or state["writer_alive"] or not state["writes_drained"]:
+                    raise FactPersistencePending("previous observation generation is not closed")
+                if owner is selected_owner:
+                    continue
+                path = owner.destination_path
+                if path is None:
+                    raise FactPersistencePending("observation generation destination is unavailable")
+                if not any(_observation_fact_path_matches(path, checked) for checked in checked_paths):
+                    owner.manifest_summary()
+                    checked_paths.append(path)
         after = root.snapshot()
         if root is not _spot_observation_queue or before["accepted_count"] != after["accepted_count"]:
             raise FactPersistencePending("observation manifest generation changed during closeout")
