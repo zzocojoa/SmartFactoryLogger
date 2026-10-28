@@ -26,6 +26,40 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_runtime_path_changes_retire_idle_previous_workers(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            owners = []
+            try:
+                for seq in range(1, 9):
+                    spot_api.config.LOG_PATH = str(Path(tmp) / str(seq))
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    owner = spot_api._get_spot_observation_queue()
+                    owners.append(owner)
+                    await asyncio.wait_for(asyncio.to_thread(owner._queue.join), 5)
+                for _ in range(100):
+                    if all(not owner.snapshot()["writer_alive"] for owner in owners[:-1]):
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(sum(owner.snapshot()["writer_alive"] for owner in owners), 1,
+                                 "idle previous destination workers accumulated")
+                self.assertTrue(owners[-1].snapshot()["writer_alive"])
+                self.assertTrue(spot_api.spot_observation_fact_writes_drained())
+                for seq, owner in enumerate(owners, 1):
+                    self.assertEqual(owner.snapshot()["accepted_count"], 1)
+                    self.assertEqual(owner.snapshot()["completed_count"], 1)
+                    with (Path(tmp) / str(seq) / "spot_observation_fact.csv").open(
+                            encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], [str(seq)])
+                self.assertTrue(await asyncio.to_thread(owners[-1].close, 5))
+            finally:
+                if owners:
+                    await asyncio.to_thread(owners[-1].close, 5)
+
     async def test_runtime_return_waits_for_recovery_without_spending_shared_budget(self):
         deny_write = [False]
         original_open = Path.open
@@ -113,7 +147,11 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.wait_for(asyncio.to_thread(owner._queue.join), 5)
                 self.assertFalse(owners[0].snapshot()["writer_alive"],
                                  "previous destination owner still running after return")
-                self.assertTrue(owners[1].snapshot()["writer_alive"])
+                for _ in range(100):
+                    if not owners[1].snapshot()["writer_alive"]:
+                        break
+                    await asyncio.sleep(.01)
+                self.assertFalse(owners[1].snapshot()["writer_alive"])
                 self.assertTrue(owners[2].snapshot()["writer_alive"])
                 generations = [owner.snapshot()["config_generation"] for owner in owners]
                 self.assertEqual(generations, sorted(set(generations)))

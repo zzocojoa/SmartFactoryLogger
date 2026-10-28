@@ -283,6 +283,8 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
                 return writer
             # Bind the actual owner at creation; later settings cannot relabel
             # pending work or give a replacement owner the previous generation.
+            if previous_owner is not None:
+                previous_owner.request_retirement()
             _spot_observation_queue = SpotObservationQueue(
                 create_writer, config_generation=generation,
                 previous_owner=previous_owner, configured_path=configured_path,

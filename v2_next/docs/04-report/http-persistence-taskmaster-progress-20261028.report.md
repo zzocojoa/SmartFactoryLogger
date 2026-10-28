@@ -131,6 +131,12 @@ snapshot에 같은 잠금 아래 공유 capacity·pending 건수·bytes를 게�
 
 제품 코드 변경 없이 단일 경계 시험 **1개 통과·1.281초·exit 0**, ruff exit 0. 직전 제품 소스의 276개 회귀를 재사용한다. [복구 인계 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-recovery-verification.json). 미확정 파일·종료 경쟁·전체 owner 수와 보관 상태 제한·스풀 예산·2.4는 계속 남는다.
 
+### 2.3 이전 경로의 idle 스레드 종료
+
+`test_runtime_path_changes_retire_idle_previous_workers`에서 서로 다른 8개 경로의 저장을 마친 뒤에도 스레드 8개가 남는 RED를 확인했다. 경로 전환 때 이전 큐의 접수를 닫고, 이미 접수한 저장·복구가 끝난 뒤 해당 스레드가 종료되도록 연결했다. 실제 8개 CSV에는 각각 자기 관측 1건만 남으며, 마지막 경로의 스레드 하나만 살아 있는지 검사한다. 정상 A→B→A와 스풀 복구 인계 검사도 유지한다.
+
+최초 확대 회귀는 278개 `OK`였지만 종료된 도구 세션의 종료 코드를 회수하지 못했다. 검증을 재실행해 **278개 통과·0 skip·119.807초·exit 0**과 별도 종료 코드 파일을 확인했다. ruff·mypy도 exit 0이다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-idle-retirement-verification.json)에 명령·원래 RED·최종 로그/소스 hash·환경을 보존했다. 이전 owner 객체/이력과 미해결 복구 스레드의 총수 제한은 아직 완료하지 않았으므로 2.3은 진행 중이다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산·이전 세대 압력 연결·공유 점유 전달·정상 A→B→A 인계 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
