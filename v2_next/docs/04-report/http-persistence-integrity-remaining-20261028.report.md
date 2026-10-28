@@ -2,21 +2,21 @@
 
 재점검: 2026-10-28 18:21 KST · 브랜치: `codex/production-release-risk-validation-20261010`
 
-검토 기준은 HEAD `04f50b46` 이후의 실행 스레드 예산 변경이며 아래 소스 해시와 수행 기록으로 식별한다. 함수 본문·호출부·관련 시험·기존 실행 로그·Task Master 상태·실제 원격 Git ref를 대조했다. 아래는 [HTTP 저장 무결성 r4 계획](../01-plan/features/http-persistence-integrity.plan.md)에 따라 **앞으로 진행해야 할 U02–U09, 총 8개 묶음**이다. 하위 단계는 진행 중 1개와 대기 38개, 합계 39개다. 이는 작업 분해 수이며 결함 39건이나 기능 완료율을 뜻하지 않는다.
+검토 기준은 HEAD `24352320` 이후의 종료 객체·세대 증거 분리 변경이며 아래 소스 해시와 수행 기록으로 식별한다. 함수 본문·호출부·관련 시험·기존 실행 로그·Task Master 상태·실제 원격 Git ref를 대조했다. 아래는 [HTTP 저장 무결성 r4 계획](../01-plan/features/http-persistence-integrity.plan.md)에 따라 **앞으로 진행해야 할 U02–U09, 총 8개 묶음**이다. 하위 단계는 진행 중 1개와 대기 38개, 합계 39개다. 이는 작업 분해 수이며 결함 39건이나 기능 완료율을 뜻하지 않는다.
 
 `구현 보완`은 실제 코드에 부족한 처리를 확인한 항목, `검증 보완`은 결함이 확정되지 않았지만 해당 경계의 완료 근거가 부족한 항목이다. 완료된 행동은 다시 할 일에서 제외하고 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)을 참조한다. **현재 구현 중인 단계는 U02/2.3뿐이며, 다른 항목들이 동시에 수정 중인 것은 아니다.** 문서 재점검 이후 승인된 구현을 재개해 이전 스레드 종료 변경의 회귀와 종료 코드 기록을 마무리했다. Task Master 2.3 상태와 서버는 변경하지 않았다.
 
-다음 작업은 **U02/2.3의 남은 owner 수 제한·미확정 경로 인계·종료 경쟁·같은 경로 스풀 예산 검증**이다. 정상 경로 복귀와 일시 쓰기 실패 후 복구 인계는 재사용 가능한 근거가 있다. 정상 저장이 끝난 이전 스레드 종료는 `04f50b46`에 커밋했다. 후속 변경은 실행 스레드 8개 제한과 복구 후 재개를 검증했지만, 이전 owner 객체·writer·이력 연결 및 중단된 미확정 owner의 보관은 아직 남아 있다.
+다음 작업은 **U02/2.3의 미확정 owner 상한 경계·같은 실제 경로 인계·종료 경쟁·스풀 예산 검증**이다. 정상 경로 복귀와 일시 쓰기 실패 후 복구 인계는 재사용 가능한 근거가 있다. 정상 저장이 끝난 이전 스레드 종료는 `04f50b46`에 커밋했다. 후속 변경은 종료가 확인된 큐·writer·키 인덱스를 회수하고 세대 증거를 별도로 보존한다. 미확정 owner는 8개 자원 예산에 남는다. 중단된 미확정 owner의 상한 경계, 같은 실제 경로의 별칭/스풀 인계와 종료 경쟁을 이어서 확인해야 한다.
 
 검토 시 작업 트리 파일 바이트의 식별값(SHA256):
 
 | 파일 | SHA256 |
 |---|---|
-| `backend/FacilityData/drivers/spot_api.py` | `76b23dc0c06606e4e11ded6f63700daec8b05a3cab3a6b962ec53e53c6e7bbf8` |
+| `backend/FacilityData/drivers/spot_api.py` | `98146f86e6cc35178c84dcf58e00ad44ba8e2d9725f2e7be0846a8c9b025a632` |
 | `backend/FacilityData/spot_observation_fact.py` | `a1e4cb3805cc087170bee0a0c499aeed7b1ec9fce29ec1fdd09a2dd723b2e9ce` |
-| `backend/FacilityData/spot_observation_queue.py` | `c2668b62eb36386746643024bd42c354c7bf32d9bd1620f175e012151328e5ad` |
+| `backend/FacilityData/spot_observation_queue.py` | `c0fc7190b5a0d7886f354ac91d667474b0e50b6b8cd6a35af81b90f40a394576` |
 | `backend/tests/test_spot_observation_fact.py` | `b08203d1b6b1a8c2ba08b155a9cccbb9e05ab3305c6f424b92ed36cd96ffe42c` |
-| `backend/tests/test_temperature_fact_queue.py` | `a2d062c8e75bd86b1740770cbd18d5a382cd05f1ac3fb25b02292d6945fe967a` |
+| `backend/tests/test_temperature_fact_queue.py` | `6f6aeb21a24ac0ce389c35597abda533f4678529a441e97dd36c3477ecf134c5` |
 | `backend/tests/test_shutdown_closeout_regression.py` | `4316fe7478e9b8260f985ad56666ba0676d407c338f7fd0bb04dc2561c6a986c` |
 | `.taskmaster/tasks/tasks.json` | `477b4da24d5a51a909a9702fd8b8e583530128202625a6a25555229ab11101e9` |
 
@@ -26,7 +26,7 @@
 
 | ID | 해야 할 작업 | 구분 | 남은 Task Master 단계 | 완료를 막는 이유 |
 |---|---|---|---|---|
-| U02 | 온도 원시 기록의 설정·저장 경로 전환 완성 | 구현·시험 보완 | 2.3–2.4 (2개) | 경로별 스풀 예산의 세대 간 일관성·저장 담당자 수 제한·전체 마감이 남음 |
+| U02 | 온도 원시 기록의 설정·저장 경로 전환 완성 | 구현·시험 보완 | 2.3–2.4 (2개) | 경로별 스풀/별칭·미확정 담당자 경계·전체 마감이 남음 |
 | U03 | 필수 CSV 메타데이터의 현재 저장 상태 연결 | 구현 보완 | 3.1–3.3 (3개) | sidecar 실패가 현재 required 저장 상태에 독립적으로 반영되지 않음 |
 | U04 | 온도·이미지까지 포함한 생산–접수–저장 대조 완성 | 구현 보완 | 8.1–8.6 (6개) | CSV 범위 검증은 있으나 세 저장 경로의 전체 대조 계약은 미완성 |
 | U05 | 남은 임시 메모리·이력 비용과 접수 전 지연 계측 | 구현·검증 보완 | 7.1–7.4 (4개) | 현재 payload 예산으로 전체 메모리·처리 지연을 설명할 수 없음 |
@@ -39,14 +39,14 @@
 
 **남은 범위:** 2.3의 잔여 작업과 2.4. 새 경로 접수·off→on·이전 실패 보존은 [2.1](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-completion-verification.json)·[2.2](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.2-completion-verification.json) 근거를 재사용한다. 공유 접수 건수는 `8f8c74d4`와 [2.3 부분 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-count-verification.json), 기존 payload/디코딩/writer 예약의 세대 합산은 [공유 메모리 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-bytes-verification.json)을 재사용한다.
 
-**확인한 코드:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L250 `_get_spot_observation_queue`, L311 `_storage_pressure_samples`, L3819 `get_spot_observation_fact_manifest_summary`; [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L76 `_FactQueueBudget`, L164 `owners`, L380 `manifest_summary`, L410 `close`, L433 `request_retirement`, L659 `_run`.
+**확인한 코드:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L252 `_get_spot_observation_queue`, L319 `_storage_pressure_samples`, L3838 `get_spot_observation_fact_manifest_summary`; [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L103 `_FactQueueBudget`, L198 `owners`, L449 `manifest_summary`, L479 `close`, L506 `request_retirement`, L732 `_run`.
 
 실제 코드에서 남은 부분은 다음과 같다. owner는 파일 쓰기와 복구를 맡는 큐·writer를 뜻하며, 세대는 설정 변경 전후의 저장 계약을 구분하는 번호다.
 
 - **2.3 / 디스크 스풀:** `_spool_fact`는 writer 자신의 `spool_storage_usage()`로 한도를 검사한다. 이전/현재 세대가 같은 실제 경로를 다시 사용할 때 예약·미복구량·반환을 일관되게 관리하고 중복 계산과 한도 우회를 검증해야 한다. r4의 디스크 상한은 **저장 경로별 64MiB**이므로, 서로 다른 경로까지 합쳐 프로세스 전체 64MiB로 바꾸라는 뜻은 아니다. 건수와 기존 메모리 예약은 이미 공유하며, 미예약 읽기 버퍼·sidecar 메모리는 U05 범위다.
 - **2.3 / 압력의 잔여 경계:** 공유 capacity·pending 건수·bytes 전달은 검증했다. owner 정리·경로 재사용을 추가할 때 세대별 실제 목적지와 공유 점유를 유지하고, 닫힌 이전 목적지를 공유 예산만으로 다시 필수로 취급하지 않는 경계를 함께 확인한다.
-- **2.3 / owner 수와 경로 재사용:** 현재 작업 트리에는 경로가 바뀔 때 `previous_owner.request_retirement()`를 호출하는 수정이 있다. 정상 저장을 끝낸 이전 스레드의 종료를 다시 구현할 필요는 없다. 후속 변경은 동시 실행 스레드를 8개로 제한한다([검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-limit-verification.json)). 다만 `previous_owner` 연결의 큐·writer·이력 사전과 이미 중단된 미확정 owner의 보관 제한은 아직 남아 있다. 불확실 파일·동시 종료에서도 안전하게 인계하고 원래 세대·미복구 자료·실패 근거를 보존하며 담당자 수와 불필요한 보관 상태의 증가를 제한해야 한다. 일시 쓰기 실패 후 인계 근거는 [기존 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-recovery-verification.json)을 재사용한다.
-- **2.4 / 종료 대조:** `close`는 이전 owner까지 재귀 호출하지만, manifest 조회는 현재 큐 경로만 허용한다. 이전 큐의 manifest는 파일 크기·수정 시각을 보관하므로 같은 경로에 새 세대가 append한 경우와 구분해야 한다. 모든 세대의 실제 파일 범위·ID·잔량·미확정 자원을 대조하고 반복 전환 및 전환과 종료가 겹치는 경우를 검증해야 한다. 재귀 깊이 실패가 실제로 발생했다는 판정은 아직 하지 않는다.
+- **2.3 / owner 수와 경로 재사용:** 현재 작업 트리에는 경로가 바뀔 때 `previous_owner.request_retirement()`를 호출하는 수정이 있다. 정상 저장을 끝낸 이전 스레드의 종료를 다시 구현할 필요는 없다. 후속 변경은 동시 실행 스레드를 8개로 제한한다([검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-limit-verification.json)). 후속 [종료 객체 분리 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-retention-verification.json)에서는 세대 증거를 남기고 종료한 큐·writer를 회수했다. 미확정 owner를 상한에서 제외하지 않는 코드도 연결했으나, 이미 중단된 미확정 owner의 상한 경계 검증은 남는다. 불확실 파일·동시 종료에서도 안전하게 인계하고 원래 세대·미복구 자료·실패 근거를 보존하며 담당자 수와 불필요한 보관 상태의 증가를 제한해야 한다. 일시 쓰기 실패 후 인계 근거는 [기존 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-recovery-verification.json)을 재사용한다.
+- **2.4 / 종료 대조:** `close`는 현재·이전 실행 객체를 순회하고 종료 세대의 상태도 대조하지만, manifest 조회는 현재 큐 경로만 허용한다. 이전 큐의 manifest는 파일 크기·수정 시각을 보관하므로 같은 경로에 새 세대가 append한 경우와 구분해야 한다. 모든 세대의 실제 파일 범위·ID·잔량·미확정 자원을 대조하고 반복 전환 및 전환과 종료가 겹치는 경우를 검증해야 한다.
 
 **해야 할 일:** 변경 전에 접수한 자료는 이전 경로·계약으로 마감하고, 변경 뒤 접수한 자료는 새 경로·세대로 연결한다. 이전/현재 owner의 가용성·미해결 상태·종료 결과를 구분하되 건수/bytes 예산은 합산한다. owner를 무제한 늘리거나 새 접수를 계속 거절하는 것만으로 경로 전환 완료를 선언하지 않는다.
 
@@ -84,7 +84,7 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다. 이�
 - `_seen_keys`, spool 파일별 사전, Python 컨테이너와 이력 인덱스는 계획대로 별도 계측해야 한다. 현재 `_seen_keys`는 **ID→내용 해시 사전**이므로 이 추가 비용도 포함한다. 복구 시 기존 파일 전체를 작은 청크로 재검산하는 비용도 측정한다. 작은 읽기 버퍼가 전체 재검산 시간을 제한한다는 뜻은 아니다. 이미 제한한 payload 상한을 프로세스 RSS 상한으로 표현하지 않는다. 계획은 기존 과거 키 인덱스에 임의의 새 고정 한도를 요구하지 않는다.
 - 큐 접수 시각은 직렬화가 끝난 뒤 기록되는 경로가 있다. 직렬화/설정 잠금/접수 전 처리에서 지연돼도 현재 pending 예정 시각만으로는 그 구간을 관찰할 수 없다. 접수 전 비용을 별도 계측하고 실제 수집 유지에 영향을 주는지 확인한다.
 
-**완료 조건:** 실제 경계 크기·반복 복구·이력 증가에서 payload, workspace, 별도 인덱스/객체 비용과 처리 지연을 구분한 결과가 있어야 한다. 새 온도 관측이 유지되고, 메모리 부족이나 추적 한도 초과가 원래 ID의 명시적 결과로 남아야 한다. 기존 예산 시험을 재사용하며 RV01/RV02/RV09/RR-T01/RR-T03의 남은 범위를 연결한다.
+**완료 조건:** 실제 경계 크기·반복 복구·이력 증가에서 payload, workspace, 별도 인덱스/객체 비용과 처리 지연을 구분한 결과가 있어야 한다. 새 온도 관측이 유지되고, 메모리 부족이나 추적 한도 초과가 원래 ID의 명시적 결과로 남아야 한다. 종료 세대의 보존 정보와 새 등록부 순회 비용도 별도로 계측한다. 실행 객체 회수는 이 비용이 0이라는 뜻이 아니다. 기존 예산 시험을 재사용하며 RV01/RV02/RV09/RR-T01/RR-T03의 남은 범위를 연결한다.
 
 U02는 **여러 세대가 같은 한도를 공유하는 처리**, U05는 **한도에서 빠진 임시 메모리와 별도 이력 비용·지연의 계측**이다. 같은 일을 두 번 수행하는 항목으로 계산하지 않는다.
 
@@ -139,7 +139,7 @@ FR-T01/RR-T02와 계획 3·5단계의 초기화·종료·복구 계약에 연결
 3. [scripts/deploy.ps1](../../scripts/deploy.ps1)의 프런트 빌드/PyInstaller 경로와 [package.json](../../package.json)의 `dist` 설치본 생성 경로를 검토해, 최종 소스로 새 산출물을 만들고 bundle·installer hash, build commit 및 설치/기동/정상 종료 검증을 연결한다. `deploy.ps1`은 portable/ZIP 생성도 하므로 이것만 실행하고 NSIS 설치본까지 확인했다고 보고하지 않는다.
 4. 기존 승인 운영 설치본과 새 개발 산출물을 구분한다. 이 문서는 서버 설치·새 운영 승격이나 기존 120분 현장 관찰의 자동 반복을 지시하지 않는다.
 
-**기존 검증을 재사용할 수 있는 범위:** [경로 복귀 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-return-verification.json)의 276개·exit 0은 그 기록에 결합된 이전 소스의 결과다. 이전 스레드 종료 변경은 [현재 검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-idle-retirement-verification.json)으로 구분한다. 앞선 실행의 종료 코드를 회수하지 못해 관련 검사를 다시 실행했으며 **278개·0 skip·119.807초·exit 0**, ruff·mypy exit 0을 확인했다. 소스·명령·환경·로그 해시와 종료 코드 파일을 결합했다. 후속 [실행 스레드 예산 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-limit-verification.json)은 현재 소스의 279개·0 skip·120.542초·exit 0 및 ruff·mypy exit 0이다. **전체 health·17개 명세 전체·최종 설치본 검증은 여전히 미완료**다.
+**기존 검증을 재사용할 수 있는 범위:** [경로 복귀 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-return-verification.json)의 276개·exit 0은 그 기록에 결합된 이전 소스의 결과다. 이전 스레드 종료 변경은 [현재 검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-idle-retirement-verification.json)으로 구분한다. 앞선 실행의 종료 코드를 회수하지 못해 관련 검사를 다시 실행했으며 **278개·0 skip·119.807초·exit 0**, ruff·mypy exit 0을 확인했다. 소스·명령·환경·로그 해시와 종료 코드 파일을 결합했다. 후속 [실행 스레드 예산 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-limit-verification.json)은 현재 소스의 279개·0 skip·120.542초·exit 0 및 ruff·mypy exit 0이다. 종료 객체 분리 후 [확대 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-retention-verification.json)은 fact·큐·압력·SPOT·종료·CSV **499개·0 skip·317.297초·exit 0**, ruff·mypy exit 0이다. **전체 health·17개 명세 전체·최종 설치본 검증은 여전히 미완료**다.
 
 **F01 때문에 대기할 작업은 없다.** 해당 자료는 [시험용 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)이며 실제 장비나 신규 현장 수집물이 아니다. 이번에 존재·SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 재확인했다. [시험 코드](../../backend/tests/test_temperature_fact_queue.py) 의 F01 시험은 `TEMPERATURE_GOAL_PACKAGE`가 없을 때 건너뛰도록 되어 있다. 위 기존 276개 검사 기록에는 이 환경변수가 지정돼 있다. 시험은 저장 초기화가 지연되는 동안 온도 수신·게시·CSV 기록이 계속되는지 확인하며, 원래 현장의 시간 성능을 재현했다고 주장하지 않는다. 최종 health 때도 같은 환경변수를 지정하면 되므로 사용자 자료 준비는 필요 없다.
 
@@ -167,7 +167,7 @@ backend 시험의 APPDATA/config 격리는 `health:backend:test`가 호출하는
 
 실행 단계·선행 관계·완료 조건은 [Task Master 실행 계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)과 `.taskmaster/tasks/tasks.json`에 있다. 등록 총수는 상위 12개·하위 45개다. **현재 하위 단계는 완료 6개(1.1–1.4, 2.1–2.2), 진행 중 1개(2.3), 대기 38개다.** 상위 작업 1은 완료, 2는 진행 중이며 3–12는 대기다. 남은 하위 단계는 39개이며 이 수는 기능 전체의 완료율이 아니다.
 
-기존 승인 계획의 순서 **U02 → U03 → U07 → U05 → U04 → U06 → U08 → U09**를 유지한다(Task Master 상위 2→12). 다음은 **U02/2.3의 owner 수·보관 상태 제한, 미확정 경로 인계·종료 경쟁, 경로별 스풀 예산의 세대 간 일관성**이다. U07은 먼저 경계 시험을 수행하고 결함이 확인된 부분만 수정한다. 한 번에 하나의 행동을 검증하고 같은 파일과 owner 상태를 동시에 변경하지 않는다. 이 문서로 신규 시험이나 서버 배포 범위를 추가하지 않는다.
+기존 승인 계획의 순서 **U02 → U03 → U07 → U05 → U04 → U06 → U08 → U09**를 유지한다(Task Master 상위 2→12). 다음은 **U02/2.3의 미확정 owner 상한 경계, 같은 실제 경로 인계·종료 경쟁, 경로별 스풀 예산의 세대 간 일관성**이다. U07은 먼저 경계 시험을 수행하고 결함이 확인된 부분만 수정한다. 한 번에 하나의 행동을 검증하고 같은 파일과 owner 상태를 동시에 변경하지 않는다. 이 문서로 신규 시험이나 서버 배포 범위를 추가하지 않는다.
 
 Low Signal 물리 시험, 서명 인증서 확보, 사용 보류하기로 승인된 과거 손상 자료의 전면 복구, 이미 완료·예외 승인된 화면 관찰의 반복은 이 개발 작업의 미완료 목록에 다시 올리지 않는다. 새 필수 사용자 입력은 현재 확인되지 않았다. 서버 적용은 최종 개발 산출물과 별도로 적용 범위를 확인한다.
 

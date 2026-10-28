@@ -262,15 +262,17 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
         path_changed = (bool(config.SPOT_OBSERVATION_FACT_ENABLED)
                         and (previous_path != configured_path or (previous_owner is not None
                                                                   and previous_owner.snapshot()["retiring"])))
+        if previous_owner is not None:
+            previous_owner.retire_completed_owners(include_current=path_changed)
         if previous_owner is None or path_changed:
             expected_path = configured_path.resolve()
             if previous_owner is not None:
                 previous_owner.request_retirement()
-                if sum(owner.snapshot()["writer_alive"] for owner in previous_owner.owners()) >= FACT_DESTINATION_OWNER_LIMIT:
+                if sum(1 for _ in previous_owner.active_owners()) >= FACT_DESTINATION_OWNER_LIMIT:
                     previous_owner.defer_destination(expected_path)
                     raise FactDestinationLimit(previous_owner)
             destination_predecessor = next((
-                owner for owner in previous_owner.owners() if owner.destination_path == expected_path
+                owner for owner in previous_owner.active_owners() if owner.destination_path == expected_path
             ), None) if previous_owner is not None else None
             # The closure owns one writer. A late initialization from an older
             # generation cannot borrow or replace the new generation's writer.

@@ -1,5 +1,6 @@
 import asyncio
 import csv
+import gc
 import json
 import hashlib
 import os
@@ -8,6 +9,7 @@ import threading
 import time
 import tracemalloc
 import unittest
+import weakref
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,6 +28,49 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_retired_generations_release_runtime_owners_preserving_history(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            owners, writers, generations = [], [], []
+            current = None
+            try:
+                for seq in range(1, 13):
+                    spot_api.config.LOG_PATH = str(Path(tmp) / str(seq))
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    current = spot_api._get_spot_observation_queue()
+                    await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                    owners.append(weakref.ref(current))
+                    writers.append(weakref.ref(current._writer))
+                    generations.append(current.snapshot()["config_generation"])
+                for _ in range(200):
+                    if all(ref() is None or not ref().snapshot()["writer_alive"] for ref in owners[:-1]):
+                        break
+                    await asyncio.sleep(.01)
+                # Reconcile completed generations without changing destination.
+                self.assertIs(spot_api._get_spot_observation_queue(), current)
+                gc.collect()
+                self.assertEqual(sum(ref() is not None for ref in owners), 1,
+                                 "completed generations retained full runtime owners")
+                self.assertEqual(sum(ref() is not None for ref in writers), 1)
+                states = [owner.snapshot() for owner in current.owners()]
+                self.assertEqual([state["config_generation"] for state in states], list(reversed(generations)))
+                self.assertEqual(sum(state["accepted_count"] for state in states), 12)
+                self.assertEqual(sum(state["completed_count"] for state in states), 12)
+                self.assertTrue(all(state["writes_drained"] for state in states))
+                self.assertTrue(spot_api.get_spot_observation_fact_health()["writes_drained"])
+                for seq in range(1, 13):
+                    with (Path(tmp) / str(seq) / "spot_observation_fact.csv").open(
+                            encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], [str(seq)])
+                self.assertTrue(await asyncio.to_thread(current.close, 5))
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 5)
+
     async def test_unavailable_path_changes_bound_workers_and_resume(self):
         blocked = [True]
         file_open = Path.open

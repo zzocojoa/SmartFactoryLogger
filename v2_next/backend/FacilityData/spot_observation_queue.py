@@ -82,6 +82,24 @@ class _FactEvent:
     clock_domain: str
 
 
+@dataclass(frozen=True)
+class _RetiredFactGeneration:
+    """Terminal evidence without a queue, thread, writer or history index."""
+    configured_path: Path | None
+    destination_path: Path | None
+    state: dict[str, Any]
+    manifest: dict[str, Any] | None
+    file_stamp: tuple[int, int] | None
+
+    def snapshot(self) -> dict[str, Any]:
+        return copy.deepcopy(self.state)
+
+    def storage_pressure_samples(self, *, enabled: bool = False) -> list[StoragePressureSample]:
+        # Only physically released generations are archived. Historical errors
+        # remain in snapshot/closeout, not an active destination probe.
+        return []
+
+
 class _FactQueueBudget:
     def __init__(self, capacity: int):
         self.capacity = capacity
@@ -89,6 +107,7 @@ class _FactQueueBudget:
         self.payload_bytes = 0
         self.destination_rejected_count = 0
         self.pending_destination_key: str | None = None
+        self.generations: list[SpotObservationQueue | _RetiredFactGeneration] = []
         self.lock = threading.RLock()
 
 
@@ -103,7 +122,6 @@ class SpotObservationQueue:
         self._factory = factory
         # Ownership survives a runtime destination change. The previous writer
         # must finish its admitted payloads and recovery at its original path.
-        self.previous_owner = previous_owner
         self.configured_path = configured_path
         self.destination_path = destination_path
         self._destination_predecessor = destination_predecessor
@@ -168,18 +186,37 @@ class SpotObservationQueue:
             self._state["accepting"] = destination_predecessor.request_retirement()
             self._state["initialization_state"] = "waiting_for_destination"
         self._thread = threading.Thread(target=self._run, name="SPOT-ObservationFact", daemon=True)
+        with self._lock:
+            self._generation_index = len(self._budget.generations)
+            self._budget.generations.append(self)
         self._thread.start()
 
     def enqueue(self, snapshot: Mapping[str, Any]) -> bool:
         """Compatibility wrapper; callers needing provenance use enqueue_detailed."""
         return self.enqueue_detailed(snapshot).accepted
 
-    def owners(self) -> Iterator[SpotObservationQueue]:
-        """Include previous generations without touching their writer or files."""
-        owner: SpotObservationQueue | None = self
-        while owner is not None:
-            yield owner
-            owner = owner.previous_owner
+    def owners(self) -> Iterator[SpotObservationQueue | _RetiredFactGeneration]:
+        """Current and prior generations, including immutable terminal records."""
+        with self._lock:
+            generations = tuple(self._budget.generations[:self._generation_index + 1])
+        yield from reversed(generations)
+
+    def active_owners(self) -> Iterator[SpotObservationQueue]:
+        yield from (owner for owner in self.owners() if isinstance(owner, SpotObservationQueue))
+
+    def retire_completed_owners(self, *, include_current: bool = False) -> None:
+        # No file I/O or thread join on the producer. A failed/unconfirmed
+        # owner is retained even when its thread has already stopped.
+        with self._lock:
+            for index in range(self._generation_index + 1):
+                if index == self._generation_index and not include_current:
+                    continue
+                owner = self._budget.generations[index]
+                if (isinstance(owner, SpotObservationQueue) and not owner._thread.is_alive()
+                        and owner._destination_release_ready()):
+                    self._budget.generations[index] = _RetiredFactGeneration(
+                        owner.configured_path, owner.destination_path, owner.snapshot(),
+                        copy.deepcopy(owner._summary), owner._file_stamp)
 
     def defer_destination(self, path: Path) -> None:
         with self._lock:
@@ -441,14 +478,16 @@ class SpotObservationQueue:
 
     def close(self, timeout_sec: float) -> bool:
         deadline = time.monotonic() + max(0, timeout_sec)
+        owners = tuple(self.active_owners())
         with self._lock:
-            self._state["accepting"] = False
-        self._stop.set()
-        self._thread.join(max(0, timeout_sec))
-        previous_closed = (self.previous_owner.close(max(0, deadline - time.monotonic()))
-                           if self.previous_owner is not None else True)
+            for owner in owners:
+                owner._state["accepting"] = False
+                owner._stop.set()
+        for owner in owners:
+            owner._thread.join(max(0, deadline - time.monotonic()))
         state = self.snapshot()
-        return (previous_closed and not self._thread.is_alive() and bool(state["writes_drained"])
+        return (all(not owner._thread.is_alive() for owner in owners)
+                and all(owner.snapshot()["writes_drained"] for owner in self.owners())
                 and state["destination_rejected_count"] == 0)
 
     def _destination_release_ready(self) -> bool:
@@ -700,6 +739,8 @@ class SpotObservationQueue:
                 predecessor._thread.join()
                 if not predecessor._destination_release_ready():
                     raise RuntimeError("previous observation destination release is unconfirmed")
+                self._destination_predecessor = None
+                predecessor = None
             writer = self._factory()
             self._writer = writer
             writer.payload_reservation = self._reserve_writer_payload
