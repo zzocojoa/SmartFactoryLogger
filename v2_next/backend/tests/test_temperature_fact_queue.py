@@ -28,6 +28,70 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows extended-length destination alias")
+    async def test_same_destination_alias_waits_for_original_recovery(self):
+        blocked = [False]
+        denied_writers = set()
+        file_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            first = Path(tmp).resolve()
+            path = first / "spot_observation_fact.csv"
+            extended = Path("//?/" + first.as_posix())
+
+            def unavailable(file_path, mode="r", *args, **kwargs):
+                if blocked[0] and file_path.name == path.name and mode in ("a", "r+b"):
+                    denied_writers.add(threading.get_ident())
+                    raise PermissionError("original destination is recovering")
+                return file_open(file_path, mode, *args, **kwargs)
+
+            stack.enter_context(patch.object(Path, "open", unavailable))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(first)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            original = current = spot_api._get_spot_observation_queue()
+            try:
+                for _ in range(500):
+                    if original.snapshot()["required_file_availability"] == "available":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(original.snapshot()["required_file_availability"], "available")
+                blocked[0] = True
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                await asyncio.wait_for(asyncio.to_thread(original._queue.join), 5)
+                self.assertEqual(original.snapshot()["spool_pending_count"], 1)
+                spot_api.config.LOG_PATH = str(extended)
+                current = spot_api._get_spot_observation_queue()
+                for _ in range(500):
+                    if current.snapshot()["initialization_state"] != "pending":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(current.snapshot()["initialization_state"], "waiting_for_destination",
+                                 "path alias started a second writer before original recovery; "
+                                 f"replacement_writer_created={current._writer is not None}; "
+                                 f"replacement_attempted_write={current._thread.ident in denied_writers}")
+                self.assertNotIn(current._thread.ident, denied_writers)
+                result = current.enqueue_detailed(observation(2))
+                self.assertEqual((result.status, result.reason), ("REJECTED_UNAVAILABLE", "destination_handoff"))
+                blocked[0] = False
+                for _ in range(600):
+                    if current.snapshot()["initialization_state"] == "ready":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(current.snapshot()["initialization_state"], "ready")
+                self.assertFalse(original.snapshot()["writer_alive"])
+                self.assertEqual(original.snapshot()["spool_pending_count"], 0)
+                await spot_api._write_spot_observation_fact_async(observation(3))
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                self.assertFalse(await asyncio.to_thread(current.close, 5))
+                with path.open(encoding="utf-8-sig", newline="") as handle:
+                    self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], ["1", "3"])
+                self.assertGreaterEqual(spot_api.get_spot_observation_fact_health()["write_failure_count"], 2)
+            finally:
+                blocked[0] = False
+                await asyncio.to_thread(current.close, 5)
+
     async def test_retired_generations_release_runtime_owners_preserving_history(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             for name in ("_spot_observation_queue", "_spot_observation_queue_path",
