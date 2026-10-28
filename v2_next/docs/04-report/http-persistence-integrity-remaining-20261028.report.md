@@ -30,14 +30,16 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다. 최�
 
 | 단계 | 실제 코드에서 확인한 미완료 | 해야 할 일·완료 조건 |
 |---|---|---|
-| 3.2 | [갱신 준비](../../backend/FacilityData/repository.py#L1796)·[게시](../../backend/FacilityData/repository.py#L1856)·[복구](../../backend/FacilityData/repository.py#L2318)를 연결했지만 임시 파일 쓰기/flush/close, 대상·임시 파일 교체와 마지막 rename 직전 경쟁, 연속 갱신의 경계 검증은 남았다. | 실제 파일과 보존된 마지막 요청 내용·원래 세대를 대조한다. 다른 파일을 덮어쓰지 않고 닫힘/소유권 불확실성은 보존한다. stat/hash의 사전 확인만으로 마지막 교체 경쟁까지 해결됐다고 주장하지 않는다. |
+| 3.2 | [갱신 준비](../../backend/FacilityData/repository.py#L1796)·[게시](../../backend/FacilityData/repository.py#L1856)·[복구](../../backend/FacilityData/repository.py#L2318)를 연결했지만 임시 파일 쓰기/flush/close, 마지막 rename 직전 파일 교체 경쟁과 연속 갱신의 경계 검증은 남았다. 재시도 이전 대상/임시 파일 교체는 별도 시험으로 확인했다. | 실제 파일과 보존된 마지막 요청 내용·원래 세대를 대조한다. 다른 파일을 덮어쓰지 않고 닫힘/소유권 불확실성은 보존한다. stat/hash의 사전 확인만으로 마지막 교체 경쟁까지 해결됐다고 주장하지 않는다. |
 | 3.2 | [기존 metadata 처리](../../backend/FacilityData/repository.py#L1907)는 파일 존재/캐시만으로 건너뛴다. 재시도 대상이 아닌 정상 metadata를 계속 검사하는 연결도 부족하다. 갱신·미완료 표시의 파일 없음/읽기·JSON 실패 경로는 `None`을 반환하며 쓰기 실패와 같은 미해결 상태 등록을 하지 않는다. | 새 입력·화면 조회가 없어도 필수 파일의 누락·손상·교체를 감지한다. 읽기 실패·종료 실패와 실행 중 필수 파일 상태를 연결한다. [종료 함수](../../backend/FacilityData/repository.py#L3812)가 실패를 반환하는 기존 보호는 유지하며, 다른 경로나 세대의 정상 결과를 차용하지 않는다. |
 | 3.2 | 생성/쓰기·flush·쓰기 handle 닫기, 예산 포화·재시도 상한·종료 경쟁 경계의 검증이 미완료다. 읽기 재시도·읽기 handle 닫기 세 경우는 아래 근거로 확인했다. | 실제 파일과 자원으로 시험한다. 닫힘/소유권이 불확실하면 원문과 잔량을 보존하고 자동 정상 판정을 막는다. |
-| 3.3 | 실행 중 상태와 [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 내용·해시·계약 판정을 연결한 전체 경계 시험이 남았다. 검증기의 누락·해시 변경·오래된 마감 거절 자체는 [기존 시험](../../backend/tests/test_csv_logger_service.py#L608)에 있으므로 새 구현으로 반복하지 않는다. | 3.2 복구 전후와 설정/날짜 전환을 거친 같은 파일·세대를 실행 중 상태와 최종 검증기 양쪽에서 대조한다. CSV 행·metadata·원래 세대와 종료 결과가 일치해야 한다. 비필수·legacy 계약은 소급 변경하지 않는다. |
+| 3.3 | 실행 중 상태와 [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 내용·해시·계약 판정을 연결한 전체 경계 시험이 남았다. 검증기의 누락·해시 변경·오래된 마감 거절 자체는 [기존 시험](../../backend/tests/test_csv_logger_service.py#L689)에 있으므로 새 구현으로 반복하지 않는다. | 3.2 복구 전후와 설정/날짜 전환을 거친 같은 파일·세대를 실행 중 상태와 최종 검증기 양쪽에서 대조한다. CSV 행·metadata·원래 세대와 종료 결과가 일치해야 한다. 비필수·legacy 계약은 소급 변경하지 않는다. |
 
 재사용할 근거: [외부 파일 보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-foreign-verification.json), [읽기·닫기 경계 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-readback-verification.json). 이 범위는 미완료 항목에서 제외하며, 위 갱신 복구·계속적인 파일 검사까지 통과한 것으로 확대하지 않는다.
 
 갱신 복구의 재현·수정 근거는 [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-verification.json)에 있다. 기존 실패 1개·8.294초·exit 1을 보존했고, 수정 후 A→B 전환에서 마지막 `manifest-refresh-failed` 미완료 표시가 새 입력/상태 조회 없이 실제 A 파일에 복구됐다. 최종 관련 202개·0 skip·223.860초·exit 0을 확인했다. 최초 생성 내용을 재사용하거나 과거 실패를 삭제한 결과가 아니다. 위 경계와 3.3의 완료 증거로 확대하지 않는다.
+
+재시도 전 대상 파일/임시 파일이 교체된 두 경우는 [추가 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-replacement-verification.json)에서 1개 시험·8.969초·exit 0이었다. 외부 파일·CSV 원문과 미해결 예약·원래 세대·실패 이력을 보존했다. 처음부터 통과한 경계 확인이며 새 제품 수정이나 마지막 rename 경쟁의 증거는 아니다.
 
 ## U07 — 파일 교체·정리·시작 중단 경계
 
@@ -136,12 +138,12 @@ npm run health
 
 ## 이번 점검의 식별값과 제외 범위
 
-아래 제품·시험 소스는 갱신 복구의 최종 관련 202개 검사와 결합한다. 앞선 200개/539개 검사 당시 hash와 구분하며, 현재 소스의 전체 health는 아직 실행하지 않았다.
+제품 소스는 갱신 복구의 최종 관련 202개 검사 이후 같다. 시험 소스에는 별도 통과한 교체 경계 1개가 추가됐으며, 이를 제외한 AST가 직전 검사 소스와 같음을 확인했다. 앞선 200개/539개 검사 당시 hash와 구분하며, 현재 소스의 전체 health는 아직 실행하지 않았다.
 
 | 파일 | SHA256 |
 |---|---|
 | `backend/FacilityData/repository.py` | `d30ceda148debffed7b604580e53b970121eb8e99c59ebdf37d70ebaa6b8975c` |
-| `backend/tests/test_csv_logger_service.py` | `52614233db7558a0ca597e66ddaa0dbd67d0ac3acaa1d5d2c5648ef902cca9b7` |
+| `backend/tests/test_csv_logger_service.py` | `5fd9dbe754493cacac83ea2b2ccdef8a4d8009385587c456daf1235790255b0a` |
 | `backend/FacilityData/drivers/spot_api.py` | `8ea6a04a8da0447a34fd79d45b775d3b96ce3e2225ff0953a07d45ff6da4ff49` |
 | `backend/tests/test_temperature_followup_polling.py` | `a59d9d5de2ea2383e99c34441d5601679330c330f2f48bae15c8dfcc56289e42` |
 | `backend/Configuration/Configuration_DB_Manager.py` | `6268cf4e44f7e62c0794a43df2abf0a4847b515e4db72d84fe10ccbeaaaeae58` |

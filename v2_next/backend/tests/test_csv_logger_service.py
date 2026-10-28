@@ -69,6 +69,78 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_update_recovery_preserves_replaced_files(self) -> None:
+        for boundary in ("destination", "staging"):
+            with self.subTest(boundary=boundary), self.create_temp_dir() as tmp_dir:
+                before, after = tmp_dir / "before", tmp_dir / "after"
+                service = self.create_service(before, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+
+                def wait_for(predicate, message):
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        state = service.get_runtime_state()
+                        if predicate(state):
+                            return state
+                        time.sleep(.01)
+                    self.fail(message)
+
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    initial = wait_for(lambda state: state["pending_event_count"] == 0, "A row did not finish")
+                    generation = initial["csv_config_generation"]
+                    csv_before, = before.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_before.with_suffix(".metadata.json")
+                    original_metadata = metadata.read_bytes()
+                    staged = metadata.with_name(metadata.name + ".tmp")
+                    original_replace = os.replace
+                    denied = []
+                    blocked = threading.Event()
+                    blocked.set()
+
+                    def replace_file(source, destination, *args, **kwargs):
+                        if Path(destination) == metadata and blocked.is_set():
+                            denied.append(Path(source).read_bytes())
+                            raise PermissionError("injected metadata publication denial")
+                        return original_replace(source, destination, *args, **kwargs)
+
+                    with patch.object(os, "replace", replace_file):
+                        service.apply_config(log_path=after)
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:26.000", 40.0))["status"], "ACCEPTED")
+                        pending = wait_for(lambda state: state["pending_event_count"] == 0, "B row did not finish")
+                        self.assertGreaterEqual(len(denied), 2)
+                        self.assertEqual(staged.read_bytes(), denied[-1])
+                        self.assertFalse(pending["csv_sidecar_pending"][0]["manual_recovery_required"])
+                        csv_after, = after.glob("Factory_Integrated_Log*.csv")
+                        csv_bytes = {path: path.read_bytes() for path in (csv_before, csv_after)}
+                        foreign = b'{"external_owner":"preserve this replacement"}'
+                        replacement = before / "external.json"
+                        replacement.write_bytes(foreign)
+                        target = metadata if boundary == "destination" else staged
+                        original_replace(replacement, target)
+                        blocked.clear()
+                        recovered = wait_for(
+                            lambda state: bool(state["csv_sidecar_pending"])
+                            and state["csv_sidecar_pending"][0]["manual_recovery_required"],
+                            "Update recovery did not quarantine a replaced file")
+                        self.assertEqual(target.read_bytes(), foreign)
+                        self.assertEqual(recovered["csv_sidecar_pending"][0]["config_generation"], generation)
+                        self.assertGreater(recovered["csv_sidecar_write_failure_count"],
+                                           pending["csv_sidecar_write_failure_count"])
+                        self.assertGreater(recovered["csv_sidecar_pending"][0]["recovery_payload_bytes"], 0)
+                        if boundary == "staging":
+                            self.assertEqual(metadata.read_bytes(), original_metadata)
+                        self.assertEqual({path: path.read_bytes() for path in csv_bytes}, csv_bytes)
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        self.assertEqual(target.read_bytes(), foreign)
+                        self.assertTrue(service.get_runtime_state()["csv_sidecar_pending"])
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
     def test_sidecar_update_recovers_last_intent_without_arrivals(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             before, after = tmp_dir / "before", tmp_dir / "after"
