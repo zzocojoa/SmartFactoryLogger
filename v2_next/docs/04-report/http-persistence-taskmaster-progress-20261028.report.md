@@ -81,6 +81,16 @@ GREEN에서 A의 세대/ID가 유지되고, 비활성 중 관측 2는 접수되�
 
 이전 owner의 저장 압력 상태를 monitor에 연결하고 전체 예산/owner 수를 제한하는 2.3, 세대별 manifest 및 종료 경쟁 2.4는 아직 미완료다.
 
+2.2 commit: `dfd0a87d`.
+
+### 2.3 진행 — 세대 전체의 접수 건수 한도
+
+`test_path_generations_share_pending_admission_limit`는 실제 capacity 1 큐의 A append를 보류한 동안 B로 전환한다. 기존 코드는 B에 새 한도를 부여해 1건을 더 접수하는 RED(exit 1)였다. 세대들이 같은 접수 건수 예산과 잠금을 공유하고, writer의 실제 처리 완료 때만 한도를 반환하도록 수정했다.
+
+GREEN에서 관측 2는 `pending_item_limit`로 거절하고 A 완료 후 관측 3은 B에 저장했다. 실제 A에는 1, B에는 3만 남는다. 최종 큐 회귀 **61개 통과·0 skip, 24.719초, exit 0**와 ruff·mypy exit 0을 확인했다. 초기 타입 추론 오류와 수정 전 로그는 보존했다. [부분 검증 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-count-verification.json).
+
+2.3은 계속 진행 중이다. 다음은 세대 전체의 payload/scratch·spool bytes, 이전 세대를 포함한 압력 snapshot, owner 수 제한과 이전 경로 재사용이다. 현재 owner 연결은 이 경계까지 완료한 구조가 아니므로 최종 빌드·운영 적용으로 넘어가지 않는다.
+
 ## 현재 상태
 
-U01과 U02/2.1–2.2 완료. U02/2.3–2.4 및 U03–U09의 구현·검증·통합은 남아 있다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

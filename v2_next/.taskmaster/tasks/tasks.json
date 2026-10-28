@@ -105,12 +105,13 @@
             "title": "세대별 가용성과 합산 예약 연결",
             "description": "이전/현재 owner 상태를 분리하고 shared pending 건수/bytes를 전체 예산으로 평가한다.",
             "details": "코드/근거: _storage_pressure_samples, queue storage_pressure_samples, persistence_pressure.py.\n검증·완료 조건: A blocked/B available을 구분하고 이전 pending 포함 예산초과 거절. owner 수 무한증가0.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [
               2
             ],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-28T07:42:50.718Z"
           },
           {
             "id": 4,
@@ -125,7 +126,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-28T07:38:54.463Z"
+        "updatedAt": "2026-10-28T07:42:50.718Z"
       },
       {
         "id": "3",
@@ -703,7 +704,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T07:38:54.463Z",
+      "lastModified": "2026-10-28T07:42:50.718Z",
       "taskCount": 12,
       "completedCount": 1,
       "tags": [

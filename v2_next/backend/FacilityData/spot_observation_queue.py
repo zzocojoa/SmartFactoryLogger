@@ -73,6 +73,13 @@ class _FactEvent:
     clock_domain: str
 
 
+class _FactQueueBudget:
+    def __init__(self, capacity: int):
+        self.capacity = capacity
+        self.pending_count = 0
+        self.lock = threading.RLock()
+
+
 class SpotObservationQueue:
     def __init__(self, factory: Callable[[], SpotObservationFactWriter], capacity: int = 256,
                  *, config_generation: int | None = None,
@@ -85,11 +92,13 @@ class SpotObservationQueue:
         # must finish its admitted payloads and recovery at its original path.
         self.previous_owner = previous_owner
         self.configured_path = configured_path
+        self._budget: _FactQueueBudget = (
+            previous_owner._budget if previous_owner is not None else _FactQueueBudget(capacity))
         self._queue: queue.Queue[_FactEvent] = queue.Queue(maxsize=capacity)
         # FIFO timestamps remain owned through the in-flight write, bounded by
         # the same admitted-item limit as the payload queue.
         self._pending_enqueued_at: deque[float] = deque()
-        self._lock = threading.Lock()
+        self._lock = self._budget.lock
         self._stop = threading.Event()
         self._writer: SpotObservationFactWriter | None = None
         self._worker_failure_count = 0
@@ -166,8 +175,7 @@ class SpotObservationQueue:
             if self._queue.full():
                 return self._reject_locked("REJECTED_FULL", "queue_full", observation_key)
             # Dequeue transfers ownership to the writer, not out of the budget.
-            pending = self._state["accepted_count"] - self._state["completed_count"]
-            if pending >= self._queue.maxsize:
+            if self._budget.pending_count >= self._budget.capacity:
                 return self._reject_locked("REJECTED_LIMIT", "pending_item_limit", observation_key)
             available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._state["pending_payload_bytes"]
             try:
@@ -194,6 +202,7 @@ class SpotObservationQueue:
                 self._queue.put_nowait(event)
                 self._pending_enqueued_at.append(event.enqueued_at)
                 self._state["accepted_count"] += 1
+                self._budget.pending_count += 1
                 self._state["pending_source_payload_bytes"] += payload_size
                 accepted = True
             except queue.Full:
@@ -692,6 +701,7 @@ class SpotObservationQueue:
                     self._state["inflight"] = False
                     self._pending_enqueued_at.popleft()
                     self._state["completed_count"] += 1
+                    self._budget.pending_count -= 1
                     self._state["pending_payload_bytes"] -= payload_size + processing_bytes
                     self._state["pending_source_payload_bytes"] -= payload_size
                     self._state["processing_payload_bytes"] -= processing_bytes
