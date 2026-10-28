@@ -294,15 +294,20 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     def __init__(self, handle):
                         self.handle = handle
 
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
                     def __enter__(self):
                         return self.handle.__enter__()
 
                     def __exit__(self, *args):
-                        result = self.handle.__exit__(*args)
+                        self.close()
+
+                    def close(self):
+                        self.handle.close()
                         spot_api._spot_observation_queue = owners[1]
                         spot_api._spot_observation_queue_path = paths[1]
                         switched.append(True)
-                        return result
 
                 def open_file(path, mode="r", *args, **kwargs):
                     handle = original_open(path, mode, *args, **kwargs)

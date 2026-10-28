@@ -1838,8 +1838,7 @@ class CSVLoggerService:
                 if self._sidecar_file_stamp(path.lstat()) != source_stamp:
                     raise _CSVRecordUncertain("metadata_update_source_replaced")
                 assert update.staged_path is not None
-                update.staged_path.write_text(content, encoding="utf-8", newline="\n")
-                update.staged_stamp = self._sidecar_file_stamp(update.staged_path.lstat())
+                self._write_owned_csv_sidecar(update.staged_path, update, mode="w")
                 yield update
             except Exception as exc:
                 self._record_csv_sidecar_write_failure(csv_path, exc, recovering=True)
@@ -2352,10 +2351,17 @@ class CSVLoggerService:
     def _write_owned_csv_sidecar(self, path: Path, recovery: _CSVSidecarRecovery, *, mode: Literal["w", "x"]) -> None:
         handle = path.open(mode, encoding="utf-8", newline="\n")
         try:
-            recovery.created_identity = self._sidecar_file_identity(os.fstat(handle.fileno()))
+            opened = os.fstat(handle.fileno())
+            if path == recovery.staged_path:
+                # A staging file is owned evidence, not yet published metadata.
+                recovery.staged_stamp = self._sidecar_file_stamp(opened)
+            else:
+                recovery.created_identity = self._sidecar_file_identity(opened)
             if handle.write(recovery.content) != len(recovery.content):
                 raise OSError("metadata_write_incomplete")
             handle.flush()
+            if path == recovery.staged_path:
+                recovery.staged_stamp = self._sidecar_file_stamp(os.fstat(handle.fileno()))
         except Exception as exc:
             raise _CSVRecordUncertain("metadata_write_unconfirmed") from exc
         finally:

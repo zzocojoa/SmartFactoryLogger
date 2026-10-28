@@ -69,6 +69,82 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_staged_sidecar_close_preserves_owner_and_original(self) -> None:
+        for closed in (False, True):
+            with self.subTest(closed=closed), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                original_open = Path.open
+                writers = []
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 5
+                    while service.get_runtime_state()["pending_event_count"]:
+                        if time.monotonic() >= deadline:
+                            self.fail("CSV row did not finish")
+                        time.sleep(.01)
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_path.with_suffix(".metadata.json")
+                    staged = metadata.with_name(metadata.name + ".tmp")
+                    csv_bytes, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+
+                    class Writer:
+                        def __init__(self, handle):
+                            self.handle = handle
+                            self.close_calls = 0
+
+                        def __getattr__(self, name):
+                            return getattr(self.handle, name)
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            self.close()
+
+                        def close(self):
+                            self.close_calls += 1
+                            self.handle.flush()
+                            if closed:
+                                self.handle.close()
+                            raise OSError("injected staging metadata close failure")
+
+                    def open_file(path, mode="r", *args, **kwargs):
+                        handle = original_open(path, mode, *args, **kwargs)
+                        if path == staged and mode in ("w", "x"):
+                            writer = Writer(handle)
+                            writers.append(writer)
+                            return writer
+                        return handle
+
+                    with patch.object(Path, "open", open_file):
+                        self.assertFalse(service.stop(timeout_sec=5))
+                    self.assertEqual(len(writers), 1, "Uncertain staging file was retried during closeout")
+                    self.assertEqual(writers[0].handle.closed, closed)
+                    state = service.get_runtime_state()
+                    pending, = state["csv_sidecar_pending"]
+                    self.assertTrue(pending["manual_recovery_required"])
+                    self.assertTrue(service._csv_sidecar_recovery, "Uncertain staging write lost its owner")
+                    recovery, = service._csv_sidecar_recovery.values()
+                    self.assertIs(recovery.unclosed_handle, None if closed else writers[0])
+                    self.assertIsNone(recovery.created_identity, "Staging file was misidentified as published metadata")
+                    self.assertEqual(recovery.staged_stamp[:2], (staged.stat().st_dev, staged.stat().st_ino))
+                    self.assertEqual(staged.read_bytes(), recovery.content.encode("utf-8"))
+                    self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                    self.assertEqual(metadata.read_bytes(), metadata_bytes)
+                    self.assertGreater(pending["recovery_payload_bytes"], staged.stat().st_size)
+                    self.assertEqual(state["pending_payload_bytes"], pending["recovery_payload_bytes"])
+                    self.assertEqual(writers[0].close_calls, 1)
+                    with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                        service.start()
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+                    for writer in writers:
+                        writer.handle.close()
+
     def test_initial_sidecar_partial_write_and_flush_stay_uncertain(self) -> None:
         for fault in ("short_write", "write_error", "flush_error"):
             with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
