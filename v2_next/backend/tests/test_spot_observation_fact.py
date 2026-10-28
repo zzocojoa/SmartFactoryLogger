@@ -323,6 +323,40 @@ class SpotObservationFactTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     writer.manifest_summary()
 
+    def test_spool_replay_compares_existing_fact_content(self) -> None:
+        snapshot = {
+            "spot_service_instance_id": "audit", "spot_poll_seq": 1,
+            "spot_observation_seq": 1, "spot_poll_status": "success",
+            "spot_raw_validity": "valid_temperature", "spot_raw_value_text": "450.0",
+            "spot_last_poll_completed_at": "2026-06-26T00:00:00Z",
+        }
+        for value in ("450.0", "451.0"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as tmp:
+                output, spool = Path(tmp) / "facts.csv", Path(tmp) / "pending.jsonl"
+                writer = SpotObservationFactWriter(output, spool_path=spool)
+                self.assertIsNotNone(writer.write_fact(snapshot))
+                original = output.read_bytes()
+                pending = build_spot_observation_fact({**snapshot, "spot_raw_value_text": value})
+                spool.write_text(json.dumps(pending, ensure_ascii=False) + "\n", encoding="utf-8")
+                original_spool = spool.read_bytes()
+                writer = SpotObservationFactWriter(output, spool_path=spool)
+                self.assertEqual(writer.spool_pending_count(), 1)
+                if value == "450.0":
+                    writer._flush_spool()
+                    self.assertEqual(writer.spool_pending_count(), 0)
+                    self.assertEqual(writer.manifest_summary()["row_count"], 1)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "conflicting content"):
+                        writer._flush_spool()
+                    self.assertEqual(writer.write_last_error_code, "fact_content_conflict")
+                    self.assertEqual(writer.spool_pending_count(), 1)
+                    with self.assertRaisesRegex(RuntimeError, "manual recovery"):
+                        writer._flush_spool()
+                    with self.assertRaises(RuntimeError):
+                        writer.manifest_summary()
+                self.assertEqual(output.read_bytes(), original)
+                self.assertEqual(spool.read_bytes(), original_spool)
+
     def test_writer_initializes_header_only_fact_before_first_poll(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_path = Path(tmp) / "spot_observation_fact.csv"
