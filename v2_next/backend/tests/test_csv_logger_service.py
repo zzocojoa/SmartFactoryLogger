@@ -69,6 +69,80 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_existing_sidecar_budget_pressure_recovers_without_arrivals(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+
+            def wait_for(predicate, message):
+                deadline = time.monotonic() + 6
+                while time.monotonic() < deadline:
+                    state = service.get_runtime_state()
+                    if predicate(state):
+                        return state
+                    time.sleep(.01)
+                self.fail(message)
+
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                initial = wait_for(lambda state: state["pending_event_count"] == 0
+                                   and state["pending_payload_bytes"] == 0, "CSV row reservations did not finish")
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                csv_bytes, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+                original_open = Path.open
+                reads = []
+                read_reached = threading.Event()
+                caller = threading.get_ident()
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == metadata and "r" in mode:
+                        if threading.get_ident() == caller:
+                            raise AssertionError("State query performed metadata I/O")
+                        reads.append(mode)
+                        read_reached.set()
+                    return original_open(path, mode, *args, **kwargs)
+
+                reserved = initial["pending_payload_byte_limit"] - initial["pending_payload_bytes"]
+                with patch.object(Path, "open", open_file):
+                    with service._reserve_csv_output(reserved):
+                        # Real shared owner reservation and backing allocation;
+                        # the metadata checker must not bypass its budget.
+                        pressure = bytearray(reserved)
+                        try:
+                            failed = wait_for(lambda state: bool(state["csv_sidecar_pending"]),
+                                              "Budget pressure did not publish metadata unavailability")
+                            pending, = failed["csv_sidecar_pending"]
+                            self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                            self.assertFalse(pending["manual_recovery_required"])
+                            self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                            self.assertEqual(failed["pending_payload_bytes"], failed["pending_payload_byte_limit"])
+                            self.assertEqual(reads, [], "Metadata read bypassed the shared budget")
+                            decision = StoragePressureController().evaluate(
+                                service.get_storage_pressure_samples(), now_monotonic=time.monotonic())
+                            self.assertEqual(decision.current_storage_availability, "blocked")
+                        finally:
+                            del pressure
+                    # No arrivals or state reads trigger the first resumed I/O.
+                    self.assertTrue(read_reached.wait(6), "Metadata read did not resume when budget recovered")
+                    recovered = wait_for(lambda state: not state["csv_sidecar_pending"],
+                                         "Metadata stayed pending after budget recovered")
+                    self.assertGreaterEqual(len(reads), 1)
+                    self.assertEqual(recovered["pending_payload_bytes"], initial["pending_payload_bytes"])
+                    self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
+                                            failed["csv_sidecar_write_failure_count"])
+                    wait_for(lambda state: StoragePressureController().evaluate(
+                        service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                    ).current_storage_availability == "available", "Storage availability did not recover")
+                self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                self.assertEqual(metadata.read_bytes(), metadata_bytes)
+                self.assertFalse(service.stop(timeout_sec=5), "Budget recovery erased failure history")
+            finally:
+                if service.running:
+                    service.stop(timeout_sec=5)
+
     def test_initial_sidecar_creation_race_preserves_foreign_file(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
