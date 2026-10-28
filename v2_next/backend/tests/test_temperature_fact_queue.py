@@ -28,6 +28,62 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_shutdown_during_recovery_handoff_preserves_unresolved_spool(self):
+        blocked = [False]
+        original_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            first_path = Path(tmp) / "A" / "spot_observation_fact.csv"
+            second_path = Path(tmp) / "B" / first_path.name
+
+            def unavailable(path, mode="r", *args, **kwargs):
+                if blocked[0] and path == first_path and mode in ("a", "r+b"):
+                    raise PermissionError("original fact still unavailable at shutdown")
+                return original_open(path, mode, *args, **kwargs)
+
+            stack.enter_context(patch.object(Path, "open", unavailable))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(first_path.parent)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            first = current = spot_api._get_spot_observation_queue()
+            try:
+                for _ in range(500):
+                    if first.snapshot()["required_file_availability"] == "available":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(first.snapshot()["required_file_availability"], "available")
+                blocked[0] = True
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                await asyncio.wait_for(asyncio.to_thread(first._queue.join), 5)
+                self.assertEqual(first.snapshot()["spool_pending_count"], 1)
+                spool = {p: p.read_bytes() for p in first_path.parent.rglob("segment-*.jsonl")}
+                fact_before = first_path.read_bytes()
+                spot_api.config.LOG_PATH = str(second_path.parent)
+                await spot_api._write_spot_observation_fact_async(observation(2))
+                current = spot_api._spot_observation_queue
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                spot_api.config.LOG_PATH = str(first_path.parent)
+                current = spot_api._get_spot_observation_queue()
+                self.assertEqual(current.snapshot()["initialization_state"], "waiting_for_destination")
+                self.assertFalse(await asyncio.to_thread(current.close, 5))
+                states = [owner.snapshot() for owner in current.owners()]
+                self.assertEqual(len(states), 3)
+                self.assertTrue(all(not state["writer_alive"] for state in states))
+                self.assertEqual(current.snapshot()["initialization_state"], "failed")
+                self.assertIsNone(current._writer)
+                self.assertEqual(first.snapshot()["spool_pending_count"], 1)
+                self.assertEqual(first.snapshot()["spool_pending_bytes"], sum(map(len, spool.values())))
+                self.assertEqual(first_path.read_bytes(), fact_before)
+                self.assertEqual({p: p.read_bytes() for p in first_path.parent.rglob("segment-*.jsonl")}, spool)
+                with second_path.open(encoding="utf-8-sig", newline="") as handle:
+                    self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], ["2"])
+                self.assertFalse(spot_api.get_spot_observation_fact_health()["writes_drained"])
+                self.assertFalse(await asyncio.to_thread(current.close, 5))
+            finally:
+                blocked[0] = False
+                await asyncio.to_thread(current.close, 5)
+
     async def test_returning_destination_preserves_per_path_spool_budget(self):
         from backend.FacilityData import spot_observation_fact as fact_module
         from backend.FacilityData import spot_observation_queue as queue_module
