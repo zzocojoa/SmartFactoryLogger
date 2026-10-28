@@ -3901,6 +3901,29 @@ def get_spot_observation_fact_manifest_summary(
     )
 
 
+@contextmanager
+def spot_observation_fact_closeout_guard(summary: Mapping[str, Any]) -> Iterator[bool]:
+    """Bind the final metadata rename to the verified, closed generation.
+
+    Prepare metadata bytes before entering; only the atomic rename belongs
+    inside this guard. New owner creation/reset uses the same transition lock.
+    """
+    with _spot_observation_queue_lock:
+        root = _spot_observation_queue
+        if root is None:
+            yield summary.get("_persistence_owner_instance_id") is None
+            return
+        state = root.snapshot()
+        states = [owner.snapshot() for owner in root.owners()]
+        yield bool(
+            state["owner_instance_id"] == summary.get("_persistence_owner_instance_id")
+            and state["config_generation"] == summary.get("_persistence_config_generation")
+            and state["accepted_count"] == summary.get("_persistence_generation")
+            and state["destination_rejected_count"] == 0
+            and all(not item["accepting"] and not item["writer_alive"] and item["writes_drained"]
+                    for item in states))
+
+
 def ensure_spot_observation_fact_initialized(
     *,
     fact_path: Path,
@@ -4613,10 +4636,11 @@ async def _start_spot_poll_loop(
         raise RuntimeError("Storage pressure monitor shutdown is incomplete")
 
     if bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
-        if _spot_observation_queue is not None and not _spot_observation_queue.snapshot()["accepting"]:
-            if _spot_observation_queue.snapshot()["writer_alive"] or not spot_observation_fact_writes_drained():
-                raise RuntimeError("SPOT observation persistence shutdown is incomplete")
-            _spot_observation_queue = None
+        with _spot_observation_queue_lock:
+            if _spot_observation_queue is not None and not _spot_observation_queue.snapshot()["accepting"]:
+                if _spot_observation_queue.snapshot()["writer_alive"] or not spot_observation_fact_writes_drained():
+                    raise RuntimeError("SPOT observation persistence shutdown is incomplete")
+                _spot_observation_queue = None
         _get_spot_observation_queue()
 
     with _spot_diagnostic_journal_lock:

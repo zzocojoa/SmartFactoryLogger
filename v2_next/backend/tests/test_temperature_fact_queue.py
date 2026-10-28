@@ -29,6 +29,12 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
     async def test_csv_closeout_rejects_replaced_root_with_equal_admission_count(self):
+        await self._assert_csv_closeout_rejects_root_change("csv_read")
+
+    async def test_csv_closeout_rejects_root_change_after_metadata_temp_write(self):
+        await self._assert_csv_closeout_rejects_root_change("metadata_write")
+
+    async def _assert_csv_closeout_rejects_root_change(self, boundary):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
             owners = []
@@ -73,11 +79,14 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
 
                 def open_file(path, mode="r", *args, **kwargs):
                     handle = original_open(path, mode, *args, **kwargs)
-                    return SwitchOnClose(handle) if path == csv_path and mode == "r" else handle
+                    target = ((boundary == "csv_read" and path == csv_path and mode == "r")
+                              or (boundary == "metadata_write" and mode == "w"
+                                  and path == metadata_path.with_name(metadata_path.name + ".tmp")))
+                    return SwitchOnClose(handle) if target and not switched else handle
 
                 with patch.object(Path, "open", open_file):
                     result = logger.refresh_spot_observation_fact_manifest_for_csv(csv_path)
-                self.assertTrue(switched)
+                self.assertEqual(switched, [True])
                 self.assertIsNone(result)
                 metadata = json.loads(metadata_path.read_text())
                 self.assertNotIn("csv_closeout", metadata)
