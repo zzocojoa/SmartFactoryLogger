@@ -261,6 +261,9 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
                         and previous_path != configured_path)
         if previous_owner is None or path_changed:
             expected_path = configured_path.resolve()
+            destination_predecessor = next((
+                owner for owner in previous_owner.owners() if owner.destination_path == expected_path
+            ), None) if previous_owner is not None else None
             # The closure owns one writer. A late initialization from an older
             # generation cannot borrow or replace the new generation's writer.
             initial_writer = _spot_observation_fact_writer if previous_owner is None else None
@@ -282,7 +285,8 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
             # pending work or give a replacement owner the previous generation.
             _spot_observation_queue = SpotObservationQueue(
                 create_writer, config_generation=generation,
-                previous_owner=previous_owner, configured_path=configured_path)
+                previous_owner=previous_owner, configured_path=configured_path,
+                destination_path=expected_path, destination_predecessor=destination_predecessor)
             return _spot_observation_queue
         return previous_owner
 

@@ -85,7 +85,8 @@ class SpotObservationQueue:
     def __init__(self, factory: Callable[[], SpotObservationFactWriter], capacity: int = 256,
                  *, config_generation: int | None = None,
                  previous_owner: SpotObservationQueue | None = None,
-                 configured_path: Path | None = None):
+                 configured_path: Path | None = None, destination_path: Path | None = None,
+                 destination_predecessor: SpotObservationQueue | None = None):
         if isinstance(capacity, bool) or capacity <= 0:
             raise ValueError("capacity must be positive")
         self._factory = factory
@@ -93,6 +94,8 @@ class SpotObservationQueue:
         # must finish its admitted payloads and recovery at its original path.
         self.previous_owner = previous_owner
         self.configured_path = configured_path
+        self.destination_path = destination_path
+        self._destination_predecessor = destination_predecessor
         self._budget: _FactQueueBudget = (
             previous_owner._budget if previous_owner is not None else _FactQueueBudget(capacity))
         self._queue: queue.Queue[_FactEvent] = queue.Queue(maxsize=capacity)
@@ -143,7 +146,14 @@ class SpotObservationQueue:
             "initialization_failure_count": 0,
             "initialization_manual_recovery": False,
             "storage_probe_manual_recovery": False,
+            "retiring": False,
         }
+        if destination_predecessor is not None:
+            # A ready predecessor can hand over queued admissions after its
+            # thread exits. While recovery is pending, do not fill its shared
+            # memory budget with work that cannot run until that recovery ends.
+            self._state["accepting"] = destination_predecessor.request_retirement()
+            self._state["initialization_state"] = "waiting_for_destination"
         self._thread = threading.Thread(target=self._run, name="SPOT-ObservationFact", daemon=True)
         self._thread.start()
 
@@ -172,6 +182,8 @@ class SpotObservationQueue:
             if self._state["initialization_state"] == "failed" and not self._stop.is_set():
                 return self._reject_locked("REJECTED_UNAVAILABLE", "initialization_failed", observation_key)
             if not self._state["accepting"]:
+                if self._state["initialization_state"] == "waiting_for_destination" and not self._stop.is_set():
+                    return self._reject_locked("REJECTED_UNAVAILABLE", "destination_handoff", observation_key)
                 return self._reject_locked("REJECTED_CLOSED", "persistence_closed", observation_key)
             if self._queue.full():
                 return self._reject_locked("REJECTED_FULL", "queue_full", observation_key)
@@ -405,6 +417,29 @@ class SpotObservationQueue:
                            if self.previous_owner is not None else True)
         return previous_closed and not self._thread.is_alive() and bool(self.snapshot()["writes_drained"])
 
+    def _destination_release_ready(self) -> bool:
+        with self._lock:
+            state = self._state
+            return bool(
+                state["initialization_state"] == "ready" and self._summary is not None
+                and state["accepted_count"] == state["completed_count"]
+                and not state["pending_payload_bytes"] and state["spool_pending_count"] == 0
+                and state["spool_pending_bytes"] == 0 and state["spool_usage_status"] == "measured"
+                and state["required_file_availability"] == "available"
+                and not any(state[key] for key in (
+                    "initialization_manual_recovery", "required_file_manual_recovery",
+                    "spool_manual_recovery", "storage_probe_manual_recovery")))
+
+    def request_retirement(self) -> bool:
+        """Seal admissions without joining or stopping unfinished recovery."""
+        with self._lock:
+            self._state["accepting"] = False
+            self._state["retiring"] = True
+            ready = self._destination_release_ready()
+            if ready:
+                self._stop.set()
+            return ready
+
     def _refresh_state(self, writer: SpotObservationFactWriter) -> None:
         # All stat/read/manifest work is performed by the single owner thread.
         try:
@@ -624,6 +659,13 @@ class SpotObservationQueue:
     def _run(self) -> None:
         started = time.monotonic()
         try:
+            predecessor = self._destination_predecessor
+            if predecessor is not None:
+                # Join only on the replacement's worker, never on poll/health.
+                # close(timeout) still reports this worker if handoff is stuck.
+                predecessor._thread.join()
+                if not predecessor._destination_release_ready():
+                    raise RuntimeError("previous observation destination release is unconfirmed")
             writer = self._factory()
             self._writer = writer
             writer.payload_reservation = self._reserve_writer_payload
@@ -635,7 +677,8 @@ class SpotObservationQueue:
             self._probe_storage_destinations()
             with self._lock:
                 self._state["initialization_state"] = "ready"
-                self._state["accepting"] = not (self._stop.is_set() or self._state["storage_probe_manual_recovery"])
+                self._state["accepting"] = not (
+                    self._stop.is_set() or self._state["retiring"] or self._state["storage_probe_manual_recovery"])
                 self._state["initialization_duration_ms"] = (time.monotonic()-started)*1000
             self._probe_required_file_access(writer)
             if self._state["required_file_manual_recovery"] or self._state["storage_probe_manual_recovery"]:
@@ -652,6 +695,8 @@ class SpotObservationQueue:
                 self._state["last_error_code"] = "initialization_failed"
             return  # Accepted-but-unwritten items remain visible; never claim clean.
         while not self._stop.is_set() or not self._queue.empty():
+            if self._state["retiring"] and self._destination_release_ready():
+                break
             self._probe_storage_destinations()
             if self._state["storage_probe_manual_recovery"]:
                 break

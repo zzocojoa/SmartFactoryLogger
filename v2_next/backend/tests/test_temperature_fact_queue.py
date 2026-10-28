@@ -26,6 +26,38 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_runtime_return_to_previous_path_releases_old_owner(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(first)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            owners = []
+            try:
+                for seq, path in enumerate((first, second, first), 1):
+                    spot_api.config.LOG_PATH = str(path)
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    owner = spot_api._get_spot_observation_queue()
+                    owners.append(owner)
+                    await asyncio.wait_for(asyncio.to_thread(owner._queue.join), 5)
+                self.assertFalse(owners[0].snapshot()["writer_alive"],
+                                 "previous destination owner still running after return")
+                self.assertTrue(owners[1].snapshot()["writer_alive"])
+                self.assertTrue(owners[2].snapshot()["writer_alive"])
+                generations = [owner.snapshot()["config_generation"] for owner in owners]
+                self.assertEqual(generations, sorted(set(generations)))
+                self.assertTrue(spot_api.spot_observation_fact_writes_drained())
+                self.assertTrue(await asyncio.to_thread(owners[-1].close, 5))
+                self.assertTrue(all(not owner.snapshot()["writer_alive"] for owner in owners))
+                for root, expected in ((first, ["1", "3"]), (second, ["2"])):
+                    with (root / "spot_observation_fact.csv").open(encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], expected)
+            finally:
+                if owners:
+                    await asyncio.to_thread(owners[-1].close, 5)
+
     async def test_pressure_samples_preserve_previous_destination_until_recovery(self):
         deny_append = [False]
         original_open = Path.open
