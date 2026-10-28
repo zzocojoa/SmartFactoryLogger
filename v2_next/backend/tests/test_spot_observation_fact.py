@@ -357,6 +357,44 @@ class SpotObservationFactTests(unittest.TestCase):
                 self.assertEqual(output.read_bytes(), original)
                 self.assertEqual(spool.read_bytes(), original_spool)
 
+    def test_restart_rejects_incomplete_fact_rows(self) -> None:
+        snapshot = {
+            "spot_service_instance_id": "audit", "spot_poll_seq": 1,
+            "spot_observation_seq": 1, "spot_poll_status": "success",
+            "spot_raw_validity": "valid_temperature", "spot_raw_value_text": "450.0",
+            "spot_last_poll_completed_at": "2026-06-26T00:00:00Z",
+            "instrument_info": '금형,"확인"\n🌡',
+        }
+        for fault in ("missing_terminator", "missing_columns", "extra_columns", "unclosed_quote"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
+                output, spool = Path(tmp) / "facts.csv", Path(tmp) / "pending.jsonl"
+                writer = SpotObservationFactWriter(output, spool_path=spool)
+                self.assertIsNotNone(writer.write_fact(snapshot))
+                self.assertTrue(SpotObservationFactWriter(output).ensure_initialized())
+                valid = output.read_bytes()
+                damaged = {
+                    "missing_terminator": valid[:-2],
+                    "missing_columns": valid + b"audit:2,audit,2\r\n",
+                    "extra_columns": valid[:-2] + b",unexpected\r\n",
+                    "unclosed_quote": valid + b'"audit:2,audit,2\r\n',
+                }[fault]
+                output.write_bytes(damaged)
+                spool.write_text(json.dumps(build_spot_observation_fact(snapshot)) + "\n", encoding="utf-8")
+                pending = spool.read_bytes()
+                writer = SpotObservationFactWriter(output, spool_path=spool)
+                self.assertTrue(writer.initialization_manual_recovery, "incomplete history was accepted")
+                self.assertFalse(writer.ensure_initialized())
+                self.assertFalse(writer.initialization_retryable)
+                self.assertGreater(writer.failure_count, 0)
+                with self.assertRaises(RuntimeError):
+                    writer._flush_spool()
+                with self.assertRaises(RuntimeError):
+                    writer.manifest_summary()
+                self.assertEqual(writer.spool_pending_count(), 1)
+                self.assertEqual(output.read_bytes(), damaged)
+                self.assertEqual(spool.read_bytes(), pending)
+                self.assertEqual(list(Path(tmp).glob("*.schema-mismatch.*")), [])
+
     def test_writer_initializes_header_only_fact_before_first_poll(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_path = Path(tmp) / "spot_observation_fact.csv"

@@ -539,6 +539,8 @@ class SpotObservationFactWriter:
 
     def _flush_spool(self) -> None:
         with self._spool_state_lock:
+            if self.initialization_manual_recovery or self._initial_read_retryable:
+                raise RuntimeError("observation fact initial history is unverified")
             if self._append_manual_recovery:
                 raise RuntimeError("observation fact append requires manual recovery")
             if self._uncertain_spool_path is not None:
@@ -1022,17 +1024,23 @@ class SpotObservationFactWriter:
             expected_size = identity[2]
             self._manifest_state_ready = False
             hash_started = time.monotonic()
+            last_byte = b""
             with self._initial_fact_reader("rb") as handle:
                 for chunk in iter(lambda: handle.read(1024 * 1024), b""):
                     self._manifest_digest.update(chunk)
+                    last_byte = chunk[-1:]
             self.existing_fact_hash_ms = (time.monotonic() - hash_started) * 1000.0
             index_started = time.monotonic()
             with self._initial_fact_reader("r", encoding="utf-8-sig", newline="") as handle:
-                reader = csv.DictReader(handle)
+                reader = csv.DictReader(handle, strict=True)
                 if list(reader.fieldnames or []) != SPOT_OBSERVATION_FACT_COLUMNS:
                     self._manifest_state_ready = False
                     return
+                if last_byte != b"\n":
+                    raise RuntimeError("observation fact final record is unterminated")
                 for row in reader:
+                    if None in row or any(value is None for value in row.values()):
+                        raise RuntimeError("observation fact row column count is invalid")
                     self._record_manifest_row(row)
             self.existing_fact_index_ms = (time.monotonic() - index_started) * 1000.0
             self._manifest_tracked_size = expected_size

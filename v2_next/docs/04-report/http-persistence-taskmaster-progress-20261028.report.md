@@ -34,6 +34,13 @@
 
 `test_spool_replay_compares_existing_fact_content`는 실제 CSV와 재시작 후 읽는 JSONL 스풀을 사용한다. 같은 내용은 원문을 바꾸지 않고 잔량 0, 다른 내용은 원문·스풀·잔량 1을 보존하고 충돌 및 수동 복구 상태를 유지했다. 예상대로 첫 실행 GREEN(exit 0), ruff exit 0. 기존 107개 회귀에 더한 이 검사로 1.3 완료; 소스 변경 없이 스풀 경계만 보완했다. 로그: `1.3-spool-content.log`.
 
+## 1.4 진행 — 재시작 시 불완전 행 보존
+
+- `test_restart_rejects_incomplete_fact_rows`: 끝 개행 누락·열 부족·열 초과·닫히지 않은 인용문을 정상 초기화로 받아들이는 4개 RED를 실제 파일로 확인했다(exit 1). 유효한 multiline/한글/비BMP 행은 별도로 정상 초기화를 확인했다.
+- 현재 스키마 행의 종결·열 수·엄격 CSV 파싱을 검사하고, 초기 이력이 미확정이면 스풀 소비도 금지했다. 원본과 스풀을 그대로 보존하며 자동 schema 변경으로 우회하지 않는다.
+- GREEN 및 fact/queue 109개 통과·0 skip, 25.117초, exit 0. ruff·mypy exit 0. 증거: `1.4-restart-framing-*.log`.
+- 1.4의 실제 owner 무유입 복구·종료 연결 검증은 이어서 진행한다.
+
 ## 현재 상태
 
 U01 진행 중. 나머지 U02–U09는 대기 상태다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

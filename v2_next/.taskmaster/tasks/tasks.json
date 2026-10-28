@@ -53,15 +53,16 @@
             "title": "재시작·스풀 복구와 종료 근거를 일치",
             "description": "이전 시도의 데이터/증거 상태를 재시작에서도 같은 ID로 복구하고 미확정을 완료로 바꾸지 않는다.",
             "details": "코드/근거: spot_observation_fact.py 초기화/스풀/manifest; temperature fact queue 종료.\n검증·완료 조건: 재시작 전후 ID집합/고정 행·미복구 원본/실패 이력·종료 상태를 실제 파일로 대조.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [
               3
             ],
             "parentTaskId": 1,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-28T06:22:32.876Z"
           }
         ],
-        "updatedAt": "2026-10-28T06:22:27.347Z"
+        "updatedAt": "2026-10-28T06:22:32.876Z"
       },
       {
         "id": "2",
@@ -699,7 +700,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T06:22:27.347Z",
+      "lastModified": "2026-10-28T06:22:32.876Z",
       "taskCount": 12,
       "completedCount": 0,
       "tags": [
