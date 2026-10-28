@@ -27,11 +27,10 @@
 
 **남은 작업**
 
-- **2.4 / 같은 파일의 여러 세대:** A→B→A 재진입 전 검사는 구현됐지만, A에 정상 추가 저장한 뒤에도 예전 A의 바이트 범위·ID와 새 A의 전체 파일을 함께 대조해야 한다. 정상 추가를 변조로 오인하지 않고, 이전 범위의 변경도 새 요약으로 덮어 숨기지 않는 최종 검증이 남는다.
 - **2.4 / 판정 도중 설정 변경:** 요약 반환과 metadata 공개 사이 root/설정 세대가 바뀌면 접수 건수가 같아도 거절해야 한다. 현재 반환 토큰은 `accepted_count`이고 CSV 최종 게시부도 건수를 비교한다. 세대가 다르지만 건수가 같은 경계는 추가 보완·시험 대상이다.
 - **2.4 / 미확정 이전 세대:** 미복구 자료·해제 불확실성이 남은 이전 세대가 있으면 실제 CSV의 최종 마감을 거절하는지 대조한다. 경로 별칭과 유예된 이전 CSV도 포함한다.
 
-**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자와 종료 증거를 찾는다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_run`은 새 writer 생성 전에 이전 `_verified_file_summary`를 확인한다. `get_spot_observation_fact_manifest_summary`는 최종 마감에서 각 목적지의 최신 세대를 검산하지만 같은 파일의 이전 세대는 중복 경로로 건너뛴다. `_persistence_generation`에는 접수 건수를 넣으며, [repository.py](../../backend/FacilityData/repository.py)의 `refresh_spot_observation_fact_manifest_for_csv`도 이 건수 토큰을 대조한다. 같은 파일의 세대별 범위 대조와 게시 시점의 설정 세대 결합은 아직 남는다.
+**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `get_spot_observation_fact_manifest_summary`는 각 목적지의 최신 세대와 같은 파일의 이전 바이트 범위를 검산한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `verify_historical_prefix`는 당시 길이·파일 식별자·SHA256을 대조한다. `_persistence_generation`은 아직 접수 건수이며, [repository.py](../../backend/FacilityData/repository.py)의 `refresh_spot_observation_fact_manifest_for_csv`도 이 건수 토큰을 대조한다. 게시 시점의 설정 세대 결합과 미확정 이전 세대의 통합 마감 검증이 남는다.
 
 단일 파일 조회·정상 A→B 마감·A 재진입 검사만으로 모든 세대의 최종 마감을 완료 처리하지 않는다. 미확정 이전 세대는 [repository.py](../../backend/FacilityData/repository.py)의 `_finalize_deferred_observation_closeouts`까지 연결해 실제 파일로 대조한다.
 

@@ -3875,7 +3875,9 @@ def get_spot_observation_fact_manifest_summary(
                 path = owner.destination_path
                 if path is None:
                     raise FactPersistencePending("observation generation destination is unavailable")
-                if not any(_observation_fact_path_matches(path, checked) for checked in checked_paths):
+                if any(_observation_fact_path_matches(path, checked) for checked in checked_paths):
+                    owner.verify_historical_prefix()
+                else:
                     owner.manifest_summary()
                     checked_paths.append(path)
         after = root.snapshot()

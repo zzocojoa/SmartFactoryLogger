@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import io
 from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -114,6 +115,32 @@ class _RetiredFactGeneration:
                        if key != "link_coverage")):
             raise RuntimeError("retired observation fact does not match its captured manifest")
         return summary
+
+    def verify_historical_prefix(self) -> None:
+        """Verify this generation's original bytes after a later append."""
+        if (not self.state["writes_drained"] or self.state["accepting"] or self.state["writer_alive"]
+                or self.manifest is None or self.destination_path is None or self.file_identity is None):
+            raise FactPersistencePending("historical observation generation is not closed")
+        before = _required_file_identity(self.destination_path.lstat())
+        if before[:2] != self.file_identity[:2] or before[2] < self.file_identity[2]:
+            raise RuntimeError("historical observation prefix belongs to a changed file")
+        digest = hashlib.sha256()
+        remaining = self.file_identity[2]
+        with self.destination_path.open("rb", buffering=0) as handle:
+            if _required_file_identity(os.fstat(handle.fileno())) != before:
+                raise RuntimeError("historical observation prefix file changed while opening")
+            with memoryview(bytearray(min(io.DEFAULT_BUFFER_SIZE, remaining))) as window:
+                while remaining:
+                    count = handle.readinto(window[:min(len(window), remaining)])
+                    if not count:
+                        raise RuntimeError("historical observation prefix is truncated")
+                    digest.update(window[:count])
+                    remaining -= count
+            if _required_file_identity(os.fstat(handle.fileno())) != before:
+                raise RuntimeError("historical observation prefix file changed while reading")
+        if (_required_file_identity(self.destination_path.lstat()) != before
+                or digest.hexdigest() != self.manifest["sha256"]):
+            raise RuntimeError("historical observation bytes do not match the captured manifest")
 
     def storage_pressure_samples(self, *, enabled: bool = False) -> list[StoragePressureSample]:
         # Only physically released generations are archived. Historical errors
@@ -516,6 +543,15 @@ class SpotObservationQueue:
         return (all(not owner._thread.is_alive() for owner in owners)
                 and all(owner.snapshot()["writes_drained"] for owner in self.owners())
                 and state["destination_rejected_count"] == 0)
+
+    def verify_historical_prefix(self) -> None:
+        with self._lock:
+            if self._writer is None:
+                raise FactPersistencePending("historical observation writer is unavailable")
+            evidence = _RetiredFactGeneration(
+                self.configured_path, self._writer.output_path, self.snapshot(),
+                copy.deepcopy(self._summary), self._required_file_identity)
+        evidence.verify_historical_prefix()
 
     def _destination_release_ready(self) -> bool:
         with self._lock:

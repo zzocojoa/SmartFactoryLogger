@@ -28,6 +28,61 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_final_manifest_preserves_history_across_destination_reuse(self):
+        for changed_during_handoff in (False, True):
+            with self.subTest(changed_during_handoff=changed_during_handoff), tempfile.TemporaryDirectory() as tmp:
+                paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+                current = None
+                try:
+                    for seq, path in enumerate(paths, 1):
+                        current = SpotObservationQueue(lambda path=path: SpotObservationFactWriter(path),
+                            previous_owner=current, destination_path=path, config_generation=seq)
+                        self.assertTrue(current.enqueue(observation(seq)))
+                        await asyncio.to_thread(current._queue.join)
+                        self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    current.retire_completed_owners()
+                    predecessor = next(owner for owner in current.owners() if owner.destination_path == paths[0])
+                    original_prefix = paths[0].read_bytes()
+
+                    def returning_writer():
+                        # External change after predecessor verification, before
+                        # the replacement writer reads its initial history.
+                        if changed_during_handoff:
+                            before = paths[0].stat()
+                            paths[0].write_bytes(original_prefix.replace(b",500,", b",501,", 1))
+                            os.utime(paths[0], ns=(before.st_atime_ns, before.st_mtime_ns))
+                        return SpotObservationFactWriter(paths[0])
+
+                    current = SpotObservationQueue(returning_writer, previous_owner=current,
+                        destination_path=paths[0], destination_predecessor=predecessor, config_generation=3)
+                    self.assertTrue(current.enqueue(observation(3)))
+                    await asyncio.to_thread(current._queue.join)
+                    self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    current.retire_completed_owners()
+                    final_bytes = {path: path.read_bytes() for path in paths}
+                    latest = current.manifest_summary()
+                    self.assertEqual(latest["row_count"], 2)
+                    self.assertEqual(latest["sha256"], hashlib.sha256(final_bytes[paths[0]]).hexdigest())
+                    with paths[0].open(encoding="utf-8-sig", newline="") as stream:
+                        self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(stream)],
+                                         ["synthetic-A:1", "synthetic-A:3"])
+                    with patch.object(spot_api, "_spot_observation_queue", current), \
+                         patch.object(spot_api, "_spot_observation_queue_path", paths[0]):
+                        if changed_during_handoff:
+                            self.assertFalse(final_bytes[paths[0]].startswith(original_prefix))
+                            with self.assertRaisesRegex(RuntimeError, "historical.*(bytes|prefix|manifest)"):
+                                spot_api.get_spot_observation_fact_manifest_summary(
+                                    fact_path=paths[1], allow_offline_rebuild=False)
+                        else:
+                            self.assertTrue(final_bytes[paths[0]].startswith(original_prefix))
+                            summary = spot_api.get_spot_observation_fact_manifest_summary(
+                                fact_path=paths[1], allow_offline_rebuild=False)
+                            self.assertEqual(summary["sha256"], hashlib.sha256(final_bytes[paths[1]]).hexdigest())
+                    self.assertEqual({path: path.read_bytes() for path in paths}, final_bytes)
+                finally:
+                    if current is not None:
+                        await asyncio.to_thread(current.close, 3)
+
     async def test_final_manifest_rejects_changed_unrequested_destination(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]

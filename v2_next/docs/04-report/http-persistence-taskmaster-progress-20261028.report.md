@@ -225,6 +225,14 @@ A 재진입 전 검사는 `37222b30`에 커밋했다. `test_final_manifest_rejec
 
 변조 전 정상 요약, A 변조 후 B 마감 거절, 원본 보존, 이전 CSV 마감을 확인했다. 최종 큐·fact·CSV logger·SPOT API 회귀 **432개 통과·0 skip·244.072초·exit 0**, ruff·mypy(13개 소스) exit 0이다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-all-destinations-verification.json)에 원래 실패·명령·소스/로그 hash를 남겼다. 같은 파일을 재사용한 여러 세대는 현재 최신 세대의 파일만 검산하므로 이전 바이트 범위 대조는 다음 작업이다. Task Master 2.4는 계속 진행 중이다.
 
+### 2.4 같은 파일의 이전 세대 바이트 범위 보존
+
+모든 목적지 검산은 `971f33e7`에 커밋했다. `test_final_manifest_preserves_history_across_destination_reuse`는 A→B→A 인계의 사전 검산 뒤·새 writer 초기 읽기 전에 A의 옛 내용을 변경한다. 최신 writer의 실제 요약은 변경된 파일과 일치해도, 이전 세대가 보관한 원문과는 달랐다. 기존 최종 검사가 이를 거절하지 않는 RED를 확인했다.
+
+최종 마감에서 같은 파일의 이전 세대는 당시 길이까지 읽어 보관 SHA256과 대조한다. 파일 device/inode와 열기·읽기·닫기 후 전체 identity도 확인하며, 제한된 재사용 버퍼로 읽고 원문을 수정하지 않는다. 정상 추가 저장과 변조 거절, 실제 ID 1·3의 중복 없음, B 원문 보존을 확인했다. 큐·fact·CSV logger **233개 통과·0 skip·174.191초·exit 0**, ruff·mypy(13개 소스) exit 0이다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-history-prefix-verification.json)에 실제 파일의 RED/GREEN과 최종 소스·로그를 결합했다.
+
+2.4의 요약 반환→metadata 게시 사이 세대 변경과 미확정 이전 세대의 통합 CSV 마감 검증은 남는다. 최종 검산의 버퍼·조회 비용은 U05 계측 대상이며, 전체 목표 완료를 뜻하지 않는다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
