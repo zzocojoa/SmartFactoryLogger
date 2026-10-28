@@ -71,6 +71,16 @@ Task Master의 `next_task`는 독립 작업 3을 추천했지만, 승인된 명�
 
 2.1만 완료다. 이전 owner를 잇는 현재 구현은 중간 단계이며, 이전 실패의 공개 상태·합산 예산·owner 수 제한·이전 경로 재사용·전체 세대 manifest는 2.2–2.4에서 계속 보완한다. 이 상태를 최종 운영 산출물로 취급하지 않는다.
 
+2.1 commit: `54b9a566`.
+
+### 2.2 이전 실패 보존과 off→on 복구 검사 완료
+
+`test_runtime_path_reactivation_preserves_previous_failure`에서 A의 append 실패·스풀 1건을 만든 뒤 저장 off→B로 변경→on을 수행했다. B가 정상 저장되자 전체 health가 A의 실패 1건을 0건으로 보고하는 RED(exit 1)를 확인했다. 이전 owner를 포함해 실패·스풀·미저장 건수와 drain 판정을 집계하고, 현재 큐 상태에는 이전 세대 snapshot을 별도로 연결했다.
+
+GREEN에서 A의 세대/ID가 유지되고, 비활성 중 관측 2는 접수되지 않으며, A에는 1·B에는 3만 남았다. A는 신규 유입 없이 스풀을 복구하고, 잔량 0 이후에도 실패 이력과 정상 마감 거부가 유지됐다. 최종 큐·SPOT 호출부 **260개 통과·0 skip, 95.624초, exit 0**. ruff·mypy도 exit 0. [2.2 완료 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.2-completion-verification.json)에 소스·명령·환경·원래 RED와 최종 로그 hash를 기록했다.
+
+이전 owner의 저장 압력 상태를 monitor에 연결하고 전체 예산/owner 수를 제한하는 2.3, 세대별 manifest 및 종료 경쟁 2.4는 아직 미완료다.
+
 ## 현재 상태
 
-U01과 U02/2.1 완료. U02/2.2–2.4 및 U03–U09의 구현·검증·통합은 남아 있다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01과 U02/2.1–2.2 완료. U02/2.3–2.4 및 U03–U09의 구현·검증·통합은 남아 있다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

@@ -26,6 +26,75 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_runtime_path_reactivation_preserves_previous_failure(self):
+        deny_append = [False]
+        original_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            first_path = first / "spot_observation_fact.csv"
+
+            def failing_open(path, mode="r", *args, **kwargs):
+                if path == first_path and mode == "a" and deny_append[0]:
+                    raise OSError("old destination cannot append")
+                return original_open(path, mode, *args, **kwargs)
+
+            stack.enter_context(patch.object(Path, "open", failing_open))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(first)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            previous = current = spot_api._get_spot_observation_queue()
+            try:
+                for _ in range(200):
+                    if previous.snapshot()["initialization_state"] == "ready":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(previous.snapshot()["initialization_state"], "ready")
+                deny_append[0] = True
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                await asyncio.wait_for(asyncio.to_thread(previous._queue.join), 5)
+                failed = previous.snapshot()
+                self.assertGreater(failed["write_failure_count"], 0)
+                self.assertEqual(failed["spool_pending_count"], 1)
+                spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = False
+                spot_api.config.LOG_PATH = str(second)
+                await spot_api._write_spot_observation_fact_async(observation(2))
+                self.assertIs(spot_api._get_spot_observation_queue(), previous)
+                self.assertEqual(previous.snapshot()["accepted_count"], 1)
+                spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = True
+                await spot_api._write_spot_observation_fact_async(observation(3))
+                current = spot_api._get_spot_observation_queue()
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                self.assertIsNot(current, previous)
+                self.assertEqual(current.snapshot()["write_failure_count"], 0)
+                health = spot_api.get_spot_observation_fact_health()
+                self.assertGreaterEqual(health["write_failure_count"], failed["write_failure_count"],
+                                        "old destination failure disappeared after reactivation")
+                self.assertEqual(health["spool_pending_count"], 1)
+                self.assertFalse(health["writes_drained"])
+                self.assertEqual(previous.snapshot()["config_generation"], failed["config_generation"])
+                self.assertGreater(current.snapshot()["config_generation"], failed["config_generation"])
+                deny_append[0] = False
+                for _ in range(500):
+                    if previous.snapshot()["spool_pending_count"] == 0:
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(previous.snapshot()["spool_pending_count"], 0,
+                                 "previous destination stopped recovering without new arrivals")
+                for path, expected in ((first_path, ["1"]), (second / first_path.name, ["3"])):
+                    with path.open(encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], expected)
+                recovered = spot_api.get_spot_observation_fact_health()
+                self.assertGreaterEqual(recovered["write_failure_count"], failed["write_failure_count"])
+                self.assertEqual(recovered["spool_pending_count"], 0)
+                self.assertFalse(recovered["writes_drained"], "recovery erased the historical failure")
+            finally:
+                deny_append[0] = False
+                await asyncio.to_thread(current.close, 3)
+                self.assertFalse(previous.snapshot()["writer_alive"])
+                self.assertFalse(current.snapshot()["writer_alive"])
+
     async def test_runtime_fact_path_change_routes_new_admissions(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             first, second = Path(tmp) / "first", Path(tmp) / "second"

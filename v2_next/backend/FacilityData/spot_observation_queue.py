@@ -141,6 +141,13 @@ class SpotObservationQueue:
         """Compatibility wrapper; callers needing provenance use enqueue_detailed."""
         return self.enqueue_detailed(snapshot).accepted
 
+    def owners(self) -> Iterator[SpotObservationQueue]:
+        """Include previous generations without touching their writer or files."""
+        owner: SpotObservationQueue | None = self
+        while owner is not None:
+            yield owner
+            owner = owner.previous_owner
+
     def enqueue_detailed(self, snapshot: Mapping[str, Any]) -> FactAdmissionResult:
         observation_key = ""
         try:

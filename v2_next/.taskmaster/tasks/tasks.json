@@ -92,12 +92,13 @@
             "title": "이전 pending과 off→on 전환의 계약 보존",
             "description": "이전 접수 작업을 소급 취소하지 않고 이전 목적지로 drain하며 새 활성화는 새 계약으로 연결한다.",
             "details": "코드/근거: spot_observation_queue.py, spot_api.py owner 전환.\n검증·완료 조건: A 실패·B활성·off→on에서도 ID/경로불변, 이전 pending의 DISABLED 소급처리0.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-28T07:38:54.463Z"
           },
           {
             "id": 3,
@@ -124,7 +125,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-28T07:27:31.672Z"
+        "updatedAt": "2026-10-28T07:38:54.463Z"
       },
       {
         "id": "3",
@@ -702,7 +703,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T07:27:31.672Z",
+      "lastModified": "2026-10-28T07:38:54.463Z",
       "taskCount": 12,
       "completedCount": 1,
       "tags": [

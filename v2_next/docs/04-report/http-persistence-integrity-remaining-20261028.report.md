@@ -2,7 +2,7 @@
 
 검토일: 2026-10-28 · 브랜치: `codex/production-release-risk-validation-20261010`
 
-U01 완료 기준 HEAD: `f4e34e20d04236b395fc543b518e8a87a4339141`(U01 완료). 실제 함수 본문, 관련 시험, 기존 실행 로그와 해시, Task Master 상태, 로컬·원격 Git ref를 다시 대조했다. 이후 U02/2.1 경로 전환 코드를 수정하고 259개 연결 검사를 통과했다. 아래 작업 트리 해시와 수행 기록으로 후속 변경을 구분한다. 아래는 [HTTP 저장 무결성 r4 계획](../01-plan/features/http-persistence-integrity.plan.md)에 따라 **앞으로 진행해야 할 U02–U09, 총 8개 묶음만** 정리한 결과다.
+U01 완료 기준 HEAD: `f4e34e20d04236b395fc543b518e8a87a4339141`(U01 완료). 실제 함수 본문, 관련 시험, 기존 실행 로그와 해시, Task Master 상태, 로컬·원격 Git ref를 다시 대조했다. 이후 U02/2.1–2.2 경로 전환·이전 실패 보존 코드를 수정하고 260개 연결 검사를 통과했다. 아래 작업 트리 해시와 수행 기록으로 후속 변경을 구분한다. 아래는 [HTTP 저장 무결성 r4 계획](../01-plan/features/http-persistence-integrity.plan.md)에 따라 **앞으로 진행해야 할 U02–U09, 총 8개 묶음만** 정리한 결과다.
 
 `구현 보완`은 현재 코드에서 부족한 처리를 확인한 항목, `검증 보완`은 결함이 확정되지 않았지만 완료 근거가 부족한 항목이다. 작은 시험 여러 개의 통과를 전체 시나리오 통과로 확대하지 않는다. **U01은 1.1–1.4 및 277개 연결 검사를 완료해 아래 실행 대상에서 제외했다.** 기존 실패 4건의 원인·처리와 완료 근거는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 보존한다. U02–U09는 계속 미완료다.
 
@@ -11,11 +11,11 @@ U01 완료 기준 HEAD: `f4e34e20d04236b395fc543b518e8a87a4339141`(U01 완료). 
 | 파일 | SHA256 |
 |---|---|
 | `backend/FacilityData/spot_observation_fact.py` | `a1e4cb3805cc087170bee0a0c499aeed7b1ec9fce29ec1fdd09a2dd723b2e9ce` |
-| `backend/FacilityData/spot_observation_queue.py` | `7c27fafd75f3fec998e3b3862e7d7f00c81b7abf401546e39099bf90662909d6` |
+| `backend/FacilityData/spot_observation_queue.py` | `0f4f7dfc61d7a6fdbf39b7834c89961afdb2ea2c3f0d246c9c8ec03163ce9519` |
 | `backend/tests/test_spot_observation_fact.py` | `b08203d1b6b1a8c2ba08b155a9cccbb9e05ab3305c6f424b92ed36cd96ffe42c` |
-| `backend/tests/test_temperature_fact_queue.py` | `e2ac9c782c018d678460f0176cccce562b2d2cf578f40937040aa89addbb2af8` |
+| `backend/tests/test_temperature_fact_queue.py` | `1193658ac9c631e91e283f09684573c3cc5cb4a34e7753716adb2abe549b10ca` |
 | `backend/tests/test_shutdown_closeout_regression.py` | `4316fe7478e9b8260f985ad56666ba0676d407c338f7fd0bb04dc2561c6a986c` |
-| `.taskmaster/tasks/tasks.json` | `2b9e4feb123acc02e00d07e4bd010c47d13474f5ae62e4fb641d2e926f9aff2f` |
+| `.taskmaster/tasks/tasks.json` | `debadaf896e26af40f46eb67b56160164a1f15b12618d139bc5aefcb10ac4f20` |
 
 이 저장소는 `core.autocrlf=true`다. 위 값과 실행 증거의 SHA256은 실제 파일 바이트끼리 비교했고, HEAD의 Git blob과 작업 트리의 소스 대응은 LF/CRLF 차이를 구분해 확인했다. 줄바꿈 변환 전후의 hash를 같은 값으로 취급하지 않는다.
 
@@ -23,7 +23,7 @@ U01 완료 기준 HEAD: `f4e34e20d04236b395fc543b518e8a87a4339141`(U01 완료). 
 
 | ID | 해야 할 작업 | 구분 | 완료를 막는 이유 |
 |---|---|---|---|
-| U02 | 온도 원시 기록의 설정·저장 경로 전환 완성 | 구현 보완 | 새 경로 접수는 수정됐으나 이전 세대 상태·합산 예산·전체 마감이 남음 |
+| U02 | 온도 원시 기록의 설정·저장 경로 전환 완성 | 구현 보완 | 새 경로 접수·이전 실패 집계는 수정됐으나 압력 상태·합산 예산·전체 마감이 남음 |
 | U03 | 필수 CSV 메타데이터의 현재 저장 상태 연결 | 구현 보완 | sidecar 실패가 CSV·trace 가용성 집계에 독립적으로 반영되지 않음 |
 | U04 | 온도·이미지까지 포함한 생산–접수–저장 대조 완성 | 구현 보완 | CSV 범위 검증은 있으나 세 저장 경로의 전체 대조 계약은 미완성 |
 | U05 | 남은 임시 메모리·이력 비용과 접수 전 지연 계측 | 구현·검증 보완 | 현재 payload 예산으로 전체 메모리·처리 지연을 설명할 수 없음 |
@@ -34,17 +34,17 @@ U01 완료 기준 HEAD: `f4e34e20d04236b395fc543b518e8a87a4339141`(U01 완료). 
 
 ## U02 — 설정 변경 전후 온도 fact의 경로·세대 분리
 
-**진행 상태:** 2.1 `done`. 저장 ON의 A→B 전환은 A에 `1`, B에 `2`만 남도록 수정했고 최종 관련 검사 259개·0 skip·exit 0을 확인했다. [완료 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-completion-verification.json)에 이전 RED와 최종 소스/로그를 연결했다. **2.2–2.4는 미완료**다.
+**진행 상태:** 2.1 `done`. 저장 ON의 A→B 전환은 A에 `1`, B에 `2`만 남도록 수정했고 최종 관련 검사 259개·0 skip·exit 0을 확인했다. [완료 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-completion-verification.json)에 이전 RED와 최종 소스/로그를 연결했다. 2.2도 이전 pending·off→on 복구와 실패 보존 검사를 완료했다([근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.2-completion-verification.json)). **2.3–2.4는 미완료**다.
 
 **확인한 코드:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L250 `_get_spot_observation_queue`, L288 `_storage_pressure_samples`, L3062 `_write_spot_observation_fact_async`; [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L138 `enqueue_detailed`.
 
-새 경로에는 별도 큐·writer를 만들고 이전 owner 참조를 보존하도록 수정했다. 그러나 현재 health·압력 상태·manifest는 활성 큐 중심이며, 이전 세대의 상태 집계와 전체 건수/bytes 예산·owner 수 제한은 아직 연결되지 않았다. 이전 경로로 되돌아가는 경우의 중복 owner 방지도 확인해야 한다.
+새 경로에는 별도 큐·writer를 만들고 이전 owner 참조를 보존하도록 수정했다. health의 실패·스풀·미저장 건수와 drain은 이전 세대까지 집계한다. 그러나 압력 monitor·manifest는 활성 큐 중심이며, 전체 건수/bytes 예산·owner 수 제한은 아직 연결되지 않았다. 이전 경로로 되돌아가는 경우의 중복 owner 방지도 확인해야 한다.
 
 **해야 할 일:** 변경 전에 접수한 자료는 이전 경로·계약으로 마감하고, 변경 뒤 접수한 자료는 새 경로·세대로 연결한다. 이전/현재 owner의 가용성·미해결 상태·종료 결과를 구분하되 건수/bytes 예산은 합산한다. owner를 무제한 늘리거나 새 접수를 계속 거절하는 것만으로 경로 전환 완료를 선언하지 않는다.
 
-**완료 조건:** 실제 writer를 사용해 저장을 켠 채 A→B 경로 변경, off→on, 이전 경로 실패를 검사한다. A에 접수한 자료는 A에, B에 접수한 자료는 B에만 남고, 이전 실패가 현재 정상 상태에 가려지지 않아야 한다. [시험 파일](../../backend/tests/test_temperature_fact_queue.py)의 L29 `test_runtime_fact_path_change_routes_new_admissions`가 RED 후 통과한 저장 ON 시험이다. L60 `test_runtime_fact_owner_keeps_generation_and_path_after_config_change`는 경로 변경과 함께 새 저장을 끄는 기존 시험이므로, 이것만으로 새 경로 접수까지 입증되지 않는다. RV04/RR-T02와 연결한다.
+**완료 조건:** 실제 writer를 사용해 저장을 켠 채 A→B 경로 변경, off→on, 이전 경로 실패를 검사한다. A에 접수한 자료는 A에, B에 접수한 자료는 B에만 남고, 이전 실패가 현재 정상 상태에 가려지지 않아야 한다. [시험 파일](../../backend/tests/test_temperature_fact_queue.py)의 `test_runtime_fact_path_change_routes_new_admissions`가 RED 후 통과한 저장 ON 시험이다. `test_runtime_fact_owner_keeps_generation_and_path_after_config_change`는 경로 변경과 함께 새 저장을 끄는 기존 시험이므로, 이것만으로 새 경로 접수까지 입증되지 않는다. RV04/RR-T02와 연결한다.
 
-**이어서 할 순서:** 2.2 이전 미저장 자료·off→on 보존 → 2.3 세대별 상태와 합산 예산·owner 수 제한 → 2.4 전체 세대 종료·파일 대조. 새 경로 저장만 고치고 이전 큐의 잔량·실패를 버리면 U02 완료가 아니다.
+**이어서 할 순서:** 2.3 세대별 상태와 합산 예산·owner 수 제한 → 2.4 전체 세대 종료·파일 대조. 새 경로 저장만 고치고 이전 큐의 잔량·실패를 버리면 U02 완료가 아니다.
 
 ## U03 — 필수 sidecar의 저장 상태를 실제 제어에 연결
 
@@ -125,7 +125,7 @@ FR-T01/RR-T02와 계획 3·5단계의 초기화·종료·복구 계약에 연결
 3. [scripts/deploy.ps1](../../scripts/deploy.ps1)의 프런트 빌드/PyInstaller 경로와 [package.json](../../package.json)의 `dist` 설치본 생성 경로를 검토해, 최종 소스로 새 산출물을 만들고 bundle·installer hash, build commit 및 설치/기동/정상 종료 검증을 연결한다. `deploy.ps1`은 portable/ZIP 생성도 하므로 이것만 실행하고 NSIS 설치본까지 확인했다고 보고하지 않는다.
 4. 기존 승인 운영 설치본과 새 개발 산출물을 구분한다. 이 문서는 서버 설치·새 운영 승격이나 기존 120분 현장 관찰의 자동 반복을 지시하지 않는다.
 
-**현재 검증의 한계:** U01 완료 소스의 연결 검사는 아래 5개 모듈 **277개 통과·0 skip, 216.612초, exit 0**이다. 이전 실패 4건은 원인과 최초 로그를 보존하고 수정·환경 격리 후 재검증했다. 이 결과는 U01의 근거이며, 남은 U02–U09나 전체 `npm run health`·최종 빌드·격리 설치를 대신하지 않는다. 그 뒤 U02/2.1의 경로 전환과 관련 259개 검사는 통과했다. 이것도 전체 health 및 U02–U09 완료를 뜻하지 않는다.
+**현재 검증의 한계:** U01 완료 소스의 연결 검사는 아래 5개 모듈 **277개 통과·0 skip, 216.612초, exit 0**이다. 이전 실패 4건은 원인과 최초 로그를 보존하고 수정·환경 격리 후 재검증했다. 이 결과는 U01의 근거이며, 남은 U02–U09나 전체 `npm run health`·최종 빌드·격리 설치를 대신하지 않는다. 그 뒤 U02/2.1–2.2의 경로 전환·이전 실패 보존과 관련 260개 검사는 통과했다. 이것도 전체 health 및 U02–U09 완료를 뜻하지 않는다.
 
 아래는 기존 277개 검사의 실행 명령이다. 현재 작업 트리에서 실행하면 새 U02 시험도 포함되므로 과거 통과 결과와 구분해야 한다. 이번 문서 점검에서는 동일 소스의 기존 검사를 반복하지 않고 로그와 소스 식별값을 대조했다.
 
@@ -152,10 +152,10 @@ F01은 과거 수집 조건을 재현하는 **시험용 CSV**이며 `C:/Users/us
 
 ## 진행 순서와 문서 종료 기준
 
-실행 단계·선행 관계·완료 조건은 [Task Master 실행 계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)과 `.taskmaster/tasks/tasks.json`에 있다. 등록 총수는 상위 12개·하위 45개다. **현재 하위 단계는 완료 5개(1.1–1.4, 2.1), 대기 40개다.** 상위 작업 1은 완료, 2는 진행 중이며 3–12는 대기다. 남은 하위 단계는 40개이며 이 수는 기능 전체의 완료율이 아니다.
+실행 단계·선행 관계·완료 조건은 [Task Master 실행 계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)과 `.taskmaster/tasks/tasks.json`에 있다. 등록 총수는 상위 12개·하위 45개다. **현재 하위 단계는 완료 6개(1.1–1.4, 2.1–2.2), 대기 39개다.** 상위 작업 1은 완료, 2는 진행 중이며 3–12는 대기다. 남은 하위 단계는 39개이며 이 수는 기능 전체의 완료율이 아니다.
 
-기존 승인 계획의 순서 **U02 → U03 → U07 → U05 → U04 → U06 → U08 → U09**를 유지한다(Task Master 상위 2→12). 다음 실제 검증·수정 대상은 **U02/2.2의 이전 pending·실패 보존과 off→on 전환**이다. U07은 먼저 경계 시험을 수행하고 결함이 확인된 부분만 수정한다. 한 번에 하나의 행동을 검증하고 같은 파일과 owner 상태를 동시에 변경하지 않는다. 이 문서로 신규 시험이나 서버 배포 범위를 추가하지 않는다.
+기존 승인 계획의 순서 **U02 → U03 → U07 → U05 → U04 → U06 → U08 → U09**를 유지한다(Task Master 상위 2→12). 다음 실제 검증·수정 대상은 **U02/2.3의 세대별 압력 상태·합산 예약·owner 수 제한**이다. U07은 먼저 경계 시험을 수행하고 결함이 확인된 부분만 수정한다. 한 번에 하나의 행동을 검증하고 같은 파일과 owner 상태를 동시에 변경하지 않는다. 이 문서로 신규 시험이나 서버 배포 범위를 추가하지 않는다.
 
 Low Signal 물리 시험, 서명 인증서 확보, 사용 보류하기로 승인된 과거 손상 자료의 전면 복구, 이미 완료·예외 승인된 화면 관찰의 반복은 이 개발 작업의 미완료 목록에 다시 올리지 않는다. 새 필수 사용자 입력은 현재 확인되지 않았다. 서버 적용은 최종 개발 산출물과 별도로 적용 범위를 확인한다.
 
-각 항목은 실제 코드 변경 또는 검증 결과, 해당 commit, 실행 명령/종료 코드, 완료 조건 충족 근거가 갖춰진 뒤 이 목록에서 내린다. 사용자 승인만으로 미검증을 PASS로 바꾸지 않는다. 문서 점검 뒤 승인된 계획에 따라 U02/2.1의 제품 코드·시험·작업 상태를 갱신했다. 서버 설정은 변경하지 않았다. 이 문서는 미완료를 식별한 결과이며 **위 수정 작업 자체가 완료됐다는 보고가 아니다.**
+각 항목은 실제 코드 변경 또는 검증 결과, 해당 commit, 실행 명령/종료 코드, 완료 조건 충족 근거가 갖춰진 뒤 이 목록에서 내린다. 사용자 승인만으로 미검증을 PASS로 바꾸지 않는다. 문서 점검 뒤 승인된 계획에 따라 U02/2.1–2.2의 제품 코드·시험·작업 상태를 갱신했다. 서버 설정은 변경하지 않았다. 이 문서는 미완료를 식별한 결과이며 **위 수정 작업 자체가 완료됐다는 보고가 아니다.**

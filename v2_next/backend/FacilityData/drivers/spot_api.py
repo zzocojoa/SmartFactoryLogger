@@ -3091,7 +3091,7 @@ async def _write_spot_observation_fact_async(snapshot: Dict[str, Any]) -> None:
 
 def spot_observation_fact_writes_drained() -> bool:
     if _spot_observation_queue is not None:
-        return bool(_spot_observation_queue.snapshot()["writes_drained"])
+        return all(owner.snapshot()["writes_drained"] for owner in _spot_observation_queue.owners())
     if any(not task.done() for task in _spot_observation_fact_write_tasks):
         return False
     writer = _spot_observation_fact_writer
@@ -3144,7 +3144,14 @@ async def wait_for_spot_observation_fact_writes_drain(
 
 def get_spot_observation_fact_health() -> Dict[str, Any]:
     writer = _spot_observation_fact_writer
-    queue_health = _spot_observation_queue.snapshot() if _spot_observation_queue is not None else None
+    queue_states = ([owner.snapshot() for owner in _spot_observation_queue.owners()]
+                    if _spot_observation_queue is not None else [])
+    queue_health = dict(queue_states[0]) if queue_states else None
+    if queue_health is not None:
+        # Preserve the active owner's existing fields and expose each previous
+        # generation separately. Public totals below cover every owned event;
+        # disabling or changing the current destination cannot erase failures.
+        queue_health["previous_generations"] = queue_states[1:]
     with _spot_diagnostics_lock:
         diagnostics_status = (
             str(_spot_diagnostics_snapshot.get("diagnostics_capture_status"))
@@ -3162,16 +3169,17 @@ def get_spot_observation_fact_health() -> Dict[str, Any]:
         config_drift_detected_count = _spot_config_drift_detected_count
     return {
         "enabled": bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)),
-        "write_failure_count": (queue_health["write_failure_count"] + queue_health["rejected_count"]
-                                if queue_health is not None else int(writer.failure_count) if writer is not None else 0),
-        "spool_pending_count": (queue_health["spool_pending_count"] if queue_health is not None
+        "write_failure_count": (sum(state["write_failure_count"] + state["rejected_count"] for state in queue_states)
+                                if queue_states else int(writer.failure_count) if writer is not None else 0),
+        "spool_pending_count": (sum(state["spool_pending_count"] for state in queue_states) if queue_states
                                 else int(writer.spool_pending_count()) if writer is not None else 0),
         "persistence": queue_health,
-        "pending_write_count": queue_health["pending_write_count"] if queue_health is not None else sum(
+        "pending_write_count": sum(state["pending_write_count"] for state in queue_states) if queue_states else sum(
             not task.done()
             for task in _spot_observation_fact_write_tasks
         ),
-        "writes_drained": spot_observation_fact_writes_drained(),
+        "writes_drained": (all(state["writes_drained"] for state in queue_states)
+                           if queue_states else spot_observation_fact_writes_drained()),
         "diagnostics_capture_status": diagnostics_status,
         "diagnostics_binding_status": diagnostics_binding_status,
         "diagnostics_last_error_code": _spot_diagnostics_last_error_code,
