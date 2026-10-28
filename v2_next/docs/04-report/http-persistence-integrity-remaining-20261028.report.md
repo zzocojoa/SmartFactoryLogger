@@ -1,18 +1,18 @@
 # 실제 코드 기준 미완료 작업
 
-재점검 기준: 2026-10-28 20:28 KST · 브랜치: `codex/production-release-risk-validation-20261010`
+재점검 기준: 2026-10-28 21:16 KST · 브랜치: `codex/production-release-risk-validation-20261010`
 
-이 문서는 **앞으로 해야 할 작업만** 관리한다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 아래 재점검 스냅샷 이후 A→B→A 재진입 검사를 커밋하고 모든 저장 목적지의 최신 세대 검산을 보완했다. 원래 R3 스냅샷은 당시 코드를 보존하며, 후속 구현 근거는 수행 기록에 따로 연결한다.
+이 문서는 **지금 진행해야 할 미완료만** 관리한다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 코드에 이미 반영된 처리를 다시 구현 과제로 넣지 않으며, 검증이 부족한 경계를 확정된 결함으로 표현하지 않는다.
 
-**진행할 미완료는 U02–U09의 8개 묶음, 하위 단계 38개다.** 후속 회귀 337개와 완료 조건 대조로 [2.3을 완료](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-completion-verification.json)했다. 현재 진행 중은 U02/2.4 하나이며 37개는 대기 상태다. 38개는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
+**관리상 남은 항목은 U02–U09의 8개 묶음, 하위 단계 38개다.** U02/2.4는 구현·개별 검증 이후의 완료 근거 정리와 최종 대조가 남았고, U03–U09의 37개 단계는 대기 상태다. 38개는 작업 분해 수이며 발견된 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
 
-검토 대상은 HEAD `3a4d4d76f1acc9a63aebf68cb0d3fdaaf41736a3`와 이미 진행 중이던 미커밋 변경 3파일(`spot_api.py`, `spot_observation_queue.py`, `test_temperature_fact_queue.py`)이다. 함수 본문·호출부·시험·완료된 회귀 로그와 Task Master 상태를 대조했다. 현재 파일 SHA256·함수 위치·남은 38개 단계·Git ref는 [재점검 기록 R3](../../.taskmaster/reports/remaining-code-audit-20261028-r3.json)에 고정한다. 이전 R1/R2 기록은 당시 코드의 증거이며 현재 코드 판정으로 재사용하지 않는다. 이번 문서 점검에서는 기존 회귀의 종료 결과를 회수했으며 제품 코드나 Task Master 상태를 추가로 바꾸지 않았다.
+검토 대상은 HEAD `27488a797dd8c3e4659f6b1fae4c5fc4b7bb1e52`와 기존 미커밋 시험 1개(`test_temperature_fact_queue.py`의 81행 추가)다. 함수 본문·호출부·시험·회귀 로그·Task Master 상태·실제 원격 ref를 확인했다. 파일 SHA256·근거 위치·남은 단계와 이번 검사 결과는 [재점검 기록 R4](../../.taskmaster/reports/remaining-code-audit-20261028-r4.json)에 고정한다. R1–R3는 당시 상태의 증거로 보존한다. 이번 작업은 문서 점검이며 제품 코드·기존 시험·Task Master 상태를 변경하지 않았다.
 
 ## 실행할 목록
 
 | 순서 | ID / 남은 단계 | 해야 할 일 | 현재 부족한 근거·처리 |
 |---|---|---|---|
-| 1 | U02 / 2.4 | 온도 저장의 모든 세대 최종 마감 | 이전 경로까지 포함한 파일·ID·manifest 대조와 전체 마감 검증 |
+| 1 | U02 / 2.4 | 완료 조건 대조·증거 정리·미커밋 시험 반영 | 아래 구현과 개별 시험은 확인됨. 통합 완료 기록과 단계 종료가 남음 |
 | 2 | U03 / 3.1–3.3 | 필수 CSV 설명 파일의 저장 실패·복구 상태 연결 | sidecar 실패가 현재 필수 저장 상태에 독립적으로 반영되지 않음 |
 | 3 | U07 / 4.1–6.3 | 파일 교체·정리 실패·시작 중단 경계 검증 | 아래 경계는 결함 확정 전 시험이 필요함 |
 | 4 | U05 / 7.1–7.4 | 예산 밖 메모리와 접수 전 지연 보완·계측 | 읽기/메타데이터 임시 사본, 이력 비용, 직렬화·잠금 지연 |
@@ -23,28 +23,28 @@
 
 `구현 보완`은 부족한 코드 처리를 확인한 항목이다. `검증 보완`은 해당 경계의 완료 증거가 부족하다는 뜻이며, 운영 장애가 발생했다는 단정이 아니다. 각 항목은 아래 완료 조건을 충족한 뒤 목록에서 내린다.
 
-## U02 — 온도 저장 경로와 설정 세대의 최종 마감
+## U02 — 온도 저장 세대 마감의 완료 근거 정리
 
 **남은 작업**
 
-- **2.4 / 게시 직전 설정 변경:** 요약 반환 뒤 같은 건수의 담당자 교체는 고유 ID·설정 세대 비교로 보완했다. 임시 metadata를 쓴 뒤 최종 이름으로 교체하기 직전에도 이 조건이 유지되는지 검증·보완해야 한다.
-- **2.4 / 미확정 이전 세대:** 미복구 자료·해제 불확실성이 남은 이전 세대가 있으면 실제 CSV의 최종 마감을 거절하는지 대조한다. 경로 별칭과 유예된 이전 CSV도 포함한다.
+- **2.4 / 완료 조건 대조:** 경로 전환·동일 경로 재사용·이전 세대 미복구·전환과 종료 경쟁·전체 파일/ID/manifest 대조의 근거를 하나의 완료 기록에 연결한다. 실제 실행한 시험 범위와 해당 소스를 함께 고정한다.
+- **2.4 / 변경 정리:** 기존 미커밋 시험 `test_logger_closeout_preserves_unresolved_previous_destination`을 검토·커밋하고, 위 대조를 마친 뒤 Task Master 2.4 및 부모 U02의 상태를 갱신한다. 현재 상태는 계속 `in-progress`다.
 
-**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `get_spot_observation_fact_manifest_summary`는 각 목적지의 최신 세대와 같은 파일의 이전 바이트 범위를 검산한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `verify_historical_prefix`는 당시 길이·파일 식별자·SHA256을 대조한다. [repository.py](../../backend/FacilityData/repository.py)의 `refresh_spot_observation_fact_manifest_for_csv`는 담당자 ID·설정 세대·접수 건수를 비교하지만 그 뒤 임시 쓰기·최종 파일 교체가 이어진다. 이 게시 경계와 미확정 이전 세대의 통합 마감 검증이 남는다.
+**재구현하지 않을 코드:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L3847의 `get_spot_observation_fact_manifest_summary`는 모든 목적지와 이전 파일 범위를 검산한다. L3905의 `spot_observation_fact_closeout_guard`는 담당자 ID·설정 세대·접수 건수·전체 종료 상태를 같은 전환 잠금 안에서 확인한다. [repository.py](../../backend/FacilityData/repository.py) L1674–1680은 임시 쓰기 이후 이 보호 구간에서 최종 이름 교체만 수행한다. 이전 문서의 “확인 뒤 게시까지 보호가 없다”는 미완료 설명은 현재 코드에는 해당하지 않는다.
 
-단일 파일 조회·정상 A→B 마감·A 재진입 검사만으로 모든 세대의 최종 마감을 완료 처리하지 않는다. 미확정 이전 세대는 [repository.py](../../backend/FacilityData/repository.py)의 `_finalize_deferred_observation_closeouts`까지 연결해 실제 파일로 대조한다.
+**이번에 확인한 근거:** 미복구 A→B→A의 실제 CSV 마감 거절(일반 경로·Windows 별칭), 정상 A→B 마감, 게시 중 실제 전환의 대기·재개, F01 시험을 합쳐 **4개 통과·0 skip·8.951초·exit 0**이다. [전체 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-r4-targeted.log)와 [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-r4-targeted-exit.json)를 확인했다. 미복구 시험은 원본 CSV·fact·스풀 바이트 보존과 최종 마감 거절을 직접 단언한다. 로그의 의도된 쓰기/마감 오류는 해당 실패 주입 경로이며, 이 결과만으로 모든 이미지 실패 원인까지 검증한 것으로 확대하지 않는다.
 
 [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_spool_fact`는 writer의 `spool_storage_usage()`로 한도를 검사한다. 계획의 디스크 한도는 **저장 경로별 미복구 64MiB**이며, 서로 다른 경로를 합쳐 전체 64MiB로 바꾸는 작업이 아니다. 여러 세대의 건수·기존 payload 예약 공유는 구현돼 있으므로 다시 구현하지 않는다.
 
 **완료 조건:** 반복 전환·A→B→A·쓰기 실패·전환과 종료의 동시 발생에서 한도와 원래 경로/ID를 유지한다. 미확정 자원이나 미복구 자료가 있으면 정상 종료로 표시하지 않으며, 모두 마감됐을 때 실제 파일과 전체 세대 증거가 일치한다.
 
-**중복 작업 제외:** 2.3의 세대별 가용성·합산 건수/bytes·담당자 8개 제한·종료 객체 회수·별칭 인계·경로별 스풀·미복구 인계 중 종료는 완료 근거가 있다. 해당 처리를 반복 구현하지 않는다. 이는 2.4의 모든 세대 파일 대조까지 완료했다는 뜻은 아니다.
+**완료 처리 경계:** 위 개별 통과는 이미 확보한 증거다. 아직 작성하지 않은 2.4 통합 완료 기록이나 Task Master 완료 처리까지 끝났다고 표시하지 않는다. U01 및 U02/2.1–2.3은 이 미완료 목록에서 제외한다.
 
 ## U03 — CSV 설명 파일의 현재 저장 상태 연결
 
 sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 
-**코드 근거:** [repository.py](../../backend/FacilityData/repository.py) `_write_v2_sidecar`는 파일이 있으면 생성 처리를 건너뛰고 쓰기 실패는 warning으로 남긴다. [repository.py](../../backend/FacilityData/repository.py) `get_storage_pressure_samples`는 CSV 목적지·추적 상태를 제공하지만 필수 sidecar의 현재 실패·복구 상태를 별도로 합치지 않는다. 종료 시 metadata 해시·내용을 확인하는 기존 검사는 있으므로 이를 재작성하는 작업은 아니다.
+**구현 보완 근거:** [repository.py](../../backend/FacilityData/repository.py) L1749의 `_write_v2_sidecar`는 파일이 있으면 생성 처리를 건너뛰고, L2092–2093의 쓰기 실패는 warning으로 남긴다. L4087의 `get_storage_pressure_samples`는 CSV 목적지·추적 상태를 제공하지만 필수 sidecar의 현재 실패·복구 상태를 별도로 합치지 않는다. [종료 검증기](../../backend/FacilityData/persistence_validation.py) L576–713에 metadata 해시·내용·계약 검사가 이미 있으므로 이를 재작성하는 작업은 아니다.
 
 **남은 작업**
 
@@ -73,7 +73,7 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 
 - **7.1 / 구현·검증:** [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_load_manifest_state_from_output`와 [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_extend_manifest_digest`의 최대 1MiB 읽기 사본을 실제 중첩 수명에 맞게 예산에 반영한다.
 - **7.2 / 구현·검증:** sidecar JSON 생성 등 임시 metadata 사본 비용을 반영한다. 공유 참조를 중복 청구하지 않는다.
-- **7.3 / 계측:** `_seen_keys`의 ID→내용 해시 사전, spool 인덱스, Python 객체, 종료 세대 증거와 등록부 순회 비용을 별도로 측정한다. payload 한도를 프로세스 전체 메모리 상한으로 표현하지 않는다.
+- **7.3 / 계측:** `_seen_keys`의 ID→내용 해시 사전, spool 인덱스, Python 객체, 종료 세대 증거와 등록부 순회 비용을 별도로 측정한다. 이번 U02에서 추가한 이전 범위 해시 읽기, 최종 전체 파일 대조, 게시 보호 구간의 이름 교체 비용도 포함한다. payload 한도를 프로세스 전체 메모리 상한으로 표현하지 않는다.
 - **7.4 / 계측 후 필요 시 수정:** [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) `enqueue_detailed`는 직렬화 후 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 처리 지연과 접수 이후 대기를 분리해 온도 수신 유지 여부를 확인한다.
 
 **완료 조건:** 경계 크기·반복 복구·이력 증가에서 실제 사본/객체 비용과 처리 지연을 설명한다. 계획의 0.5초/기본 3초 poll·1초 증거 flush 시험 조건에서 원래 예정 시각을 재시도로 늦추지 않으며, 거절·계측 부족은 원래 ID에 연결한다. 과거 키 인덱스에 근거 없는 새 고정 한도를 추가하지 않는다.
@@ -114,9 +114,9 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 - **11.1–11.2:** 남은 수정 후 최종 소스의 `npm run health`와 변경 검증 도구의 실제 pytest/PowerShell 검사를 실행한다. 명령·종료 코드·전체 로그·소스 식별자를 남긴다.
 - **11.3–11.4:** 최종 프런트/PyInstaller/NSIS 산출물을 만들고 격리 환경에서 설치·기동·데이터 보존·정상 종료를 확인한다. [deploy.ps1](../../scripts/deploy.ps1)의 portable/ZIP과 [package.json](../../package.json)의 `npm run dist` NSIS 설치본을 구분한다.
 
-**현재 재사용 근거:** A→B→A 재진입 검사 보완 후 온도 큐·fact·저장 압력·SPOT API **342개 통과·0 skip·130.422초·exit 0**을 [회귀 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-regression.log)와 [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-regression-exit.json)에서 확인했다. 이 실행은 CSV logger 전체 모듈·프런트·빌드를 포함하지 않는다. 직전 소스의 [429개 확대 회귀](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-csv-destination-closeout-verification.json)는 별도 범위로 보존하며 서로 더해 시험 수를 보고하지 않는다. **현재 작업 전체 통과가 아니다.** 전체 health·17개 명세 전체·최종 설치본은 미완료다.
+**현재 재사용 근거:** 게시 보호 수정 후 온도 큐·fact·CSV logger·SPOT API **435개 통과·0 skip·243.424초·exit 0**을 [회귀 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-regression.log), [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-regression-exit.json), [소스 검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-verification.json)에서 확인했다. 기록된 제품 코드 3파일의 SHA256은 현재 파일과 같다. 이후 추가된 시험을 포함한 이번 4개 검사도 통과했으나, 겹치는 시험 수를 더하지 않는다. 이 근거는 전체 backend·프런트·Electron·최종 빌드를 포함한 `npm run health` 통과가 아니다. **최종 전체 검사·17개 명세 전체 대조·새 설치본은 계속 미완료다.**
 
-**자료 준비 때문에 대기하지 않는다.** F01은 [이미 보유한 시험 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)다. [시험 코드](../../backend/tests/test_temperature_fact_queue.py) L1282는 `TEMPERATURE_GOAL_PACKAGE`가 없으면 이 한 시험을 건너뛴다. 파일 존재와 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 재확인했다. 사용자 제공이나 장비 조작이 필요한 항목이 아니며 위 342개 실행에서도 skip은 없다. 최종 검사에서는 아래 환경을 지정한다.
+**자료 준비 때문에 대기하지 않는다.** F01은 [이미 보유한 시험 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)다. [시험 코드](../../backend/tests/test_temperature_fact_queue.py) L1579는 `TEMPERATURE_GOAL_PACKAGE`가 없으면 이 한 시험을 건너뛴다. 파일 존재와 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 재확인했고, 해당 환경을 지정한 이번 실제 실행도 통과했다. 초기 fact 파일 읽기가 지연돼도 온도 poll·게시·CSV 기록이 계속되는지를 저장된 원시 입력과 시험용 지연으로 확인하는 시험이다. **사용자가 새 자료를 준비하거나 장비를 조작할 필요는 없다.** 최종 검사에서는 아래 환경을 지정한다.
 
 ```powershell
 $env:TEMPERATURE_GOAL_PACKAGE='C:\Users\user\Downloads\Codex_Temperature_20260909_Goal_Package'
@@ -131,18 +131,18 @@ npm run health
 
 | 대상 | 확인한 commit |
 |---|---|
-| 로컬 작업 HEAD | `3a4d4d76f1acc9a63aebf68cb0d3fdaaf41736a3` + 위 미커밋 변경 3파일 |
+| 로컬 작업 HEAD | `27488a797dd8c3e4659f6b1fae4c5fc4b7bb1e52` + 기존 미커밋 시험 1개 |
 | 원격 작업 브랜치 | `896727c2220f44b557a44917a8f633739144ec58` |
 | 로컬 master | `eb9af6f1398d588733f3f1884411e2612496d267` |
 | 원격 master | `eb9af6f1398d588733f3f1884411e2612496d267` |
 
-`master...HEAD` 차이는 `0 / 531`이다. 이 숫자는 기능 수가 아니다. 이미 검증된 미커밋 보완도 최종 검토·커밋 대상이며, 원격에 반영된 것으로 표시하지 않는다.
+`master...HEAD` 차이는 `0 / 537`이다. 이 숫자는 기능 수가 아니다. 현재 HEAD까지의 후속 커밋은 위 원격 작업 브랜치나 master에 반영되지 않았다. 기존 미커밋 시험과 이번 문서 변경도 별도 검토·커밋 대상이다.
 
 **남은 작업:** 12.1에서 U01–U08 완료 근거·변경 diff·산출물 신원을 검토하고, 12.2에서 master 통합과 영향 검사를 수행한다. 12.3에서 원격 반영·실제 HEAD·최종 증거의 일치를 확인한다. 충돌 해결로 코드가 바뀌면 영향받는 검사·빌드 근거를 갱신한다. 원본 자료·보호 stash·기존 운영 설치본을 보존한다.
 
 ## 범위와 완료 판단
 
-현재 착수 지점은 **U02/2.4의 모든 세대 manifest·파일·ID 마감 연결**이다. 이후 표의 순서대로 진행한다. 다른 항목을 동시에 수정 중이라고 표현하지 않는다.
+다음 실행 지점은 **U02/2.4 완료 근거 대조·기록·미커밋 시험 정리**이며, 이를 마치면 **U03/3.1 필수 sidecar 실패 상태 연결**이다. 이후 표의 순서대로 진행한다. U03–U09를 이미 수정 중이라고 표현하지 않는다.
 
 Low Signal 물리 시험, 서명 인증서 확보, 사용 보류 승인된 과거 손상 자료의 전면 복구, 이미 완료·예외 수용한 화면 관찰의 반복은 이 목록에 추가하지 않는다. 서버 설치·운영 승격·전체 백업·120분 현장 관찰 반복도 이 문서의 자동 후속 작업이 아니다.
 

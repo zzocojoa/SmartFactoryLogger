@@ -28,6 +28,87 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_logger_closeout_preserves_unresolved_previous_destination(self):
+        for use_alias in ((False, True) if os.name == "nt" else (False,)):
+            with self.subTest(use_alias=use_alias), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+                directories = [Path(tmp) / name for name in ("A", "B")]
+                paths = [directory / "spot_observation_fact.csv" for directory in directories]
+                blocked = [False]
+                original_open = Path.open
+
+                def unavailable(path, mode="r", *args, **kwargs):
+                    if (blocked[0] and mode in ("a", "r+b") and path.name == paths[0].name
+                            and path.parent.samefile(directories[0])):
+                        raise PermissionError("previous destination is still unavailable at closeout")
+                    return original_open(path, mode, *args, **kwargs)
+
+                stack.enter_context(patch.object(Path, "open", unavailable))
+                for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                             "_spot_observation_fact_writer"):
+                    stack.enter_context(patch.object(spot_api, name, None))
+                stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(directories[0])))
+                stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+                logger = CSVLoggerService(require_runtime_manifest_state=True)
+                logger.apply_config(log_path=directories[0], auto_save=True, csv_v1_enabled=False,
+                                    csv_v2_enabled=True, csv_v2_sidecar_enabled=True,
+                                    csv_v2_operational_fields_enabled=True, csv_v2_temperature_hardening_enabled=True)
+                current = None
+                try:
+                    for seq, directory in enumerate(directories, 1):
+                        spot_api.config.LOG_PATH = str(directory)
+                        await spot_api._write_spot_observation_fact_async(observation(seq))
+                        current = spot_api._spot_observation_queue
+                        await asyncio.to_thread(current._queue.join)
+                        if seq == 1:
+                            logger.start()
+                        else:
+                            logger.apply_config(log_path=directory)
+                        logger.enqueue(FactoryData(Time="2026-09-09T00:00:00Z", Status="Running",
+                            spot_service_instance_id="synthetic-A", spot_poll_seq=seq, spot_observation_seq=seq,
+                            spot_poll_status="success", spot_last_poll_completed_at="2026-09-09T00:00:00Z"))
+                        await self.wait_for_csv_evidence(logger, tmp, seq)
+                    self.assertEqual(len(logger._deferred_observation_closeouts), 1)
+                    self.assertFalse(logger._runtime_write_failure_observed)
+                    return_path = "\\\\?\\" + str(directories[0].resolve()) if use_alias else str(directories[0])
+                    spot_api.config.LOG_PATH = return_path
+                    current = spot_api._get_spot_observation_queue()
+                    for _ in range(500):
+                        if current.snapshot()["required_file_availability"] == "available":
+                            break
+                        await asyncio.sleep(.01)
+                    self.assertEqual(current.snapshot()["required_file_availability"], "available")
+                    blocked[0] = True
+                    await spot_api._write_spot_observation_fact_async(observation(3))
+                    await asyncio.to_thread(current._queue.join)
+                    self.assertEqual(current.snapshot()["spool_pending_count"], 1)
+                    original_facts = {path: path.read_bytes() for path in paths}
+                    original_spool = {path: path.read_bytes() for path in directories[0].rglob("segment-*.jsonl")}
+                    self.assertTrue(original_spool)
+                    self.assertFalse(await asyncio.to_thread(current.close, 3))
+                    self.assertFalse(await asyncio.to_thread(logger.stop, timeout_sec=3))
+                    self.assertTrue(logger._runtime_write_failure_observed)
+                    self.assertEqual(len(logger._deferred_observation_closeouts), 1)
+                    self.assertFalse(spot_api.get_spot_observation_fact_health()["writes_drained"])
+                    self.assertTrue(all(not owner.snapshot()["writer_alive"] for owner in current.owners()))
+                    for seq, directory in enumerate(directories, 1):
+                        csv_path = next(directory.glob("Factory_Integrated_Log_v2*.csv"))
+                        with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+                            self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(stream)],
+                                             [f"synthetic-A:{seq}"])
+                        metadata = json.loads(csv_path.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+                        self.assertNotIn("csv_closeout", metadata)
+                        self.assertNotIn("spot_observation_fact_manifest", metadata)
+                        self.assertFalse(metadata["spot_observation_fact_closeout"]["finalized"])
+                    self.assertEqual({path: path.read_bytes() for path in paths}, original_facts)
+                    self.assertEqual({path: path.read_bytes() for path in directories[0].rglob("segment-*.jsonl")},
+                                     original_spool)
+                finally:
+                    blocked[0] = False
+                    if current is not None:
+                        await asyncio.to_thread(current.close, 3)
+                    if logger.thread is not None and logger.thread.is_alive():
+                        await asyncio.to_thread(logger.stop, timeout_sec=3)
+
     async def test_closeout_guard_waits_for_then_resumes_destination_transition(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]

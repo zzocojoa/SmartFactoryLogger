@@ -253,6 +253,16 @@ A 재진입 전 검사는 `37222b30`에 커밋했다. `test_final_manifest_rejec
 
 최초 GREEN인 추가 경계 확인이며 제품 코드 수정은 없다. **1개 통과·0.310초·exit 0**, ruff exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-concurrency-verification.json). 제품 소스가 같은 직전 435개 회귀와 mypy 결과를 재사용한다. 다음은 미확정 이전 세대가 실제 CSV 마감을 차단하는지 확인하는 단계다.
 
+### 미완료 문서 재점검 R4 — 현재 코드와 남은 작업 구분
+
+HEAD `27488a797dd8c3e4659f6b1fae4c5fc4b7bb1e52` 및 기존 미커밋 시험 81행을 기준으로 사용자 요청의 문서 점검을 수행했다. 제품 코드와 기존 시험은 변경하지 않았다. 앞선 문서에 남아 있던 “최종 게시 보호 구현”과 “미복구 이전 CSV 마감 시험”을 새 구현 과제에서 제외하고, 2.4의 완료 조건 대조·통합 근거 기록·미커밋 시험 정리를 남겼다. U03–U09는 구현 부족, 경계 검증 부족, 최종 검사·빌드·통합으로 구분했다.
+
+기존 미복구 CSV 시험 로그는 2개 통과였지만 실행 종료 코드가 별도 보존되지 않아, 이번 문서 점검에서 해당 시험과 정상 마감·실제 동시 전환·F01을 묶어 다시 확인했다. **4개 통과·0 skip·8.951초·exit 0**이며 원래 로그는 보존했다. [전체 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-r4-targeted.log)와 [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-r4-targeted-exit.json)에 실제 결과를 남겼다. 실패 주입 로그와 정상 대조군을 구분하며, 이 작은 묶음을 최종 전체 health로 표현하지 않는다.
+
+직전 435개 회귀의 전체 로그·종료 코드·SHA256 및 제품 코드 3파일의 동일성을 확인했다. 이후 시험 추가는 별도 범위이므로 시험 수를 합산하지 않는다. F01은 개발 PC에 존재하며 지정 환경을 준 이번 실행에서 통과했다. 사용자 자료 제공·장비 조작이 필요한 대기 항목이 아니다.
+
+[미완료 문서](http-persistence-integrity-remaining-20261028.report.md)와 [재점검 기록 R4](../../.taskmaster/reports/remaining-code-audit-20261028-r4.json)에 현재 코드 위치·hash·Task Master 단계·실제 원격 ref를 연결했다. Task Master의 완료 상태는 바꾸지 않았으며 다음은 2.4 완료 근거 대조, 이후 3.1 sidecar 실패 상태 연결이다. 서버·설치본·원격 ref는 변경하지 않았다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
