@@ -4145,13 +4145,16 @@ class CSVLoggerService:
                 self.logger.warning(
                     "Skipped SPOT observation fact manifest because writes did not drain."
                 )
-        if csv_path is not None and csv_path not in self._deferred_observation_closeouts:
+        if (closeout_succeeded and csv_path is not None
+                and csv_path not in self._deferred_observation_closeouts):
             csv_path_key = str(csv_path)
             with self._runtime_lock:
+                # A failed closeout still owns its original persisted range.
+                # A later refresh must not reconstruct it from another file
+                # or from a changed filesystem timestamp.
                 self._v2_persisted_sample_seq_by_path.pop(csv_path_key, None)
                 self._v2_persisted_at_by_path.pop(csv_path_key, None)
-                if closeout_succeeded:
-                    self._csv_sidecar_generations.pop(csv_path, None)
+                self._csv_sidecar_generations.pop(csv_path, None)
         self._current_v2_csv_path = None
         if not closeout_succeeded:
             self._runtime_write_failure_observed = True

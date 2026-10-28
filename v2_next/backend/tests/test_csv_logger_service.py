@@ -69,6 +69,114 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_closed_csv_refresh_preserves_its_original_persisted_range(self) -> None:
+        from datetime import datetime, timezone
+
+        from backend.FacilityData.drivers import spot_api
+        from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
+
+        for transition in ("day", "config"):
+            with self.subTest(transition=transition), self.create_temp_dir() as tmp_dir:
+                fact_path = tmp_dir / "spot_observation_fact.csv"
+                fact_writer = SpotObservationFactWriter(fact_path)
+                self.assertTrue(fact_writer.ensure_initialized())
+                service = CSVLoggerService(require_runtime_manifest_state=True)
+                service.fallback_log_dir = tmp_dir
+                service.apply_config(log_path=tmp_dir, auto_save=True, csv_v1_enabled=False,
+                                     csv_v2_enabled=True, csv_v2_sidecar_enabled=True)
+
+                def wait_for(predicate, message):
+                    deadline = time.monotonic() + 6
+                    while time.monotonic() < deadline:
+                        state = service.get_runtime_state()
+                        if predicate(state):
+                            return state
+                        time.sleep(.01)
+                    self.fail(message)
+
+                def rows_finished(state):
+                    return state["pending_event_count"] == 0 and state["pending_payload_bytes"] == 0
+
+                with (patch.object(config, "SPOT_OBSERVATION_FACT_ENABLED", True),
+                      patch.object(spot_api, "_spot_observation_fact_writer", fact_writer),
+                      patch.object(spot_api, "_spot_observation_queue", None)):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T23:59:58.000", 30.0))["status"], "ACCEPTED")
+                        initial = wait_for(rows_finished, "First CSV row did not finish")
+                        first_finished_at = datetime.now(timezone.utc)
+                        first_csv, = tmp_dir.glob("Factory_Integrated_Log_v2*.csv")
+                        metadata = first_csv.with_suffix(".metadata.json")
+                        original_metadata = metadata.read_bytes()
+                        original_csv, original_fact = first_csv.read_bytes(), fact_path.read_bytes()
+                        original_open = Path.open
+                        blocked = threading.Event()
+                        blocked.set()
+                        denied = []
+
+                        def open_file(path, mode="r", *args, **kwargs):
+                            if path == metadata and mode == "rb" and blocked.is_set():
+                                denied.append(path)
+                                raise PermissionError("injected rollover metadata read denial")
+                            return original_open(path, mode, *args, **kwargs)
+
+                        with patch.object(Path, "open", open_file):
+                            if transition == "config":
+                                service.apply_config(csv_v1_enabled=True)
+                            timestamp = ("2026-03-10T00:00:00.000" if transition == "day"
+                                         else "2026-03-09T23:59:59.000")
+                            self.assertEqual(service.enqueue_detailed(
+                                self.create_data(timestamp, 40.0))["status"], "ACCEPTED")
+                            failed = wait_for(rows_finished, "Second CSV row did not finish")
+                            self.assertGreaterEqual(len(denied), 2)
+                            pending, = failed["csv_sidecar_pending"]
+                            self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                            self.assertEqual(pending["required_file_key"],
+                                             hashlib.sha256(str(metadata).encode()).hexdigest())
+                            self.assertFalse(pending["manual_recovery_required"])
+                            with original_open(metadata, "rb") as stream:
+                                self.assertEqual(stream.read(), original_metadata)
+                            second_csv, = set(tmp_dir.glob("Factory_Integrated_Log_v2*.csv")) - {first_csv}
+                            second_bytes = second_csv.read_bytes()
+                            blocked.clear()
+                            recovered = wait_for(lambda state: not state["csv_sidecar_pending"]
+                                                 and rows_finished(state), "Old metadata update did not recover")
+                            suppressed = json.loads(metadata.read_bytes())
+                            self.assertEqual(suppressed["spot_observation_fact_closeout"]["reason"],
+                                             "manifest-refresh-failed")
+                            self.assertNotIn("csv_closeout", suppressed)
+
+                            # Request a full closeout after the last suppression was
+                            # actually published. A different file's range is not proof.
+                            self.assertEqual(service.refresh_spot_observation_fact_manifest_for_csv(
+                                first_csv, closeout_reason="recovered-original-closeout"), metadata,
+                                "Closed CSV lost its original persisted range")
+                            published = json.loads(metadata.read_bytes())
+                            closeout = published["csv_closeout"]
+                            self.assertEqual(closeout["final_persisted_sample_seq"], 1)
+                            self.assertEqual(closeout["closeout_reason"], "recovered-original-closeout")
+                            self.assertEqual(closeout["logger_service_instance_id"], service.logger_service_instance_id)
+                            self.assertLessEqual(datetime.fromisoformat(closeout["persisted_at"].replace("Z", "+00:00")),
+                                                 first_finished_at)
+                            self.assertTrue(closeout["finalized"])
+                            self.assertNotIn("spot_observation_fact_closeout", published)
+                            self.assertEqual(published["spot_observation_fact_manifest"]["sha256"],
+                                             hashlib.sha256(original_fact).hexdigest())
+                            self.assertEqual(service.refresh_spot_observation_fact_manifest_for_csv(second_csv),
+                                             second_csv.with_suffix(".metadata.json"))
+                            second_closeout = json.loads(second_csv.with_suffix(".metadata.json").read_bytes())["csv_closeout"]
+                            self.assertEqual(second_closeout["final_persisted_sample_seq"], 2)
+                            self.assertEqual(first_csv.read_bytes(), original_csv)
+                            self.assertEqual(second_csv.read_bytes(), second_bytes)
+                            self.assertEqual(fact_path.read_bytes(), original_fact)
+                            self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
+                                                    failed["csv_sidecar_write_failure_count"])
+                        self.assertFalse(service.stop(timeout_sec=5), "A later closeout erased historical failure")
+                    finally:
+                        if service.running:
+                            service.stop(timeout_sec=5)
+
     def test_sidecar_refresh_read_failure_retries_bound_closeout_without_arrivals(self) -> None:
         from backend.FacilityData.drivers import spot_api
         from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
