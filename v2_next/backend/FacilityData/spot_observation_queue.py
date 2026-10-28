@@ -77,6 +77,7 @@ class _FactQueueBudget:
     def __init__(self, capacity: int):
         self.capacity = capacity
         self.pending_count = 0
+        self.payload_bytes = 0
         self.lock = threading.RLock()
 
 
@@ -177,7 +178,7 @@ class SpotObservationQueue:
             # Dequeue transfers ownership to the writer, not out of the budget.
             if self._budget.pending_count >= self._budget.capacity:
                 return self._reject_locked("REJECTED_LIMIT", "pending_item_limit", observation_key)
-            available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._state["pending_payload_bytes"]
+            available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes
             try:
                 source, payload_size, text_characters, text_width = _prepare_json_payload(source, available)
             except _PayloadBudgetExceeded:
@@ -190,7 +191,7 @@ class SpotObservationQueue:
             reservation = max(2 * text_bytes, payload_size + text_bytes)
             if reservation > available:
                 return self._reject_locked("REJECTED_LIMIT", "pending_byte_limit", observation_key)
-            self._state["pending_payload_bytes"] += reservation
+            self._adjust_payload_locked(reservation)
             accepted = False
             payload = b""
             try:
@@ -212,8 +213,14 @@ class SpotObservationQueue:
             finally:
                 if not accepted:
                     payload = b""
-                self._state["pending_payload_bytes"] -= reservation - (payload_size if accepted else 0)
+                self._adjust_payload_locked((payload_size if accepted else 0) - reservation)
         return FactAdmissionResult("ACCEPTED", None, observation_key)
+
+    def _adjust_payload_locked(self, delta: int) -> None:
+        # Keep per-generation provenance while charging every live generation
+        # to the same budget. Callers hold the shared lock through reservation.
+        self._state["pending_payload_bytes"] += delta
+        self._budget.payload_bytes += delta
 
     def _reject(self, status: FactAdmissionStatus, code: str, observation_key: str) -> FactAdmissionResult:
         with self._lock:
@@ -329,9 +336,9 @@ class SpotObservationQueue:
                                 sink_id: Literal["temperature_fact", "temperature_spool"] = "temperature_fact"
                                 ) -> Iterator[None]:
         with self._lock:
-            if self._state["pending_payload_bytes"] + size > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
+            if self._budget.payload_bytes + size > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
                 raise FactPayloadBudgetExceeded(reason)
-            self._state["pending_payload_bytes"] += size
+            self._adjust_payload_locked(size)
             self._state["processing_payload_bytes"] += size
             stage = self._processing_stages.setdefault(
                 sink_id, {"bytes": 0, "depth": 0, "oldest_monotonic": time.monotonic()})
@@ -341,7 +348,7 @@ class SpotObservationQueue:
             yield
         finally:
             with self._lock:
-                self._state["pending_payload_bytes"] -= size
+                self._adjust_payload_locked(-size)
                 self._state["processing_payload_bytes"] -= size
                 stage["bytes"] -= size
                 stage["depth"] -= 1
@@ -660,15 +667,15 @@ class SpotObservationQueue:
                 # text bound computed at admission; queued bytes remain owned.
                 decode_reservation = 2 * event.text_storage_bytes
                 with self._lock:
-                    if self._state["pending_payload_bytes"] + decode_reservation > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
+                    if self._budget.payload_bytes + decode_reservation > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
                         raise _PayloadBudgetExceeded
-                    self._state["pending_payload_bytes"] += decode_reservation
+                    self._adjust_payload_locked(decode_reservation)
                     self._state["processing_payload_bytes"] += decode_reservation
                     processing_bytes = decode_reservation
                 decoded = json.loads(event.payload)
                 decoded_bytes = _decoded_string_bytes(decoded)
                 with self._lock:
-                    self._state["pending_payload_bytes"] -= processing_bytes - decoded_bytes
+                    self._adjust_payload_locked(decoded_bytes - processing_bytes)
                     self._state["processing_payload_bytes"] -= processing_bytes - decoded_bytes
                     processing_bytes = decoded_bytes
                 failures_before = writer.failure_count
@@ -702,7 +709,7 @@ class SpotObservationQueue:
                     self._pending_enqueued_at.popleft()
                     self._state["completed_count"] += 1
                     self._budget.pending_count -= 1
-                    self._state["pending_payload_bytes"] -= payload_size + processing_bytes
+                    self._adjust_payload_locked(-payload_size - processing_bytes)
                     self._state["pending_source_payload_bytes"] -= payload_size
                     self._state["processing_payload_bytes"] -= processing_bytes
                     self._state["last_write_duration_ms"] = (time.monotonic()-started)*1000

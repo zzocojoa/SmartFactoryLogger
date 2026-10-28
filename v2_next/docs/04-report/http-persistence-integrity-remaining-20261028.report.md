@@ -2,9 +2,9 @@
 
 검토일: 2026-10-28 · 브랜치: `codex/production-release-risk-validation-20261010`
 
-재점검 기준 HEAD: `dfd0a87d42de4790d7f7606d0860456054b200e2` 및 **아직 커밋하지 않은 U02/2.3 공유 접수 건수 변경**. 함수 본문·호출부·관련 시험·기존 실행 로그와 해시·Task Master 상태·로컬/원격 Git ref를 직접 대조했다. 아래는 [HTTP 저장 무결성 r4 계획](../01-plan/features/http-persistence-integrity.plan.md)에 따라 **앞으로 진행해야 할 U02–U09, 총 8개 묶음**이다. 하위 단계는 진행 중 1개와 대기 38개, 합계 39개다.
+현재 구현 기준 HEAD: `8f8c74d484e94f15a11dfaf1b66963539cd10902` 및 후속 U02/2.3 공유 메모리 예약 변경. 함수 본문·호출부·관련 시험·기존 실행 로그와 해시·Task Master 상태·로컬/원격 Git ref를 직접 대조했다. 아래는 [HTTP 저장 무결성 r4 계획](../01-plan/features/http-persistence-integrity.plan.md)에 따라 **앞으로 진행해야 할 U02–U09, 총 8개 묶음**이다. 하위 단계는 진행 중 1개와 대기 38개, 합계 39개다.
 
-`구현 보완`은 실제 코드에 부족한 처리를 확인한 항목, `검증 보완`은 결함이 확정되지 않았지만 해당 경계의 완료 근거가 부족한 항목이다. **U01, U02/2.1–2.2 및 이미 검증한 2.3의 공유 접수 건수 제한은 다시 할 일에서 제외했다.** 완료 이력·원래 실패 로그는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 보존한다. 이번 재점검은 문서 정리이며 제품 코드·시험·작업 상태·서버를 추가 변경하지 않았다.
+`구현 보완`은 실제 코드에 부족한 처리를 확인한 항목, `검증 보완`은 결함이 확정되지 않았지만 해당 경계의 완료 근거가 부족한 항목이다. **U01, U02/2.1–2.2 및 이미 검증한 2.3의 공유 접수 건수 제한은 다시 할 일에서 제외했다.** 완료 이력·원래 실패 로그는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 보존한다. 문서 점검 이후 승인된 순서로 U02/2.3을 계속 구현했다. 공유 건수 변경은 `8f8c74d4`에 커밋했고, 공유 메모리 예약도 아래 추가 근거로 검증했다. 서버는 변경하지 않았다.
 
 검토 시 작업 트리 파일 바이트의 식별값(SHA256):
 
@@ -12,9 +12,9 @@
 |---|---|
 | `backend/FacilityData/drivers/spot_api.py` | `68645f1ccffdf23504fab618da70fccaee3c3e8e3744af1593bc2e17e15141e0` |
 | `backend/FacilityData/spot_observation_fact.py` | `a1e4cb3805cc087170bee0a0c499aeed7b1ec9fce29ec1fdd09a2dd723b2e9ce` |
-| `backend/FacilityData/spot_observation_queue.py` | `7f0acd9e2b7582ac8942754431456f593824cc6f0f99789a9e8f9c68eccd3cbe` |
+| `backend/FacilityData/spot_observation_queue.py` | `b6b5f8f3b8a5666392440d0581606229ddefbeb3492a25f61a149f03985573d5` |
 | `backend/tests/test_spot_observation_fact.py` | `b08203d1b6b1a8c2ba08b155a9cccbb9e05ab3305c6f424b92ed36cd96ffe42c` |
-| `backend/tests/test_temperature_fact_queue.py` | `ceb1378c2690e28f3e9c6ab501af73d44b7b858d35873b1d6d8ab8c6b507870d` |
+| `backend/tests/test_temperature_fact_queue.py` | `82a6891d02aaa16ca53fe58c5c752a768b026f54223c52b7fb7f65a6a6692a61` |
 | `backend/tests/test_shutdown_closeout_regression.py` | `4316fe7478e9b8260f985ad56666ba0676d407c338f7fd0bb04dc2561c6a986c` |
 | `.taskmaster/tasks/tasks.json` | `477b4da24d5a51a909a9702fd8b8e583530128202625a6a25555229ab11101e9` |
 
@@ -35,13 +35,13 @@
 
 ## U02 — 설정 변경 전후 온도 fact의 경로·세대 분리
 
-**남은 범위:** 2.3의 잔여 작업과 2.4. 새 경로 접수·off→on·이전 실패 보존은 [2.1](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-completion-verification.json)·[2.2](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.2-completion-verification.json) 근거를 재사용한다. 공유 접수 건수는 [2.3 부분 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-count-verification.json)의 구현까지 반영됐지만 아직 커밋 전이다.
+**남은 범위:** 2.3의 잔여 작업과 2.4. 새 경로 접수·off→on·이전 실패 보존은 [2.1](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-completion-verification.json)·[2.2](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.2-completion-verification.json) 근거를 재사용한다. 공유 접수 건수는 `8f8c74d4`와 [2.3 부분 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-count-verification.json), 기존 payload/디코딩/writer 예약의 세대 합산은 [공유 메모리 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-bytes-verification.json)을 재사용한다.
 
-**확인한 코드:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L250 `_get_spot_observation_queue`, L305 `_storage_pressure_samples`, L3812 `get_spot_observation_fact_manifest_summary`; [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L76 `_FactQueueBudget`, L160 `enqueue_detailed`, L257 `storage_pressure_samples`, L328 `_reserve_writer_payload`, L381 `close`.
+**확인한 코드:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L250 `_get_spot_observation_queue`, L305 `_storage_pressure_samples`, L3812 `get_spot_observation_fact_manifest_summary`; [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L76 `_FactQueueBudget`, L161 `enqueue_detailed`, L264 `storage_pressure_samples`, L335 `_reserve_writer_payload`, L388 `close`.
 
 실제 코드에서 남은 부분은 다음과 같다. owner는 파일 쓰기와 복구를 맡는 큐·writer를 뜻하며, 세대는 설정 변경 전후의 저장 계약을 구분하는 번호다.
 
-- **2.3 / bytes:** 공유 `_FactQueueBudget`에는 건수만 있다. payload/scratch 예약은 각 큐의 `_state`를, 디스크 스풀 한도는 각 writer를 기준으로 한다. 이전 세대까지 합산해 새 경로가 별도 용량을 추가로 얻지 않도록 해야 한다.
+- **2.3 / bytes:** 공유 `_FactQueueBudget`에 기존 payload/디코딩/writer 임시 공간의 예약과 반환을 합산했다. 디스크 스풀 bytes는 아직 각 writer 기준이므로 이를 세대 전체 한도에 연결해야 한다. 아직 예약하지 않는 읽기 버퍼·sidecar 메모리는 U05 범위로 남는다.
 - **2.3 / 압력 판단:** `_storage_pressure_samples`는 현재 큐만 호출한다. health의 이전 실패 집계와 달리, 압력 제어에는 이전 세대의 목적지·잔량과 공유 예산 점유가 모두 전달되지 않는다.
 - **2.3 / owner 수와 경로 재사용:** 경로가 달라질 때마다 `previous_owner`로 이어진 큐를 추가하며 정리/재사용 한도가 없다. A→B→A에서 이미 남아 있는 A owner와 새 A owner의 중복을 막고, 이전 복구·실패 근거를 보존하는 제한이 필요하다.
 - **2.4 / 종료 대조:** `close`는 이전 owner까지 호출하지만, manifest 조회는 현재 큐 경로만 허용한다. 모든 세대의 실제 파일·ID·잔량·미확정 자원을 대조하고 전환과 종료가 겹치는 경우를 검증해야 한다.
@@ -135,9 +135,11 @@ FR-T01/RR-T02와 계획 3·5단계의 초기화·종료·복구 계약에 연결
 3. [scripts/deploy.ps1](../../scripts/deploy.ps1)의 프런트 빌드/PyInstaller 경로와 [package.json](../../package.json)의 `dist` 설치본 생성 경로를 검토해, 최종 소스로 새 산출물을 만들고 bundle·installer hash, build commit 및 설치/기동/정상 종료 검증을 연결한다. `deploy.ps1`은 portable/ZIP 생성도 하므로 이것만 실행하고 NSIS 설치본까지 확인했다고 보고하지 않는다.
 4. 기존 승인 운영 설치본과 새 개발 산출물을 구분한다. 이 문서는 서버 설치·새 운영 승격이나 기존 120분 현장 관찰의 자동 반복을 지시하지 않는다.
 
-**현재 검증의 한계:** 현재 U02/2.3 소스와 [부분 검증 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-count-verification.json)의 소스 3개·로그 4개의 SHA256을 이번에 다시 대조해 일치를 확인했다. 기존 최종 로그는 큐 **61개 통과·0 skip·24.719초·exit 0**, ruff 통과, mypy 13개 소스 통과다. 이는 해당 수정의 근거이며 최종 전체 `npm run health`, 17개 명세 전체, 새 설치본 검증을 대신하지 않는다. U01과 2.1–2.2의 이전 검사 결과는 수행 기록에서 별도 관리한다. 이번 문서 점검에서 제품 시험을 다시 실행한 것은 아니다.
+**이전 공유 건수 검증의 범위:** 해당 U02/2.3 소스와 [부분 검증 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-count-verification.json)의 소스 3개·로그 4개의 SHA256을 이번에 다시 대조해 일치를 확인했다. 기존 최종 로그는 큐 **61개 통과·0 skip·24.719초·exit 0**, ruff 통과, mypy 13개 소스 통과다. 이는 해당 수정의 근거이며 최종 전체 `npm run health`, 17개 명세 전체, 새 설치본 검증을 대신하지 않는다. U01과 2.1–2.2의 이전 검사 결과는 수행 기록에서 별도 관리한다. 문서 점검 당시에는 제품 시험을 반복하지 않았으며, 이후 공유 메모리 변경 상태는 별도로 아래 검사했다.
 
-**F01 때문에 대기할 작업은 없다.** 해당 자료는 [시험용 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)이며 실제 장비나 신규 현장 수집물이 아니다. 이번에 존재·SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 재확인했다. [시험 코드](../../backend/tests/test_temperature_fact_queue.py) L425는 `TEMPERATURE_GOAL_PACKAGE`가 없을 때 건너뛰도록 되어 있다. 위 61개 검사는 이 환경변수를 지정해 F01을 포함했다. 시험은 저장 초기화가 지연되는 동안 온도 수신·게시·CSV 기록이 계속되는지 확인하며, 원래 현장의 시간 성능을 재현했다고 주장하지 않는다. 최종 health 때도 같은 환경변수를 지정하면 되므로 사용자 자료 준비는 필요 없다.
+**최신 공유 메모리 검증:** fact/queue 115개·0 skip·26.329초·exit 0, ruff와 mypy exit 0. 새 경로의 초과 접수 거절과 이전 처리 완료 후 같은 크기 접수의 실제 저장을 검증했다. 위 현재 파일 해시와 [추가 검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-bytes-verification.json)이 이 상태를 식별한다. 전체 health와 최종 산출물 검사는 미완료다.
+
+**F01 때문에 대기할 작업은 없다.** 해당 자료는 [시험용 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)이며 실제 장비나 신규 현장 수집물이 아니다. 이번에 존재·SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 재확인했다. [시험 코드](../../backend/tests/test_temperature_fact_queue.py) 의 F01 시험은 `TEMPERATURE_GOAL_PACKAGE`가 없을 때 건너뛰도록 되어 있다. 위 61개 검사는 이 환경변수를 지정해 F01을 포함했다. 시험은 저장 초기화가 지연되는 동안 온도 수신·게시·CSV 기록이 계속되는지 확인하며, 원래 현장의 시간 성능을 재현했다고 주장하지 않는다. 최종 health 때도 같은 환경변수를 지정하면 되므로 사용자 자료 준비는 필요 없다.
 
 ```powershell
 # U08 최종 소스에서 실행할 때 사용. 이번 문서 점검에서는 실행하지 않음.
@@ -151,11 +153,11 @@ backend 시험의 APPDATA/config 격리는 `health:backend:test`가 호출하는
 
 2026-10-28 재점검에서 `git ls-remote --heads origin codex/production-release-risk-validation-20261010 master`(exit 0)와 로컬 ref를 확인했다.
 
-- 로컬 HEAD: `dfd0a87d42de4790d7f7606d0860456054b200e2`; 후속 2.3 변경은 커밋 전이며 위 파일 해시로 식별한다.
+- 로컬 HEAD: `8f8c74d484e94f15a11dfaf1b66963539cd10902`; 후속 2.3 공유 메모리 변경은 위 파일 해시로 식별한다.
 - 원격 작업 브랜치: `896727c2220f44b557a44917a8f633739144ec58`
 - 로컬·원격 master: `eb9af6f1398d588733f3f1884411e2612496d267`
 
-`git rev-list --left-right --count master...HEAD`는 `0 514`였다. master 통합과 후속 로컬 변경의 원격 반영은 완료되지 않았다. 이 숫자는 기능의 완료율이나 필요한 새 커밋 수가 아니다.
+`git rev-list --left-right --count master...HEAD`는 `0 514`였다(문서 재점검 당시 `dfd0a87d` 기준). master 통합과 후속 로컬 변경의 원격 반영은 완료되지 않았다. 이 숫자는 기능의 완료율이나 필요한 새 커밋 수가 아니다.
 
 **해야 할 일:** U01–U08의 최종 결과를 갖춘 뒤 남은 변경을 커밋하고, 로컬에만 있는 수정과 함께 검토해 master에 통합·원격 반영한다. 충돌이 있으면 해결한 최종 트리에서 영향받는 검사를 다시 수행한다. 기존 원본 자료·보호 stash·승인 운영 태그/설치본은 유지한다. 이미 끝난 원격 작업 브랜치 생성과 upstream 연결을 다시 할 필요는 없다.
 
@@ -163,8 +165,8 @@ backend 시험의 APPDATA/config 격리는 `health:backend:test`가 호출하는
 
 실행 단계·선행 관계·완료 조건은 [Task Master 실행 계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)과 `.taskmaster/tasks/tasks.json`에 있다. 등록 총수는 상위 12개·하위 45개다. **현재 하위 단계는 완료 6개(1.1–1.4, 2.1–2.2), 진행 중 1개(2.3), 대기 38개다.** 상위 작업 1은 완료, 2는 진행 중이며 3–12는 대기다. 남은 하위 단계는 39개이며 이 수는 기능 전체의 완료율이 아니다.
 
-기존 승인 계획의 순서 **U02 → U03 → U07 → U05 → U04 → U06 → U08 → U09**를 유지한다(Task Master 상위 2→12). 다음 실제 검증·수정 대상은 **U02/2.3의 bytes 합산·세대별 압력 상태·owner 수 제한**이다. U07은 먼저 경계 시험을 수행하고 결함이 확인된 부분만 수정한다. 한 번에 하나의 행동을 검증하고 같은 파일과 owner 상태를 동시에 변경하지 않는다. 이 문서로 신규 시험이나 서버 배포 범위를 추가하지 않는다.
+기존 승인 계획의 순서 **U02 → U03 → U07 → U05 → U04 → U06 → U08 → U09**를 유지한다(Task Master 상위 2→12). 다음 실제 검증·수정 대상은 **U02/2.3의 디스크 스풀 bytes 합산·세대별 압력 상태·owner 수 제한**이다. U07은 먼저 경계 시험을 수행하고 결함이 확인된 부분만 수정한다. 한 번에 하나의 행동을 검증하고 같은 파일과 owner 상태를 동시에 변경하지 않는다. 이 문서로 신규 시험이나 서버 배포 범위를 추가하지 않는다.
 
 Low Signal 물리 시험, 서명 인증서 확보, 사용 보류하기로 승인된 과거 손상 자료의 전면 복구, 이미 완료·예외 승인된 화면 관찰의 반복은 이 개발 작업의 미완료 목록에 다시 올리지 않는다. 새 필수 사용자 입력은 현재 확인되지 않았다. 서버 적용은 최종 개발 산출물과 별도로 적용 범위를 확인한다.
 
-각 항목은 실제 코드 변경 또는 검증 결과, 해당 commit, 실행 명령/종료 코드, 완료 조건 충족 근거가 갖춰진 뒤 이 목록에서 내린다. 사용자 승인만으로 미검증을 PASS로 바꾸지 않는다. 이번 재점검에서는 기존 코드 변경과 작업 상태를 보존하고 **이 미완료 문서만 갱신했다.** 이 문서는 앞으로 수행할 작업을 식별한 결과이며 **위 수정 작업 자체가 완료됐다는 보고가 아니다.**
+각 항목은 실제 코드 변경 또는 검증 결과, 해당 commit, 실행 명령/종료 코드, 완료 조건 충족 근거가 갖춰진 뒤 이 목록에서 내린다. 사용자 승인만으로 미검증을 PASS로 바꾸지 않는다. 문서 재점검 이후 승인된 계획에 따라 U02/2.3 공유 메모리 예약을 구현·검증했으며, 2.3 전체 완료 상태로 변경하지 않았다. 이 문서는 앞으로 수행할 작업을 식별한 결과이며 **위 수정 작업 자체가 완료됐다는 보고가 아니다.**

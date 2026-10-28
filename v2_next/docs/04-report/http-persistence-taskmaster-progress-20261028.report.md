@@ -91,6 +91,14 @@ GREEN에서 관측 2는 `pending_item_limit`로 거절하고 A 완료 후 관측
 
 2.3은 계속 진행 중이다. 다음은 세대 전체의 payload/scratch·spool bytes, 이전 세대를 포함한 압력 snapshot, owner 수 제한과 이전 경로 재사용이다. 현재 owner 연결은 이 경계까지 완료한 구조가 아니므로 최종 빌드·운영 적용으로 넘어가지 않는다.
 
+### 2.3 공유 메모리 예약 검증
+
+공유 접수 건수 변경은 `8f8c74d4`에 커밋했다. 다음 `test_path_generations_share_serialization_payload_budget`에서 A가 10MiB 넘는 payload/처리 공간을 보유한 동안 B가 별도 5MiB 입력을 접수하는 RED(exit 1)를 확인했다. 세대 전체의 payload 예약·반환을 한 잠금과 합계로 연결해 직렬화·디코딩·기존 writer workspace가 같은 상한을 사용하게 했다.
+
+GREEN에서 B의 초과 접수를 `pending_byte_limit`로 거절하고, A 완료 후 같은 크기의 B 입력을 접수·저장했다. 실제 A에는 ID 1, B에는 ID 3만 남고 최종 메모리 잔량은 0이다. 최종 fact/queue **115개 통과·0 skip·26.329초·exit 0**, ruff와 mypy(13개 소스) exit 0. [공유 메모리 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-bytes-verification.json)에 RED/GREEN·로그/소스 해시·명령·환경을 보존했다.
+
+이 변경은 기존에 예약하던 메모리를 세대 전체로 합산한다. 디스크 스풀 한도·모든 세대의 압력 집계·owner 수 제한/경로 재사용과 U05의 미예약 scratch·이력 비용은 미완료다. 2.3은 계속 진행 중이다.
+
 ## 현재 상태
 
-U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

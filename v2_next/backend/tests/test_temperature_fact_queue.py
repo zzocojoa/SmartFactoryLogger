@@ -26,6 +26,71 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_path_generations_share_serialization_payload_budget(self):
+        started, release = threading.Event(), threading.Event()
+        hold_append = [False]
+        original_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            path = first / "spot_observation_fact.csv"
+
+            def delayed_open(target, mode="r", *args, **kwargs):
+                if target == path and mode == "a" and hold_append[0]:
+                    started.set()
+                    if not release.wait(15):
+                        raise TimeoutError("test did not release payload-owning append")
+                return original_open(target, mode, *args, **kwargs)
+
+            stack.enter_context(patch.object(Path, "open", delayed_open))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(first)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            previous = current = spot_api._get_spot_observation_queue()
+            try:
+                for _ in range(200):
+                    if previous.snapshot()["initialization_state"] == "ready":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(previous.snapshot()["initialization_state"], "ready")
+                hold_append[0] = True
+                first_input = observation(1)
+                first_input["source_payload_for_budget"] = "a" * (5 * 1024**2)
+                await spot_api._write_spot_observation_fact_async(first_input)
+                self.assertTrue(await asyncio.to_thread(started.wait, 3))
+                retained = previous.snapshot()
+                self.assertGreater(retained["pending_payload_bytes"], 10 * 1024**2)
+                self.assertEqual(retained["pending_write_count"], 1)
+                spot_api.config.LOG_PATH = str(second)
+                second_input = observation(2)
+                second_input["source_payload_for_budget"] = "b" * (5 * 1024**2)
+                await spot_api._write_spot_observation_fact_async(second_input)
+                current = spot_api._get_spot_observation_queue()
+                self.assertIsNot(current, previous)
+                self.assertEqual(current.snapshot()["accepted_count"], 0,
+                                 "destination change granted another payload-byte budget")
+                self.assertEqual(current.snapshot()["last_error_code"], "pending_byte_limit")
+                self.assertEqual(current.snapshot()["pending_source_payload_bytes"], 0)
+                release.set()
+                await asyncio.wait_for(asyncio.to_thread(previous._queue.join), 5)
+                second_input.update(spot_poll_seq=3, spot_observation_seq=3)
+                await spot_api._write_spot_observation_fact_async(second_input)
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                self.assertEqual(current.snapshot()["accepted_count"], 1,
+                                 "released bytes were not reusable at the new destination")
+                for owner in (previous, current):
+                    self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
+                    self.assertEqual(owner.snapshot()["write_failure_count"], 0)
+                for target, expected in ((path, ["1"]), (second / path.name, ["3"])):
+                    with target.open(encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], expected)
+            finally:
+                release.set()
+                await asyncio.to_thread(current.close, 5)
+                self.assertFalse(previous.snapshot()["writer_alive"])
+                self.assertFalse(current.snapshot()["writer_alive"])
+
     async def test_path_generations_share_pending_admission_limit(self):
         started, release = threading.Event(), threading.Event()
         hold_append = [False]
