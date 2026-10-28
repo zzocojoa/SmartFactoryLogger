@@ -14,7 +14,7 @@ import threading
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, BinaryIO, Callable, ContextManager, Optional, Iterable, Iterator, Protocol, TextIO, Tuple
+from typing import Any, BinaryIO, Callable, ContextManager, Optional, Iterable, Iterator, Literal, Protocol, TextIO, Tuple
 from uuid import uuid4
 from pydantic import ValidationError
 
@@ -2262,6 +2262,7 @@ class CSVLoggerService:
         reservation = None
         reserved = retained = False
         csv_identity = None
+        recovery = None
         try:
             content = json.dumps(payload, ensure_ascii=False, indent=2)
             # Retained text, UTF-8 write/readback copies and buffered I/O share
@@ -2274,36 +2275,38 @@ class CSVLoggerService:
                 csv_identity = self._sidecar_file_identity(os.fstat(csv_handle.fileno()))
                 if self._sidecar_file_identity(csv_path.lstat()) != csv_identity:
                     raise _CSVRecordUncertain("metadata_csv_identity_changed")
-            sidecar_path.write_text(content, encoding="utf-8", newline="\n")
-            self._sidecar_paths_written.add(sidecar_key)
-            if csv_identity is not None:
                 raw = content.encode("utf-8")
-                receipt = _CSVSidecarReceipt(
-                    csv_path, csv_identity, len(raw), hashlib.sha256(raw).hexdigest(),
-                    self._sidecar_file_identity(sidecar_path.lstat()), time.monotonic() + 1.0)
+                recovery = _CSVSidecarRecovery(csv_path, csv_identity, content, len(raw),
+                                               hashlib.sha256(raw).hexdigest(), reservation,
+                                               time.monotonic() + 1.0)
                 raw = b""
+                self._write_owned_csv_sidecar(sidecar_path, recovery, mode="w")
+                self._verify_csv_sidecar_recovery_file(sidecar_path, recovery, recovery.created_identity)
+            else:
+                sidecar_path.write_text(content, encoding="utf-8", newline="\n")
+            self._sidecar_paths_written.add(sidecar_key)
+            if recovery is not None and recovery.created_identity is not None:
+                receipt = _CSVSidecarReceipt(
+                    csv_path, recovery.csv_identity, recovery.expected_bytes, recovery.expected_sha256,
+                    recovery.created_identity, time.monotonic() + 1.0)
                 with self._runtime_lock:
                     self._csv_sidecar_receipts[settings.generation, sidecar_path] = receipt
         except Exception as exc:
             self._record_csv_sidecar_write_failure(csv_path, exc)
             key = settings.generation, sidecar_path
-            if reserved and reservation is not None and csv_identity is not None and not isinstance(exc, _CSVRecordUncertain):
-                raw = content.encode("utf-8")
-                if len(raw) <= TRACE_SEGMENT_BYTE_LIMIT:
-                    recovery = _CSVSidecarRecovery(csv_path, csv_identity, content, len(raw),
-                                                   hashlib.sha256(raw).hexdigest(), reservation,
-                                                   time.monotonic() + 1.0)
-                    with self._runtime_lock:
-                        self._csv_sidecar_recovery[key] = recovery
-                        self._csv_sidecar_pending[key]["recovery_payload_bytes"] = reserved_bytes
-                    retained = True
-                raw = b""
-            if not retained:
+            if reserved and recovery is not None:
+                with self._runtime_lock:
+                    self._csv_sidecar_recovery[key] = recovery
+                    self._csv_sidecar_pending[key]["recovery_payload_bytes"] = reserved_bytes
+                retained = True
+            if not retained or isinstance(exc, _CSVRecordUncertain):
                 with self._runtime_lock:
                     self._csv_sidecar_pending[key]["manual_recovery_required"] = True
             self.logger.warning("Failed to write CSV v2 sidecar metadata: %s", exc)
         finally:
             content = ""
+            if recovery is not None and not retained:
+                recovery.content = ""
             if reserved and not retained and reservation is not None:
                 reservation.__exit__(None, None, None)
 
@@ -2345,6 +2348,18 @@ class CSVLoggerService:
             if not handle.closed:
                 recovery.unclosed_handle = handle
             raise _CSVRecordUncertain("metadata_close_unconfirmed") from exc
+
+    def _write_owned_csv_sidecar(self, path: Path, recovery: _CSVSidecarRecovery, *, mode: Literal["w", "x"]) -> None:
+        handle = path.open(mode, encoding="utf-8", newline="\n")
+        try:
+            recovery.created_identity = self._sidecar_file_identity(os.fstat(handle.fileno()))
+            if handle.write(recovery.content) != len(recovery.content):
+                raise OSError("metadata_write_incomplete")
+            handle.flush()
+        except Exception as exc:
+            raise _CSVRecordUncertain("metadata_write_unconfirmed") from exc
+        finally:
+            self._close_sidecar_recovery_handle(recovery, handle)
 
     def _retry_csv_sidecar_if_due(self) -> None:
         with self._csv_sidecar_update_lock:
@@ -2416,16 +2431,7 @@ class CSVLoggerService:
             elif recovery.created_identity is None:
                 # Exclusive create never truncates another file or an uncertain
                 # partial initial write. Such files need explicit reconciliation.
-                write_handle = path.open("x", encoding="utf-8", newline="\n")
-                try:
-                    recovery.created_identity = self._sidecar_file_identity(os.fstat(write_handle.fileno()))
-                    if write_handle.write(recovery.content) != len(recovery.content):
-                        raise OSError("metadata_write_incomplete")
-                    write_handle.flush()
-                except Exception as exc:
-                    raise _CSVRecordUncertain("metadata_write_unconfirmed") from exc
-                finally:
-                    self._close_sidecar_recovery_handle(recovery, write_handle)
+                self._write_owned_csv_sidecar(path, recovery, mode="x")
             self._verify_csv_sidecar_recovery_file(path, recovery, recovery.created_identity)
             if recovery.closeout_summary is not None:
                 self._record_csv_metadata_commit(recovery.csv_path, path)

@@ -69,6 +69,88 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_initial_sidecar_write_close_preserves_owner(self) -> None:
+        for closed in (False, True):
+            with self.subTest(closed=closed), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                original_open = Path.open
+                failed = threading.Event()
+                writers = []
+
+                class Writer:
+                    def __init__(self, handle):
+                        self.handle = handle
+                        self.close_calls = 0
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        self.close()
+
+                    def close(self):
+                        self.close_calls += 1
+                        self.handle.flush()
+                        if closed:
+                            self.handle.close()
+                        failed.set()
+                        raise OSError("injected initial metadata writer close failure")
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    if path.parent == tmp_dir and path.name.endswith(".metadata.json") and mode in ("w", "x"):
+                        writer = Writer(handle)
+                        writers.append(writer)
+                        return writer
+                    return handle
+
+                with patch.object(Path, "open", open_file):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                        self.assertTrue(failed.wait(5), "Actual metadata writer close was never reached")
+                        deadline = time.monotonic() + 5
+                        while True:
+                            state = service.get_runtime_state()
+                            pending = state["csv_sidecar_pending"]
+                            if (state["pending_event_count"] == 0 and pending
+                                    and pending[0]["manual_recovery_required"]) or time.monotonic() >= deadline:
+                                break
+                            time.sleep(.01)
+                        self.assertEqual(state["pending_event_count"], 0)
+                        self.assertTrue(pending[0]["manual_recovery_required"])
+                        self.assertEqual(len(writers), 1)
+                        writer = writers[0]
+                        self.assertEqual(writer.handle.closed, closed)
+                        recovery, = service._csv_sidecar_recovery.values()
+                        self.assertIs(recovery.unclosed_handle, None if closed else writer,
+                                      "An unclosed metadata writer lost its actual owner")
+                        csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                        metadata = csv_path.with_suffix(".metadata.json")
+                        csv_bytes, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+                        self.assertEqual(recovery.created_identity, (metadata.stat().st_dev, metadata.stat().st_ino))
+                        self.assertEqual(recovery.content.encode("utf-8"), metadata_bytes)
+                        reserved = pending[0]["recovery_payload_bytes"]
+                        self.assertGreater(reserved, len(metadata_bytes))
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        self.assertEqual(writer.close_calls, 1, "Uncertain close must not be silently retried")
+                        self.assertEqual(writer.handle.closed, closed)
+                        self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                        self.assertEqual(metadata.read_bytes(), metadata_bytes)
+                        self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], reserved)
+                        with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                            service.start()
+                    finally:
+                        if service.running:
+                            service.stop(timeout_sec=5)
+                        for writer in writers:
+                            writer.handle.close()
+
     def test_existing_sidecar_uncertainty_preserves_manual_recovery(self) -> None:
         for fault in ("missing", "corrupt", "replaced", "close_before", "close_after"):
             with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
@@ -549,7 +631,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
             blocked = threading.Event()
             blocked.set()
             attempted = []
-            original_write_text = Path.write_text
+            original_dumps = json.dumps
             original_open = Path.open
 
             def open_metadata(path, mode="r", *args, **kwargs):
@@ -558,14 +640,13 @@ class CSVLoggerServiceTests(unittest.TestCase):
                     raise PermissionError("injected metadata access denial")
                 return original_open(path, mode, *args, **kwargs)
 
-            def write_metadata(path, data, *args, **kwargs):
-                if path.parent == tmp_dir and path.name.endswith(".metadata.json"):
-                    attempted.append(data)
-                    if blocked.is_set():
-                        raise PermissionError("injected initial metadata access denial")
-                return original_write_text(path, data, *args, **kwargs)
+            def render_metadata(data, *args, **kwargs):
+                rendered = original_dumps(data, *args, **kwargs)
+                if isinstance(data, dict) and "schema_metadata" in data:
+                    attempted.append(rendered)
+                return rendered
 
-            with patch.object(Path, "write_text", write_metadata), patch.object(Path, "open", open_metadata):
+            with patch.object(json, "dumps", render_metadata), patch.object(Path, "open", open_metadata):
                 service.start()
                 try:
                     self.assertEqual(service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))["status"],
