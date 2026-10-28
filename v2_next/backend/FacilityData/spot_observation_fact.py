@@ -228,18 +228,29 @@ class _FactDigestWriter:
             payload = b""
 
 
+def _fact_content_digest(row: Mapping[str, Any]) -> bytes:
+    fingerprint = _FactDigestWriter(include_bom=False)
+    encoder = csv.writer(fingerprint)
+    try:
+        encoder.writerow(_text(row.get(column)) for column in SPOT_OBSERVATION_FACT_COLUMNS)
+        return fingerprint.digest.digest()
+    finally:
+        del encoder
+
+
 @dataclass
 class SpotObservationFactWriter:
     output_path: Path
     spool_path: Optional[Path] = None
     load_existing_keys: bool = True
     failure_count: int = 0
+    write_last_error_code: str | None = field(default=None, init=False)
     spool_failure_count: int = 0
     spool_last_error_code: Optional[str] = None
     existing_fact_hash_ms: float = 0.0
     existing_fact_index_ms: float = 0.0
     payload_reservation: Callable[[int, str], ContextManager[None]] | None = field(default=None, repr=False)
-    _seen_keys: set[str] = field(default_factory=set)
+    _seen_keys: dict[str, bytes] = field(default_factory=dict)
     _seen_poll_sequences: set[int] = field(default_factory=set, init=False, repr=False)
     _polls_by_service: dict[str, set[int]] = field(default_factory=dict, init=False, repr=False)
     _poll_bounds_by_service: dict[str, tuple[int, int]] = field(default_factory=dict, init=False, repr=False)
@@ -342,17 +353,18 @@ class SpotObservationFactWriter:
             return None
         fact = build_spot_observation_fact(snapshot)
         key = fact["spot_observation_key"]
-        if not key or key in self._seen_keys:
-            return None
-        if defer_to_spool:
-            # The owner has an existing bounded recovery schedule. Preserve
-            # this new fact without retrying earlier writes through arrival.
-            self._spool_fact(fact, admission=admission)
+        if not key:
             return None
         try:
+            if self._known_fact_matches(fact):
+                return None
+            if defer_to_spool:
+                # Keep the existing recovery schedule for new arrivals.
+                self._spool_fact(fact, admission=admission)
+                return None
             self.output_path.parent.mkdir(parents=True, exist_ok=True)
             self._flush_spool()
-            if key in self._seen_keys:
+            if self._known_fact_matches(fact):
                 return None
             self._append_fact(fact)
             return fact
@@ -364,6 +376,20 @@ class SpotObservationFactWriter:
             self.failure_count += 1
             self._spool_fact(fact, admission=admission)
             return None
+
+    def _known_fact_matches(self, fact: Mapping[str, str]) -> bool:
+        expected = self._seen_keys.get(fact["spot_observation_key"])
+        if expected is None:
+            return False
+        reservation = (self.payload_reservation(_csv_output_reservation(fact), "csv_output_byte_limit")
+                       if self.payload_reservation is not None else nullcontext())
+        with reservation:
+            matches = _fact_content_digest(fact) == expected
+        if not matches:
+            self.write_last_error_code = "fact_content_conflict"
+            self._append_manual_recovery = True
+            raise RuntimeError("observation fact same ID has conflicting content")
+        return True
 
     def _append_fact(self, fact: Mapping[str, str]) -> None:
         reservation = (self.payload_reservation(_csv_output_reservation(fact), "csv_output_byte_limit")
@@ -513,6 +539,8 @@ class SpotObservationFactWriter:
 
     def _flush_spool(self) -> None:
         with self._spool_state_lock:
+            if self._append_manual_recovery:
+                raise RuntimeError("observation fact append requires manual recovery")
             if self._uncertain_spool_path is not None:
                 raise ValueError(f"UNCERTAIN spool write requires manual recovery: {self._uncertain_spool_path}")
             self.spool_storage_usage()
@@ -527,7 +555,7 @@ class SpotObservationFactWriter:
                     pending, end_offset = self._read_spool_batch(spool_path, recovered_payloads)
                     for fact, row_end in pending:
                         key = fact["spot_observation_key"]
-                        if key and key not in self._seen_keys:
+                        if key and not self._known_fact_matches(fact):
                             self._append_fact(fact)
                         self._spool_read_offsets[spool_path] = row_end
                         if self._spool_pending_count_cache is not None:
@@ -1025,7 +1053,7 @@ class SpotObservationFactWriter:
         key = _text(row.get("spot_observation_key")).strip()
         if key:
             self._duplicate_key_count += int(key in self._seen_keys)
-            self._seen_keys.add(key)
+            self._seen_keys.setdefault(key, _fact_content_digest(row))
         identity = _poll_identity(row, check_key=True)
         if identity is not None:
             service, poll_sequence = identity

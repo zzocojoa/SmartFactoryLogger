@@ -299,6 +299,30 @@ class SpotObservationFactTests(unittest.TestCase):
                     for handle in held:
                         handle.close()
 
+    def test_same_fact_key_with_different_content_is_rejected(self) -> None:
+        snapshot = {
+            "spot_service_instance_id": "audit", "spot_poll_seq": 1,
+            "spot_observation_seq": 1, "spot_poll_status": "success",
+            "spot_raw_validity": "valid_temperature", "spot_raw_value_text": "450.0",
+            "spot_last_poll_completed_at": "2026-06-26T00:00:00Z",
+        }
+        for restart in (False, True):
+            with self.subTest(restart=restart), tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "facts.csv"
+                writer = SpotObservationFactWriter(output)
+                self.assertIsNotNone(writer.write_fact(snapshot))
+                original = output.read_bytes()
+                if restart:
+                    writer = SpotObservationFactWriter(output)
+                self.assertIsNone(writer.write_fact(snapshot))
+                self.assertEqual(writer.failure_count, 0)
+                self.assertIsNone(writer.write_fact({**snapshot, "spot_raw_value_text": "451.0"}))
+                self.assertEqual(writer.failure_count, 1)
+                self.assertEqual(writer.write_last_error_code, "fact_content_conflict")
+                self.assertEqual(output.read_bytes(), original)
+                with self.assertRaises(RuntimeError):
+                    writer.manifest_summary()
+
     def test_writer_initializes_header_only_fact_before_first_poll(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_path = Path(tmp) / "spot_observation_fact.csv"

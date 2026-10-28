@@ -40,12 +40,13 @@
             "title": "같은 ID 다른 내용 충돌을 명시적으로 거절",
             "description": "_seen_keys에 존재한다는 이유만으로 다른 내용을 정상 중복으로 처리하지 않도록 대조한다.",
             "details": "코드/근거: spot_observation_fact.py write_fact와 기존 observation key 규칙.\n검증·완료 조건: 같은 ID·같은 내용은 중복쓰기0, 같은 ID·다른 내용은 명시적 충돌이며 파일 원문 불변.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [
               2
             ],
             "parentTaskId": 1,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-28T06:04:59.702Z"
           },
           {
             "id": 4,
@@ -60,7 +61,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-28T06:04:52.674Z"
+        "updatedAt": "2026-10-28T06:04:59.702Z"
       },
       {
         "id": "2",
@@ -698,7 +699,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T06:04:52.674Z",
+      "lastModified": "2026-10-28T06:04:59.703Z",
       "taskCount": 12,
       "completedCount": 0,
       "tags": [

@@ -23,6 +23,13 @@
 
 `test_failed_fact_write_preserves_fixed_row_or_uncertain_tail`에서 부분 write 후 예외·짧은 write·완료 후 flush 오류·쓰기 전 오류·닫히지 않은 writer의 5가지 경계를 실제 파일로 대조했다. 첫 실행부터 통과했으므로 새로운 RED라고 부르지 않는다. 손상/닫기 불확실 원본과 spool을 보존하고 정상 manifest를 차단하며, 완전 행/미기록 행만 동일 내용으로 재사용·복구했다. multiline·한글·비BMP 문자를 포함한다. 단일 시험 exit 0, ruff exit 0; 직전 구현 상태의 105개 회귀와 mypy 결과를 함께 사용한다. 1.2 완료, 1.3/1.4는 미완료다.
 
+## 1.3 진행 — 동일 ID 내용 충돌
+
+- `test_same_fact_key_with_different_content_is_rejected`에서 같은 ID에 다른 온도를 전달해도 실패로 기록하지 않는 RED를 확인했다(exit 1). 현재 실행과 재시작 후 실행 모두를 대조했다.
+- ID별 CSV 내용 해시를 기억하고 충돌하면 `fact_content_conflict`와 수동 복구 상태를 남긴다. 원래 CSV는 변경하지 않고 충돌 입력은 스풀에 보존한다. 같은 ID·같은 내용은 다시 쓰지 않는다.
+- GREEN와 관련 fact/queue 107개 통과·0 skip, 25.183초, exit 0. F01 포함. ruff·mypy·diff 검사 exit 0. 전체 로그는 증거 폴더의 `1.3-conflict-*.log`다.
+- 스풀 재생에도 내용 대조를 연결했으나 해당 경로의 충돌 원본·복구 위치 보존 검증은 아직 남아 있다. 1.3을 완료 처리하지 않았으며 1.4도 대기다.
+
 ## 현재 상태
 
 U01 진행 중. 나머지 U02–U09는 대기 상태다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
