@@ -28,6 +28,96 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_deferred_sidecar_failure_keeps_original_generation(self):
+        for failure_stage in ("suppression", "finalization", None):
+            with self.subTest(failure_stage=failure_stage), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+                directories = [Path(tmp) / name for name in ("A", "B")]
+                for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                             "_spot_observation_fact_writer"):
+                    stack.enter_context(patch.object(spot_api, name, None))
+                stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(directories[0])))
+                stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+                logger = CSVLoggerService(require_runtime_manifest_state=True)
+                logger.apply_config(log_path=directories[0], auto_save=True, csv_v1_enabled=False,
+                                    csv_v2_enabled=True, csv_v2_sidecar_enabled=True,
+                                    csv_v2_operational_fields_enabled=True, csv_v2_temperature_hardening_enabled=True)
+                stage = ["suppression"]
+                denied = []
+                original_replace = os.replace
+
+                def replace_file(source, destination, *args, **kwargs):
+                    path = Path(destination)
+                    if path.parent == directories[0] and path.name.endswith(".metadata.json") and stage[0] == failure_stage:
+                        denied.append(path)
+                        raise PermissionError("injected deferred metadata write failure")
+                    return original_replace(source, destination, *args, **kwargs)
+
+                stack.enter_context(patch.object(os, "replace", replace_file))
+                current = None
+                try:
+                    for seq, directory in enumerate(directories, 1):
+                        spot_api.config.LOG_PATH = str(directory)
+                        await spot_api._write_spot_observation_fact_async(observation(seq))
+                        current = spot_api._spot_observation_queue
+                        await asyncio.to_thread(current._queue.join)
+                        if seq == 1:
+                            logger.start()
+                        else:
+                            logger.apply_config(log_path=directory)
+                        logger.enqueue(FactoryData(Time="2026-09-09T00:00:00Z", Status="Running",
+                            spot_service_instance_id="synthetic-A", spot_poll_seq=seq, spot_observation_seq=seq,
+                            spot_poll_status="success", spot_last_poll_completed_at="2026-09-09T00:00:00Z"))
+                        await self.wait_for_csv_evidence(logger, tmp, seq)
+                        if seq == 1:
+                            first_generation = logger.get_runtime_state()["csv_config_generation"]
+                            old_metadata = next(directory.glob("*.metadata.json"))
+                            initial_metadata = old_metadata.read_bytes()
+                    self.assertEqual(len(logger._deferred_observation_closeouts), int(failure_stage != "suppression"))
+                    if failure_stage == "suppression":
+                        self.assertEqual(old_metadata.read_bytes(), initial_metadata)
+                    before_finalization = old_metadata.read_bytes()
+                    originals = {directory: (directory / "spot_observation_fact.csv").read_bytes()
+                                 for directory in directories}
+                    self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    current.retire_completed_owners()
+                    stage[0] = "finalization"
+                    self.assertEqual(await asyncio.to_thread(logger.stop, timeout_sec=3), failure_stage is None)
+                    state = logger.get_runtime_state()
+                    pending = state["csv_sidecar_pending"]
+                    self.assertEqual(bool(denied), failure_stage is not None)
+                    self.assertEqual(len(pending), int(failure_stage is not None))
+                    if failure_stage is not None:
+                        self.assertEqual(old_metadata.read_bytes(), before_finalization)
+                        self.assertEqual(pending[0]["config_generation"], first_generation)
+                        self.assertEqual(pending[0]["required_file_key"],
+                                         hashlib.sha256(str(old_metadata).encode()).hexdigest())
+                        self.assertFalse(pending[0]["enabled"])
+                        self.assertGreater(state["csv_sidecar_write_failure_count"], 0)
+                    else:
+                        self.assertFalse(logger._csv_sidecar_generations)
+                        self.assertEqual(state["csv_sidecar_write_failure_count"], 0)
+                    for seq, directory in enumerate(directories, 1):
+                        path = next(directory.glob("Factory_Integrated_Log_v2*.csv"))
+                        with path.open(encoding="utf-8-sig", newline="") as stream:
+                            self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(stream)],
+                                             [f"synthetic-A:{seq}"])
+                        self.assertEqual((directory / "spot_observation_fact.csv").read_bytes(), originals[directory])
+                        metadata = json.loads(path.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+                        if failure_stage is None or (seq == 2 and failure_stage == "finalization"):
+                            self.assertTrue(metadata["csv_closeout"]["finalized"])
+                        else:
+                            self.assertNotIn("csv_closeout", metadata)
+                            if seq == 2:
+                                # An earlier failure prevents global closeout, even though B's data was written.
+                                self.assertFalse(metadata["spot_observation_fact_closeout"]["finalized"])
+                                self.assertEqual(metadata["spot_observation_fact_closeout"]["reason"],
+                                                 "closeout-not-finalized")
+                finally:
+                    if current is not None:
+                        await asyncio.to_thread(current.close, 3)
+                    if logger.thread is not None and logger.thread.is_alive():
+                        await asyncio.to_thread(logger.stop, timeout_sec=3)
+
     async def test_logger_closeout_preserves_unresolved_previous_destination(self):
         for use_alias in ((False, True) if os.name == "nt" else (False,)):
             with self.subTest(use_alias=use_alias), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:

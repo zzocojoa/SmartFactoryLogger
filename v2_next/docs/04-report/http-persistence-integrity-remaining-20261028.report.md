@@ -2,19 +2,19 @@
 
 재점검 기준: 2026-10-28 21:44 KST · 브랜치: `codex/production-release-risk-validation-20261010`
 
-최근 구현 갱신: 2026-10-28 22:10 KST. 최초 sidecar 실패 연결은 `1362e82c`에 커밋했고, A→B 전환 중 A 갱신 실패의 원래 세대 보존도 수정·회귀 검증했다. [최신 소스·실행 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-refresh-verification.json). 아래 R5는 이전 문서 재점검 시점의 기록이며 현재 구현 hash를 대신하지 않는다.
+최근 구현 갱신: 2026-10-28. 최초 sidecar 실패 연결은 `1362e82c`, A→B 갱신 실패의 원래 세대 보존은 `b344c44c`에 커밋했다. 실제 fact writer의 유예 마감·미완료 표시 실패까지 대조해 **3.1을 완료하고 3.2를 착수**했다. [3.1 완료 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-completion-verification.json). 아래 R5는 이전 문서 재점검 시점의 기록이며 현재 구현 hash를 대신하지 않는다.
 
 이 문서는 **지금 진행해야 할 미완료만** 관리한다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 코드에 이미 반영된 처리를 다시 구현 과제로 넣지 않으며, 검증이 부족한 경계를 확정된 결함으로 표현하지 않는다.
 
-**남은 항목은 U03–U09의 7개 묶음, 하위 단계 37개다.** U02는 [15개 행동 조건을 대조한 완료 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-completion-verification.json)으로 마감했다. 현재 U03/3.1이 진행 중이며 나머지 36개 단계는 대기다. 이 수는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
+**남은 항목은 U03–U09의 7개 묶음, 하위 단계 36개다.** 현재 U03/3.2가 진행 중이며 나머지 35개 단계는 대기다. 이 수는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
 
-검토 대상은 HEAD `7f00d2373db5e974f9b5e999389c4975ff5e259a`와 기존 미커밋 U03 변경 2파일(`repository.py`, `test_csv_logger_service.py`)이다. 함수 본문·호출부·시험·회귀 로그·Task Master 상태·실제 원격 ref를 대조했다. 파일 SHA256·코드 위치·37개 남은 단계·검증 범위는 [재점검 기록 R5](../../.taskmaster/reports/remaining-code-audit-20261028-r5.json)에 고정한다. R1–R4의 이전 상태·해시는 다시 쓰지 않는다. 이번 문서 점검에서 제품 코드·시험 코드·작업 완료 상태는 추가 변경하지 않았다.
+R5의 검토 대상은 HEAD `7f00d2373db5e974f9b5e999389c4975ff5e259a`와 기존 미커밋 U03 변경 2파일(`repository.py`, `test_csv_logger_service.py`)이다. 함수 본문·호출부·시험·회귀 로그·Task Master 상태·실제 원격 ref를 대조했다. 파일 SHA256·코드 위치·37개 남은 단계·검증 범위는 [재점검 기록 R5](../../.taskmaster/reports/remaining-code-audit-20261028-r5.json)에 고정한다. R1–R4의 이전 상태·해시는 다시 쓰지 않는다. 이번 문서 점검에서 제품 코드·시험 코드·작업 완료 상태는 추가 변경하지 않았다.
 
 ## 실행할 목록
 
 | 순서 | ID / 남은 단계 | 해야 할 일 | 현재 부족한 근거·처리 |
 |---|---|---|---|
-| 1 | U03 / 3.1–3.3 | 필수 CSV 설명 파일의 실패·복구·종료 판정 완성 | 최초·갱신 쓰기 실패 연결은 추가됨. 유예 마감의 세대 귀속 확인과 자동 복구·파일 대조가 남음 |
+| 1 | U03 / 3.2–3.3 | 필수 CSV 설명 파일의 복구·종료 판정 완성 | 최초·갱신·유예 마감 실패 연결은 확인됨. 자동 복구·파일 대조가 남음 |
 | 2 | U07 / 4.1–6.3 | 파일 교체·정리 실패·시작 중단 경계 검증 | 아래 경계는 결함 확정 전 시험이 필요함 |
 | 3 | U05 / 7.1–7.4 | 예산 밖 메모리와 접수 전 지연 보완·계측 | 읽기/메타데이터 임시 사본, 이력 비용, 직렬화·잠금 지연 |
 | 4 | U04 / 8.1–8.6 | 온도·이미지·CSV의 생산부터 저장까지 독립 대조 | 현재 독립 검증기는 CSV 범위이며 전체 무결성은 미평가 |
@@ -30,11 +30,10 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 
 **현재 코드와 남은 범위:** [repository.py](../../backend/FacilityData/repository.py)의 `_record_csv_sidecar_write_failure`는 최초·갱신·미완료 표시 쓰기 실패를 원래 경로·설정 세대의 미해결 상태에 기록한다. `get_storage_pressure_samples`는 이를 `csv_v2_metadata`의 `blocked` 상태로 전달한다. 이 처리는 재구현 대상이 아니다. [실제 파일 시험](../../backend/tests/test_csv_logger_service.py)의 `test_required_sidecar_failure_blocks_storage_pressure`와 `test_required_sidecar_refresh_failure_blocks_original_destination`에서 최초 실패·정상·비활성·v1, A→B 갱신 실패와 정상 대조군을 확인했다. 상태 조회에는 파일 I/O가 없고 A·B 데이터가 각각 한 번 저장된다.
 
-갱신·미완료 표시 쓰기 실패의 연결은 추가됐으나, 실제 fact writer 때문에 이전 경로의 마감을 유예한 경우의 전용 시험은 남아 있다. 현재 미해결 사전에는 복구 확인 뒤 해제하는 경로가 없다. `_write_v2_sidecar`는 기존 파일이 있으면 내용 확인 없이 생성 처리를 건너뛴다. [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 metadata 해시·내용·계약 검사는 재사용한다.
+실제 fact writer 때문에 이전 경로의 마감을 유예한 경우도 `test_deferred_sidecar_failure_keeps_original_generation`으로 확인했다. 현재 남은 구현 공백은 미해결 사전의 복구 확인·해제와 실제 필수 파일 확인이다. `_write_v2_sidecar`는 기존 파일이 있으면 내용 확인 없이 생성 처리를 건너뛴다. [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 metadata 해시·내용·계약 검사는 재사용한다.
 
 **남은 작업**
 
-- **3.1 / 일부 반영·진행 중:** 실제 fact writer로 유예된 이전 경로의 최종 갱신 실패와 미완료 표시만 실패한 경우에도 원래 파일·세대가 유지되는지 확인한다. 정상 마감 후 불필요한 파일별 상태가 남지 않는지도 확인하고 완료 근거를 정리한다.
 - **3.2:** 새 자료나 화면 요청 없이도 같은 경로·설정 세대의 sidecar 가용성을 재확인하고 복구를 반영한다. 실패 당시 계약·내용·파일 신원을 유지하며, 나중 설정을 과거 파일의 내용으로 대신 쓰지 않는다. 실제 복구 확인 전에는 미해결 상태를 지우지 않고 과거 실패는 보존한다.
 - **3.3:** 누락·손상·교체·설정/날짜 전환을 종료 검증기와 대조한다. 다른 파일의 정상 상태를 빌려 성공 처리하지 않는다.
 
@@ -100,9 +99,9 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 - **11.1–11.2:** 남은 수정 후 최종 소스의 `npm run health`와 변경 검증 도구의 실제 pytest/PowerShell 검사를 실행한다. 명령·종료 코드·전체 로그·소스 식별자를 남긴다.
 - **11.3–11.4:** 최종 프런트/PyInstaller/NSIS 산출물을 만들고 격리 환경에서 설치·기동·데이터 보존·정상 종료를 확인한다. [deploy.ps1](../../scripts/deploy.ps1)의 portable/ZIP과 [package.json](../../package.json)의 `npm run dist` NSIS 설치본을 구분한다.
 
-**현재 재사용 근거:** 최초 sidecar 실패 연결 변경 후 CSV logger·온도 큐·온도 fact·저장 압력·SPOT API의 **449개 통과·0 skip·267.799초·exit 0**을 [전체 회귀 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-regression.log)와 [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-regression-exit.json)에서 확인했다. 로그의 오류 문구는 실패 주입 시험과 대조했고, 최종 unittest 결과는 `OK`다. 당시 실행이 끝난 뒤 제품 코드·시험 코드를 추가 변경하지 않았다. 현재 파일 hash는 R5에 남긴다. 앞선 435개·4개와 시험 수를 합산하지 않는다. 이전 435개 근거의 `repository.py` hash는 이번 변경 전 값이므로 현재 제품 소스 전체와 같다고 표현하지 않는다. 이 결과는 전체 backend·프런트·Electron·최종 빌드를 포함한 `npm run health` 통과가 아니다. **최종 전체 검사·17개 명세 전체 대조·새 설치본은 계속 미완료다.**
+**R5 당시 재사용 근거(이전 소스):** 최초 sidecar 실패 연결 변경 후 CSV logger·온도 큐·온도 fact·저장 압력·SPOT API의 **449개 통과·0 skip·267.799초·exit 0**을 [전체 회귀 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-regression.log)와 [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-regression-exit.json)에서 확인했다. 로그의 오류 문구는 실패 주입 시험과 대조했고, 최종 unittest 결과는 `OK`다. R5 문서 점검까지 제품 코드·시험 코드를 추가 변경하지 않았다. 당시 파일 hash는 R5에 보존한다. 앞선 435개·4개와 시험 수를 합산하지 않는다. 이전 435개 근거의 `repository.py` hash는 이번 변경 전 값이므로 현재 제품 소스 전체와 같다고 표현하지 않는다. 이 결과는 전체 backend·프런트·Electron·최종 빌드를 포함한 `npm run health` 통과가 아니다. **최종 전체 검사·17개 명세 전체 대조·새 설치본은 계속 미완료다.**
 
-**자료 준비 때문에 대기하지 않는다.** F01은 [이미 보유한 시험 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)다. [시험 코드](../../backend/tests/test_temperature_fact_queue.py) L1579는 `TEMPERATURE_GOAL_PACKAGE`가 없으면 이 한 시험을 건너뛴다. 파일 존재와 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 재확인했고, 해당 환경을 지정한 최신 449개 실행에는 건너뛴 시험이 없다. 초기 fact 파일 읽기가 지연돼도 온도 poll·게시·CSV 기록이 계속되는지를 저장된 원시 입력과 시험용 지연으로 확인하는 시험이다. **이 자료 때문에 사용자가 새 파일을 준비하거나 장비를 조작할 필요는 없다.** 최종 검사에서는 아래 환경을 지정한다.
+**자료 준비 때문에 대기하지 않는다.** F01은 [이미 보유한 시험 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)다. [시험 코드](../../backend/tests/test_temperature_fact_queue.py) L1579는 `TEMPERATURE_GOAL_PACKAGE`가 없으면 이 한 시험을 건너뛴다. 파일 존재와 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 재확인했고, 해당 환경을 지정한 R5의 449개 실행에는 건너뛴 시험이 없다. 초기 fact 파일 읽기가 지연돼도 온도 poll·게시·CSV 기록이 계속되는지를 저장된 원시 입력과 시험용 지연으로 확인하는 시험이다. **이 자료 때문에 사용자가 새 파일을 준비하거나 장비를 조작할 필요는 없다.** 최종 검사에서는 아래 환경을 지정한다.
 
 ```powershell
 $env:TEMPERATURE_GOAL_PACKAGE='C:\Users\user\Downloads\Codex_Temperature_20260909_Goal_Package'
@@ -128,7 +127,7 @@ R5 재점검의 `git ls-remote --heads origin codex/production-release-risk-vali
 
 ## 범위와 완료 판단
 
-현재 실행 지점은 **U03/3.1의 유예 마감 실패 귀속 검증**이다. 최초·갱신 실패 처리와 U02의 세대별 마감 결과는 재사용하며 반복 구현하지 않는다. 최신 회귀는 CSV logger·온도 큐·fact·저장 압력·SPOT API **450개 통과·0 skip·285.299초·exit 0**, ruff·mypy(13개 소스) exit 0이다. 이는 위 449개 실행 이후 소스의 결과이며 시험 수를 합산하지 않는다. 이후 표의 순서대로 진행하고, 나머지를 동시에 수정 중이라고 표현하지 않는다.
+현재 실행 지점은 **U03/3.2의 무유입 복구와 실제 metadata 확인**이다. 최초·갱신·유예 마감 실패 연결과 U02의 결과는 재사용하며 반복 구현하지 않는다. 제품 소스가 동일한 **450개 회귀 통과·0 skip·285.299초·exit 0**, ruff·mypy(13개 소스) exit 0과, 추가 경계·정상 대조 **4개 통과·19.960초·exit 0**을 대조했다. 앞선 449개 및 서로 겹치는 시험 수를 합산하지 않는다. 이후 표의 순서대로 진행하고, 나머지를 동시에 수정 중이라고 표현하지 않는다.
 
 Low Signal 물리 시험, 서명 인증서 확보, 사용 보류 승인된 과거 손상 자료의 전면 복구, 이미 완료·예외 수용한 화면 관찰의 반복은 이 목록에 추가하지 않는다. 서버 설치·운영 승격·전체 백업·120분 현장 관찰 반복도 이 문서의 자동 후속 작업이 아니다.
 
