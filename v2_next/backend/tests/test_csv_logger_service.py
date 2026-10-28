@@ -69,6 +69,115 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_reopened_sidecar_registration_close_preserves_owner_and_original(self) -> None:
+        for closed in (False, True):
+            with self.subTest(closed=closed), self.create_temp_dir() as tmp_dir:
+                first = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                first.apply_config(csv_v2_sidecar_enabled=True)
+                first.start()
+                try:
+                    self.assertEqual(first.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                finally:
+                    self.assertTrue(first.stop(timeout_sec=5))
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                first_csv, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+                original_stat = metadata.stat()
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                original_open = Path.open
+                caller = threading.get_ident()
+                readers = []
+                reached, repeated = threading.Event(), threading.Event()
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+                        self.close_calls = 0
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def close(self):
+                        self.close_calls += 1
+                        if closed:
+                            self.handle.close()
+                        reached.set()
+                        raise OSError("injected existing metadata registration close failure")
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == metadata and mode == "rb":
+                        if threading.get_ident() == caller:
+                            raise AssertionError("State query performed metadata registration I/O")
+                        reader = Reader(original_open(path, mode, *args, **kwargs))
+                        readers.append(reader)
+                        if len(readers) > 1:
+                            repeated.set()
+                        return reader
+                    return original_open(path, mode, *args, **kwargs)
+
+                with patch.object(Path, "open", open_file):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:25.000", 40.0))["status"], "ACCEPTED")
+                        self.assertTrue(reached.wait(4), "Registration reader close was never reached")
+                        deadline = time.monotonic() + 5
+                        while True:
+                            state = service.get_runtime_state()
+                            if state["pending_event_count"] == 0 and state["csv_sidecar_pending"]:
+                                break
+                            if time.monotonic() >= deadline:
+                                self.fail("Registration close uncertainty was not published")
+                            time.sleep(.01)
+                        pending, = state["csv_sidecar_pending"]
+                        self.assertTrue(pending["manual_recovery_required"])
+                        self.assertEqual(pending["config_generation"], state["csv_config_generation"])
+                        receipt, = service._csv_sidecar_receipts.values()
+                        self.assertIsNotNone(receipt.registration)
+                        self.assertEqual(receipt.created_identity, (original_stat.st_dev, original_stat.st_ino))
+                        reader, = readers
+                        self.assertIs(receipt.unclosed_handle, None if closed else reader,
+                                      "Registration close lost its actual reader owner")
+                        self.assertEqual(reader.handle.closed, closed)
+                        self.assertFalse(repeated.wait(1.5), "Uncertain registration was silently retried")
+                        self.assertEqual(StoragePressureController().evaluate(
+                            service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                        ).current_storage_availability, "blocked")
+                        csv_bytes = csv_path.read_bytes()
+                        self.assertTrue(csv_bytes.startswith(first_csv))
+                        with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+                            self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(stream)], [30.0, 40.0])
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        after = service.get_runtime_state()
+                        unresolved, = after["csv_sidecar_pending"]
+                        self.assertTrue(unresolved["manual_recovery_required"])
+                        self.assertGreaterEqual(after["csv_sidecar_write_failure_count"],
+                                                state["csv_sidecar_write_failure_count"])
+                        if closed:
+                            reserved = 0
+                            self.assertNotIn("recovery_payload_bytes", unresolved)
+                            self.assertIsNone(receipt.reservation)
+                        else:
+                            reserved = unresolved["recovery_payload_bytes"]
+                            self.assertGreater(reserved, len(metadata_bytes))
+                            self.assertIsNotNone(receipt.reservation)
+                        self.assertEqual(after["pending_payload_bytes"], reserved)
+                        self.assertEqual(reader.close_calls, 1)
+                        self.assertEqual(reader.handle.closed, closed)
+                        self.assertEqual(len(readers), 1)
+                        self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                        with original_open(metadata, "rb") as stream:
+                            self.assertEqual(stream.read(), metadata_bytes)
+                        with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                            service.start()
+                    finally:
+                        if service.running:
+                            service.stop(timeout_sec=5)
+                        for reader in readers:
+                            reader.handle.close()
+
     def test_reopened_sidecar_registration_retries_transient_read_failure(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             first = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
