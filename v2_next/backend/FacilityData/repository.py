@@ -1579,6 +1579,11 @@ class CSVLoggerService:
         self.logger.warning("Failed to initialize enabled SPOT observation fact: %s", fact_path.name)
         return 1
 
+    def _csv_sidecar_requires_manual_recovery(self, metadata_path: Path) -> bool:
+        with self._runtime_lock:
+            return any(path == metadata_path and state["manual_recovery_required"]
+                       for (_, path), state in self._csv_sidecar_pending.items())
+
     def refresh_spot_observation_fact_manifest_for_csv(
         self,
         csv_path: Path,
@@ -1586,6 +1591,8 @@ class CSVLoggerService:
         closeout_reason: str = "runtime-close",
     ) -> Optional[Path]:
         metadata_path = csv_path.with_suffix(".metadata.json")
+        if self._csv_sidecar_requires_manual_recovery(metadata_path):
+            return None
         if not metadata_path.exists():
             return None
         try:
@@ -1731,6 +1738,8 @@ class CSVLoggerService:
         reason: str = "shutdown-write-drain-timeout",
     ) -> Optional[Path]:
         metadata_path = csv_path.with_suffix(".metadata.json")
+        if self._csv_sidecar_requires_manual_recovery(metadata_path):
+            return None
         if not metadata_path.exists():
             return None
         try:

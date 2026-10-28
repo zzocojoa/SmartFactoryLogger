@@ -69,6 +69,64 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_recovery_preserves_foreign_file_through_stop(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            original_open = Path.open
+            denied = threading.Event()
+            foreign_installed = threading.Event()
+            foreign_content = b'{"foreign_file":true,"purpose":"must remain unchanged"}\n'
+
+            def open_metadata(path, mode="r", *args, **kwargs):
+                if path.parent == tmp_dir and path.name.endswith(".metadata.json"):
+                    if mode == "w":
+                        denied.set()
+                        raise PermissionError("injected initial metadata access denial")
+                    if mode == "x" and not foreign_installed.is_set():
+                        # Another actor creates the file at the real retry-open
+                        # boundary, before exclusive creation can succeed.
+                        with original_open(path, "xb") as stream:
+                            stream.write(foreign_content)
+                        foreign_installed.set()
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(Path, "open", open_metadata):
+                service.start()
+                try:
+                    self.assertTrue(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"] == "ACCEPTED")
+                    self.assertTrue(denied.wait(3))
+                    deadline = time.perf_counter() + 3
+                    while time.perf_counter() < deadline:
+                        state = service.get_runtime_state()
+                        if state["pending_event_count"] == 0 and state["csv_sidecar_pending"]:
+                            break
+                        time.sleep(.01)
+                    self.assertEqual(state["pending_event_count"], 0)
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    csv_content = csv_path.read_bytes()
+                    metadata_path = csv_path.with_suffix(".metadata.json")
+                    self.assertTrue(foreign_installed.wait(4), "The retry did not reach the real file-open boundary")
+                    deadline = time.perf_counter() + 4
+                    while time.perf_counter() < deadline:
+                        pending = service.get_runtime_state()["csv_sidecar_pending"]
+                        if pending and pending[0]["manual_recovery_required"]:
+                            break
+                        time.sleep(.01)
+                    self.assertTrue(pending[0]["manual_recovery_required"])
+                    self.assertEqual(metadata_path.read_bytes(), foreign_content)
+                finally:
+                    closed = service.stop(timeout_sec=5)
+                self.assertFalse(closed)
+                self.assertEqual(metadata_path.read_bytes(), foreign_content,
+                                 "Normal stop overwrote a foreign metadata file after recovery rejected it")
+                self.assertIsNone(service.refresh_spot_observation_fact_manifest_for_csv(csv_path))
+                self.assertEqual(metadata_path.read_bytes(), foreign_content,
+                                 "Explicit refresh overwrote metadata held for manual recovery")
+                self.assertEqual(csv_path.read_bytes(), csv_content)
+                self.assertTrue(service.get_runtime_state()["csv_sidecar_pending"])
+
     def test_required_sidecar_recovers_without_arrivals(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
@@ -138,9 +196,23 @@ class CSVLoggerServiceTests(unittest.TestCase):
                     with csv_path.open(encoding="utf-8-sig", newline="") as stream:
                         self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(stream)], [30.0])
                     self.assertFalse(list((tmp_dir / "new-config").glob("*.metadata.json")))
-                    with patch.object(Path, "open", side_effect=AssertionError("state reader must not perform I/O")):
-                        samples = service.get_storage_pressure_samples()
-                    decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                    reader_thread = threading.get_ident()
+
+                    def read_only_state(path, *args, **kwargs):
+                        if threading.get_ident() == reader_thread:
+                            raise AssertionError("state reader must not perform I/O")
+                        return original_open(path, *args, **kwargs)
+
+                    # Metadata recovery and the new destination probe publish
+                    # independently. Wait for both without blocking worker I/O.
+                    deadline = time.perf_counter() + 3
+                    with patch.object(Path, "open", read_only_state):
+                        while True:
+                            samples = service.get_storage_pressure_samples()
+                            decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                            if decision.current_storage_availability == "available" or time.perf_counter() >= deadline:
+                                break
+                            time.sleep(.01)
                     self.assertEqual(decision.current_storage_availability, "available")
                 finally:
                     closed = service.stop(timeout_sec=5)
