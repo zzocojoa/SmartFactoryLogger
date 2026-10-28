@@ -69,6 +69,125 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_reopened_sidecar_registration_rejects_changed_source(self) -> None:
+        for fault in ("replace_before_open", "rewrite_after_read", "replace_after_close"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                first = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                first.apply_config(csv_v2_sidecar_enabled=True)
+                first.start()
+                try:
+                    self.assertEqual(first.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                finally:
+                    self.assertTrue(first.stop(timeout_sec=5))
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                first_csv, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+                original_stat = metadata.stat()
+                replacement, preserved = tmp_dir / "replacement.json", tmp_dir / "original.json"
+                replacement.write_bytes(metadata_bytes)
+                expected_bytes = metadata_bytes + b" " if fault == "rewrite_after_read" else metadata_bytes
+                original_open = Path.open
+                caller = threading.get_ident()
+                reached, repeated = threading.Event(), threading.Event()
+                readers = []
+
+                def change_source():
+                    if reached.is_set():
+                        return
+                    if fault == "rewrite_after_read":
+                        with original_open(metadata, "wb") as stream:
+                            stream.write(expected_bytes)
+                    else:
+                        metadata.rename(preserved)
+                        replacement.rename(metadata)
+                    reached.set()
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def read(self, size):
+                        raw = self.handle.read(size)
+                        if fault == "rewrite_after_read":
+                            change_source()
+                        return raw
+
+                    def close(self):
+                        self.handle.close()
+                        if fault == "replace_after_close":
+                            change_source()
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == metadata and mode == "rb":
+                        if threading.get_ident() == caller:
+                            raise AssertionError("State query performed registration I/O")
+                        if fault == "replace_before_open":
+                            change_source()
+                        reader = Reader(original_open(path, mode, *args, **kwargs))
+                        readers.append(reader)
+                        if len(readers) > 1:
+                            repeated.set()
+                        return reader
+                    return original_open(path, mode, *args, **kwargs)
+
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                with patch.object(Path, "open", open_file):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:25.000", 40.0))["status"], "ACCEPTED")
+                        self.assertTrue(reached.wait(4), "Actual registration source change was not reached")
+                        deadline = time.monotonic() + 5
+                        while True:
+                            state = service.get_runtime_state()
+                            if state["pending_event_count"] == 0 and state["csv_sidecar_pending"]:
+                                break
+                            if time.monotonic() >= deadline:
+                                self.fail("Changed registration source was accepted as healthy")
+                            time.sleep(.01)
+                        pending, = state["csv_sidecar_pending"]
+                        self.assertTrue(pending["manual_recovery_required"])
+                        self.assertEqual(pending["config_generation"], state["csv_config_generation"])
+                        receipt, = service._csv_sidecar_receipts.values()
+                        self.assertIsNotNone(receipt.registration)
+                        self.assertEqual(receipt.created_identity, (original_stat.st_dev, original_stat.st_ino))
+                        self.assertFalse(repeated.wait(1.5), "Changed file was silently adopted on retry")
+                        self.assertEqual(StoragePressureController().evaluate(
+                            service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                        ).current_storage_availability, "blocked")
+                        csv_bytes = csv_path.read_bytes()
+                        self.assertTrue(csv_bytes.startswith(first_csv))
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        after = service.get_runtime_state()
+                        self.assertTrue(after["csv_sidecar_pending"][0]["manual_recovery_required"])
+                        self.assertGreaterEqual(after["csv_sidecar_write_failure_count"],
+                                                state["csv_sidecar_write_failure_count"])
+                        self.assertEqual(after["pending_payload_bytes"], 0)
+                        self.assertEqual(len(readers), 1)
+                        self.assertTrue(readers[0].handle.closed)
+                        self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                        with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+                            self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(stream)], [30.0, 40.0])
+                        with original_open(metadata, "rb") as stream:
+                            self.assertEqual(stream.read(), expected_bytes)
+                        if fault == "rewrite_after_read":
+                            self.assertEqual(metadata.stat().st_ino, original_stat.st_ino)
+                        else:
+                            self.assertNotEqual(metadata.stat().st_ino, original_stat.st_ino)
+                            self.assertEqual(preserved.read_bytes(), metadata_bytes)
+                        with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                            service.start()
+                    finally:
+                        if service.running:
+                            service.stop(timeout_sec=5)
+                        for reader in readers:
+                            reader.handle.close()
+
     def test_reopened_sidecar_registration_close_preserves_owner_and_original(self) -> None:
         for closed in (False, True):
             with self.subTest(closed=closed), self.create_temp_dir() as tmp_dir:
