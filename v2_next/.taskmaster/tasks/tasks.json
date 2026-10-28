@@ -2,12 +2,12 @@
   "master": {
     "tasks": [
       {
-        "id": 1,
+        "id": "1",
         "title": "[U01] 온도 fact의 불확실 쓰기를 같은 ID로 복구",
         "description": "닫기 오류 후 동일 온도 관측이 중복 저장되는 재현을 해결하고 부분 쓰기·내용 충돌·재시도의 저장 계약을 완성한다.",
         "details": "근거: docs/04-report/http-persistence-integrity-remaining-20261028.report.md U01; .taskmaster/docs/remaining-work.prd.md. 실제 경로: backend/FacilityData/spot_observation_fact.py write_fact/_append_fact/_flush_spool, backend/tests/test_spot_observation_fact.py. 계획 2·3단계, R03/R04, RV02/RV05. 첫 쓰기 전에 고정 ID·행 bytes·대상 파일 범위를 확보하고 기존 CSV 복구 패턴을 검토해 재사용한다. 이미 저장된 동일 행은 재append하지 않으며 손상/동일 ID 다른 내용/불확실 close는 원본을 보존하고 명시적 상태로 남긴다. 하위 작업마다 TDD 한 행동씩 수행하고 실제 파일/종료 결과를 확인한다. 제품 코드 작업은 현재 pending이며 서버/장비 접속·배포·전체 백업을 하지 않는다.",
         "testStrategy": "실제 임시 writer에서 첫 행 close 후 OSError 1회 → 다음 관측 저장 시 audit:1,audit:1,audit:2 재현을 RED로 고정. 수정 뒤 ID 중복 0; 부분 write/flush/close·재시작·같은 ID 다른 내용에서 원본 보존과 비정상 종료 상태를 확인. 실제 관련 unittest 명령/소스 commit/전체 로그/exit code를 기록한다.",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "high",
         "subtasks": [
@@ -16,9 +16,11 @@
             "title": "닫기 오류 뒤 같은 관측의 중복 append 방지",
             "description": "실제 파일에 첫 행을 쓴 뒤 close에서 OSError를 발생시키는 재현을 기존 fact 시험에 고정하고 동일 ID 확인 후 재append를 막는다.",
             "details": "코드/근거: spot_observation_fact.py write_fact/_append_fact; test_spot_observation_fact.py.\n검증·완료 조건: audit:1,audit:1,audit:2가 재현되는 RED와 수정 뒤 audit:1,audit:2만 남는 GREEN, 실패 이력 보존.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
-            "parentTaskId": 1
+            "parentTaskId": 1,
+            "parentId": "undefined",
+            "updatedAt": "2026-10-28T05:59:45.864Z"
           },
           {
             "id": 2,
@@ -29,7 +31,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 1
+            "parentTaskId": 1,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -40,7 +43,8 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 1
+            "parentTaskId": 1,
+            "parentId": "undefined"
           },
           {
             "id": 4,
@@ -51,19 +55,21 @@
             "dependencies": [
               3
             ],
-            "parentTaskId": 1
+            "parentTaskId": 1,
+            "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-10-28T05:59:45.864Z"
       },
       {
-        "id": 2,
+        "id": "2",
         "title": "[U02] 온도 fact 목적지와 설정 세대 전환",
         "description": "변경 전 접수는 A, 변경 후 접수는 B로 저장하고 이전/현재 owner의 상태와 마감을 분리한다. 단순 재명명·무제한 owner 생성·영구 신규 거절로 완료하지 않는다.",
         "details": "spot_api.py _get_spot_observation_queue/_storage_pressure_samples, spot_observation_queue.py; RV04/RR-T02.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "저장 ON의 A→B, off→on, 이전 경로 실패, 전환/종료 경쟁에서 ID/파일/세대/합산 예약을 검사한다.",
         "status": "pending",
         "dependencies": [
-          1
+          "1"
         ],
         "priority": "high",
         "subtasks": [
@@ -74,7 +80,8 @@
             "details": "코드/근거: spot_api.py _get_spot_observation_queue/_write_spot_observation_fact_async.\n검증·완료 조건: 변경 이전 A행과 이후 B행이 각 목적지에만 존재. 새 접수를 영구 거절해 시험을 우회하지 않는다.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 2
+            "parentTaskId": 2,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -85,7 +92,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 2
+            "parentTaskId": 2,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -96,7 +104,8 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 2
+            "parentTaskId": 2,
+            "parentId": "undefined"
           },
           {
             "id": 4,
@@ -107,12 +116,13 @@
             "dependencies": [
               3
             ],
-            "parentTaskId": 2
+            "parentTaskId": 2,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 3,
+        "id": "3",
         "title": "[U03] 필수 CSV sidecar 상태와 복구 연결",
         "description": "필수 metadata 실패를 CSV/trace의 현재 가용성·최종 판정에 연결한다. legacy/비활성은 소급 변경하지 않는다.",
         "details": "repository.py _write_v2_sidecar/get_storage_pressure_samples, persistence_validation.py; RR-T02/FR-T01/7단계.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
@@ -128,7 +138,8 @@
             "details": "코드/근거: repository.py _write_v2_sidecar/get_storage_pressure_samples.\n검증·완료 조건: CSV본체정상/metadata write 실패 시 required unavailable; 비필수 legacy는 계약대로 유지.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 3
+            "parentTaskId": 3,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -139,7 +150,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 3
+            "parentTaskId": 3,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -150,12 +162,13 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 3
+            "parentTaskId": 3,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 4,
+        "id": "4",
         "title": "[U07] 이미지 초기 reader와 owner 교체 불확실성 검증",
         "description": "초기 파일 식별·reader close·owner 교체의 불확실성을 먼저 검증하고 실패한 부분만 수정한다.",
         "details": "spot_image_fact.py _initialize_manifest_state/_read_fact_rows/_read_fact_digest/close_retention_scan, spot_api.py capture worker; FR-T01/RR-T02.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
@@ -171,7 +184,8 @@
             "details": "코드/근거: spot_image_fact.py _initialize_manifest_state/_read_fact_rows/_read_fact_digest.\n검증·완료 조건: 다른파일로 바뀐 초기화를 정상으로 채택하지 않음. 기존 transient read/시도 사이 교체 시험 재사용.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 4
+            "parentTaskId": 4,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -182,7 +196,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 4
+            "parentTaskId": 4,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -193,19 +208,20 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 4
+            "parentTaskId": 4,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 5,
+        "id": "5",
         "title": "[U07] spool append와 완료 삭제의 파일 교체 경쟁 검증",
         "description": "마지막 검사와 실제 append/unlink 사이 교체·삭제 실패를 검증해 다른 파일 변경과 증거 손실을 방지한다.",
         "details": "spot_observation_fact.py _spool_fact/_flush_spool/_require_spool_stamp; RV02/RR-T02.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "append 직전 교체, unlink 직전 교체, unlink 실패 재시도에서 다른 파일 변경/삭제0·중복0·미해결 원본/예약 유지. 기존 short-write/close/read 교체 검사를 재사용한다.",
         "status": "pending",
         "dependencies": [
-          1
+          "1"
         ],
         "priority": "high",
         "subtasks": [
@@ -216,7 +232,8 @@
             "details": "코드/근거: spot_observation_fact.py _spool_fact/_require_spool_stamp.\n검증·완료 조건: 교체된 다른파일 변경0, 원래pending/ID/uncertain 유지. 실패가 확인된 경우만 최소수정.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 5
+            "parentTaskId": 5,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -227,7 +244,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 5
+            "parentTaskId": 5,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -238,20 +256,21 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 5
+            "parentTaskId": 5,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 6,
+        "id": "6",
         "title": "[U07] 시작 취소와 비-poll 잔여 producer 수명 검증",
         "description": "시작 취소/예외와 poll 외 producer만 남은 상태에서 중복 시작·이전 종료 근거 초기화를 막는다.",
         "details": "spot_api.py _start_spot_poll_loop/_stop_spot_poll_loop, app.py lifespan/control; 실제 fact/image owner.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "journal to_thread 중 취소, monitor 시작 전 오류, diagnostics/internal-temperature만 pending인 재시작을 실제 task/owner로 확인한다. 중복thread0·상태 보존·정확한 마감 판정.",
         "status": "pending",
         "dependencies": [
-          2,
-          4
+          "2",
+          "4"
         ],
         "priority": "high",
         "subtasks": [
@@ -262,7 +281,8 @@
             "details": "코드/근거: spot_api.py _start_spot_poll_loop, journal 초기화.\n검증·완료 조건: 취소 후 중복 owner/누출0, 남은 작업은 명시적 pending, 다음 시작이 상태를 지우지 않음.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 6
+            "parentTaskId": 6,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -273,7 +293,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 6
+            "parentTaskId": 6,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -284,22 +305,23 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 6
+            "parentTaskId": 6,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 7,
+        "id": "7",
         "title": "[U05] 남은 메모리 비용과 접수 전 지연 계측",
         "description": "읽기/metadata 사본 예산을 보완하고 별도 객체·이력 비용과 접수 전 지연을 측정한다. payload 상한을 RSS 상한으로 표현하지 않는다.",
         "details": "spot_observation_fact.py 초기/digest/_seen_keys/spool, repository.py sidecar/admission, spot_observation_queue.py, spot_api.py; RV01/RV02/RV09/RR-T01/RR-T03.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "1MiB scratch·sidecar 겹치는 사본·반복 복구·이력 증가·직렬화/잠금 지연을 계측한다. 한도 초과는 같은 ID로 설명하고 신규 온도는 지속된다. 임의의 새 RSS 합격 수치는 금지.",
         "status": "pending",
         "dependencies": [
-          2,
-          3,
-          4,
-          5
+          "2",
+          "3",
+          "4",
+          "5"
         ],
         "priority": "high",
         "subtasks": [
@@ -310,7 +332,8 @@
             "details": "코드/근거: spot_observation_fact.py _load_manifest_state_from_output/_extend_manifest_digest.\n검증·완료 조건: 한도경계에서 초과할당/미설명거절0, 초기화/복구·기존 ID보존.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 7
+            "parentTaskId": 7,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -321,7 +344,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 7
+            "parentTaskId": 7,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -332,7 +356,8 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 7
+            "parentTaskId": 7,
+            "parentId": "undefined"
           },
           {
             "id": 4,
@@ -343,25 +368,26 @@
             "dependencies": [
               3
             ],
-            "parentTaskId": 7
+            "parentTaskId": 7,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 8,
+        "id": "8",
         "title": "[U04] 세 저장 경로의 생산부터 종료까지 독립 대조",
         "description": "CSV·온도 fact·이미지의 생산 범위/정책 제외/거절/접수와 required 출력별 상태·실제 파일·종료를 ID로 대조한다.",
         "details": "repository.py, spot_observation_queue.py, spot_api.py, persistence_trace.py/persistence_validation.py 및 기존 CSV/image 검증기; 계획2·4단계/RV02–RV05/RV09/RR-T03.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "생산=제외+접수+최종거절. required sink별 상호배타 상태. 첫/중간/마지막 누락, JPEG만 존재, 같은hash 별도취득, 추적 실패/4096범위초과/legacy에서 전체PASS 과장 금지.",
         "status": "pending",
         "dependencies": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
         ],
         "priority": "high",
         "subtasks": [
@@ -372,7 +398,8 @@
             "details": "코드/근거: spot_api.py fact 호출부, spot_observation_queue.py, admission trace 패턴.\n검증·완료 조건: 첫/중간/마지막 거절도 생산=제외+접수+최종거절로 설명. 저장된 min/max만으로 기대범위 생성금지.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 8
+            "parentTaskId": 8,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -383,7 +410,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 8
+            "parentTaskId": 8,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -394,7 +422,8 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 8
+            "parentTaskId": 8,
+            "parentId": "undefined"
           },
           {
             "id": 4,
@@ -405,7 +434,8 @@
             "dependencies": [
               3
             ],
-            "parentTaskId": 8
+            "parentTaskId": 8,
+            "parentId": "undefined"
           },
           {
             "id": 5,
@@ -416,7 +446,8 @@
             "dependencies": [
               4
             ],
-            "parentTaskId": 8
+            "parentTaskId": 8,
+            "parentId": "undefined"
           },
           {
             "id": 6,
@@ -427,19 +458,20 @@
             "dependencies": [
               5
             ],
-            "parentTaskId": 8
+            "parentTaskId": 8,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 9,
+        "id": "9",
         "title": "[U06] 공개 저장 계약과 화면·관측 참조 연결",
         "description": "freshness와 저장 상태를 구분하고 API/화면/manifest/validator에서 설정·버전·운영 budget 계약을 일치시킨다.",
         "details": "service.py, SpotWidget, spotService DTO/mapper, useSpotViewModelEffects, field_operational_assessment.py; 계획6·7단계/RR04/FR02/IC02–IC04.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "서로 다른 poll 같은온도10건=관측10; 같은poll 참조10행=관측1+참조10. budget 없음/flags off/build불명/계약불일치·필드누락은 unknown/NOT_EVALUATED. 실제HTTP/저장실패는 실패 유지.",
         "status": "pending",
         "dependencies": [
-          8
+          "8"
         ],
         "priority": "high",
         "subtasks": [
@@ -450,7 +482,8 @@
             "details": "코드/근거: service.py, schemas/DTO/validator.\n검증·완료 조건: 비밀/원본센서URL노출0, build/설정출처·도구hash결합, missing필드를성공으로채우지않음.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 9
+            "parentTaskId": 9,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -461,7 +494,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 9
+            "parentTaskId": 9,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -472,7 +506,8 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 9
+            "parentTaskId": 9,
+            "parentId": "undefined"
           },
           {
             "id": 4,
@@ -483,7 +518,8 @@
             "dependencies": [
               3
             ],
-            "parentTaskId": 9
+            "parentTaskId": 9,
+            "parentId": "undefined"
           },
           {
             "id": 5,
@@ -494,22 +530,23 @@
             "dependencies": [
               4
             ],
-            "parentTaskId": 9
+            "parentTaskId": 9,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 10,
+        "id": "10",
         "title": "[U08] 17개 r4 명세의 증거 대응과 누락 검사",
         "description": "17개 명세의 각 기대 결과를 실제 코드·시험·로그·exit에 연결하고 필요한 경계만 보완한다.",
         "details": "RV01–RV09/RR-T01–RR-T04/FR-T01–FR-T04 및 R01–R06/RR01–RR04/FR01–FR03/IC01–IC04.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "모든 입력/장애/기대 결과에 소스 버전·증거·재사용/누락 근거. 작은 경계시험 개수로 전체통과 대체금지. RR-T04/FR-T04 중복계산 금지, 실제effect와mock 구분.",
         "status": "pending",
         "dependencies": [
-          6,
-          7,
-          8,
-          9
+          "6",
+          "7",
+          "8",
+          "9"
         ],
         "priority": "medium",
         "subtasks": [
@@ -520,7 +557,8 @@
             "details": "코드/근거: r4 plan, 기존 backend/frontend/scripts 테스트와실행기록.\n검증·완료 조건: 17ID와R/RR/FR/IC별 누락이 드러나며 작은시험통과를전체PASS로확대0.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 10
+            "parentTaskId": 10,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -531,7 +569,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 10
+            "parentTaskId": 10,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -542,19 +581,20 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 10
+            "parentTaskId": 10,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 11,
+        "id": "11",
         "title": "[U08] 최종 전체 검사와 새 설치본 검증",
         "description": "최종 health·변경 도구 검사·새 installer·격리 설치/기동/종료를 같은 소스로 결합한다.",
         "details": "package.json health/dist, frontend build, scripts/deploy.ps1 PyInstaller 및 기존 격리 설치/복구 절차.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "최종 npm run health와 변경 도구 pytest/PowerShell 전체로그/exit0, F01포함·skip근거, bundle/installer SHA256·buildcommit, 격리 설치/기동/데이터보존/종료 잔량0. portable/ZIP과NSIS 구분, 운영서버/120분 자동재시험 금지.",
         "status": "pending",
         "dependencies": [
-          10
+          "10"
         ],
         "priority": "medium",
         "subtasks": [
@@ -565,7 +605,8 @@
             "details": "코드/근거: package.json scripts, 기존F01환경.\n검증·완료 조건: 모든 health 구성 exit0·전체로그·소스hash, F01포함/skip이유확인. 이전1226통과만으로대체금지.\n실행: 선행 작업의 실제 완료 근거를 확인한 후 순차 수행한다. 최종 tree/실행 명령/exit code/전체 로그/산출물 식별자를 기록하며 현재 운영본과 구분한다. 서버 설치는 이 작업의 자동 후속 절차가 아니다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 11
+            "parentTaskId": 11,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -576,7 +617,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 11
+            "parentTaskId": 11,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -587,7 +629,8 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 11
+            "parentTaskId": 11,
+            "parentId": "undefined"
           },
           {
             "id": 4,
@@ -598,19 +641,20 @@
             "dependencies": [
               3
             ],
-            "parentTaskId": 11
+            "parentTaskId": 11,
+            "parentId": "undefined"
           }
         ]
       },
       {
-        "id": 12,
+        "id": "12",
         "title": "[U09] 검증한 작업 브랜치를 master에 통합",
         "description": "최종 검토·master 통합·원격 반영과 병합 후 코드/검증 근거 일치를 확인한다.",
         "details": "실제 작업/master HEAD·ancestry/diff 확인. 기존 원본·보호stash·승인태그/운영설치본 보존. 이미 완료한 upstream 작업 반복 금지.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "merge전 필수검사/산출물증거 검토; 충돌로 코드변경 시 영향검사/빌드갱신; 원격HEAD검산. PR 생성 시 attach. master반영과 서버배포를 구분.",
         "status": "pending",
         "dependencies": [
-          11
+          "11"
         ],
         "priority": "medium",
         "subtasks": [
@@ -621,7 +665,8 @@
             "details": "코드/근거: 작업브랜치/master 및 U01–U08증거.\n검증·완료 조건: 필수미완료0, 원본/보호stash/기존태그·운영installer보존, 통합대상정확.\n실행: 선행 작업의 실제 완료 근거를 확인한 후 순차 수행한다. 최종 tree/실행 명령/exit code/전체 로그/산출물 식별자를 기록하며 현재 운영본과 구분한다. 서버 설치는 이 작업의 자동 후속 절차가 아니다.",
             "status": "pending",
             "dependencies": [],
-            "parentTaskId": 12
+            "parentTaskId": 12,
+            "parentId": "undefined"
           },
           {
             "id": 2,
@@ -632,7 +677,8 @@
             "dependencies": [
               1
             ],
-            "parentTaskId": 12
+            "parentTaskId": 12,
+            "parentId": "undefined"
           },
           {
             "id": 3,
@@ -643,15 +689,20 @@
             "dependencies": [
               2
             ],
-            "parentTaskId": 12
+            "parentTaskId": 12,
+            "parentId": "undefined"
           }
         ]
       }
     ],
     "metadata": {
-      "created": "2026-10-28T05:24:57.398Z",
-      "description": "Default tasks context",
-      "updated": "2026-10-28T05:28:35.556Z"
+      "version": "1.0.0",
+      "lastModified": "2026-10-28T05:59:45.864Z",
+      "taskCount": 12,
+      "completedCount": 0,
+      "tags": [
+        "master"
+      ]
     }
   }
 }

@@ -197,6 +197,37 @@ SPOT_DIAGNOSTIC_EVIDENCE_FIELDS = {
 }
 
 
+@dataclass(frozen=True)
+class _FactAppendLocation:
+    key: str
+    path: Path
+    device: int
+    inode: int
+    offset: int
+    length: int
+    digest: bytes
+    includes_header: bool
+
+
+class _FactDigestWriter:
+    """Hash the exact CSV bytes without retaining another complete row copy."""
+
+    def __init__(self, *, include_bom: bool) -> None:
+        prefix = b"\xef\xbb\xbf" if include_bom else b""
+        self.digest = hashlib.sha256(prefix)
+        self.length = len(prefix)
+
+    def write(self, text: str) -> int:
+        payload = b""
+        try:
+            payload = text.encode("utf-8")
+            self.digest.update(payload)
+            self.length += len(payload)
+            return len(text)
+        finally:
+            payload = b""
+
+
 @dataclass
 class SpotObservationFactWriter:
     output_path: Path
@@ -260,6 +291,8 @@ class SpotObservationFactWriter:
     _initial_read_identity_known: bool = field(default=False, init=False, repr=False)
     _initial_read_identity: tuple[int, int, int, int] | None = field(default=None, init=False, repr=False)
     initialization_manual_recovery: bool = field(default=False, init=False)
+    _pending_append: _FactAppendLocation | None = field(default=None, init=False, repr=False)
+    _append_manual_recovery: bool = field(default=False, init=False, repr=False)
 
     @property
     def initialization_retryable(self) -> bool:
@@ -337,20 +370,111 @@ class SpotObservationFactWriter:
                        if self.payload_reservation is not None else nullcontext())
         with reservation:
             with _SPOT_OBSERVATION_FACT_FILE_LOCK:
-                write_header = self._prepare_output_file_for_append()
-                previous_size = self._output_size()
+                if self._append_manual_recovery:
+                    raise RuntimeError("observation fact append requires manual recovery")
+                self._append_reserved_fact(fact)
+
+    def _append_reserved_fact(self, fact: Mapping[str, str]) -> None:
+        location = self._pending_append
+        write_header = (location.includes_header if location is not None
+                        else self._prepare_output_file_for_append())
+        offset = location.offset if location is not None else self._output_size()
+        fingerprint = _FactDigestWriter(include_bom=offset == 0)
+        encoder = None
+        try:
+            encoder = csv.DictWriter(fingerprint, fieldnames=SPOT_OBSERVATION_FACT_COLUMNS)
+            if write_header:
+                encoder.writeheader()
+            encoder.writerow(fact)
+        finally:
+            # Release the first CSV record buffer before rendering to the file.
+            encoder = None
+        digest = fingerprint.digest.digest()
+        try:
+            if location is not None:
+                if (location.key != fact["spot_observation_key"] or location.path != self.output_path
+                        or location.length != fingerprint.length or location.digest != digest):
+                    self._append_manual_recovery = True
+                    raise RuntimeError("observation fact retry content or destination changed")
+                if self._pending_fact_exists(location):
+                    self._finish_fact_append(fact, location)
+                    return
+            handle = None
+            try:
                 with self.output_path.open("a", encoding="utf-8-sig", newline="") as handle:
-                    writer = csv.DictWriter(handle, fieldnames=SPOT_OBSERVATION_FACT_COLUMNS)
+                    opened = os.fstat(handle.fileno())
+                    identity = self._initial_fact_identity()
+                    if (not opened.st_ino or identity is None or identity[:2] != (opened.st_dev, opened.st_ino)
+                            or opened.st_size != offset):
+                        self._append_manual_recovery = True
+                        raise RuntimeError("observation fact append position or identity changed")
+                    if location is None:
+                        location = _FactAppendLocation(fact["spot_observation_key"], self.output_path,
+                                                       opened.st_dev, opened.st_ino, offset, fingerprint.length,
+                                                       digest, write_header)
+                        self._pending_append = location
+                    elif (opened.st_dev, opened.st_ino) != (location.device, location.inode):
+                        self._append_manual_recovery = True
+                        raise RuntimeError("observation fact retry file changed")
+                    encoder = csv.DictWriter(handle, fieldnames=SPOT_OBSERVATION_FACT_COLUMNS)
                     try:
                         if write_header:
-                            writer.writeheader()
-                        writer.writerow(fact)
+                            encoder.writeheader()
+                        encoder.writerow(fact)
                     finally:
-                        # The C record buffer survives writerow until the
-                        # writer is released; keep its reservation until then.
-                        del writer
-                self._extend_manifest_digest(previous_size)
-                self._record_manifest_row(fact)
+                        encoder = None
+            except Exception:
+                # A raised close is recoverable only when the actual handle is
+                # closed. Otherwise future reads cannot prove a stable tail.
+                if handle is not None and not handle.closed:
+                    self._append_manual_recovery = True
+                raise
+            assert location is not None
+            closed = self._initial_fact_identity()
+            if (closed is None or closed[:2] != (location.device, location.inode)
+                    or closed[2] != location.offset + location.length):
+                self._append_manual_recovery = True
+                raise RuntimeError("observation fact changed after append")
+            self._finish_fact_append(fact, location)
+        finally:
+            encoder = None
+
+    def _pending_fact_exists(self, location: _FactAppendLocation) -> bool:
+        try:
+            expected = self._initial_fact_identity()
+            if expected is None or expected[:2] != (location.device, location.inode):
+                raise RuntimeError("observation fact retry file changed")
+            with location.path.open("rb", buffering=0) as reader:
+                opened = os.fstat(reader.fileno())
+                if _spool_file_stamp(opened) != expected:
+                    raise RuntimeError("observation fact changed during retry read")
+                if opened.st_size == location.offset:
+                    return False
+                if opened.st_size != location.offset + location.length:
+                    raise RuntimeError("observation fact partial or changed retry extent")
+                reader.seek(location.offset)
+                digest = hashlib.sha256()
+                remaining = location.length
+                while remaining:
+                    block = reader.read(min(remaining, io.DEFAULT_BUFFER_SIZE))
+                    if not block:
+                        raise RuntimeError("observation fact retry read incomplete")
+                    digest.update(block)
+                    remaining -= len(block)
+                    del block
+                if digest.digest() != location.digest or _spool_file_stamp(os.fstat(reader.fileno())) != expected:
+                    raise RuntimeError("observation fact retry bytes changed")
+            if self._initial_fact_identity() != expected:
+                raise RuntimeError("observation fact changed after retry read")
+            return True
+        except RuntimeError:
+            self._append_manual_recovery = True
+            raise
+
+    def _finish_fact_append(self, fact: Mapping[str, str], location: _FactAppendLocation) -> None:
+        self._extend_manifest_digest(location.offset)
+        self._record_manifest_row(fact)
+        self._pending_append = None
 
     def _prepare_output_file_for_append(self) -> bool:
         if self._initial_read_retryable or self.initialization_manual_recovery:
@@ -736,6 +860,8 @@ class SpotObservationFactWriter:
         realtime_rows: Iterable[Mapping[str, Any]] | None = None,
     ) -> dict[str, Any]:
         with _SPOT_OBSERVATION_FACT_FILE_LOCK:
+            if self._pending_append is not None or self._append_manual_recovery:
+                raise RuntimeError("SPOT observation fact append is unconfirmed")
             if (
                 self._manifest_state_ready
                 and self._output_size() != self._manifest_tracked_size

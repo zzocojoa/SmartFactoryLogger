@@ -122,6 +122,49 @@ class SpotObservationFactTests(unittest.TestCase):
             rows = output_path.read_text(encoding="utf-8-sig").splitlines()
             self.assertEqual(len(rows), 2)
 
+    def test_fact_close_failure_does_not_append_same_observation_twice(self) -> None:
+        snapshot = {
+            "spot_service_instance_id": "audit",
+            "spot_poll_seq": 1,
+            "spot_observation_seq": 1,
+            "spot_poll_status": "success",
+            "spot_raw_validity": "valid_temperature",
+            "spot_raw_value_text": "450.0",
+            "spot_last_poll_completed_at": "2026-06-26T00:00:00Z",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "facts.csv"
+            writer = SpotObservationFactWriter(output)
+            self.assertTrue(writer.ensure_initialized())
+            original_open = Path.open
+
+            class FailedClose:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __enter__(self):
+                    return self.handle
+
+                def __exit__(self, *args):
+                    self.handle.close()
+                    raise OSError("injected close failure after actual fact write")
+
+            def failing_open(path, mode="r", *args, **kwargs):
+                handle = original_open(path, mode, *args, **kwargs)
+                return FailedClose(handle) if path == output and mode == "a" else handle
+
+            with patch.object(Path, "open", failing_open):
+                self.assertIsNone(writer.write_fact(snapshot))
+            self.assertEqual(writer.spool_pending_count(), 1)
+            second = {**snapshot, "spot_poll_seq": 2, "spot_observation_seq": 2}
+            self.assertIsNotNone(writer.write_fact(second))
+            with output.open("r", encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual([row["spot_observation_key"] for row in rows], ["audit:1", "audit:2"])
+            self.assertEqual(rows, [build_spot_observation_fact(snapshot), build_spot_observation_fact(second)])
+            self.assertEqual(writer.spool_pending_count(), 0)
+            self.assertEqual(writer.failure_count, 1)
+
     def test_writer_initializes_header_only_fact_before_first_poll(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output_path = Path(tmp) / "spot_observation_fact.csv"
