@@ -775,6 +775,89 @@ def observation(seq=1):
 
 
 class FactQueueTests(unittest.TestCase):
+    def test_pressure_uses_shared_generation_budget_occupancy(self):
+        first_started, second_started = threading.Event(), threading.Event()
+        first_release, second_release = threading.Event(), threading.Event()
+        second_release.set()
+        original_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path, second_path = Path(tmp) / "first.csv", Path(tmp) / "second.csv"
+            first_writer, second_writer = SpotObservationFactWriter(first_path), SpotObservationFactWriter(second_path)
+            self.assertTrue(first_writer.ensure_initialized())
+            self.assertTrue(second_writer.ensure_initialized())
+
+            def delayed_open(path, mode="r", *args, **kwargs):
+                if mode == "a" and path in (first_path, second_path):
+                    entered, release = ((first_started, first_release) if path == first_path
+                                        else (second_started, second_release))
+                    entered.set()
+                    if not release.wait(15):
+                        raise TimeoutError("test did not release shared-budget append")
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(Path, "open", delayed_open):
+                previous = SpotObservationQueue(lambda: first_writer, capacity=2, config_generation=1)
+                current = SpotObservationQueue(lambda: second_writer, previous_owner=previous, config_generation=2)
+                try:
+                    for owner in (previous, current):
+                        for _ in range(200):
+                            if owner.snapshot()["required_file_availability"] == "available":
+                                break
+                            threading.Event().wait(.01)
+                        self.assertEqual(owner.snapshot()["required_file_availability"], "available")
+                    for owner, seq in ((previous, 1), (current, 2)):
+                        source = observation(seq)
+                        source["source_payload_for_budget"] = "x" * (2 * 1024**2)
+                        self.assertTrue(owner.enqueue(source))
+                        if owner is previous:
+                            self.assertTrue(first_started.wait(3))
+                    # Both writers share the append lock. B owns its decoded
+                    # payload/workspace while waiting for A, before Path.open.
+                    for _ in range(300):
+                        stage = current.snapshot()["processing_stages"].get("temperature_fact", {})
+                        if stage.get("bytes", 0):
+                            break
+                        threading.Event().wait(.01)
+                    self.assertGreater(stage.get("bytes", 0), 0)
+                    samples = previous.storage_pressure_samples(enabled=False) + current.storage_pressure_samples()
+                    decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                    self.assertEqual(decision.max_occupancy_ratio, 1.0,
+                                     "pressure understated the exhausted shared generation budget")
+                    self.assertEqual(decision.state, "PERSISTENCE_BLOCKED")
+                    self.assertIn("budget_exhausted", decision.reasons)
+                    combined_bytes = sum(owner.snapshot()["pending_payload_bytes"] for owner in (previous, current))
+                    for sample in samples:
+                        self.assertEqual(sample.count_limit, 2)
+                        self.assertEqual(sample.budget_pending_count, 2)
+                        self.assertEqual(sample.budget_pending_bytes, combined_bytes)
+                    first_release.set()
+                    previous._queue.join()
+                    current._queue.join()
+                    # Manifest refresh also takes the shared file lock. Drain
+                    # both before holding only B for the half-full boundary.
+                    samples = previous.storage_pressure_samples(enabled=False) + current.storage_pressure_samples()
+                    decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                    self.assertLess(decision.max_occupancy_ratio, .01)
+                    second_started.clear()
+                    second_release.clear()
+                    self.assertTrue(current.enqueue(observation(3)))
+                    self.assertTrue(second_started.wait(3))
+                    samples = previous.storage_pressure_samples(enabled=False) + current.storage_pressure_samples()
+                    decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                    self.assertEqual(decision.max_occupancy_ratio, .5)
+                    second_release.set()
+                    self.assertTrue(current.close(5))
+                    self.assertEqual(previous.snapshot()["pending_payload_bytes"], 0)
+                    self.assertEqual(current.snapshot()["pending_payload_bytes"], 0)
+                finally:
+                    first_release.set()
+                    second_release.set()
+                    current.close(5)
+                    self.assertFalse(previous.snapshot()["writer_alive"])
+                    self.assertFalse(current.snapshot()["writer_alive"])
+            self.assertEqual([row["spot_poll_seq"] for row in self.read_rows(first_path)], ["1"])
+            self.assertEqual([row["spot_poll_seq"] for row in self.read_rows(second_path)], ["2", "3"])
+
     def test_owner_recovers_initial_read_without_new_arrivals(self):
         original_open = Path.open
         clock, fail = [100.0], [True]

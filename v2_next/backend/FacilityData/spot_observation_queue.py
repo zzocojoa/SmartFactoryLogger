@@ -235,6 +235,9 @@ class SpotObservationQueue:
         # Never wait on a writer/file/spool lock, scan, or filesystem call.
         with self._lock:
             state = dict(self._state)
+            state["budget_count_limit"] = self._budget.capacity
+            state["budget_pending_count"] = self._budget.pending_count
+            state["budget_pending_bytes"] = self._budget.payload_bytes
             state["storage_destinations"] = [dict(probe) for probe in self._storage_probes.values()]
             state["processing_stages"] = {sink: dict(stage) for sink, stage in self._processing_stages.items()}
             oldest = self._pending_enqueued_at[0] if self._pending_enqueued_at else None
@@ -267,6 +270,9 @@ class SpotObservationQueue:
         # remain required while admitted data or its spool still needs recovery.
         required = enabled or bool(state["pending_write_count"] or state["spool_pending_count"]
                                    or state["spool_pending_bytes"])
+        # Repeating the shared budget lets the controller take its maximum;
+        # it must not reactivate an old, drained destination by itself.
+        budget_active = required or bool(state["pending_payload_bytes"])
         destinations = {item["sink_id"]: item for item in state["storage_destinations"]}
         samples = []
         for sink_id in ("temperature_fact", "temperature_spool"):
@@ -299,14 +305,14 @@ class SpotObservationQueue:
                 destination_key=probe.get("destination_key", ""), enabled=required, availability=availability,
                 pending_count=state["pending_write_count"] if fact else 0,
                 pending_bytes=pending_bytes,
-                count_limit=state["queue_capacity"], byte_limit=state["pending_payload_byte_limit"],
+                count_limit=state["budget_count_limit"], byte_limit=state["pending_payload_byte_limit"],
                 spool_bytes=0 if fact else (state["spool_retained_bytes"] or 0),
                 spool_limit=state["spool_pending_byte_limit"],
                 pending_recovery=0 if fact else state["spool_pending_count"],
                 oldest_pending_monotonic=oldest, stage_due_monotonic=oldest,
                 writer_alive=state["writer_alive"], manual_recovery_required=bool(manual),
-                budget_pending_count=state["pending_write_count"],
-                budget_pending_bytes=state["pending_payload_bytes"],
+                budget_pending_count=state["budget_pending_count"] if budget_active else 0,
+                budget_pending_bytes=state["budget_pending_bytes"] if budget_active else 0,
             ))
         return samples
 

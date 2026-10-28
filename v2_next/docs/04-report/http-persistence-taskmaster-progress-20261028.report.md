@@ -107,6 +107,16 @@ GREEN에서 B의 초과 접수를 `pending_byte_limit`로 거절하고, A 완료
 
 최종 큐/SPOT 호출부 **263개 통과·0 skip·103.962초·exit 0**, ruff 및 mypy exit 0. [압력 연결 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-previous-pressure-verification.json). 공유 예산 점유 전달·디스크 스풀 bytes 합산·owner 수 제한/이전 경로 재사용은 남아 있으며 2.3은 진행 중이다.
 
+### 2.3 공유 예산 점유의 압력 전달
+
+이전 세대 압력 연결은 `377599d6`에 커밋했다. 이어서 `test_pressure_uses_shared_generation_budget_occupancy`의 첫 준비 실패를 실제 전역 파일 잠금과 대조했다. A append를 보류한 채 B append 진입을 기다리는 대신, B가 실제 payload/workspace를 보유하며 잠금을 기다리는 상태를 확인했다. 수정한 준비에서 공유 한도 2건이 모두 접수돼도 점유율이 50%인 RED를 재현했다.
+
+snapshot에 같은 잠금 아래 공유 capacity·pending 건수·bytes를 게시하고, 압력 표본이 이를 사용하도록 연결했다. 비활성·마감된 이전 목적지를 공유 예산만으로 재활성화하지 않는다. 첫 GREEN 시도의 추가 실패는 B append를 보류하면 A의 manifest 갱신도 같은 파일 잠금을 기다리는 시험 순서 문제였다. 두 건을 마감한 뒤 B 한 건을 다시 보류하도록 고쳤으며 제품 잠금이나 판정 기준은 완화하지 않았다.
+
+최종 GREEN에서 100% 차단 → 저장 후 예산 반환 → 새 한 건 50%를 확인했다. 실제 A ID 1/B ID 2·3은 각각 한 번 저장되고 두 owner가 종료됐다. 큐·압력 제어기·SPOT 호출부 **275개 통과·0 skip·117.646초·exit 0**, ruff와 mypy(13개 소스) exit 0. 명령·환경·소스/로그 해시와 준비 오류 두 건을 포함한 원래 실패 기록은 [공유 점유 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-occupancy-verification.json)에 보존했다.
+
+디스크 스풀은 r4의 **저장 경로별 64MiB** 계약을 유지한다. 다음은 같은 경로를 사용하는 세대들의 스풀 소유권/예산 일관성, owner 수 제한/이전 경로 재사용, 2.4 전체 마감이다. 2.3 전체나 최종 health·설치본을 완료 처리하지 않았다.
+
 ## 현재 상태
 
-U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산·이전 세대 압력 연결 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산·이전 세대 압력 연결·공유 점유 전달 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
