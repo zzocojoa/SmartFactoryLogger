@@ -281,6 +281,14 @@ HEAD `7f00d2373db5e974f9b5e999389c4975ff5e259a`와 기존 미커밋 U03 코드·
 
 [미완료 문서](http-persistence-integrity-remaining-20261028.report.md)와 [재점검 기록 R5](../../.taskmaster/reports/remaining-code-audit-20261028-r5.json)에 현재 근거·37개 단계·다음 행동을 연결했다. 원격 ref를 읽기 조회했으며 로컬 변경의 미반영을 확인했다. 이번 문서 점검에서는 제품·시험 코드, Task Master 상태, 기존 R1–R4, 서버·설치본·원격 ref를 변경하지 않았다. 기존 U03 코드·시험은 커밋 전 상태다.
 
+### 3.1 이전 경로 설명 파일 갱신 실패의 현재 상태 연결
+
+최초 쓰기 실패 연결은 `1362e82c`에 커밋했다. `test_required_sidecar_refresh_failure_blocks_original_destination`은 실제 A CSV 1행을 저장한 뒤 B로 바꾸고 A metadata의 이름 교체만 실패시킨다. A 갱신·미완료 표시가 실패해도 현재 가용성이 available인 RED를 확인했다. 설명 파일이 처음 열린 설정 세대를 보관하고 초기·갱신·미완료 표시의 쓰기 실패를 같은 미해결 상태로 연결했다. 정상 마감은 보관된 세대를 정리하며, 유예·실패한 파일은 유지한다.
+
+A 원본 metadata 바이트 보존, A·B CSV 각각 정확히 1행, B metadata 생성, A의 원래 세대/파일 해시와 비활성 상태, 전체 blocked 및 종료 실패를 확인했다. 정상 대조군은 available·정상 종료였다. 초기 쓰기와 함께 단일 행동 2개 통과, 최종 회귀 **450개 통과·0 skip·285.299초·exit 0**, ruff·mypy(13개 소스) exit 0이다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-refresh-verification.json)에 RED/GREEN·명령·소스·로그 hash를 보존했다.
+
+이는 config 변경 시 즉시 마감하는 경계다. 실제 fact writer 때문에 A의 마감을 B 처리 후 종료 시점까지 미루는 경우와 미완료 표시만 실패하는 경계는 다음 확인이다. 3.1은 진행 중이며, 무유입 복구·교체/내용 검증 3.2–3.3 및 U04–U09는 완료하지 않았다.
+
 ## 현재 상태
 
 U01·U02 완료. U03/3.1 진행 중, 나머지는 대기다. 하위 단계 완료 8개·진행 1개·대기 36개이며 남은 단계는 37개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

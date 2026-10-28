@@ -69,6 +69,74 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_required_sidecar_refresh_failure_blocks_original_destination(self) -> None:
+        for deny_refresh in (True, False):
+            with self.subTest(deny_refresh=deny_refresh), self.create_temp_dir() as tmp_dir:
+                before, after = tmp_dir / "before", tmp_dir / "after"
+                service = self.create_service(before, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+
+                def wait_for_rows():
+                    deadline = time.perf_counter() + 5
+                    while time.perf_counter() < deadline:
+                        state = service.get_runtime_state()
+                        destinations = state["csv_storage_destinations"]
+                        if (state["pending_event_count"] == 0 and destinations
+                                and all(item["probe_status"] == "available"
+                                        and item["file_check_scope"] == "existing_csv_identity_and_access"
+                                        for item in destinations)):
+                            return state
+                        time.sleep(.01)
+                    self.fail("CSV rows and actual file probes did not settle")
+
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))["status"],
+                                     "ACCEPTED")
+                    old_generation = wait_for_rows()["csv_config_generation"]
+                    csv_before, = before.glob("Factory_Integrated_Log*.csv")
+                    metadata_before = csv_before.with_suffix(".metadata.json")
+                    original_metadata = metadata_before.read_bytes()
+                    denied = []
+                    original_replace = os.replace
+
+                    def replace_file(source, destination, *args, **kwargs):
+                        if Path(destination) == metadata_before and deny_refresh:
+                            denied.append(Path(destination))
+                            raise PermissionError("injected previous metadata refresh denial")
+                        return original_replace(source, destination, *args, **kwargs)
+
+                    with patch.object(os, "replace", replace_file):
+                        service.apply_config(log_path=after)
+                        self.assertEqual(service.enqueue_detailed(self.create_data("2026-03-09T07:20:26.000", 31.0))["status"],
+                                         "ACCEPTED")
+                        state = wait_for_rows()
+                        csv_after, = after.glob("Factory_Integrated_Log*.csv")
+                        for path, value in ((csv_before, 30.0), (csv_after, 31.0)):
+                            with path.open(encoding="utf-8-sig", newline="") as stream:
+                                rows = list(csv.DictReader(stream))
+                            self.assertEqual([float(row["MainPress"]) for row in rows], [value])
+                        self.assertTrue(csv_after.with_suffix(".metadata.json").exists())
+                        self.assertEqual(bool(denied), deny_refresh)
+                        if deny_refresh:
+                            self.assertEqual(metadata_before.read_bytes(), original_metadata)
+                        with patch.object(Path, "open", side_effect=AssertionError("state reader must not perform I/O")):
+                            samples = service.get_storage_pressure_samples()
+                        decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                        self.assertEqual(decision.current_storage_availability,
+                                         "blocked" if deny_refresh else "available",
+                                         "Old metadata failure was concealed after destination switch")
+                        pending = state["csv_sidecar_pending"]
+                        self.assertEqual(len(pending), int(deny_refresh))
+                        if deny_refresh:
+                            self.assertEqual(pending[0]["config_generation"], old_generation)
+                            self.assertEqual(pending[0]["required_file_key"],
+                                             hashlib.sha256(str(metadata_before).encode()).hexdigest())
+                            self.assertFalse(pending[0]["enabled"])
+                finally:
+                    closed = service.stop(timeout_sec=5)
+                self.assertEqual(closed, not deny_refresh)
+
     def test_required_sidecar_failure_blocks_storage_pressure(self) -> None:
         for v2, sidecar, deny_metadata in ((True, True, True), (True, True, False),
                                           (True, False, True), (False, True, True)):

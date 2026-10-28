@@ -481,6 +481,7 @@ class CSVLoggerService:
         # destination until manual recovery, even after OFF/config replacement.
         self._csv_probe_manual_targets: dict[tuple[int, str], Path] = {}
         self._csv_probe_files: dict[tuple[int, str], dict[str, Any]] = {}
+        self._csv_sidecar_generations: dict[Path, int] = {}
         self._csv_sidecar_pending: dict[tuple[int, Path], dict[str, Any]] = {}
         self._csv_sidecar_write_failure_count = 0
         self._csv_recovery_sinks: set[tuple[int, str]] = set()
@@ -1683,6 +1684,7 @@ class CSVLoggerService:
                 return None
             self._record_csv_metadata_commit(csv_path, metadata_path)
         except (OSError, RuntimeError) as exc:
+            self._record_csv_sidecar_write_failure(csv_path, exc)
             self.logger.warning("Failed to write refreshed CSV v2 observation fact manifest: %s", exc)
             return None
         return metadata_path
@@ -1739,6 +1741,7 @@ class CSVLoggerService:
             )
             temp_path.replace(metadata_path)
         except OSError as exc:
+            self._record_csv_sidecar_write_failure(csv_path, exc)
             self.logger.warning(
                 "Failed to suppress unsafe CSV v2 observation fact manifest: %s",
                 exc,
@@ -1754,6 +1757,8 @@ class CSVLoggerService:
         settings = self._write_settings()
         if not settings.sidecar_enabled:
             return
+        with self._runtime_lock:
+            self._csv_sidecar_generations[csv_path] = settings.generation
         active_contract = contract or self._get_active_v2_contract()
         sidecar_path = csv_path.with_suffix(".metadata.json")
         sidecar_key = str(sidecar_path)
@@ -2094,19 +2099,25 @@ class CSVLoggerService:
             sidecar_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
             self._sidecar_paths_written.add(sidecar_key)
         except Exception as exc:
-            with self._runtime_lock:
-                key = settings.generation, sidecar_path
-                state = self._csv_sidecar_pending.setdefault(key, {
-                    "config_generation": settings.generation,
-                    "destination_key": hashlib.sha256(str(sidecar_path.parent).encode("utf-8")).hexdigest(),
-                    "required_file_key": hashlib.sha256(str(sidecar_path).encode("utf-8")).hexdigest(),
-                    "oldest_pending_monotonic": time.monotonic(), "clock_domain": clock_domain_id(),
-                    "failure_count": 0,
-                })
-                state.update(last_error=type(exc).__name__, failure_count=state["failure_count"] + 1)
-                self._csv_sidecar_write_failure_count += 1
-                self._runtime_write_failure_observed = True
+            self._record_csv_sidecar_write_failure(csv_path, exc)
             self.logger.warning("Failed to write CSV v2 sidecar metadata: %s", exc)
+
+    def _record_csv_sidecar_write_failure(self, csv_path: Path, exc: Exception) -> None:
+        sidecar_path = csv_path.with_suffix(".metadata.json")
+        with self._runtime_lock:
+            generation = self._csv_sidecar_generations.get(csv_path)
+            if generation is None:
+                return  # Offline metadata without an admitted output has no generation proof.
+            state = self._csv_sidecar_pending.setdefault((generation, sidecar_path), {
+                "config_generation": generation,
+                "destination_key": hashlib.sha256(str(sidecar_path.parent).encode("utf-8")).hexdigest(),
+                "required_file_key": hashlib.sha256(str(sidecar_path).encode("utf-8")).hexdigest(),
+                "oldest_pending_monotonic": time.monotonic(), "clock_domain": clock_domain_id(),
+                "failure_count": 0,
+            })
+            state.update(last_error=type(exc).__name__, failure_count=state["failure_count"] + 1)
+            self._csv_sidecar_write_failure_count += 1
+            self._runtime_write_failure_observed = True
 
     def _build_row(self, data: FactoryData, timestamp: datetime) -> list:
         local_timestamp = self._to_local_timestamp(timestamp)
@@ -3641,6 +3652,8 @@ class CSVLoggerService:
             with self._runtime_lock:
                 self._v2_persisted_sample_seq_by_path.pop(csv_path_key, None)
                 self._v2_persisted_at_by_path.pop(csv_path_key, None)
+                if closeout_succeeded:
+                    self._csv_sidecar_generations.pop(csv_path, None)
         self._current_v2_csv_path = None
         if not closeout_succeeded:
             self._runtime_write_failure_observed = True
@@ -3659,6 +3672,7 @@ class CSVLoggerService:
             with self._runtime_lock:
                 self._v2_persisted_sample_seq_by_path.pop(str(csv_path), None)
                 self._v2_persisted_at_by_path.pop(str(csv_path), None)
+                self._csv_sidecar_generations.pop(csv_path, None)
         return succeeded
 
     def _begin_persistence_trace(self, settings: CSVWriteConfig) -> None:
