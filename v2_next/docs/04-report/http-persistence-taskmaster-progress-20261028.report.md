@@ -247,6 +247,12 @@ A 재진입 전 검사는 `37222b30`에 커밋했다. `test_final_manifest_rejec
 
 두 교체 시점의 거절과 정상 CSV 마감이 통과했다. 최종 큐·fact·CSV logger·SPOT API **435개 통과·0 skip·243.424초·exit 0**, ruff·mypy exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-verification.json). 실제 동시 전환의 대기·재개와 미확정 이전 세대의 유예 CSV 마감 경계 검증은 다음 확인이다. 파일 이름 교체 지연과 등록부 조회 비용도 U05에서 계측하며 전체 목표 완료를 선언하지 않는다.
 
+### 2.4 게시 중 실제 경로 전환의 대기·재개 검증
+
+게시 보호는 `1abe13d5`에 커밋했다. `test_closeout_guard_waits_for_then_resumes_destination_transition`은 실제 큐 전환을 별도 스레드로 요청한다. 게시 보호 구간에서는 기존 A 담당자가 유지되고 전환은 완료되지 않으며, 구간을 벗어나면 B 담당자가 만들어져 ID 2를 저장한다. A ID 1의 원문은 보존되고 옛 A 요약은 다시 게시할 수 없다.
+
+최초 GREEN인 추가 경계 확인이며 제품 코드 수정은 없다. **1개 통과·0.310초·exit 0**, ruff exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-concurrency-verification.json). 제품 소스가 같은 직전 435개 회귀와 mypy 결과를 재사용한다. 다음은 미확정 이전 세대가 실제 CSV 마감을 차단하는지 확인하는 단계다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

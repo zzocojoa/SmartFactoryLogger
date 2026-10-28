@@ -28,6 +28,62 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_closeout_guard_waits_for_then_resumes_destination_transition(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(paths[0].parent)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            started, completed = threading.Event(), threading.Event()
+            errors = []
+            transition = None
+
+            def change_destination():
+                try:
+                    spot_api.config.LOG_PATH = str(paths[1].parent)
+                    started.set()
+                    spot_api._get_spot_observation_queue()
+                except Exception as exc:
+                    errors.append(exc)
+                finally:
+                    completed.set()
+
+            try:
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                first = spot_api._spot_observation_queue
+                await asyncio.to_thread(first._queue.join)
+                self.assertTrue(await asyncio.to_thread(first.close, 3))
+                original = paths[0].read_bytes()
+                summary = spot_api.get_spot_observation_fact_manifest_summary(fact_path=paths[0])
+                with spot_api.spot_observation_fact_closeout_guard(summary) as allowed:
+                    self.assertTrue(allowed)
+                    transition = threading.Thread(target=change_destination)
+                    transition.start()
+                    self.assertTrue(await asyncio.to_thread(started.wait, 2))
+                    self.assertFalse(await asyncio.to_thread(completed.wait, .1))
+                    self.assertIs(spot_api._spot_observation_queue, first)
+                self.assertTrue(await asyncio.to_thread(completed.wait, 3))
+                await asyncio.to_thread(transition.join, 3)
+                self.assertFalse(transition.is_alive())
+                self.assertEqual(errors, [])
+                current = spot_api._spot_observation_queue
+                self.assertIsNot(current, first)
+                self.assertTrue(current.enqueue(observation(2)))
+                await asyncio.to_thread(current._queue.join)
+                self.assertTrue(await asyncio.to_thread(current.close, 3))
+                self.assertEqual(paths[0].read_bytes(), original)
+                with paths[1].open(encoding="utf-8-sig", newline="") as stream:
+                    self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(stream)], ["synthetic-A:2"])
+                with spot_api.spot_observation_fact_closeout_guard(summary) as allowed:
+                    self.assertFalse(allowed)
+            finally:
+                if transition is not None:
+                    await asyncio.to_thread(transition.join, 3)
+                if spot_api._spot_observation_queue is not None:
+                    await asyncio.to_thread(spot_api._spot_observation_queue.close, 3)
+
     async def test_csv_closeout_rejects_replaced_root_with_equal_admission_count(self):
         await self._assert_csv_closeout_rejects_root_change("csv_read")
 
