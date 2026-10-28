@@ -491,6 +491,7 @@ class _CSVSidecarReceipt:
     retry_delay: float = 1.0
     unclosed_handle: TextIO | BinaryIO | None = None
     reservation: Optional[ContextManager[None]] = None
+    registration: Optional[tuple[tuple[int, int, int, int], V2CsvContract]] = None
 
 
 class CSVLoggerService:
@@ -1912,13 +1913,33 @@ class CSVLoggerService:
     def _resolve_clean_git_commit(self) -> Optional[str]:
         return resolve_runtime_git_commit()
 
+    def _verify_existing_csv_sidecar_registration(self, path: Path, receipt: _CSVSidecarReceipt) -> None:
+        assert receipt.registration is not None
+        stamp, contract = receipt.registration
+        payload = schema = None
+        try:
+            payload, read_stamp, digest = self._read_csv_metadata_update_source(path, receipt)
+            if (read_stamp != stamp
+                    or self._sidecar_file_identity(receipt.csv_path.lstat()) != receipt.csv_identity):
+                raise _CSVRecordUncertain("metadata_existing_identity_changed")
+            schema = payload.get("schema_metadata") if isinstance(payload, dict) else None
+            if (not isinstance(schema, dict) or schema.get("schema_version") != contract.schema_version
+                    or (contract.operational_fields_enabled and schema.get("temperature_operational_rule_version")
+                        != TEMPERATURE_OPERATIONAL_RULE_VERSION)):
+                raise _CSVRecordUncertain("metadata_existing_contract_changed")
+            if receipt.expected_sha256 and receipt.expected_sha256 != digest:
+                raise _CSVRecordUncertain("metadata_existing_receipt_changed")
+            receipt.expected_sha256 = digest
+            receipt.registration = None
+        finally:
+            payload = schema = None
+
     def _register_existing_csv_sidecar(
         self, csv_path: Path, csv_handle: TextIO, contract: V2CsvContract, generation: int,
     ) -> None:
         path = csv_path.with_suffix(".metadata.json")
         key = generation, path
         receipt = reservation = None
-        payload = schema = None
         reserved = retained = False
         with self._csv_sidecar_update_lock:
             try:
@@ -1926,43 +1947,38 @@ class CSVLoggerService:
                 stamp = self._sidecar_file_stamp(path.lstat())
                 if stamp[2] > TRACE_SEGMENT_BYTE_LIMIT:
                     raise _CSVRecordUncertain("metadata_existing_exceeds_readback_limit")
-                receipt = _CSVSidecarReceipt(csv_path, csv_identity, stamp[2], "", stamp[:2], time.monotonic() + 1.0)
+                with self._runtime_lock:
+                    previous = self._csv_sidecar_receipts.get(key)
+                if previous is not None and (previous.csv_identity != csv_identity
+                                            or previous.created_identity != stamp[:2]):
+                    raise _CSVRecordUncertain("metadata_existing_receipt_changed")
+                receipt = _CSVSidecarReceipt(
+                    csv_path, csv_identity, stamp[2], previous.expected_sha256 if previous else "",
+                    stamp[:2], time.monotonic() + 1.0, registration=(stamp, contract))
                 # Raw bytes, decoded JSON text/string contents and buffered I/O.
                 # Container/scalar overhead remains part of the U05 accounting.
                 workspace = 9 * (stamp[2] + 1) + io.DEFAULT_BUFFER_SIZE
                 reservation = self._reserve_csv_output(workspace)
                 reservation.__enter__()
                 reserved = True
-                payload, read_stamp, digest = self._read_csv_metadata_update_source(path, receipt)
-                if (read_stamp != stamp
-                        or self._sidecar_file_identity(csv_path.lstat()) != csv_identity):
-                    raise _CSVRecordUncertain("metadata_existing_identity_changed")
-                schema = payload.get("schema_metadata") if isinstance(payload, dict) else None
-                if (not isinstance(schema, dict) or schema.get("schema_version") != contract.schema_version
-                        or (contract.operational_fields_enabled and schema.get("temperature_operational_rule_version")
-                            != TEMPERATURE_OPERATIONAL_RULE_VERSION)):
-                    raise _CSVRecordUncertain("metadata_existing_contract_changed")
-                receipt.expected_sha256 = digest
+                self._verify_existing_csv_sidecar_registration(path, receipt)
                 with self._runtime_lock:
-                    previous = self._csv_sidecar_receipts.get(key)
-                    if previous is not None and (previous.csv_identity != csv_identity
-                                                or previous.created_identity != receipt.created_identity
-                                                or previous.expected_sha256 != digest):
-                        raise _CSVRecordUncertain("metadata_existing_receipt_changed")
                     self._csv_sidecar_receipts[key] = receipt
             except Exception as exc:
                 self._record_csv_sidecar_write_failure(csv_path, exc, generation=generation)
                 with self._runtime_lock:
                     state = self._csv_sidecar_pending[key]
-                    state["manual_recovery_required"] = True
+                    retryable = (receipt is not None and isinstance(exc, (OSError, CSVOutputBudgetExceeded))
+                                 and not isinstance(exc, (FileNotFoundError, _CSVRecordUncertain)))
+                    state["manual_recovery_required"] = not retryable
+                    if receipt is not None:
+                        self._csv_sidecar_receipts[key] = receipt
                     if reserved and receipt is not None and receipt.unclosed_handle is not None:
                         receipt.reservation = reservation
-                        self._csv_sidecar_receipts[key] = receipt
                         state["recovery_payload_bytes"] = workspace
                         retained = True
                 self.logger.warning("Failed to register existing CSV metadata: %s", exc)
             finally:
-                payload = schema = None
                 if reserved and not retained and reservation is not None:
                     reservation.__exit__(None, None, None)
 
@@ -2446,18 +2462,21 @@ class CSVLoggerService:
                 return
             key, receipt = min(due, key=lambda pair: pair[1].next_check_at)
         generation, path = key
-        workspace = receipt.expected_bytes + 1 + io.DEFAULT_BUFFER_SIZE
+        workspace = (9 if receipt.registration is not None else 1) * (receipt.expected_bytes + 1) + io.DEFAULT_BUFFER_SIZE
         reservation = self._reserve_csv_output(workspace)
         reserved = retained = False
         try:
             reservation.__enter__()
             reserved = True
-            self._verify_csv_sidecar_recovery_file(path, receipt, receipt.created_identity)
+            if receipt.registration is not None:
+                self._verify_existing_csv_sidecar_registration(path, receipt)
+            else:
+                self._verify_csv_sidecar_recovery_file(path, receipt, receipt.created_identity)
         except Exception as exc:
             self._record_csv_sidecar_write_failure(receipt.csv_path, exc, generation=generation, recovering=True)
             with self._runtime_lock:
                 state = self._csv_sidecar_pending[key]
-                if isinstance(exc, (FileNotFoundError, _CSVRecordUncertain)):
+                if isinstance(exc, (FileNotFoundError, _CSVRecordUncertain, json.JSONDecodeError, UnicodeError)):
                     state["manual_recovery_required"] = True
                 if reserved and receipt.unclosed_handle is not None:
                     # Do not forget a live read handle or release its buffer's budget.
