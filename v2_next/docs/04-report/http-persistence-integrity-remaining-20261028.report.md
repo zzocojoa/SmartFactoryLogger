@@ -6,6 +6,8 @@
 
 후속 파일 식별 검증: 같은 내용·크기·mtime의 다른 파일로 교체됐을 때 현재/보관 세대 모두 거절하도록 수정했다. [128개 회귀 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-identity-verification.json)은 이 변경의 근거다. 여러 세대가 같은 파일을 정상 재사용하는 경우와 CSV 마감 연결은 남아 있다.
 
+후속 CSV 연결: A→B 전환 시 이전 경로 마감 유예와 초기화 조회를 연결하고, 실제 두 CSV·fact·설명 파일의 최종 마감을 [429개 회귀](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-csv-destination-closeout-verification.json)로 확인했다. 남은 2.4는 동일 경로 재사용·최종 바이트 대조·세대 변경/미확정 마감 경계다.
+
 **진행할 미완료는 U02–U09의 8개 묶음, 하위 단계 38개다.** 후속 회귀 337개와 완료 조건 대조로 [2.3을 완료](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-completion-verification.json)했다. 현재 진행 중은 U02/2.4 하나이며 37개는 대기 상태다. 38개는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
 
 검토 대상은 HEAD `063a8f3438fffc20f624f14e28880366799303f0`와 기존 미커밋 시험 1개(`test_retired_destination_manifest_preserves_file_and_link_evidence`)다. 함수 본문·호출부·시험·실행 로그와 Task Master 상태를 대조했다. 현재 파일 SHA256·함수 위치·남은 38개 단계·Git ref는 [재점검 기록](../../.taskmaster/reports/remaining-code-audit-20261028-r2.json)에 고정한다. [이전 점검 기록](../../.taskmaster/reports/remaining-code-audit-20261028.json)은 당시 39개 상태를 보존한 자료이며 현재 상태표가 아니다. 이번 재점검에서 제품 코드와 Task Master 상태는 바꾸지 않았다.
@@ -31,11 +33,11 @@
 
 - **2.4 / 구현·검증 보완:** 현재 경로뿐 아니라 이전 경로의 관측 ID·파일 범위·미저장 잔량을 최종 manifest와 연결한다. 같은 파일에 여러 세대가 이어 쓴 경우도 이전 증거를 보존하며 설명해야 한다. 경로 별칭을 쓰는 경우의 종료 유예 판단도 포함한다.
 
-**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. `get_spot_observation_fact_manifest_summary`는 요청 경로의 이전 세대도 조회하도록 연결했다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_RetiredFactGeneration.manifest_summary`는 보관한 요약·파일 식별자와 실제 파일을 비교한다. 다만 여러 세대가 같은 파일에 쓴 범위의 대조와 `spot_observation_fact_closeout_deferred`의 이전 경로 처리는 아직 남는다.
+**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. `get_spot_observation_fact_manifest_summary`, `ensure_spot_observation_fact_initialized`, `spot_observation_fact_closeout_deferred`는 알려진 이전 경로도 처리한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_RetiredFactGeneration.manifest_summary`는 보관한 요약·파일 식별자와 실제 파일을 비교한다. 현재 큐의 종료 요약은 아직 캐시된 digest와 파일 식별자를 사용하므로 최종 실제 바이트 대조와 여러 세대가 같은 파일에 쓴 범위 확인이 남는다.
 
 **이미 보완한 범위:** A에 1건, B에 2건 저장한 뒤 A의 요약을 거절하던 [원래 RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-2.4-red-20261028-194122.log)는 보존했다. 후속 수정에서 A의 실제 해시·행 수·CSV 참조의 일치/누락 조회는 통과했다. 이 결과는 파일 유실을 복구했다는 뜻이 아니며, 아래 남은 마감 연결까지 완료한 것은 아니다.
 
-이전 경로 조회만 고쳐서는 완료가 아니다. 같은 파일의 재사용 범위, `ensure_spot_observation_fact_initialized`의 이전 경로 처리, CSV 경로 전환 시 마감 유예와 [repository.py](../../backend/FacilityData/repository.py)의 `_finalize_deferred_observation_closeouts`까지 연결하고, 조회 중 접수·설정 세대가 바뀌면 잘못된 요약을 확정하지 않아야 한다.
+이전 경로 조회만 고쳐서는 완료가 아니다. A→B 정상 마감은 연결했지만 같은 파일의 재사용 범위와 조회·공개 중 접수/설정 세대 변경을 검증해야 한다. 미확정 이전 세대가 있는 경우 [repository.py](../../backend/FacilityData/repository.py)의 `_finalize_deferred_observation_closeouts`까지 정상 확정을 거절하는지 실제 파일로 대조한다.
 
 [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_spool_fact`는 writer의 `spool_storage_usage()`로 한도를 검사한다. 계획의 디스크 한도는 **저장 경로별 미복구 64MiB**이며, 서로 다른 경로를 합쳐 전체 64MiB로 바꾸는 작업이 아니다. 여러 세대의 건수·기존 payload 예약 공유는 구현돼 있으므로 다시 구현하지 않는다.
 

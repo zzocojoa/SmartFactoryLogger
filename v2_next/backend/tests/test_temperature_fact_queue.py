@@ -28,6 +28,62 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_logger_path_change_finalizes_previous_destination_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            directories = [Path(tmp) / name for name in ("A", "B")]
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(directories[0])))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            logger = CSVLoggerService(require_runtime_manifest_state=True)
+            logger.apply_config(log_path=directories[0], auto_save=True, csv_v1_enabled=False,
+                                csv_v2_enabled=True, csv_v2_sidecar_enabled=True,
+                                csv_v2_operational_fields_enabled=True, csv_v2_temperature_hardening_enabled=True)
+            current = None
+            try:
+                for seq, directory in enumerate(directories, 1):
+                    spot_api.config.LOG_PATH = str(directory)
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    current = spot_api._spot_observation_queue
+                    await asyncio.to_thread(current._queue.join)
+                    if seq == 1:
+                        logger.start()
+                    else:
+                        logger.apply_config(log_path=directory)
+                    logger.enqueue(FactoryData(Time="2026-09-09T00:00:00Z", Status="Running",
+                        spot_service_instance_id="synthetic-A", spot_poll_seq=seq, spot_observation_seq=seq,
+                        spot_poll_status="success", spot_last_poll_completed_at="2026-09-09T00:00:00Z"))
+                    await self.wait_for_csv_evidence(logger, tmp, seq)
+                self.assertEqual(len(logger._deferred_observation_closeouts), 1)
+                self.assertFalse(logger._runtime_write_failure_observed)
+                original = {directory: (directory / "spot_observation_fact.csv").read_bytes()
+                            for directory in directories}
+                self.assertTrue(await asyncio.to_thread(current.close, 3))
+                current.retire_completed_owners()
+                self.assertTrue(await asyncio.to_thread(logger.stop, timeout_sec=3))
+                self.assertFalse(logger._deferred_observation_closeouts)
+                for seq, directory in enumerate(directories, 1):
+                    path = next(directory.glob("Factory_Integrated_Log_v2*.csv"))
+                    with path.open(encoding="utf-8-sig", newline="") as stream:
+                        self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(stream)],
+                                         [f"synthetic-A:{seq}"])
+                    metadata = json.loads(path.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+                    manifest = metadata["spot_observation_fact_manifest"]
+                    self.assertTrue(metadata["csv_closeout"]["finalized"])
+                    self.assertEqual(manifest["row_count"], 1)
+                    self.assertEqual(manifest["sha256"], hashlib.sha256(original[directory]).hexdigest())
+                    self.assertEqual(manifest["write_failure_count"], 0)
+                    self.assertEqual(manifest["link_coverage"], {
+                        "realtime_rows_with_observation_key": 1, "linked_rows": 1,
+                        "missing_fact_key_rows": 0, "coverage_pct": 100.0})
+                    self.assertEqual((directory / "spot_observation_fact.csv").read_bytes(), original[directory])
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 3)
+                if logger.thread is not None and logger.thread.is_alive():
+                    await asyncio.to_thread(logger.stop, timeout_sec=3)
+
     async def test_closed_generation_manifest_rejects_identical_replacement(self):
         for retired in (False, True):
             with self.subTest(retired=retired), tempfile.TemporaryDirectory() as tmp:

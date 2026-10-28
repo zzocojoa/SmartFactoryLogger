@@ -3129,13 +3129,21 @@ def spot_observation_fact_writes_drained() -> bool:
 
 
 def spot_observation_fact_closeout_deferred(fact_path: Path) -> bool:
-    """Only a healthy active owner at this path may defer a runtime rollover."""
+    """Keep a known healthy destination pending while the producer is active."""
     if not config.SPOT_OBSERVATION_FACT_ENABLED or _spot_observation_queue is None:
         return False
-    if _spot_observation_queue_path != fact_path.resolve():
+    root = _spot_observation_queue
+    if not root.snapshot()["accepting"]:
         return False
-    state = _spot_observation_queue.snapshot()
-    return bool(state["accepting"] and state["initialization_state"] != "failed"
+    if _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
+        state = root.snapshot()
+    else:
+        previous_owner = next((owner for owner in root.owners()
+                               if _observation_fact_path_matches(owner.destination_path, fact_path)), None)
+        if previous_owner is None:
+            return False
+        state = previous_owner.snapshot()
+    return bool(state["initialization_state"] != "failed"
                 and not state["write_failure_count"] and not state["rejected_count"]
                 and not state["spool_failure_count"] and not state["spool_pending_count"])
 
@@ -3880,9 +3888,15 @@ def ensure_spot_observation_fact_initialized(
     if _spot_observation_queue is None and _spot_observation_fact_writer is None and not allow_offline_rebuild:
         _get_spot_observation_queue()
     if _spot_observation_queue is not None:
-        if not _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
-            raise RuntimeError("observation queue belongs to a different initialization path")
-        state = _spot_observation_queue.snapshot()["initialization_state"]
+        root = _spot_observation_queue
+        if _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
+            state = root.snapshot()["initialization_state"]
+        else:
+            previous_owner = next((owner for owner in root.owners()
+                                   if _observation_fact_path_matches(owner.destination_path, fact_path)), None)
+            if previous_owner is None:
+                raise RuntimeError("observation queue belongs to a different initialization path")
+            state = previous_owner.snapshot()["initialization_state"]
         if state == "pending":
             raise FactPersistencePending("observation writer is initializing")
         return state == "ready"

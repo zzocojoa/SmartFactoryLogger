@@ -195,6 +195,14 @@ Task Master 2.3만 done으로 변경했다. 부모 U02는 진행 중이고 **2.4
 
 정상 조회는 통과하고 두 교체 경우는 모두 거절한다. 교체된 파일의 바이트도 변경하지 않는다. 최종 온도 큐·fact **128개 통과·0 skip·38.580초·exit 0**, ruff·mypy(13개 소스) exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-identity-verification.json)에 실제 파일 교체 RED/GREEN과 소스·로그 hash를 남겼다. 동일 파일의 여러 세대 범위 및 CSV 전환·마감 연결은 계속 미완료다.
 
+### 2.4 CSV 경로 전환과 이전 설명 파일 마감 연결
+
+파일 식별 검증은 `c48de659`에 커밋했다. `test_logger_path_change_finalizes_previous_destination_metadata`에서 실제 CSV logger가 A→B로 전환하면 A의 마감이 유예되지 않고 실패 이력으로 남는 RED를 확인했다. 현재 producer가 계속 동작하는 동안에는 알려진 정상 이전 경로도 마감을 유예하고, 최종 초기화 확인도 해당 이전 세대를 조회하도록 연결했다. 다른 임의 경로는 계속 거절한다.
+
+첫 GREEN 시도의 참조 키 실패는 시험 입력에서 poll 완료 시각을 누락한 원인이었다. 키 생성 규칙을 바꾸지 않고 실제 필수 입력을 제공한 뒤 두 CSV의 관측 참조·fact 해시·1행·실패 0·최종 마감과 빈 유예 목록을 확인했다. 최종 큐·fact·CSV logger·SPOT 호출부 **429개 통과·0 skip·244.948초·exit 0**, ruff·mypy exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-csv-destination-closeout-verification.json)에 원래 실패와 시험 준비 오류도 보존했다.
+
+다음 2.4 경계는 종료한 현재 파일의 실제 바이트 대조, 같은 파일의 여러 세대 범위 보존, manifest 공개 중 세대 변경 및 미확정 이전 세대의 전체 마감이다. A→B 정상 흐름만으로 2.4를 완료 처리하지 않는다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
