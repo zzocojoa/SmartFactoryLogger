@@ -161,6 +161,12 @@ GREEN에서 12개 실제 파일과 각 관측이 유지되고, weak reference/GC
 
 이 결과는 같은 실제 경로의 복구 인계에 한정된다. 미확정 담당자 한도·경로별 스풀 예산·종료 경쟁과 2.4의 전체 세대 마감은 계속 남는다. 사용자 요청에 따른 [미완료 문서 재점검](http-persistence-integrity-remaining-20261028.report.md)도 반영했으며, Task Master 상태를 완료로 바꾸지 않았다.
 
+### 2.3 중단된 미확정 담당자 한도 검증
+
+별칭 인계 수정은 `ed936473`에 커밋했다. `test_stopped_unconfirmed_destinations_remain_in_owner_limit`는 처음부터 GREEN인 경계 검사였다. 실제 불완전 CSV 12개를 준비하고, 첫 8개 경로에서 초기화가 중단된 큐·writer도 자원 한도에 계속 포함되는지 확인했다. 추가 4개 목적지는 명시적으로 거절되고 요청 경로는 unknown, 종료는 비정상으로 유지됐다. 원본 12개 바이트와 파일 목록은 그대로이며 이전 세대의 실패·거절 근거도 남았다.
+
+제품 코드 변경 없이 **1개 통과·0.239초·exit 0**, 시험 파일 ruff exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-stopped-owner-boundary-verification.json)에 최초 GREEN과 범위를 명시했다. 제품 코드의 직전 281개 회귀는 재사용하며, 같은 경로 스풀 예산·인계와 종료 경쟁 및 2.4는 계속 진행해야 한다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산·이전 세대 압력 연결·공유 점유 전달·정상 A→B→A 인계 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

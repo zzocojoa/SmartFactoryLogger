@@ -28,6 +28,54 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stopped_unconfirmed_destinations_remain_in_owner_limit(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / str(number) / "spot_observation_fact.csv" for number in range(12)]
+            originals = {}
+            for path in paths:
+                self.assertTrue(SpotObservationFactWriter(path).ensure_initialized())
+                originals[path] = path.read_bytes() + b"unterminated observation"
+                path.write_bytes(originals[path])
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = None
+            try:
+                for seq, path in enumerate(paths, 1):
+                    spot_api.config.LOG_PATH = str(path.parent)
+                    if seq <= 8:
+                        current = spot_api._get_spot_observation_queue()
+                        await asyncio.to_thread(current._thread.join, 5)
+                        self.assertFalse(current.snapshot()["writer_alive"])
+                        self.assertTrue(current.snapshot()["initialization_manual_recovery"])
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    self.assertIs(spot_api._spot_observation_queue, current)
+                    self.assertEqual(len(list(current.active_owners())), min(seq, 8),
+                                     "stopped unconfirmed owners escaped the destination limit")
+                states = [owner.snapshot() for owner in current.owners()]
+                self.assertEqual(len(states), 8)
+                self.assertEqual(len({state["config_generation"] for state in states}), 8)
+                self.assertTrue(all(state["initialization_manual_recovery"] for state in states))
+                self.assertTrue(all(not state["writer_alive"] and not state["writes_drained"] for state in states))
+                self.assertEqual(sum(state["accepted_count"] for state in states), 0)
+                self.assertEqual(sum(state["rejected_count"] for state in states), 8)
+                health = spot_api.get_spot_observation_fact_health()
+                self.assertEqual(health["persistence"]["destination_rejected_count"], 4)
+                self.assertFalse(health["writes_drained"])
+                pending_key = health["persistence"]["pending_destination_key"]
+                samples = spot_api._storage_pressure_samples(lambda: ())
+                self.assertTrue(any(sample.destination_key == pending_key and sample.enabled
+                                    and sample.availability == "unknown" for sample in samples))
+                self.assertFalse(await asyncio.to_thread(current.close, 5))
+                for path in paths:
+                    self.assertEqual(path.read_bytes(), originals[path])
+                self.assertEqual(set(Path(tmp).rglob("*.*")), set(paths))
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 5)
+
     @unittest.skipUnless(os.name == "nt", "Windows extended-length destination alias")
     async def test_same_destination_alias_waits_for_original_recovery(self):
         blocked = [False]
