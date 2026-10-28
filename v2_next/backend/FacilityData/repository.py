@@ -480,6 +480,13 @@ class _CSVSidecarRecovery:
     closeout_summary: Optional[dict[str, Any]] = None
 
 
+@dataclass(frozen=True)
+class _CSVSidecarUpdateRequest:
+    operation: Literal["refresh", "suppress"]
+    reason: str
+    writes_drained: bool = False
+
+
 @dataclass
 class _CSVSidecarReceipt:
     csv_path: Path
@@ -492,7 +499,7 @@ class _CSVSidecarReceipt:
     unclosed_handle: TextIO | BinaryIO | None = None
     reservation: Optional[ContextManager[None]] = None
     registration: Optional[tuple[tuple[int, int, int, int], V2CsvContract]] = None
-    suppression_request: Optional[tuple[bool, str]] = None
+    update_request: Optional[_CSVSidecarUpdateRequest] = None
 
 
 class CSVLoggerService:
@@ -1615,11 +1622,10 @@ class CSVLoggerService:
         metadata_path = csv_path.with_suffix(".metadata.json")
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
             return None
-        if not metadata_path.exists():
-            return None
         try:
-            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_update_source(metadata_path)
-        except (OSError, json.JSONDecodeError) as exc:
+            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
+                csv_path, _CSVSidecarUpdateRequest("refresh", closeout_reason))
+        except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
             self.logger.warning("Failed to read CSV v2 sidecar for observation fact refresh: %s", exc)
             return None
         spot_api_module: Any | None = None
@@ -1758,8 +1764,8 @@ class CSVLoggerService:
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
             return None
         try:
-            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_suppression(
-                csv_path, writes_drained=writes_drained, reason=reason)
+            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
+                csv_path, _CSVSidecarUpdateRequest("suppress", reason, writes_drained))
         except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
             self.logger.warning(
                 "Failed to read CSV v2 sidecar for observation fact suppression: %s",
@@ -1784,8 +1790,8 @@ class CSVLoggerService:
             return None
         return metadata_path
 
-    def _read_csv_metadata_for_suppression(
-        self, csv_path: Path, *, writes_drained: bool, reason: str,
+    def _read_csv_metadata_for_update(
+        self, csv_path: Path, request: _CSVSidecarUpdateRequest,
     ) -> tuple[dict[str, Any], tuple[int, int, int, int], str]:
         path = csv_path.with_suffix(".metadata.json")
         reservation = None
@@ -1817,7 +1823,7 @@ class CSVLoggerService:
                     state["manual_recovery_required"] |= (
                         not isinstance(exc, (OSError, CSVOutputBudgetExceeded))
                         or isinstance(exc, (FileNotFoundError, _CSVRecordUncertain)))
-                    receipt.suppression_request = writes_drained, reason
+                    receipt.update_request = request
                     receipt.next_check_at = time.monotonic() + receipt.retry_delay
                     if reserved and receipt.unclosed_handle is not None:
                         receipt.reservation = reservation
@@ -2506,11 +2512,15 @@ class CSVLoggerService:
                 return
             key, receipt = min(due, key=lambda pair: pair[1].next_check_at)
         generation, path = key
-        if receipt.suppression_request is not None:
-            writes_drained, reason = receipt.suppression_request
-            if self._suppress_spot_observation_fact_manifest_for_csv(
-                receipt.csv_path, writes_drained=writes_drained, reason=reason,
-            ) is None:
+        if receipt.update_request is not None:
+            request = receipt.update_request
+            if request.operation == "refresh":
+                result = self.refresh_spot_observation_fact_manifest_for_csv(
+                    receipt.csv_path, closeout_reason=request.reason)
+            else:
+                result = self._suppress_spot_observation_fact_manifest_for_csv(
+                    receipt.csv_path, writes_drained=request.writes_drained, reason=request.reason)
+            if result is None:
                 with self._runtime_lock:
                     receipt.retry_delay = min(30.0, receipt.retry_delay * 2.0)
                     receipt.next_check_at = time.monotonic() + receipt.retry_delay
