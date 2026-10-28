@@ -1,7 +1,7 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
-최종 코드 대조: **2026-10-29 01:32 KST** · 브랜치: `codex/production-release-risk-validation-20261010`
-개발 기준: `2bae341c36e54ce035afad20c01e51c99d6b2f7e`와 U03 임시 metadata 쓰기 닫기 수정 작업본. 아래 소스 SHA256과 검사 기록으로 실제 검증 바이트를 구분한다. 파일명의 20261028은 최초 작성일이다.
+최종 코드 대조: **2026-10-29 01:52 KST** · 브랜치: `codex/production-release-risk-validation-20261010`
+개발 기준: `3e5b3d71` 이후 런타임 최초 metadata 독점 생성 수정 작업본. 아래 소스 SHA256과 검사 기록으로 실제 검증 바이트를 구분한다. 파일명의 20261028은 최초 작성일이다.
 
 **기존 실행계획에서 남은 것은 U03–U09의 7개 묶음·36개 하위 단계다.** 현재 작업 목록은 45개 중 완료 9개, 진행 1개, 대기 35개다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 36개와 별도로 기록한다.
 
@@ -30,12 +30,12 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다. 최�
 
 | 단계 | 실제 코드에서 확인한 미완료 | 해야 할 일·완료 조건 |
 |---|---|---|
-| 3.2 | **정적 검토상 경쟁 구간·재현 필요:** 최초 파일의 존재 확인 뒤 `open("w")`, 임시 파일 `open("w")`, [최종 게시](../../backend/FacilityData/repository.py#L1869)의 검사 뒤 `replace` 사이 파일 교체 가능성이 남는다. | 각 실제 파일 연산 직전에 교체를 주입해 다른 파일의 덮어쓰기 여부를 확인하고 필요한 처리를 수정한다. stat/hash의 사전 확인만으로 마지막 교체 경쟁까지 해결됐다고 주장하지 않는다. |
+| 3.2 | **정적 검토상 경쟁 구간·재현 필요:** 임시 파일 `open("w")`, [최종 게시](../../backend/FacilityData/repository.py#L1869)의 검사 뒤 `replace` 사이 파일 교체 가능성이 남는다. | 각 실제 파일 연산 직전에 교체를 주입해 다른 파일의 덮어쓰기 여부를 확인하고 필요한 처리를 수정한다. stat/hash의 사전 확인만으로 마지막 교체 경쟁까지 해결됐다고 주장하지 않는다. |
 | 3.2 | **구현 부족:** [기존 metadata 처리](../../backend/FacilityData/repository.py#L1914)는 파일 존재/캐시만으로 건너뛴다. 이미 존재하는 파일의 신원 확인·주기 검사 편입이 남았다. [갱신 읽기](../../backend/FacilityData/repository.py#L1606)와 [미완료 표시](../../backend/FacilityData/repository.py#L1748)의 파일 없음/읽기·JSON 실패는 `None`을 반환하며 쓰기 실패와 같은 미해결 등록을 하지 않는다. 일반 갱신 읽기는 [reader 닫기](../../backend/FacilityData/repository.py#L1790) 실패 때 실제 handle 보관 경로도 없다. | 새 입력·화면 조회 없이 해당 필수 파일 상태를 갱신한다. 원문과 불확실한 자원을 보존하고 파일 실패를 현재 가용성·[종료 결과](../../backend/FacilityData/repository.py#L3901)에 연결한다. 다른 경로나 세대의 성공을 차용하지 않는다. |
 | 3.2 | **검증 부족:** [주기 검사](../../backend/FacilityData/repository.py#L2375)·[복구 재시도](../../backend/FacilityData/repository.py#L2420)의 예산 포화·재시도 상한·종료 경쟁 검증이 남았다. | 실제 파일과 자원으로 시험한다. 닫힘/소유권이 불확실하면 원문과 잔량을 보존하고 자동 정상 판정을 막는다. 원래 세대·예약·실패 이력도 함께 대조한다. |
-| 3.3 | **통합 검증 부족:** 실행 중 상태와 [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 내용·해시·계약 판정을 연결한 전체 경계 시험이 남았다. 누락·해시 변경·오래된 마감 거절 자체의 [기존 시험](../../backend/tests/test_csv_logger_service.py#L1148)은 재사용한다. | 3.2 복구 전후와 설정/날짜 전환을 거친 같은 파일·세대를 양쪽에서 대조한다. CSV 행·metadata·원래 세대와 종료 결과가 일치해야 한다. 비필수·legacy 계약은 소급 변경하지 않는다. |
+| 3.3 | **통합 검증 부족:** 실행 중 상태와 [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 내용·해시·계약 판정을 연결한 전체 경계 시험이 남았다. 누락·해시 변경·오래된 마감 거절 자체의 [기존 시험](../../backend/tests/test_csv_logger_service.py#L1210)은 재사용한다. | 3.2 복구 전후와 설정/날짜 전환을 거친 같은 파일·세대를 양쪽에서 대조한다. CSV 행·metadata·원래 세대와 종료 결과가 일치해야 한다. 비필수·legacy 계약은 소급 변경하지 않는다. |
 
-중복 검증을 피하기 위해 완료한 개별 경계와 원래 실패/성공 로그는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에서 재사용한다. 최신 [임시 writer 닫기 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staged-close-verification.json)의 통과 범위도 위 남은 경쟁·통합 검증까지 확대하지 않는다.
+중복 검증을 피하기 위해 완료한 개별 경계와 원래 실패/성공 로그는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에서 재사용한다. 최신 [런타임 최초 생성 경쟁 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-create-race-verification.json)의 통과 범위도 위 남은 경쟁·통합 검증까지 확대하지 않는다.
 
 ## U07 — 파일 교체·정리·시작 중단 경계
 
@@ -93,9 +93,9 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다. 최�
 | 11.1–11.2 | 남은 수정 후 최종 소스의 `npm run health`와 변경 검증 도구의 실제 pytest/PowerShell 검사를 실행한다. | 명령·전체 출력·종료 코드·소스 식별자를 남긴다. 일부 모듈 검사로 프런트/Electron/전체 QA 통과를 주장하지 않는다. |
 | 11.3–11.4 | 최종 프런트·PyInstaller·NSIS를 만들고 격리 환경에서 설치·기동·정상 종료·데이터 보존을 검증한다. | [deploy.ps1](../../scripts/deploy.ps1)의 portable/ZIP과 [package.json](../../package.json)의 `npm run dist` NSIS를 구분하고 각 산출물 hash와 검증 소스를 연결한다. 서버 설치는 자동 후속 작업이 아니다. |
 
-**현재 검사 근거의 한계:** 최종 작업본의 [관련 회귀](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staged-close-final-regression-exit.json)는 CSV logger·온도 fact queue·저장 압력의 **208개·0 skip·253.951초·exit 0**이다. 제품·온도 fact queue 소스는 당시 hash와 일치한다. CSV 시험에는 이후 [임시 부분 쓰기·flush 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staged-write-verification.json) 1개·3개 경우를 추가했으며 기존 시험 AST 불변을 확인했다. 이는 전체 health가 아니며 위 poll 시험 모듈도 포함하지 않는다. 전체 health·17개 명세·새 설치본 검증은 미완료다.
+**현재 검사 근거의 한계:** 최종 작업본의 [관련 회귀](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-create-race-regression-exit.json)는 CSV logger·온도 fact queue·저장 압력의 **210개·0 skip·254.625초·exit 0**이다. 기록의 세 소스 hash와 현재 파일을 대조했다. 이는 전체 health가 아니며 위 poll 시험 모듈도 포함하지 않는다. 전체 health·17개 명세·새 설치본 검증은 미완료다.
 
-F01은 대기 사유가 아니다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)의 존재와 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 확인했다. [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1674)은 환경변수가 없으면 skip하며 위 208개 실행에는 포함됐다. 이미 보유한 원시 입력과 인위적 I/O 지연으로 poll·화면 게시·CSV 기록의 지속을 검사하며, 과거 현장의 당시 성능을 재현하는 자료는 아니다. **사용자가 새 파일을 준비할 필요는 없다.**
+F01은 대기 사유가 아니다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)의 존재와 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`를 확인했다. [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1674)은 환경변수가 없으면 skip하며 위 210개 실행에는 포함됐다. 이미 보유한 원시 입력과 인위적 I/O 지연으로 poll·화면 게시·CSV 기록의 지속을 검사하며, 과거 현장의 당시 성능을 재현하는 자료는 아니다. **사용자가 새 파일을 준비할 필요는 없다.**
 
 최종 검사 때 사용할 명령이며, 이번 문서 점검에서 전체 health를 다시 실행한 것은 아니다.
 
@@ -134,12 +134,12 @@ npm run health
 
 ## 이번 점검의 식별값과 제외 범위
 
-제품과 온도 fact queue 시험은 관련 208개 검사의 최종 소스와 일치한다. CSV 시험에는 이후 임시 부분 쓰기/flush 1개 시험·3개 경우를 추가했으며 기존 시험 AST 불변과 새 검사 exit 0을 확인했다. 나머지는 남은 코드·기존 실패 기록을 대조한 식별값이다. 현재 소스의 전체 health는 아직 실행하지 않았다.
+아래 첫 세 파일은 관련 210개 검사의 최종 소스와 일치한다. 나머지는 남은 코드·기존 실패 기록을 대조한 식별값이다. 현재 소스의 전체 health는 아직 실행하지 않았다.
 
 | 파일 | SHA256 |
 |---|---|
-| `backend/FacilityData/repository.py` | `ecc83f4f00c7f5d5a622a8252213f56f4922fb7d10a2426f51e1ad374ade944f` |
-| `backend/tests/test_csv_logger_service.py` | `e7a29cc111ff8c66cce704f2d496b1727fa975bcdc8e4cfad695e97db6b591fa` |
+| `backend/FacilityData/repository.py` | `5042a0afa7c76e7d38fbf46956ad6a46c09b6825b4cb3864002bdeac22e19b42` |
+| `backend/tests/test_csv_logger_service.py` | `f45ef17cb4d81b9e2ce5e37ef0772e7141767044253b6b85522f7f429df36923` |
 | `backend/tests/test_temperature_fact_queue.py` | `11caba0a240883423f366327d769124c1afb9d0e96b156fc15eaefc50dd0045d` |
 | `backend/FacilityData/drivers/spot_api.py` | `8ea6a04a8da0447a34fd79d45b775d3b96ce3e2225ff0953a07d45ff6da4ff49` |
 | `backend/tests/test_temperature_followup_polling.py` | `a59d9d5de2ea2383e99c34441d5601679330c330f2f48bae15c8dfcc56289e42` |
@@ -151,4 +151,4 @@ Low Signal 물리 시험, 서명 인증서 확보, 사용 보류된 과거 자�
 
 문서 정리 완료와 구현 완료는 다르다. 각 항목은 위 완료 조건과 실제 검증 근거를 충족한 뒤 목록에서 내린다.
 
-문서 재점검에서는 실제 코드·시험의 경계, 링크·소스 hash, 작업 45개 중 남은 36개 ID, F01, 기존 실패 로그와 원격 ref를 대조했다. 관련 208개 검사 이후에는 제품/기존 시험이 그대로임을 확인하고 새 임시 쓰기 경계만 별도 검사했다. 새 전체 health·빌드·설치·서버 검증은 실행하지 않았다.
+문서 재점검에서는 실제 코드·시험의 경계, 링크·소스 hash, 작업 45개 중 남은 36개 ID, F01, 기존 실패 로그와 원격 ref를 대조했다. 최초 생성 경쟁 수정 뒤 관련 210개 검사를 실행하고 현재 소스와 종료 코드·전체 로그를 대조했다. 새 전체 health·빌드·설치·서버 검증은 실행하지 않았다.

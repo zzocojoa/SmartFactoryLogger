@@ -69,6 +69,66 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_initial_sidecar_creation_race_preserves_foreign_file(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            original_open = Path.open
+            installed = threading.Event()
+            foreign = b'{"foreign_metadata":"created after existence check"}\n'
+            write_attempts = []
+
+            def open_file(path, mode="r", *args, **kwargs):
+                if path.parent == tmp_dir and path.name.endswith(".metadata.json") and mode in ("w", "x"):
+                    write_attempts.append(mode)
+                    if not installed.is_set():
+                        with original_open(path, "xb") as handle:
+                            handle.write(foreign)
+                        installed.set()
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(Path, "open", open_file):
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    self.assertTrue(installed.wait(5), "Initial metadata creation was not reached")
+                    deadline = time.monotonic() + 5
+                    while service.get_runtime_state()["pending_event_count"]:
+                        if time.monotonic() >= deadline:
+                            self.fail("CSV row did not finish")
+                        time.sleep(.01)
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_path.with_suffix(".metadata.json")
+                    self.assertEqual(metadata.read_bytes(), foreign, "Initial metadata creation overwrote a foreign file")
+                    csv_bytes = csv_path.read_bytes()
+                    with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual(len(list(csv.DictReader(handle))), 1)
+                    deadline = time.monotonic() + 5
+                    while True:
+                        state = service.get_runtime_state()
+                        if state["csv_sidecar_pending"] and state["csv_sidecar_pending"][0]["manual_recovery_required"]:
+                            break
+                        if time.monotonic() >= deadline:
+                            self.fail("Foreign metadata collision was not retained for manual recovery")
+                        time.sleep(.01)
+                    pending, = state["csv_sidecar_pending"]
+                    self.assertGreaterEqual(pending["failure_count"], 1)
+                    recovery, = service._csv_sidecar_recovery.values()
+                    self.assertIsNone(recovery.created_identity)
+                    self.assertIsNone(recovery.unclosed_handle)
+                    attempts_before_stop = len(write_attempts)
+                    self.assertFalse(service.stop(timeout_sec=5))
+                    self.assertEqual(len(write_attempts), attempts_before_stop)
+                    self.assertEqual(metadata.read_bytes(), foreign)
+                    self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                    self.assertGreater(service.get_runtime_state()["pending_payload_bytes"], 0)
+                    with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                        service.start()
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
     def test_staged_sidecar_partial_write_and_flush_stay_uncertain(self) -> None:
         for fault in ("short_write", "write_error", "flush_error"):
             with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
@@ -697,6 +757,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
                 service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
                 service.apply_config(csv_v2_sidecar_enabled=True)
                 original_open = Path.open
+                initial_denied = threading.Event()
                 failed = threading.Event()
                 blocked = threading.Event()
                 blocked.set()
@@ -726,9 +787,10 @@ class CSVLoggerServiceTests(unittest.TestCase):
 
                 def open_metadata(path, mode="r", *args, **kwargs):
                     if path.parent == tmp_dir and path.name.endswith(".metadata.json"):
-                        if mode == "w":
-                            raise PermissionError("injected initial metadata write denial")
-                        if mode == "x":
+                        if mode in ("w", "x"):
+                            if not initial_denied.is_set():
+                                initial_denied.set()
+                                raise PermissionError("injected initial metadata write denial")
                             creates.append(path)
                         if mode == "rb":
                             handle = original_open(path, mode, *args, **kwargs)
@@ -807,10 +869,10 @@ class CSVLoggerServiceTests(unittest.TestCase):
 
             def open_metadata(path, mode="r", *args, **kwargs):
                 if path.parent == tmp_dir and path.name.endswith(".metadata.json"):
-                    if mode == "w":
+                    if mode in ("w", "x") and not denied.is_set():
                         denied.set()
                         raise PermissionError("injected initial metadata access denial")
-                    if mode == "x" and not foreign_installed.is_set():
+                    if mode in ("w", "x") and not foreign_installed.is_set():
                         # Another actor creates the file at the real retry-open
                         # boundary, before exclusive creation can succeed.
                         with original_open(path, "xb") as stream:

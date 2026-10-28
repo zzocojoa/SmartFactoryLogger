@@ -2279,7 +2279,7 @@ class CSVLoggerService:
                                                hashlib.sha256(raw).hexdigest(), reservation,
                                                time.monotonic() + 1.0)
                 raw = b""
-                self._write_owned_csv_sidecar(sidecar_path, recovery, mode="w")
+                self._write_owned_csv_sidecar(sidecar_path, recovery, mode="x")
                 self._verify_csv_sidecar_recovery_file(sidecar_path, recovery, recovery.created_identity)
             else:
                 sidecar_path.write_text(content, encoding="utf-8", newline="\n")
