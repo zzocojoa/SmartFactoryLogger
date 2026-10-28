@@ -3843,9 +3843,23 @@ def get_spot_observation_fact_manifest_summary(
     allow_offline_rebuild: bool = True,
 ) -> Dict[str, Any]:
     if _spot_observation_queue is not None:
+        root = _spot_observation_queue
+        before = root.snapshot()
         if fact_path is not None and not _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
-            raise RuntimeError("observation queue path does not match manifest path")
-        return _spot_observation_queue.manifest_summary(realtime_rows=realtime_rows)
+            previous_owner = next((candidate for candidate in root.owners()
+                                   if _observation_fact_path_matches(candidate.destination_path, fact_path)), None)
+            if previous_owner is None:
+                raise RuntimeError("observation queue path does not match manifest path")
+            summary = previous_owner.manifest_summary(realtime_rows=realtime_rows)
+        else:
+            summary = root.manifest_summary(realtime_rows=realtime_rows)
+        after = root.snapshot()
+        if root is not _spot_observation_queue or before["accepted_count"] != after["accepted_count"]:
+            raise FactPersistencePending("observation manifest generation changed during closeout")
+        # CSV closeout checks this token against the current root, including
+        # when the requested file belongs to a previously released generation.
+        summary["_persistence_generation"] = after["accepted_count"]
+        return summary
     writer = _get_spot_observation_fact_writer()
     if fact_path is not None and not _observation_fact_path_matches(writer.output_path, fact_path):
         if not allow_offline_rebuild:

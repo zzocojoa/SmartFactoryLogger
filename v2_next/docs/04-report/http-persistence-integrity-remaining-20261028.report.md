@@ -1,12 +1,12 @@
 # 실제 코드 기준 미완료 작업
 
-점검 시각: 2026-10-28T19:13:24+09:00 · 브랜치: `codex/production-release-risk-validation-20261010`
+재점검 기준: 2026-10-28 19:41 KST · 브랜치: `codex/production-release-risk-validation-20261010`
 
-후속 검증: `ed936473` 이후 [중단된 미확정 담당자 상한 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-stopped-owner-boundary-verification.json)와 [경로별 스풀 인계 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-spool-handoff-verification.json)가 통과해 해당 경계는 남은 작업에서 제외했다. 아래 최초 점검 SHA256은 당시 스냅샷이며 후속 시험 파일은 이 검산 기록으로 구분한다.
+후속 구현: 이전 경로 요약 조회 오류는 [2.4 첫 검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-retired-manifest-verification.json)의 수정·227개 회귀로 해결했다. 아래 재점검 스냅샷은 수정 전 상태를 보존하며, 2.4 전체는 계속 미완료다.
 
 **진행할 미완료는 U02–U09의 8개 묶음, 하위 단계 38개다.** 후속 회귀 337개와 완료 조건 대조로 [2.3을 완료](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-completion-verification.json)했다. 현재 진행 중은 U02/2.4 하나이며 37개는 대기 상태다. 38개는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
 
-최초 검토 대상은 HEAD `e04a003a81209146e9b27c47e3f8e0258157150a`와 당시 미커밋 변경 2개(`spot_api.py`, `test_temperature_fact_queue.py`)다. 함수 본문·호출부·관련 시험·실행 로그를 대조했다. 당시 소스별 SHA256·함수 위치·미완료 39개 목록·Git ref는 [점검 스냅샷](../../.taskmaster/reports/remaining-code-audit-20261028.json)에 기록했다. 문서 점검 자체는 제품·상태를 변경하지 않았고, 이후 승인된 구현 재개에서 위 후속 검증과 2.3 완료·2.4 착수 상태를 반영했다. 서버는 변경하지 않았다.
+검토 대상은 HEAD `063a8f3438fffc20f624f14e28880366799303f0`와 기존 미커밋 시험 1개(`test_retired_destination_manifest_preserves_file_and_link_evidence`)다. 함수 본문·호출부·시험·실행 로그와 Task Master 상태를 대조했다. 현재 파일 SHA256·함수 위치·남은 38개 단계·Git ref는 [재점검 기록](../../.taskmaster/reports/remaining-code-audit-20261028-r2.json)에 고정한다. [이전 점검 기록](../../.taskmaster/reports/remaining-code-audit-20261028.json)은 당시 39개 상태를 보존한 자료이며 현재 상태표가 아니다. 이번 재점검에서 제품 코드와 Task Master 상태는 바꾸지 않았다.
 
 ## 실행할 목록
 
@@ -29,9 +29,13 @@
 
 - **2.4 / 구현·검증 보완:** 현재 경로뿐 아니라 이전 경로의 관측 ID·파일 범위·미저장 잔량을 최종 manifest와 연결한다. 같은 파일에 여러 세대가 이어 쓴 경우도 이전 증거를 보존하며 설명해야 한다. 경로 별칭을 쓰는 경우의 종료 유예 판단도 포함한다.
 
-**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L252 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L479 `close`는 이전 담당자도 종료 검사하지만, [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L3839 `get_spot_observation_fact_manifest_summary`는 현재 큐 경로만 조회한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L86 `_RetiredFactGeneration`에는 이전 상태·manifest·파일 시각이 보존되지만 이를 모든 세대의 실제 파일과 대조하는 조회는 아직 연결되지 않았다. [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L3131 `spot_observation_fact_closeout_deferred`의 경로 비교도 함께 확인해야 한다.
+**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py)의 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. `get_spot_observation_fact_manifest_summary`는 요청 경로의 이전 세대도 조회하도록 연결했다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py)의 `_RetiredFactGeneration.manifest_summary`는 보관한 요약과 실제 파일을 비교한다. 다만 파일 식별자·여러 세대가 같은 파일에 쓴 범위의 대조와 `spot_observation_fact_closeout_deferred`의 이전 경로 처리는 아직 남는다.
 
-[spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L718 `_spool_fact`는 writer의 `spool_storage_usage()`로 한도를 검사한다. 계획의 디스크 한도는 **저장 경로별 미복구 64MiB**이며, 서로 다른 경로를 합쳐 전체 64MiB로 바꾸는 작업이 아니다. 여러 세대의 건수·기존 payload 예약 공유는 구현돼 있으므로 다시 구현하지 않는다.
+**이미 보완한 범위:** A에 1건, B에 2건 저장한 뒤 A의 요약을 거절하던 [원래 RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-2.4-red-20261028-194122.log)는 보존했다. 후속 수정에서 A의 실제 해시·행 수·CSV 참조의 일치/누락 조회는 통과했다. 이 결과는 파일 유실을 복구했다는 뜻이 아니며, 아래 남은 마감 연결까지 완료한 것은 아니다.
+
+이전 경로 조회만 고쳐서는 완료가 아니다. 같은 파일의 재사용 범위, `ensure_spot_observation_fact_initialized`의 이전 경로 처리, CSV 경로 전환 시 마감 유예와 [repository.py](../../backend/FacilityData/repository.py)의 `_finalize_deferred_observation_closeouts`까지 연결하고, 조회 중 접수·설정 세대가 바뀌면 잘못된 요약을 확정하지 않아야 한다.
+
+[spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_spool_fact`는 writer의 `spool_storage_usage()`로 한도를 검사한다. 계획의 디스크 한도는 **저장 경로별 미복구 64MiB**이며, 서로 다른 경로를 합쳐 전체 64MiB로 바꾸는 작업이 아니다. 여러 세대의 건수·기존 payload 예약 공유는 구현돼 있으므로 다시 구현하지 않는다.
 
 **완료 조건:** 반복 전환·A→B→A·쓰기 실패·전환과 종료의 동시 발생에서 한도와 원래 경로/ID를 유지한다. 미확정 자원이나 미복구 자료가 있으면 정상 종료로 표시하지 않으며, 모두 마감됐을 때 실제 파일과 전체 세대 증거가 일치한다.
 
@@ -41,7 +45,7 @@
 
 sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 
-**코드 근거:** [repository.py](../../backend/FacilityData/repository.py) L1751 `_write_v2_sidecar`는 파일이 있으면 생성 처리를 건너뛰고 쓰기 실패는 warning으로 남긴다. [repository.py](../../backend/FacilityData/repository.py) L4089 `get_storage_pressure_samples`는 CSV 목적지·추적 상태를 제공하지만 필수 sidecar의 현재 실패·복구 상태를 별도로 합치지 않는다. 종료 시 metadata 해시·내용을 확인하는 기존 검사는 있으므로 이를 재작성하는 작업은 아니다.
+**코드 근거:** [repository.py](../../backend/FacilityData/repository.py) `_write_v2_sidecar`는 파일이 있으면 생성 처리를 건너뛰고 쓰기 실패는 warning으로 남긴다. [repository.py](../../backend/FacilityData/repository.py) `get_storage_pressure_samples`는 CSV 목적지·추적 상태를 제공하지만 필수 sidecar의 현재 실패·복구 상태를 별도로 합치지 않는다. 종료 시 metadata 해시·내용을 확인하는 기존 검사는 있으므로 이를 재작성하는 작업은 아니다.
 
 **남은 작업**
 
@@ -57,10 +61,10 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 
 | 단계 | 실제 코드에서 확인한 위치 | 남은 시험과 완료 조건 |
 |---|---|---|
-| 4.1–4.2 | [spot_image_fact.py](../../backend/FacilityData/spot_image_fact.py) L703 `_initialize_manifest_state`, [spot_image_fact.py](../../backend/FacilityData/spot_image_fact.py) L598 `_read_fact_rows`, [spot_image_fact.py](../../backend/FacilityData/spot_image_fact.py) L757 `_read_fact_digest` | 이미지 fact 초기 파일 열기 직전/도중 교체, reader 닫기 오류. 일시 읽기 오류와 자원 해제 불확실성을 구분하고 다른 파일을 정상 자료로 채택하지 않는다. |
-| 4.3 | [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L776 `_get_spot_image_capture_writer`, [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L936 `_spot_image_capture_worker` | 목적지 변경으로 writer가 교체되는 도중 이전 retention scan 닫기가 실패하는 경우. 이전 자원·실패 근거 유실 및 잘못된 새 available 판정이 없어야 한다. |
-| 5.1–5.3 | [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L718 `_spool_fact`, [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L569 `_flush_spool` | 마지막 검사와 append/unlink 사이 파일 교체, 삭제 실패와 재시도. 다른 파일 변경·삭제 및 동일 관측 중복 저장 없이 원래 미해결 자료를 보존한다. |
-| 6.1–6.3 | [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L4548 `_start_spot_poll_loop` | journal 초기화 await 중 취소/예외, poll은 끝났지만 diagnostics/internal-temperature 작업만 남은 상태의 재시작. 실제 task·writer·monitor와 종료 기록을 대조한다. |
+| 4.1–4.2 | [spot_image_fact.py](../../backend/FacilityData/spot_image_fact.py) `_initialize_manifest_state`, [spot_image_fact.py](../../backend/FacilityData/spot_image_fact.py) `_read_fact_rows`, [spot_image_fact.py](../../backend/FacilityData/spot_image_fact.py) `_read_fact_digest` | 이미지 fact 초기 파일 열기 직전/도중 교체, reader 닫기 오류. 일시 읽기 오류와 자원 해제 불확실성을 구분하고 다른 파일을 정상 자료로 채택하지 않는다. |
+| 4.3 | [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) `_get_spot_image_capture_writer`, [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) `_spot_image_capture_worker` | 목적지 변경으로 writer가 교체되는 도중 이전 retention scan 닫기가 실패하는 경우. 이전 자원·실패 근거 유실 및 잘못된 새 available 판정이 없어야 한다. |
+| 5.1–5.3 | [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_spool_fact`, [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_flush_spool` | 마지막 검사와 append/unlink 사이 파일 교체, 삭제 실패와 재시도. 다른 파일 변경·삭제 및 동일 관측 중복 저장 없이 원래 미해결 자료를 보존한다. |
+| 6.1–6.3 | [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) `_start_spot_poll_loop` | journal 초기화 await 중 취소/예외, poll은 끝났지만 diagnostics/internal-temperature 작업만 남은 상태의 재시작. 실제 task·writer·monitor와 종료 기록을 대조한다. |
 
 이미 있는 [초기화·정리 실패 시험](../../backend/tests/test_csv_image_startup.py), [정상 owner 교체 시험](../../backend/tests/test_spot_image_retention.py), [spool 읽기 전후 교체 시험](../../backend/tests/test_temperature_fact_queue.py), [lifespan·monitor 시험](../../backend/tests/test_spot_api.py)은 재사용한다. 예를 들어 `test_failed_owner_cleanup_blocks_initializer_replacement`는 초기화 실패 뒤 worker 정리 실패를 확인하며, 위 **목적지 변경 중 writer 교체**와는 실행 경로가 다르다.
 
@@ -68,16 +72,16 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 
 **남은 작업**
 
-- **7.1 / 구현·검증:** [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L1038 `_load_manifest_state_from_output`와 [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) L1132 `_extend_manifest_digest`의 최대 1MiB 읽기 사본을 실제 중첩 수명에 맞게 예산에 반영한다.
+- **7.1 / 구현·검증:** [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_load_manifest_state_from_output`와 [spot_observation_fact.py](../../backend/FacilityData/spot_observation_fact.py) `_extend_manifest_digest`의 최대 1MiB 읽기 사본을 실제 중첩 수명에 맞게 예산에 반영한다.
 - **7.2 / 구현·검증:** sidecar JSON 생성 등 임시 metadata 사본 비용을 반영한다. 공유 참조를 중복 청구하지 않는다.
 - **7.3 / 계측:** `_seen_keys`의 ID→내용 해시 사전, spool 인덱스, Python 객체, 종료 세대 증거와 등록부 순회 비용을 별도로 측정한다. payload 한도를 프로세스 전체 메모리 상한으로 표현하지 않는다.
-- **7.4 / 계측 후 필요 시 수정:** [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L237 `enqueue_detailed`는 직렬화 후 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 처리 지연과 접수 이후 대기를 분리해 온도 수신 유지 여부를 확인한다.
+- **7.4 / 계측 후 필요 시 수정:** [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) `enqueue_detailed`는 직렬화 후 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 처리 지연과 접수 이후 대기를 분리해 온도 수신 유지 여부를 확인한다.
 
 **완료 조건:** 경계 크기·반복 복구·이력 증가에서 실제 사본/객체 비용과 처리 지연을 설명한다. 계획의 0.5초/기본 3초 poll·1초 증거 flush 시험 조건에서 원래 예정 시각을 재시도로 늦추지 않으며, 거절·계측 부족은 원래 ID에 연결한다. 과거 키 인덱스에 근거 없는 새 고정 한도를 추가하지 않는다.
 
 ## U04 — 온도·이미지·CSV 전체 무결성 대조
 
-**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L3100 `_write_spot_observation_fact_async`는 비활성일 때 반환하고 접수 거절을 로그에 기록한다. [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L1764 `_enqueue_spot_image_capture_locked`에는 정책 제외·한도 거절 결과가 있다. [persistence_validation.py](../../backend/FacilityData/persistence_validation.py) L900의 검증 범위는 `CSV_ADMISSION_AND_REQUIRED_SINK_EVIDENCE`이며 `data_integrity_status`는 `NOT_EVALUATED`다. 이는 전체 검증을 이미 통과했다는 뜻이 아니다.
+**코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) `_write_spot_observation_fact_async`는 비활성일 때 반환하고 접수 거절을 로그에 기록한다. [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) `_enqueue_spot_image_capture_locked`에는 정책 제외·한도 거절 결과가 있다. [persistence_validation.py](../../backend/FacilityData/persistence_validation.py) L900의 검증 범위는 `CSV_ADMISSION_AND_REQUIRED_SINK_EVIDENCE`이며 `data_integrity_status`는 `NOT_EVALUATED`다. 이는 전체 검증을 이미 통과했다는 뜻이 아니다.
 
 **남은 작업**
 
@@ -91,7 +95,7 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 
 ## U06 — 공개 API·화면·검증기 계약
 
-**코드 근거:** [service.py](../../backend/FacilityData/service.py) L551 `_spot_temperature_health`는 freshness·일부 저장 상태를 제공한다. 그러나 프런트 소스에는 `observation_persistence` 소비가 없고 [SpotWidget.tsx](../../frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx)는 온도/임계 상태를 표시한다. [관측 freshness 처리](../../frontend/src/domains/Observability/hooks/useSystemViewModel.health.ts)와 [이미지 억제 헤더 타입](../../frontend/src/domains/FacilityData/api/spotService.types.ts)은 이미 존재한다.
+**코드 근거:** [service.py](../../backend/FacilityData/service.py) `_spot_temperature_health`는 freshness·일부 저장 상태를 제공한다. 그러나 프런트 소스에는 `observation_persistence` 소비가 없고 [SpotWidget.tsx](../../frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx)는 온도/임계 상태를 표시한다. [관측 freshness 처리](../../frontend/src/domains/Observability/hooks/useSystemViewModel.health.ts)와 [이미지 억제 헤더 타입](../../frontend/src/domains/FacilityData/api/spotService.types.ts)은 이미 존재한다.
 
 **남은 작업**
 
@@ -111,7 +115,7 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다.
 - **11.1–11.2:** 남은 수정 후 최종 소스의 `npm run health`와 변경 검증 도구의 실제 pytest/PowerShell 검사를 실행한다. 명령·종료 코드·전체 로그·소스 식별자를 남긴다.
 - **11.3–11.4:** 최종 프런트/PyInstaller/NSIS 산출물을 만들고 격리 환경에서 설치·기동·데이터 보존·정상 종료를 확인한다. [deploy.ps1](../../scripts/deploy.ps1)의 portable/ZIP과 [package.json](../../package.json)의 `npm run dist` NSIS 설치본을 구분한다.
 
-**현재 재사용 근거:** 기존 별칭 수정 회귀의 완료 결과를 이번 점검에서 확인했다. 온도 큐·저장 압력·SPOT의 **281개 통과, 0 skip, 122.656초, exit 0**을 [전체 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-destination-alias-regression.log)와 [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-destination-alias-regression-exit.json)로 대조했다. 이전 종료 객체 분리의 [499개 회귀 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-retention-verification.json)는 그 이전 소스 범위다. 둘을 더해 새로운 독립 시험 수로 보고하지 않는다. **전체 health·17개 명세 전체·최종 설치본은 미완료다.**
+**현재 재사용 근거:** 2.4 첫 수정의 온도 큐·fact·CSV logger **227개 통과·0 skip·167.549초·exit 0**을 [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-retired-manifest-verification.json)에 연결했다. 2.3의 337개 결과는 이전 소스의 근거로 보존하며 서로 더해 시험 수를 보고하지 않는다. **현재 작업 전체 통과가 아니다.** 전체 health·17개 명세 전체·최종 설치본은 미완료다.
 
 **자료 준비 때문에 대기하지 않는다.** F01은 [이미 보유한 시험 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)다. 존재와 SHA256을 재확인했으며 사용자 조작은 필요 없다. 최종 검사에서는 아래 환경을 지정한다.
 
@@ -124,16 +128,16 @@ npm run health
 
 ## U09 — 최종 master 통합과 원격 확인
 
-이번 `git ls-remote --heads origin codex/production-release-risk-validation-20261010 master`는 exit 0이다.
+이번 재점검의 `git ls-remote --heads origin codex/production-release-risk-validation-20261010 master`는 exit 0이다. 다음은 점검 시점의 ref이며 이후 갱신 여부는 다시 확인한다.
 
 | 대상 | 확인한 commit |
 |---|---|
-| 로컬 작업 HEAD | `e04a003a81209146e9b27c47e3f8e0258157150a` + 위 미커밋 소스/시험 2개 |
+| 로컬 작업 HEAD | `063a8f3438fffc20f624f14e28880366799303f0` + 위 미커밋 시험 1개 |
 | 원격 작업 브랜치 | `896727c2220f44b557a44917a8f633739144ec58` |
 | 로컬 master | `eb9af6f1398d588733f3f1884411e2612496d267` |
 | 원격 master | `eb9af6f1398d588733f3f1884411e2612496d267` |
 
-`master...HEAD` 차이는 `0 / 523`이다. 이 숫자는 기능 수가 아니다.
+`master...HEAD` 차이는 `0 / 527`이다. 이 숫자는 기능 수가 아니다.
 
 **남은 작업:** 12.1에서 U01–U08 완료 근거·변경 diff·산출물 신원을 검토하고, 12.2에서 master 통합과 영향 검사를 수행한다. 12.3에서 원격 반영·실제 HEAD·최종 증거의 일치를 확인한다. 충돌 해결로 코드가 바뀌면 영향받는 검사·빌드 근거를 갱신한다. 원본 자료·보호 stash·기존 운영 설치본을 보존한다.
 

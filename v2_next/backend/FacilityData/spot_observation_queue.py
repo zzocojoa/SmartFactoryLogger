@@ -27,6 +27,7 @@ from backend.FacilityData.persistence_payload import (
 )
 from backend.FacilityData.spot_observation_fact import (
     FACT_SPOOL_PENDING_BYTE_LIMIT, FactPayloadBudgetExceeded, SpotObservationFactWriter, build_spot_observation_key,
+    summarize_spot_observation_fact,
 )
 from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.spot_image_fact import _probe_storage_directory
@@ -93,6 +94,23 @@ class _RetiredFactGeneration:
 
     def snapshot(self) -> dict[str, Any]:
         return copy.deepcopy(self.state)
+
+    def manifest_summary(self, *, realtime_rows=None) -> dict[str, Any]:
+        if not self.state["writes_drained"] or self.manifest is None or self.destination_path is None:
+            raise FactPersistencePending("retired observation persistence is not confirmed")
+        before = self.destination_path.stat()
+        if self.file_stamp != (before.st_size, before.st_mtime_ns):
+            raise RuntimeError("retired observation fact changed outside its manifest generation")
+        # Closeout only. Reuse the disk-backed summary join rather than
+        # restoring a writer or retaining the retired generation's key index.
+        summary = summarize_spot_observation_fact(
+            fact_path=self.destination_path, realtime_rows=realtime_rows)
+        after = self.destination_path.stat()
+        if (self.file_stamp != (after.st_size, after.st_mtime_ns)
+                or any(summary.get(key) != value for key, value in self.manifest.items()
+                       if key != "link_coverage")):
+            raise RuntimeError("retired observation fact does not match its captured manifest")
+        return summary
 
     def storage_pressure_samples(self, *, enabled: bool = False) -> list[StoragePressureSample]:
         # Only physically released generations are archived. Historical errors

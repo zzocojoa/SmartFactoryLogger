@@ -181,6 +181,14 @@ GREEN에서 12개 실제 파일과 각 관측이 유지되고, weak reference/GC
 
 Task Master 2.3만 done으로 변경했다. 부모 U02는 진행 중이고 **2.4를 착수 상태로 전환**했다. 모든 세대의 manifest/실제 파일·ID 대조와 U05의 추가 메모리·이력 비용, U03–U09의 최종 구현·검사는 아직 완료하지 않았다.
 
+### 2.4 이전 경로의 최종 요약 조회 연결
+
+`test_retired_destination_manifest_preserves_file_and_link_evidence`의 RED는 A에 1건, B에 2건 저장 후 A의 요약을 요청하면 현재 경로와 다르다는 오류가 나는 것이다. 이전 세대의 보관된 manifest와 실제 파일을 대조하고, 기존 임시 SQLite 집계로 CSV 참조를 연결했다. 현재 경로와 이전 경로 모두 조회 중 root/접수 건수가 바뀌면 확정을 거절한다. 삭제한 runtime owner·writer·이력 인덱스는 다시 생성하지 않는다.
+
+첫 구현의 타입 검사에서 현재 큐 변수에 이전 세대 자료를 대입하는 오류가 나왔다. 조회 분기를 분리한 최종 소스로 온도 큐·fact·CSV logger **227개 통과·0 skip·167.549초·exit 0**, ruff·mypy(13개 소스) exit 0을 확인했다. A 원문/해시/1행과 CSV 참조 2건 중 일치 1·누락 1이 유지됐으며, 반환 세대 토큰은 현재 B의 접수 건수다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-retired-manifest-verification.json)에 원래 RED·GREEN·최종 소스/로그 hash를 보존했다.
+
+이는 2.4의 첫 조회 연결만 검증한 결과다. 파일 식별자/동일 경로 재사용·이전 경로 초기화 확인·CSV 전환 마감 유예와 전체 최종 마감은 남아 있다. U05에서는 종료 시 재조회 비용도 함께 계측한다. Task Master 2.4는 계속 in-progress다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

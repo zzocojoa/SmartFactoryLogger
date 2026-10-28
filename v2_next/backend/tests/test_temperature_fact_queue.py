@@ -28,6 +28,42 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_retired_destination_manifest_preserves_file_and_link_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(paths[0].parent)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = None
+            try:
+                for seq, path in ((1, paths[0]), (2, paths[1]), (3, paths[1])):
+                    spot_api.config.LOG_PATH = str(path.parent)
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    current = spot_api._spot_observation_queue
+                    await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                self.assertTrue(await asyncio.to_thread(current.close, 5))
+                current.retire_completed_owners()
+                self.assertEqual(len(list(current.active_owners())), 1)
+                original = paths[0].read_bytes()
+                summary = spot_api.get_spot_observation_fact_manifest_summary(
+                    fact_path=paths[0], allow_offline_rebuild=False,
+                    realtime_rows=[{"spot_observation_key": "synthetic-A:1"},
+                                   {"spot_observation_key": "synthetic-A:999"}])
+                self.assertEqual(summary["row_count"], 1)
+                self.assertEqual(summary["sha256"], hashlib.sha256(original).hexdigest())
+                self.assertEqual(summary["link_coverage"], {
+                    "realtime_rows_with_observation_key": 2, "linked_rows": 1,
+                    "missing_fact_key_rows": 1, "coverage_pct": 50.0})
+                # Existing CSV closeout compares this token to the current root.
+                self.assertEqual(summary["_persistence_generation"], current.snapshot()["accepted_count"])
+                self.assertEqual(paths[0].read_bytes(), original)
+                self.assertEqual(len(list(current.active_owners())), 1)
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 5)
+
     async def test_shutdown_during_recovery_handoff_preserves_unresolved_spool(self):
         blocked = [False]
         original_open = Path.open
