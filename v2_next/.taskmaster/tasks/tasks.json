@@ -70,7 +70,7 @@
         "description": "변경 전 접수는 A, 변경 후 접수는 B로 저장하고 이전/현재 owner의 상태와 마감을 분리한다. 단순 재명명·무제한 owner 생성·영구 신규 거절로 완료하지 않는다.",
         "details": "spot_api.py _get_spot_observation_queue/_storage_pressure_samples, spot_observation_queue.py; RV04/RR-T02.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "저장 ON의 A→B, off→on, 이전 경로 실패, 전환/종료 경쟁에서 ID/파일/세대/합산 예약을 검사한다.",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [
           "1"
         ],
@@ -118,16 +118,16 @@
             "title": "여러 세대의 drain·manifest 마감 검증",
             "description": "최종 종료가 현재 singleton만 확인하지 않도록 이전 세대의 파일/미확정 결과까지 집계한다.",
             "details": "코드/근거: spot_observation_fact_writes_drained/manifest/closeout.\n검증·완료 조건: 전환+종료 경쟁에서 이전 owner가 남거나 불확실하면 정상 완료 금지; 모두 마감되면 실제 ID대조 일치.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [
               3
             ],
             "parentTaskId": 2,
             "parentId": "undefined",
-            "updatedAt": "2026-10-28T10:32:47.690Z"
+            "updatedAt": "2026-10-28T12:25:37.567Z"
           }
         ],
-        "updatedAt": "2026-10-28T10:32:47.690Z"
+        "updatedAt": "2026-10-28T12:25:37.567Z"
       },
       {
         "id": "3",
@@ -135,7 +135,7 @@
         "description": "필수 metadata 실패를 CSV/trace의 현재 가용성·최종 판정에 연결한다. legacy/비활성은 소급 변경하지 않는다.",
         "details": "repository.py _write_v2_sidecar/get_storage_pressure_samples, persistence_validation.py; RR-T02/FR-T01/7단계.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "CSV 성공/sidecar 실패, metadata 누락/변경, sidecar만 회복 시 UI/새 유입 없이 상태 갱신·과거 실패 보존을 확인한다.",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "high",
         "subtasks": [
@@ -144,10 +144,11 @@
             "title": "sidecar 쓰기 실패를 required 상태로 게시",
             "description": "CSV 성공과 sidecar 실패를 분리해 현재 저장 상태 제공자에 연결한다.",
             "details": "코드/근거: repository.py _write_v2_sidecar/get_storage_pressure_samples.\n검증·완료 조건: CSV본체정상/metadata write 실패 시 required unavailable; 비필수 legacy는 계약대로 유지.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [],
             "parentTaskId": 3,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-28T12:26:49.953Z"
           },
           {
             "id": 2,
@@ -173,7 +174,8 @@
             "parentTaskId": 3,
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-10-28T12:26:49.953Z"
       },
       {
         "id": "4",
@@ -705,9 +707,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T10:32:47.690Z",
+      "lastModified": "2026-10-28T12:26:49.953Z",
       "taskCount": 12,
-      "completedCount": 1,
+      "completedCount": 2,
       "tags": [
         "master"
       ]
