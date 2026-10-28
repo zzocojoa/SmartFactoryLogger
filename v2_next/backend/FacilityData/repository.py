@@ -481,6 +481,8 @@ class CSVLoggerService:
         # destination until manual recovery, even after OFF/config replacement.
         self._csv_probe_manual_targets: dict[tuple[int, str], Path] = {}
         self._csv_probe_files: dict[tuple[int, str], dict[str, Any]] = {}
+        self._csv_sidecar_pending: dict[tuple[int, Path], dict[str, Any]] = {}
+        self._csv_sidecar_write_failure_count = 0
         self._csv_recovery_sinks: set[tuple[int, str]] = set()
         self._csv_probe_failure_count = 0
         self._csv_probe_workspace_bytes = 0
@@ -612,6 +614,8 @@ class CSVLoggerService:
                     raise RuntimeError("CSV file state requires manual recovery before restart.")
                 if self._pending_events:
                     raise RuntimeError("CSV output evidence remains unresolved for the previous generation.")
+                if self._csv_sidecar_pending:
+                    raise RuntimeError("CSV metadata remains unresolved for the previous generation.")
                 admission = self._admission_ledger.snapshot()
                 if (admission["pending_rejection_count"]
                         or (self._persistence_trace is not None and admission["pending_exclusion_count"])):
@@ -2090,6 +2094,18 @@ class CSVLoggerService:
             sidecar_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
             self._sidecar_paths_written.add(sidecar_key)
         except Exception as exc:
+            with self._runtime_lock:
+                key = settings.generation, sidecar_path
+                state = self._csv_sidecar_pending.setdefault(key, {
+                    "config_generation": settings.generation,
+                    "destination_key": hashlib.sha256(str(sidecar_path.parent).encode("utf-8")).hexdigest(),
+                    "required_file_key": hashlib.sha256(str(sidecar_path).encode("utf-8")).hexdigest(),
+                    "oldest_pending_monotonic": time.monotonic(), "clock_domain": clock_domain_id(),
+                    "failure_count": 0,
+                })
+                state.update(last_error=type(exc).__name__, failure_count=state["failure_count"] + 1)
+                self._csv_sidecar_write_failure_count += 1
+                self._runtime_write_failure_observed = True
             self.logger.warning("Failed to write CSV v2 sidecar metadata: %s", exc)
 
     def _build_row(self, data: FactoryData, timestamp: datetime) -> list:
@@ -4120,6 +4136,14 @@ class CSVLoggerService:
                 manual_recovery_required=destination["manual_recovery_required"],
             ))
         trace = self._persistence_trace
+        for metadata in state["csv_sidecar_pending"]:
+            samples.append(StoragePressureSample(
+                "csv_v2_metadata", metadata["config_generation"], metadata["destination_key"],
+                metadata["enabled"], "blocked", pending_recovery=1,
+                oldest_pending_monotonic=metadata["oldest_pending_monotonic"],
+                stage_due_monotonic=metadata["oldest_pending_monotonic"],
+                clock_domain=metadata["clock_domain"], writer_alive=alive,
+            ))
         if trace is not None:
             samples.append(trace.storage_pressure_sample(enabled=bool(state["csv_required_sinks"]), writer_alive=alive))
         return tuple(samples)
@@ -4144,6 +4168,10 @@ class CSVLoggerService:
             pending_event_count = len(self._pending_events)
             csv_storage_destinations = self._csv_storage_snapshot_locked(current_settings)
             csv_probe_failure_count = self._csv_probe_failure_count
+            csv_sidecar_pending = [dict(item, enabled=(item["config_generation"] == current_settings.generation
+                                  and "csv_v2" in current_settings.required_sinks and current_settings.sidecar_enabled))
+                                  for item in self._csv_sidecar_pending.values()]
+            csv_sidecar_write_failure_count = self._csv_sidecar_write_failure_count
             csv_probe_workspace_bytes = self._csv_probe_workspace_bytes
             probe = self._csv_active_probe
             csv_probe_stage = ({"config_generation": probe[0], "sink_id": probe[1], "started_monotonic": probe[3]}
@@ -4192,6 +4220,8 @@ class CSVLoggerService:
             "csv_config_generation": current_settings.generation,
             "csv_required_sinks": current_settings.required_sinks,
             "csv_probe_failure_count": csv_probe_failure_count,
+            "csv_sidecar_pending": csv_sidecar_pending,
+            "csv_sidecar_write_failure_count": csv_sidecar_write_failure_count,
             "csv_probe_workspace_bytes": csv_probe_workspace_bytes,
             "csv_probe_stage": csv_probe_stage,
             "csv_pending_data_stages": csv_pending_data_stages,
@@ -4656,7 +4686,7 @@ class CSVLoggerService:
         if not self._finish_persistence_trace(data_closeout_succeeded=shutdown_flush_succeeded):
             shutdown_flush_succeeded = False
         self._shutdown_flush_succeeded = (shutdown_flush_succeeded and not self._runtime_write_failure_observed
-                                          and not self._csv_needs_manual_recovery())
+                                           and not self._csv_needs_manual_recovery() and not self._csv_sidecar_pending)
         del self._writer_context.settings
         self.logger.info("CSV logger thread stopped.")
 

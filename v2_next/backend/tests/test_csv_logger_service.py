@@ -69,6 +69,58 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_required_sidecar_failure_blocks_storage_pressure(self) -> None:
+        for v2, sidecar, deny_metadata in ((True, True, True), (True, True, False),
+                                          (True, False, True), (False, True, True)):
+            with self.subTest(v2=v2, sidecar=sidecar, deny_metadata=deny_metadata), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=not v2, csv_v2_enabled=v2)
+                service.apply_config(csv_v2_sidecar_enabled=sidecar)
+                original_open = Path.open
+                denied = []
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path.parent == tmp_dir and path.name.endswith(".metadata.json") and mode == "w" and deny_metadata:
+                        denied.append(path)
+                        raise PermissionError("injected required sidecar write denial")
+                    return original_open(path, mode, *args, **kwargs)
+
+                failure_expected = v2 and sidecar and deny_metadata
+                with patch.object(Path, "open", open_file):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))["status"],
+                                         "ACCEPTED")
+                        deadline = time.perf_counter() + 5
+                        while time.perf_counter() < deadline:
+                            state = service.get_runtime_state()
+                            destinations = state["csv_storage_destinations"]
+                            if (state["pending_event_count"] == 0 and destinations
+                                    and all(item["probe_status"] == "available"
+                                            and item["file_check_scope"] == "existing_csv_identity_and_access"
+                                            for item in destinations)):
+                                break
+                            time.sleep(.01)
+                        self.assertEqual(state["pending_event_count"], 0)
+                        csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                        with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+                            rows = list(csv.DictReader(stream))
+                        self.assertEqual(len(rows), 1)
+                        self.assertEqual(float(rows[0]["MainPress"]), 30.0)
+                        self.assertEqual(bool(denied), failure_expected)
+                        self.assertEqual(csv_path.with_suffix(".metadata.json").exists(), v2 and sidecar and not deny_metadata)
+                        with patch.object(Path, "open", side_effect=AssertionError("state reader must not perform I/O")):
+                            samples = service.get_storage_pressure_samples()
+                        decision = StoragePressureController().evaluate(samples, now_monotonic=time.monotonic())
+                        self.assertEqual(decision.current_storage_availability,
+                                         "blocked" if failure_expected else "available",
+                                         "CSV data success concealed required metadata write failure")
+                        self.assertEqual(state.get("csv_sidecar_write_failure_count", 0), int(failure_expected))
+                        if failure_expected:
+                            self.assertEqual(decision.state, "PERSISTENCE_BLOCKED")
+                    finally:
+                        closed = service.stop(timeout_sec=5)
+                self.assertEqual(closed, not failure_expected)
+
     def test_csv_persistence_cli_rejects_missing_trace_and_checks_real_files(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             command = [sys.executable, str(_TEST_ROOT / "scripts" / "validate_csv_v2_shadow.py")]
