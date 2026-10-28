@@ -69,6 +69,68 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_existing_sidecar_access_recovers_without_arrivals(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+
+            def wait_for(predicate, message):
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    state = service.get_runtime_state()
+                    if predicate(state):
+                        return state
+                    time.sleep(.01)
+                self.fail(message)
+
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                initial = wait_for(lambda state: state["pending_event_count"] == 0, "CSV row did not finish")
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                original_csv, original_metadata = csv_path.read_bytes(), metadata.read_bytes()
+                original_open = Path.open
+                blocked, reached = threading.Event(), threading.Event()
+                blocked.set()
+                caller = threading.get_ident()
+                attempts = []
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == metadata and "r" in mode:
+                        if threading.get_ident() == caller:
+                            raise AssertionError("Runtime state query performed metadata I/O")
+                        attempts.append(time.monotonic())
+                        if blocked.is_set():
+                            reached.set()
+                            raise PermissionError("injected existing metadata read denial")
+                    return original_open(path, mode, *args, **kwargs)
+
+                with patch.object(Path, "open", open_file):
+                    # Observe the actual owner read before any state/UI queries.
+                    self.assertTrue(reached.wait(4), "Healthy CSV metadata was never checked without arrivals")
+                    failed = wait_for(lambda state: bool(state["csv_sidecar_pending"]),
+                                      "Metadata access denial did not publish required-file failure")
+                    self.assertEqual(failed["csv_sidecar_pending"][0]["config_generation"],
+                                     initial["csv_config_generation"])
+                    self.assertFalse(failed["csv_sidecar_pending"][0]["manual_recovery_required"])
+                    decision = StoragePressureController().evaluate(
+                        service.get_storage_pressure_samples(), now_monotonic=time.monotonic())
+                    self.assertEqual(decision.current_storage_availability, "blocked")
+                    blocked.clear()
+                    recovered = wait_for(lambda state: not state["csv_sidecar_pending"],
+                                         "Existing metadata access did not recover without arrivals")
+                    self.assertGreaterEqual(len(attempts), 2)
+                    self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
+                                            failed["csv_sidecar_write_failure_count"])
+                self.assertEqual(csv_path.read_bytes(), original_csv)
+                self.assertEqual(metadata.read_bytes(), original_metadata)
+                self.assertFalse(service.stop(timeout_sec=5), "Access recovery erased failure history")
+            finally:
+                if service.running:
+                    service.stop(timeout_sec=5)
+
     def test_sidecar_update_recovery_preserves_replaced_files(self) -> None:
         for boundary in ("destination", "staging"):
             with self.subTest(boundary=boundary), self.create_temp_dir() as tmp_dir:

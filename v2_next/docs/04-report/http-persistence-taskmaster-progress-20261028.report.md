@@ -345,6 +345,18 @@ A 원본 metadata 바이트 보존, A·B CSV 각각 정확히 1행, B metadata �
 
 갱신 복구는 `550b1e5f`에 커밋했다. 실제 갱신을 거부해 대기 상태를 만든 뒤 대상 metadata 또는 staging 파일을 외부 JSON으로 교체했다. 두 경우 모두 원래 세대의 수동 복구 상태로 남고 외부 파일·A/B CSV·예약·실패 이력을 보존했다. 정상 종료도 실패를 유지했다. 처음부터 **1개 시험/2개 경우 통과·8.969초·exit 0**으로 제품 수정은 없다. ruff exit 0이며, 새 시험을 제외한 전체 AST와 제품 바이트가 직전 검사와 같아 202개 회귀를 다시 실행하지 않았다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-replacement-verification.json)을 남겼다. 마지막 rename 직전 교체 경쟁은 이 시험의 범위가 아니며 3.2는 계속 진행 중이다.
 
+### 3.2 정상 metadata의 지속 접근 검사 RED
+
+재시도 전 교체 경계 시험은 `23c5ce6e`에 커밋했다. 다음 `test_existing_sidecar_access_recovers_without_arrivals`는 정상 작성한 실제 CSV/metadata에서 읽기 장애를 주입하고, 새 입력·상태/UI 조회 없이 실제 worker 읽기를 기다린다. 계속 검사하는 경로가 없어 예상한 `Healthy CSV metadata was never checked without arrivals`로 실패했다. **1개·5.308초·exit 1**이며 [로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-red.log)와 [소스/종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-red-exit.json)를 보존했다. 시험은 미커밋이다.
+
+다음 구현은 정상 metadata의 내용 hash·파일 신원·원래 CSV/세대를 보관하고 기존 worker가 주기적으로 검사하도록 연결한다. 일시 읽기 장애는 required blocked로 게시하고 복구 후 현재 pending만 해제하며, 과거 실패와 원문은 보존해야 한다. 상태 조회가 파일 I/O를 실행하거나 새 입력을 받아야만 회복하는 방식으로 시험을 우회하지 않는다. 부분 갱신/생성 복구와의 소유권·예약·종료 경계를 함께 보존해야 한다. 제품 소스는 직전 202개 검사 이후 같지만 새 실패 시험까지 통과한 것은 아니다.
+
+### 3.2 정상 metadata의 지속 접근 검사·회복 수정
+
+기존 CSV owner가 새로 작성하거나 복구한 metadata의 경로·원래 CSV/파일 신원·내용 hash·설정 세대를 보관하고, 새 입력 없이 주기적으로 실제 파일을 읽도록 연결했다. 읽기 거부는 required blocked로 게시하고 동일 파일의 실제 검산 후 현재 pending만 해제한다. 과거 실패와 종료 실패는 보존하며 상태/API 조회는 파일 I/O를 하지 않는다. 읽기 workspace는 CSV 공통 예산을 쓰고, 열린 handle의 닫기 불확실성은 자원·예약과 함께 보존한다. 마감한 세대는 정리하며 아직 갱신 복구 중인 파일의 예전 receipt를 성공으로 차용하지 않는다.
+
+RED 1개·5.308초·exit 1 후 GREEN 1개·4.447초·exit 0, 최종 관련 **204개·0 skip·232.871초·exit 0**, ruff·mypy(13개 소스) exit 0이다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-verification.json)에 소스·전체 로그·종료 코드를 연결했다. 기존 파일 건너뛰기 경로, 새 검사에서의 파일 변경/닫기, 초기·임시 쓰기/닫기와 rename 경쟁, 예산/재시도/종료 경계 및 3.3은 남아 있다. 3.2는 계속 in-progress이며 서버·설정·배포·원격 ref는 변경하지 않았다.
+
 ## 현재 상태
 
 U01·U02 및 U03/3.1 완료. U03/3.2 진행 중, 나머지는 대기다. 하위 단계 완료 9개·진행 1개·대기 35개이며 남은 단계는 36개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
