@@ -312,7 +312,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 def open_file(path, mode="r", *args, **kwargs):
                     handle = original_open(path, mode, *args, **kwargs)
                     target = ((boundary == "csv_read" and path == csv_path and mode == "r")
-                              or (boundary == "metadata_write" and mode == "w"
+                              or (boundary == "metadata_write" and mode in ("w", "x", "r+")
                                   and path == metadata_path.with_name(metadata_path.name + ".tmp")))
                     return SwitchOnClose(handle) if target and not switched else handle
 

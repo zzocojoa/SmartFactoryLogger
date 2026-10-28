@@ -1723,12 +1723,11 @@ class CSVLoggerService:
         try:
             with self._stage_csv_sidecar_update(csv_path, payload, metadata_stamp, metadata_hash,
                                                 closeout_summary=runtime_summary) as update:
-                current_generation = self._publish_csv_sidecar_update(metadata_path, update)
-                if current_generation:
-                    self._record_csv_metadata_commit(csv_path, metadata_path)
-            if not current_generation:
-                self._suppress_spot_observation_fact_manifest_for_csv(csv_path, reason="observation-persistence-pending")
-                return None
+                if not self._publish_csv_sidecar_update(metadata_path, update):
+                    self._suppress_spot_observation_fact_manifest_for_csv(
+                        csv_path, reason="observation-persistence-pending", previous_update=update)
+                    return None
+                self._record_csv_metadata_commit(csv_path, metadata_path)
         except (OSError, RuntimeError) as exc:
             self.logger.warning("Failed to write refreshed CSV v2 observation fact manifest: %s", exc)
             return None
@@ -1759,6 +1758,7 @@ class CSVLoggerService:
         *,
         writes_drained: bool = False,
         reason: str = "shutdown-write-drain-timeout",
+        previous_update: Optional[_CSVSidecarRecovery] = None,
     ) -> Optional[Path]:
         metadata_path = csv_path.with_suffix(".metadata.json")
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
@@ -1780,7 +1780,9 @@ class CSVLoggerService:
             "reason": reason,
         }
         try:
-            with self._stage_csv_sidecar_update(csv_path, payload, metadata_stamp, metadata_hash) as update:
+            with self._stage_csv_sidecar_update(
+                csv_path, payload, metadata_stamp, metadata_hash, previous_update=previous_update,
+            ) as update:
                 self._publish_csv_sidecar_update(metadata_path, update)
         except (OSError, RuntimeError) as exc:
             self.logger.warning(
@@ -1862,6 +1864,7 @@ class CSVLoggerService:
     def _stage_csv_sidecar_update(
         self, csv_path: Path, payload: dict[str, Any], source_stamp: tuple[int, int, int, int], source_hash: str,
         *, closeout_summary: Optional[dict[str, Any]] = None,
+        previous_update: Optional[_CSVSidecarRecovery] = None,
     ) -> Iterator[_CSVSidecarRecovery]:
         path = csv_path.with_suffix(".metadata.json")
         reservation = None
@@ -1870,6 +1873,8 @@ class CSVLoggerService:
         with self._csv_sidecar_update_lock:
             with self._runtime_lock:
                 generation = self._csv_sidecar_generations.get(csv_path)
+                if previous_update is None and generation is not None:
+                    previous_update = self._csv_sidecar_recovery.get((generation, path))
             try:
                 if self._csv_sidecar_requires_manual_recovery(path):
                     raise _CSVRecordUncertain("metadata_update_requires_manual_recovery")
@@ -1890,7 +1895,9 @@ class CSVLoggerService:
                 if self._sidecar_file_stamp(path.lstat()) != source_stamp:
                     raise _CSVRecordUncertain("metadata_update_source_replaced")
                 assert update.staged_path is not None
-                self._write_owned_csv_sidecar(update.staged_path, update, mode="w")
+                self._write_owned_csv_sidecar(update.staged_path, update,
+                                             mode="r+" if previous_update is not None else "x",
+                                             previous=previous_update)
                 yield update
             except Exception as exc:
                 self._record_csv_sidecar_write_failure(csv_path, exc, recovering=True)
@@ -1899,7 +1906,7 @@ class CSVLoggerService:
                     previous = None
                     with self._runtime_lock:
                         state = self._csv_sidecar_pending[key]
-                        if (update is not None and update.staged_stamp is not None
+                        if (update is not None and (update.staged_stamp is not None or update.unclosed_handle is not None)
                                 and not state["manual_recovery_required"]):
                             previous = self._csv_sidecar_recovery.get(key)
                             self._csv_sidecar_recovery[key] = update
@@ -2480,10 +2487,26 @@ class CSVLoggerService:
                 recovery.unclosed_handle = handle
             raise _CSVRecordUncertain("metadata_close_unconfirmed") from exc
 
-    def _write_owned_csv_sidecar(self, path: Path, recovery: _CSVSidecarRecovery, *, mode: Literal["w", "x"]) -> None:
+    def _write_owned_csv_sidecar(
+        self, path: Path, recovery: _CSVSidecarRecovery, *, mode: Literal["w", "x", "r+"],
+        previous: Optional[_CSVSidecarRecovery] = None,
+    ) -> None:
         handle = path.open(mode, encoding="utf-8", newline="\n")
         try:
             opened = os.fstat(handle.fileno())
+            if mode == "r+":
+                # Open without truncation. Only the same owned staging bytes may
+                # be replaced, and writes stay on this verified handle.
+                if (previous is None or previous.unclosed_handle is not None
+                        or path != previous.staged_path or previous.csv_identity != recovery.csv_identity
+                        or self._sidecar_file_stamp(opened) != previous.staged_stamp):
+                    raise _CSVRecordUncertain("metadata_staging_owner_changed")
+                raw = handle.read(previous.expected_bytes + 1).encode("utf-8")
+                if (len(raw) != previous.expected_bytes or hashlib.sha256(raw).hexdigest() != previous.expected_sha256
+                        or self._sidecar_file_stamp(os.fstat(handle.fileno())) != previous.staged_stamp):
+                    raise _CSVRecordUncertain("metadata_staging_content_changed")
+                raw = b""
+                handle.seek(0)
             if path == recovery.staged_path:
                 # A staging file is owned evidence, not yet published metadata.
                 recovery.staged_stamp = self._sidecar_file_stamp(opened)
@@ -2491,6 +2514,8 @@ class CSVLoggerService:
                 recovery.created_identity = self._sidecar_file_identity(opened)
             if handle.write(recovery.content) != len(recovery.content):
                 raise OSError("metadata_write_incomplete")
+            if mode == "r+":
+                handle.truncate()
             handle.flush()
             if path == recovery.staged_path:
                 recovery.staged_stamp = self._sidecar_file_stamp(os.fstat(handle.fileno()))

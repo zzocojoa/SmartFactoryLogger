@@ -940,6 +940,84 @@ class CSVLoggerServiceTests(unittest.TestCase):
                     if service.running:
                         service.stop(timeout_sec=5)
 
+    def test_staged_sidecar_creation_collision_preserves_foreign_file(self) -> None:
+        for owned in (False, True):
+            with self.subTest(owned=owned), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 5
+                    while True:
+                        initial = service.get_runtime_state()
+                        if initial["pending_event_count"] == 0 and initial["pending_payload_bytes"] == 0:
+                            break
+                        if time.monotonic() >= deadline:
+                            self.fail("CSV row did not finish")
+                        time.sleep(.01)
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_path.with_suffix(".metadata.json")
+                    staged = metadata.with_name(metadata.name + ".tmp")
+                    original_csv, original_metadata = csv_path.read_bytes(), metadata.read_bytes()
+                    original_open = Path.open
+                    foreign = b'{"foreign_staging":"created immediately before open"}\n'
+                    attempts = []
+                    prior_path = tmp_dir / "prior-staging.json"
+                    prior_bytes = b""
+                    if owned:
+                        def deny_publish(source, destination):
+                            raise PermissionError("injected first staging publication failure")
+
+                        with patch.object(Path, "replace", deny_publish):
+                            self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                                csv_path, reason="pending-owned-update"))
+                        prior_bytes = staged.read_bytes()
+                        self.assertFalse(service.get_runtime_state()["csv_sidecar_pending"][0]["manual_recovery_required"])
+
+                    def open_file(path, mode="r", *args, **kwargs):
+                        if path == staged and mode in ("w", "x", "r+"):
+                            if not attempts:
+                                if owned:
+                                    staged.rename(prior_path)
+                                with original_open(path, "xb") as stream:
+                                    stream.write(foreign)
+                            attempts.append(mode)
+                        return original_open(path, mode, *args, **kwargs)
+
+                    with patch.object(Path, "open", open_file):
+                        self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                            csv_path, writes_drained=True, reason="staging-collision"),
+                            "Staging collision overwrote or published a foreign file")
+                        failed = service.get_runtime_state()
+                        pending, = failed["csv_sidecar_pending"]
+                        self.assertTrue(pending["manual_recovery_required"])
+                        self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                        self.assertEqual(pending["required_file_key"], hashlib.sha256(str(metadata).encode()).hexdigest())
+                        self.assertGreaterEqual(pending["failure_count"], 1)
+                        self.assertEqual(StoragePressureController().evaluate(
+                            service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                        ).current_storage_availability, "blocked")
+                        self.assertEqual(staged.read_bytes(), foreign)
+                        self.assertEqual(metadata.read_bytes(), original_metadata)
+                        self.assertEqual(csv_path.read_bytes(), original_csv)
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        self.assertEqual(len(attempts), 1, "A foreign staging file was retried during stop")
+                        self.assertEqual(staged.read_bytes(), foreign)
+                        self.assertEqual(metadata.read_bytes(), original_metadata)
+                        self.assertEqual(csv_path.read_bytes(), original_csv)
+                        if owned:
+                            self.assertEqual(prior_path.read_bytes(), prior_bytes)
+                            self.assertGreater(service.get_runtime_state()["pending_payload_bytes"], 0)
+                        else:
+                            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                        with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                            service.start()
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
     def test_staged_sidecar_partial_write_and_flush_stay_uncertain(self) -> None:
         for fault in ("short_write", "write_error", "flush_error"):
             with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
