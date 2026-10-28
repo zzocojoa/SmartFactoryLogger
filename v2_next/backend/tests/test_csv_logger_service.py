@@ -69,6 +69,104 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_reopened_sidecar_registration_recovers_after_budget_pressure(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            first = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            first.apply_config(csv_v2_sidecar_enabled=True)
+            first.start()
+            try:
+                self.assertEqual(first.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+            finally:
+                self.assertTrue(first.stop(timeout_sec=5))
+            csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+            metadata = csv_path.with_suffix(".metadata.json")
+            first_csv, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            original_lstat, original_open = Path.lstat, Path.open
+            reached, release, read = threading.Event(), threading.Event(), threading.Event()
+            caller = threading.get_ident()
+
+            def lstat(path, *args, **kwargs):
+                result = original_lstat(path, *args, **kwargs)
+                if path == metadata and threading.get_ident() != caller and not reached.is_set():
+                    reached.set()
+                    if not release.wait(5):
+                        raise TimeoutError("Registration budget test did not release file inspection")
+                return result
+
+            def open_file(path, mode="r", *args, **kwargs):
+                if path == metadata and mode == "rb":
+                    if threading.get_ident() == caller:
+                        raise AssertionError("State query performed metadata I/O")
+                    read.set()
+                return original_open(path, mode, *args, **kwargs)
+
+            def wait_for(predicate, message):
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    state = service.get_runtime_state()
+                    if predicate(state):
+                        return state
+                    time.sleep(.01)
+                self.fail(message)
+
+            with patch.object(Path, "lstat", lstat), patch.object(Path, "open", open_file):
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 40.0))["status"], "ACCEPTED")
+                    self.assertTrue(reached.wait(4), "Existing metadata registration was not reached")
+                    initial = service.get_runtime_state()
+                    # Leave enough headroom for the admitted CSV row while
+                    # denying the larger, documented metadata read workspace.
+                    workspace = 9 * (len(metadata_bytes) + 1) + io.DEFAULT_BUFFER_SIZE
+                    pressure_size = initial["pending_payload_byte_limit"] - initial["pending_payload_bytes"] - workspace + 1
+                    self.assertGreater(pressure_size, 0)
+                    with service._reserve_csv_output(pressure_size):
+                        pressure = bytearray(pressure_size)
+                        try:
+                            release.set()
+                            failed = wait_for(lambda state: bool(state["csv_sidecar_pending"]),
+                                              "Registration budget failure was not published")
+                            pending, = failed["csv_sidecar_pending"]
+                            self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                            self.assertFalse(pending["manual_recovery_required"])
+                            self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                            self.assertFalse(read.is_set(), "Registration read bypassed the shared budget")
+                            self.assertLessEqual(failed["pending_payload_bytes"], failed["pending_payload_byte_limit"])
+                            self.assertGreaterEqual(failed["pending_payload_bytes"], pressure_size)
+                            receipt, = service._csv_sidecar_receipts.values()
+                            self.assertIsNotNone(receipt.registration)
+                            self.assertEqual(StoragePressureController().evaluate(
+                                service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                            ).current_storage_availability, "blocked")
+                        finally:
+                            del pressure
+                    self.assertTrue(read.wait(5), "Registration did not retry after budget release without arrivals")
+                    recovered = wait_for(lambda state: not state["csv_sidecar_pending"]
+                                         and state["pending_event_count"] == 0 and state["pending_payload_bytes"] == 0,
+                                         "Registration did not release pending state and reservations")
+                    self.assertIsNone(receipt.registration)
+                    self.assertEqual(receipt.expected_sha256, hashlib.sha256(metadata_bytes).hexdigest())
+                    self.assertEqual(recovered["csv_config_generation"], pending["config_generation"])
+                    self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
+                                            failed["csv_sidecar_write_failure_count"])
+                    with original_open(metadata, "rb") as stream:
+                        self.assertEqual(stream.read(), metadata_bytes)
+                    self.assertTrue(csv_path.read_bytes().startswith(first_csv))
+                    with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+                        self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(stream)], [30.0, 40.0])
+                    wait_for(lambda state: StoragePressureController().evaluate(
+                        service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                    ).current_storage_availability == "available", "Registration availability did not recover")
+                    self.assertFalse(service.stop(timeout_sec=5), "Budget recovery erased failure history")
+                finally:
+                    release.set()
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
     def test_reopened_sidecar_registration_rejects_changed_source(self) -> None:
         for fault in ("replace_before_open", "rewrite_after_read", "replace_after_close"):
             with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
