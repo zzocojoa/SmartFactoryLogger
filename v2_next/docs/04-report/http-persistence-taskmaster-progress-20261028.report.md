@@ -125,6 +125,12 @@ snapshot에 같은 잠금 아래 공유 capacity·pending 건수·bytes를 게�
 
 복구가 남은 이전 담당자에는 강제 stop을 보내지 않고, 인계를 기다리는 새 세대의 접수를 명시적으로 거절하도록 연결했다. 이 예외 동작의 실제 파일 검증, 종료와 인계의 경쟁, 전체 담당자 수/보관 메모리 제한, 같은 경로 스풀 예산은 아직 남아 있다. 정상 경로 복귀 검사만으로 2.3을 완료 처리하지 않는다.
 
+### 2.3 복구 대기 중 경로 인계 검증
+
+정상 경로 복귀는 `3e99111b`에 커밋했다. `test_runtime_return_waits_for_recovery_without_spending_shared_budget`는 처음부터 GREEN인 추가 경계 검증이며 새 결함 수정으로 집계하지 않는다. A ID 1의 쓰기 실패·스풀 1건 상태에서 B ID 2를 저장하고 A로 돌아왔다. 새 ID 3은 `REJECTED_UNAVAILABLE/destination_handoff`로 거절하고 payload를 접수하지 않았다. 쓰기 오류를 해제하자 신규 유입 없이 원래 A 스풀이 복구·종료되고 새 A owner가 시작했다. 이후 ID 4를 저장해 A 1·4/B 2만 남음을 확인했다. 이전 실패·새 거절 이력은 유지되므로 clean 종료는 false이며 실제 스레드는 모두 종료됐다.
+
+제품 코드 변경 없이 단일 경계 시험 **1개 통과·1.281초·exit 0**, ruff exit 0. 직전 제품 소스의 276개 회귀를 재사용한다. [복구 인계 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-recovery-verification.json). 미확정 파일·종료 경쟁·전체 owner 수와 보관 상태 제한·스풀 예산·2.4는 계속 남는다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산·이전 세대 압력 연결·공유 점유 전달·정상 A→B→A 인계 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

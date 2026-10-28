@@ -26,6 +26,75 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_runtime_return_waits_for_recovery_without_spending_shared_budget(self):
+        deny_write = [False]
+        original_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            first_path = first / "spot_observation_fact.csv"
+
+            def unavailable(path, mode="r", *args, **kwargs):
+                if path == first_path and mode in ("a", "r+b") and deny_write[0]:
+                    raise PermissionError("destination remains unavailable during handoff")
+                return original_open(path, mode, *args, **kwargs)
+
+            stack.enter_context(patch.object(Path, "open", unavailable))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(first)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            original = current = spot_api._get_spot_observation_queue()
+            try:
+                for _ in range(500):
+                    if original.snapshot()["required_file_availability"] == "available":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(original.snapshot()["required_file_availability"], "available")
+                deny_write[0] = True
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                await asyncio.wait_for(asyncio.to_thread(original._queue.join), 5)
+                failed = original.snapshot()
+                self.assertEqual(failed["spool_pending_count"], 1)
+                spot_api.config.LOG_PATH = str(second)
+                await spot_api._write_spot_observation_fact_async(observation(2))
+                current = spot_api._get_spot_observation_queue()
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                spot_api.config.LOG_PATH = str(first)
+                current = spot_api._get_spot_observation_queue()
+                waiting = current.snapshot()
+                self.assertEqual(waiting["initialization_state"], "waiting_for_destination")
+                self.assertTrue(original.snapshot()["writer_alive"])
+                admission = current.enqueue_detailed(observation(3))
+                self.assertEqual((admission.status, admission.reason), ("REJECTED_UNAVAILABLE", "destination_handoff"))
+                self.assertEqual(current.snapshot()["accepted_count"], 0)
+                self.assertEqual(current.snapshot()["pending_source_payload_bytes"], 0)
+                self.assertEqual(current.snapshot()["rejected_count"], 1)
+                deny_write[0] = False
+                for _ in range(600):
+                    if current.snapshot()["initialization_state"] == "ready":
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(current.snapshot()["initialization_state"], "ready")
+                self.assertFalse(original.snapshot()["writer_alive"])
+                self.assertEqual(original.snapshot()["spool_pending_count"], 0)
+                self.assertEqual(original.snapshot()["config_generation"], failed["config_generation"])
+                self.assertGreater(current.snapshot()["config_generation"], failed["config_generation"])
+                await spot_api._write_spot_observation_fact_async(observation(4))
+                await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                self.assertEqual(current.snapshot()["write_failure_count"], 0)
+                health = spot_api.get_spot_observation_fact_health()
+                self.assertGreaterEqual(health["write_failure_count"], failed["write_failure_count"])
+                self.assertFalse(health["writes_drained"], "handoff erased the previous failure")
+                self.assertFalse(await asyncio.to_thread(current.close, 5))
+                self.assertTrue(all(not owner.snapshot()["writer_alive"] for owner in current.owners()))
+                for path, expected in ((first_path, ["1", "4"]), (second / first_path.name, ["2"])):
+                    with path.open(encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], expected)
+            finally:
+                deny_write[0] = False
+                await asyncio.to_thread(current.close, 5)
+
     async def test_runtime_return_to_previous_path_releases_old_owner(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             first, second = Path(tmp) / "first", Path(tmp) / "second"
