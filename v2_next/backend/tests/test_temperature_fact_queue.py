@@ -806,6 +806,72 @@ class FactQueueTests(unittest.TestCase):
                     owner.close(2)
             self.assertEqual([row["spot_poll_seq"] for row in self.read_rows(path)], ["1"])
 
+    def test_close_failed_append_recovers_on_idle_owner(self):
+        original_open = Path.open
+        clock, attempts = [100.0], []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            writer = SpotObservationFactWriter(path)
+            self.assertTrue(writer.ensure_initialized())
+
+            class FailedClose:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __enter__(self):
+                    return self.handle
+
+                def __exit__(self, *args):
+                    self.handle.close()
+                    raise OSError("synthetic close failure after complete append")
+
+            def fail_first_close(target, mode="r", *args, **kwargs):
+                handle = original_open(target, mode, *args, **kwargs)
+                if target == path and mode == "a":
+                    attempts.append(threading.current_thread())
+                    if len(attempts) == 1:
+                        return FailedClose(handle)
+                return handle
+
+            def wait_value(owner, key, value):
+                for _ in range(200):
+                    state = owner.snapshot()
+                    if state.get(key) == value:
+                        return state
+                    threading.Event().wait(.01)
+                self.fail(f"{key} did not become {value}: {owner.snapshot()}")
+
+            with patch.object(Path, "open", fail_first_close), \
+                    patch("backend.FacilityData.spot_observation_queue.time.monotonic", side_effect=lambda: clock[0]):
+                owner = SpotObservationQueue(lambda: writer)
+                try:
+                    wait_value(owner, "required_file_availability", "available")
+                    self.assertTrue(owner.enqueue(observation(1)))
+                    owner._queue.join()
+                    state = owner.snapshot()
+                    self.assertEqual(state["spool_pending_count"], 1, "unconfirmed append lost pending recovery")
+                    self.assertEqual(state["spool_next_recovery_monotonic"], 101.0)
+                    self.assertGreaterEqual(state["write_failure_count"], 1)
+                    failures = state["write_failure_count"]
+                    original = path.read_bytes()
+                    clock[0] = 101.0
+                    state = wait_value(owner, "spool_recovered_count", 1)
+                    self.assertEqual(state["spool_pending_count"], 0)
+                    self.assertEqual(state["spool_pending_bytes"], 0)
+                    self.assertEqual(state["write_failure_count"], failures)
+                    self.assertEqual(state["required_file_availability"], "available")
+                    self.assertFalse(state["writes_drained"], "recovery erased the historical failure")
+                    self.assertEqual(attempts, [owner._thread], "recovery appended the same fact again")
+                    self.assertEqual(path.read_bytes(), original)
+                finally:
+                    closed = owner.close(2)
+                self.assertFalse(closed, "failed execution was reported as clean")
+                self.assertFalse(owner.snapshot()["writer_alive"])
+            self.assertEqual(self.read_rows(path), [build_spot_observation_fact(observation(1))])
+            restarted = SpotObservationFactWriter(path)
+            self.assertIsNone(restarted.write_fact(observation(1)))
+            self.assertEqual(restarted.manifest_summary()["row_count"], 1)
+
     def test_spooled_bytes_remain_visible_until_owner_recovery(self):
         clock, blocked = [100.0], [True]
         original_open = Path.open

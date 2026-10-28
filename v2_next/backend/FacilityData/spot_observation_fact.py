@@ -499,6 +499,23 @@ class SpotObservationFactWriter:
                 self._append_manual_recovery = True
             raise
 
+    def verify_recovery_file_identity(
+        self, expected: tuple[int, int, int, int] | None,
+    ) -> tuple[int, int, int, int] | None:
+        """Verify an owner's unconfirmed append before accepting its new extent."""
+        if self._append_manual_recovery:
+            raise RuntimeError("observation fact append requires manual recovery")
+        location = self._pending_append
+        if location is None:
+            return expected
+        if expected is None or expected[:3] != (location.device, location.inode, location.offset):
+            raise RuntimeError("observation fact pending append belongs to another file extent")
+        before = self._initial_fact_identity()
+        self._pending_fact_exists(location)
+        if self._initial_fact_identity() != before:
+            raise RuntimeError("observation fact changed after recovery verification")
+        return before
+
     def _finish_fact_append(self, fact: Mapping[str, str], location: _FactAppendLocation) -> None:
         self._extend_manifest_digest(location.offset)
         self._record_manifest_row(fact)

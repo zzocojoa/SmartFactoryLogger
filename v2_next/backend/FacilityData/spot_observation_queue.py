@@ -383,12 +383,8 @@ class SpotObservationQueue:
                                spool_oldest_pending_monotonic=spool_oldest,
                                spool_timing_status=('empty' if pending == 0 and pending_bytes == 0
                                                     else 'known' if spool_oldest is not None else 'unknown'))
-        summary = writer.manifest_summary()
-        stat = writer.output_path.stat()
-        with self._lock:
-            self._summary = summary
-            self._file_stamp = (stat.st_size, stat.st_mtime_ns)
-            self._required_file_identity = _required_file_identity(stat)
+            # Recovery remains schedulable while an uncertain append prevents
+            # publishing a verified manifest. Do not hide owned spool rows.
             self._state["write_failure_count"] = self._worker_failure_count + writer.failure_count
             self._state["spool_failure_count"] = writer.spool_failure_count
             self._state["spool_last_error_code"] = writer.spool_last_error_code
@@ -401,6 +397,12 @@ class SpotObservationQueue:
             self._state["spool_next_recovery_monotonic"] = self._spool_recovery_at
             self._state["existing_fact_hash_ms"] = writer.existing_fact_hash_ms
             self._state["existing_fact_index_ms"] = writer.existing_fact_index_ms
+        summary = writer.manifest_summary()
+        stat = writer.output_path.stat()
+        with self._lock:
+            self._summary = summary
+            self._file_stamp = (stat.st_size, stat.st_mtime_ns)
+            self._required_file_identity = _required_file_identity(stat)
 
     def _probe_required_file_access(self, writer: SpotObservationFactWriter) -> None:
         # The owner alone opens the existing file. This does not append, create,
@@ -411,7 +413,7 @@ class SpotObservationQueue:
         error_type = None
         manual_recovery = opened = False
         try:
-            expected = self._required_file_identity
+            expected = writer.verify_recovery_file_identity(self._required_file_identity)
             if expected is None or _required_file_identity(writer.output_path.lstat()) != expected:
                 raise RuntimeError("observation fact changed before access verification")
             with writer.output_path.open("r+b") as handle:
@@ -428,6 +430,8 @@ class SpotObservationQueue:
             manual_recovery = opened
         checked = time.monotonic()
         with self._lock:
+            if error_type is None:
+                self._required_file_identity = expected
             self._state["required_file_availability"] = "blocked" if error_type else "available"
             self._state["required_file_error_type"] = error_type
             self._state["required_file_checked_monotonic"] = checked
