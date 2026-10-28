@@ -1955,6 +1955,15 @@ class CSVLoggerService:
                 self._csv_sidecar_receipts[key] = _CSVSidecarReceipt(
                     verified.csv_path, verified.csv_identity, verified.expected_bytes, verified.expected_sha256,
                     verified.created_identity, time.monotonic() + 1.0)
+                if (verified.closeout_summary is not None
+                        and self._current_v2_csv_path != verified.csv_path
+                        and verified.csv_path not in self._uncertain_csv_paths
+                        and self._csv_sidecar_generations.get(verified.csv_path) == key[0]):
+                    # Only a verified full closeout retires a closed file's
+                    # range. Suppression and another generation do not.
+                    self._v2_persisted_sample_seq_by_path.pop(str(verified.csv_path), None)
+                    self._v2_persisted_at_by_path.pop(str(verified.csv_path), None)
+                    self._csv_sidecar_generations.pop(verified.csv_path, None)
         if previous is not None:
             previous.content = ""
             previous.reservation.__exit__(None, None, None)

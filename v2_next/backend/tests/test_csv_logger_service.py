@@ -163,6 +163,12 @@ class CSVLoggerServiceTests(unittest.TestCase):
                             self.assertNotIn("spot_observation_fact_closeout", published)
                             self.assertEqual(published["spot_observation_fact_manifest"]["sha256"],
                                              hashlib.sha256(original_fact).hexdigest())
+                            with service._runtime_lock:
+                                self.assertNotIn(str(first_csv), service._v2_persisted_sample_seq_by_path,
+                                                 "Verified closed CSV retained its completed range")
+                                self.assertNotIn(str(first_csv), service._v2_persisted_at_by_path)
+                                self.assertNotIn(first_csv, service._csv_sidecar_generations)
+                                self.assertIn(str(second_csv), service._v2_persisted_sample_seq_by_path)
                             self.assertEqual(service.refresh_spot_observation_fact_manifest_for_csv(second_csv),
                                              second_csv.with_suffix(".metadata.json"))
                             second_closeout = json.loads(second_csv.with_suffix(".metadata.json").read_bytes())["csv_closeout"]
