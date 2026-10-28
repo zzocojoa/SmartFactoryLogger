@@ -167,6 +167,12 @@ GREEN에서 12개 실제 파일과 각 관측이 유지되고, weak reference/GC
 
 제품 코드 변경 없이 **1개 통과·0.239초·exit 0**, 시험 파일 ruff exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-stopped-owner-boundary-verification.json)에 최초 GREEN과 범위를 명시했다. 제품 코드의 직전 281개 회귀는 재사용하며, 같은 경로 스풀 예산·인계와 종료 경쟁 및 2.4는 계속 진행해야 한다.
 
+### 2.3 경로별 스풀 예산과 복구 인계 검증
+
+중단 담당자 한도 검사는 `4a3f0a4a`에 커밋했다. `test_returning_destination_preserves_per_path_spool_budget`는 A·B 실제 파일의 쓰기를 실패시킨 뒤 각 스풀의 한도, A 복귀 중 인계, 복구 후 새 세대의 예산 재사용을 확인했다. 기존 파일 바이트를 보존하며 초과 행은 저장 실패로 남고, 두 경로는 독립 예산을 사용한다. 인계 중 압력의 spool bytes는 실제 파일 합계와 같아 중복 청구되지 않으며, 마감 후 0이다. 실제 A에는 ID 1·5, B에는 3이 각각 한 번 저장되고 segment 잔량은 0이다.
+
+최초 GREEN 경계 검사이며 제품 수정은 없다. 최종 **1개 통과·2.268초·exit 0**, ruff exit 0. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-spool-handoff-verification.json). 한 행이 들어가는 작은 시험 한도로 실제 경계 산술을 검사했으며, 물리 64MiB 부하 시험이라고 표현하지 않는다. 2.3의 인계·종료 겹침과 2.4 전체 세대 마감은 남는다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.2 완료. U02/2.3 진행 중(공유 접수 건수·기존 메모리 예약 합산·이전 세대 압력 연결·공유 점유 전달·정상 A→B→A 인계 검증 완료), 2.4 및 U03–U09는 대기다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

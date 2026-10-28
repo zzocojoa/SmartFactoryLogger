@@ -2,7 +2,7 @@
 
 점검 시각: 2026-10-28T19:13:24+09:00 · 브랜치: `codex/production-release-risk-validation-20261010`
 
-후속 검증: `ed936473` 이후 [중단된 미확정 담당자 상한 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-stopped-owner-boundary-verification.json)가 통과해 해당 경계는 남은 작업에서 제외했다. 아래 최초 점검 SHA256은 당시 스냅샷이며 후속 시험 파일은 이 검산 기록으로 구분한다.
+후속 검증: `ed936473` 이후 [중단된 미확정 담당자 상한 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-stopped-owner-boundary-verification.json)와 [경로별 스풀 인계 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-spool-handoff-verification.json)가 통과해 해당 경계는 남은 작업에서 제외했다. 아래 최초 점검 SHA256은 당시 스냅샷이며 후속 시험 파일은 이 검산 기록으로 구분한다.
 
 **진행할 미완료는 U02–U09의 8개 묶음, 하위 단계 39개다.** 현재 진행 중은 U02/2.3 하나이며 38개는 대기 상태다. 39개는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 기존 [r4 계획](../01-plan/features/http-persistence-integrity.plan.md)과 [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md)의 범위를 유지한다.
 
@@ -12,7 +12,7 @@
 
 | 순서 | ID / 남은 단계 | 해야 할 일 | 현재 부족한 근거·처리 |
 |---|---|---|---|
-| 1 | U02 / 2.3–2.4 | 온도 저장 경로 전환과 모든 세대의 최종 마감 | 경로별 스풀·종료 경쟁 시험, 이전 경로까지 포함한 파일·ID 대조 |
+| 1 | U02 / 2.3–2.4 | 온도 저장 경로 전환과 모든 세대의 최종 마감 | 인계·종료 경쟁 시험, 이전 경로까지 포함한 파일·ID 대조 |
 | 2 | U03 / 3.1–3.3 | 필수 CSV 설명 파일의 저장 실패·복구 상태 연결 | sidecar 실패가 현재 필수 저장 상태에 독립적으로 반영되지 않음 |
 | 3 | U07 / 4.1–6.3 | 파일 교체·정리 실패·시작 중단 경계 검증 | 아래 경계는 결함 확정 전 시험이 필요함 |
 | 4 | U05 / 7.1–7.4 | 예산 밖 메모리와 접수 전 지연 보완·계측 | 읽기/메타데이터 임시 사본, 이력 비용, 직렬화·잠금 지연 |
@@ -27,7 +27,7 @@
 
 **남은 작업**
 
-- **2.3 / 검증 보완:** 같은 실제 경로를 재사용할 때 이전 세대의 복구, 경로별 스풀 미복구량·반환, 저장 압력, 종료가 겹치는 경우를 확인한다. 실패가 재현되면 해당 처리만 수정한다. 중단된 미확정 담당자 8개 한도와 원본 보존은 후속 검증을 통과했다.
+- **2.3 / 검증 보완:** 같은 실제 경로를 재사용할 때 인계와 종료가 겹치는 경우를 확인한다. 실패가 재현되면 해당 처리만 수정한다. 중단된 미확정 담당자 8개 한도·원본 보존, 경로별 스풀 거절/반환과 압력 점유는 후속 경계 검증을 통과했다.
 - **2.4 / 구현·검증 보완:** 현재 경로뿐 아니라 이전 경로의 관측 ID·파일 범위·미저장 잔량을 최종 manifest와 연결한다. 같은 파일에 여러 세대가 이어 쓴 경우도 이전 증거를 보존하며 설명해야 한다. 경로 별칭을 쓰는 경우의 종료 유예 판단도 포함한다.
 
 **코드 근거:** [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L252 `_get_spot_observation_queue`는 실제 목적지가 같은 이전 담당자를 찾아 인계를 기다리고, 종료가 확인된 실행 객체를 정리한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L479 `close`는 이전 담당자도 종료 검사하지만, [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L3839 `get_spot_observation_fact_manifest_summary`는 현재 큐 경로만 조회한다. [spot_observation_queue.py](../../backend/FacilityData/spot_observation_queue.py) L86 `_RetiredFactGeneration`에는 이전 상태·manifest·파일 시각이 보존되지만 이를 모든 세대의 실제 파일과 대조하는 조회는 아직 연결되지 않았다. [spot_api.py](../../backend/FacilityData/drivers/spot_api.py) L3131 `spot_observation_fact_closeout_deferred`의 경로 비교도 함께 확인해야 한다.
@@ -140,7 +140,7 @@ npm run health
 
 ## 범위와 완료 판단
 
-다음 착수 지점은 **U02/2.3의 경로별 스풀·종료 경쟁 검증**이다. 이후 2.4를 마친 뒤 표의 순서대로 진행한다. 다른 항목을 동시에 수정 중이라고 표현하지 않는다.
+다음 착수 지점은 **U02/2.3의 인계·종료 경쟁 검증**이다. 이후 2.4를 마친 뒤 표의 순서대로 진행한다. 다른 항목을 동시에 수정 중이라고 표현하지 않는다.
 
 Low Signal 물리 시험, 서명 인증서 확보, 사용 보류 승인된 과거 손상 자료의 전면 복구, 이미 완료·예외 수용한 화면 관찰의 반복은 이 목록에 추가하지 않는다. 서버 설치·운영 승격·전체 백업·120분 현장 관찰 반복도 이 문서의 자동 후속 작업이 아니다.
 

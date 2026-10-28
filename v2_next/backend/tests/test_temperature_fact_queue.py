@@ -28,6 +28,98 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_returning_destination_preserves_per_path_spool_budget(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        # One real row plus bounded admission metadata fits, two rows do not.
+        budget = len(json.dumps(build_spot_observation_fact(observation(1)),
+                                ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()) + 256
+        blocked = set()
+        original_open = Path.open
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+
+            def unavailable(path, mode="r", *args, **kwargs):
+                if path in blocked and mode in ("a", "r+b"):
+                    raise PermissionError("destination unavailable while spool remains writable")
+                return original_open(path, mode, *args, **kwargs)
+
+            async def ready(owner):
+                for _ in range(600):
+                    if owner.snapshot()["required_file_availability"] == "available":
+                        return
+                    await asyncio.sleep(.01)
+                self.fail(f"destination never became available: {owner.snapshot()}")
+
+            async def write(owner, seq):
+                await spot_api._write_spot_observation_fact_async(observation(seq))
+                await asyncio.wait_for(asyncio.to_thread(owner._queue.join), 5)
+
+            stack.enter_context(patch.object(Path, "open", unavailable))
+            stack.enter_context(patch.object(fact_module, "FACT_SPOOL_PENDING_BYTE_LIMIT", budget))
+            stack.enter_context(patch.object(queue_module, "FACT_SPOOL_PENDING_BYTE_LIMIT", budget))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(paths[0].parent)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            first = current = spot_api._get_spot_observation_queue()
+            try:
+                await ready(first)
+                blocked.add(paths[0])
+                await write(first, 1)
+                retained = {p: p.read_bytes() for p in paths[0].parent.rglob("segment-*.jsonl")}
+                self.assertEqual(first.snapshot()["spool_pending_count"], 1)
+                self.assertLessEqual(sum(map(len, retained.values())), budget)
+                await write(first, 2)
+                self.assertEqual(first.snapshot()["spool_last_error_code"], "spool_byte_limit")
+                self.assertEqual({p: p.read_bytes() for p in retained}, retained)
+                spot_api.config.LOG_PATH = str(paths[1].parent)
+                second = current = spot_api._get_spot_observation_queue()
+                await ready(second)
+                blocked.add(paths[1])
+                await write(second, 3)
+                self.assertEqual(second.snapshot()["spool_pending_count"], 1)
+                sizes = [owner.snapshot()["spool_pending_bytes"] for owner in (first, second)]
+                self.assertTrue(all(0 < size <= budget for size in sizes))
+                self.assertGreater(sum(sizes), budget, "independent destinations borrowed one global disk budget")
+                spot_api.config.LOG_PATH = str(paths[0].parent)
+                current = spot_api._get_spot_observation_queue()
+                self.assertEqual(current.snapshot()["initialization_state"], "waiting_for_destination")
+                self.assertIsNone(current._writer)
+                result = current.enqueue_detailed(observation(4))
+                self.assertEqual((result.status, result.reason), ("REJECTED_UNAVAILABLE", "destination_handoff"))
+                self.assertEqual({p: p.read_bytes() for p in retained}, retained)
+                samples = spot_api._storage_pressure_samples(lambda: ())
+                self.assertEqual(sum(sample.spool_bytes for sample in samples), sum(sizes))
+                blocked.clear()
+                await ready(current)
+                self.assertEqual(first.snapshot()["spool_pending_bytes"], 0)
+                self.assertFalse(first.snapshot()["writer_alive"])
+                blocked.add(paths[0])
+                await write(current, 5)
+                self.assertEqual(current.snapshot()["spool_pending_count"], 1)
+                self.assertLessEqual(current.snapshot()["spool_pending_bytes"], budget)
+                await write(current, 6)
+                self.assertEqual(current.snapshot()["spool_last_error_code"], "spool_byte_limit")
+                blocked.clear()
+                for _ in range(600):
+                    if all(owner.snapshot()["spool_pending_count"] == 0 for owner in current.owners()):
+                        break
+                    await asyncio.sleep(.01)
+                self.assertTrue(all(owner.snapshot()["spool_pending_bytes"] == 0 for owner in current.owners()))
+                self.assertEqual(sum(sample.spool_bytes for sample in spot_api._storage_pressure_samples(lambda: ())), 0)
+                self.assertFalse(await asyncio.to_thread(current.close, 5))
+                self.assertFalse(spot_api.get_spot_observation_fact_health()["writes_drained"])
+                for path, expected in zip(paths, (["1", "5"], ["3"])):
+                    with path.open(encoding="utf-8-sig", newline="") as handle:
+                        self.assertEqual([row["spot_poll_seq"] for row in csv.DictReader(handle)], expected)
+                self.assertFalse(list(Path(tmp).rglob("segment-*.jsonl")))
+            finally:
+                blocked.clear()
+                await asyncio.to_thread(current.close, 5)
+
     async def test_stopped_unconfirmed_destinations_remain_in_owner_limit(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             paths = [Path(tmp) / str(number) / "spot_observation_fact.csv" for number in range(12)]
