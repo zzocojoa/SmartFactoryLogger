@@ -272,7 +272,7 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
                     previous_owner.defer_destination(expected_path)
                     raise FactDestinationLimit(previous_owner)
             destination_predecessor = next((
-                owner for owner in previous_owner.active_owners()
+                owner for owner in previous_owner.owners()
                 if _observation_fact_path_matches(owner.destination_path, expected_path)
             ), None) if previous_owner is not None else None
             # The closure owns one writer. A late initialization from an older

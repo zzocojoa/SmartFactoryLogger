@@ -211,6 +211,14 @@ CSV 경로 전환 연결은 `338ee7bb`에 커밋했다. `test_closed_generation_
 
 남은 2.4 순서: (1) A→B→A 재사용 전에 이전 파일 범위/내용을 확인하고 변경된 파일을 새 기준으로 채택하지 않음 (2) 현재 CSV에 나타나지 않은 이전 목적지도 전체 마감에서 검산 (3) 요약 반환과 metadata 공개 사이 root/설정 세대가 바뀌면 접수 건수가 같아도 거절 (4) 미확정 이전 세대의 실제 CSV 최종 마감 거절 대조. 각 행동을 RED→수정→회귀→커밋 순서로 진행한다. 종료 시 파일 재조회 메모리/비용은 U05에서도 계측한다.
 
+### 2.4 A→B→A 재진입 전 이전 파일 검증
+
+종료 파일의 바이트 대조는 `3a4d4d76`에 커밋했다. 후속 `test_returning_destination_rejects_changed_retired_history`는 A를 종료·보관한 뒤 동일 파일 식별자·크기·mtime를 유지하며 내용을 바꾸고 A로 돌아오는 경우다. 새 writer가 변경된 파일을 정상 이력으로 받아들여 `ready`가 되는 [RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-red.log)를 확인했다. 현재 미커밋 보완은 보관된 이전 세대도 인계 대상으로 찾고, worker에서 실제 바이트를 확인한 뒤에만 새 writer를 생성한다. 변조 파일은 그대로 보존하고 초기화 실패·수동 복구 상태를 유지한다. 과거 실패 이력을 지우지 않는다.
+
+정상 A→B→A·복구 대기·별칭 인계와 함께 단일 행동 검사 4개가 통과했다. 최종 온도 큐·fact·압력·SPOT API 회귀는 **342개 통과·0 skip·130.422초·exit 0**이다. [전체 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-regression.log)와 [종료 코드](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-regression-exit.json)를 문서 재점검에서 회수했다. 이 실행은 CSV logger 전체 모듈·프런트·최종 빌드를 포함하지 않으며, 현재 변경은 아직 커밋 전이다. 소스와 근거 hash는 [재점검 R3](../../.taskmaster/reports/remaining-code-audit-20261028-r3.json)에 고정한다.
+
+남은 2.4는 모든 목적지의 최종 검산, 동일 파일의 여러 세대 범위 대조, 요약 반환 이후 설정 세대 변경, 미확정 이전 세대의 실제 CSV 마감 거절이다. 단계 상태는 계속 in-progress이며 이번 문서 작업에서 제품 코드·Task Master 상태를 추가 변경하지 않았다.
+
 ## 현재 상태
 
 U01과 U02/2.1–2.3 완료. U02/2.4 진행 중, U03–U09는 대기다. 하위 단계 완료 7개·진행 1개·대기 37개이며 남은 단계는 38개다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

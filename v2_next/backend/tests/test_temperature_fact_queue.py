@@ -28,6 +28,52 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_returning_destination_rejects_changed_retired_history(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(paths[0].parent)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = first = None
+            try:
+                for seq, path in enumerate(paths, 1):
+                    spot_api.config.LOG_PATH = str(path.parent)
+                    await spot_api._write_spot_observation_fact_async(observation(seq))
+                    current = spot_api._spot_observation_queue
+                    await asyncio.to_thread(current._queue.join)
+                    if seq == 1:
+                        first = current
+                await asyncio.to_thread(first._thread.join, 3)
+                self.assertFalse(first.snapshot()["writer_alive"])
+                current.retire_completed_owners()
+                self.assertEqual(len(list(current.active_owners())), 1)
+                original = paths[0].read_bytes()
+                before = paths[0].stat()
+                changed = original.replace(b",500,", b",501,", 1)
+                self.assertNotEqual(changed, original)
+                paths[0].write_bytes(changed)
+                os.utime(paths[0], ns=(before.st_atime_ns, before.st_mtime_ns))
+                other_bytes = paths[1].read_bytes()
+                spot_api.config.LOG_PATH = str(paths[0].parent)
+                current = spot_api._get_spot_observation_queue()
+                for _ in range(300):
+                    if current.snapshot()["initialization_state"] in {"ready", "failed"}:
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(current.snapshot()["initialization_state"], "failed")
+                self.assertTrue(current.snapshot()["initialization_manual_recovery"])
+                self.assertIsNone(current._writer)
+                self.assertFalse(current.enqueue_detailed(observation(3)).accepted)
+                self.assertFalse(await asyncio.to_thread(current.close, 3))
+                self.assertEqual(paths[0].read_bytes(), changed)
+                self.assertEqual(paths[1].read_bytes(), other_bytes)
+                self.assertFalse(spot_api.spot_observation_fact_writes_drained())
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 3)
+
     async def test_closed_generation_manifest_rechecks_actual_bytes(self):
         for retired in (False, True):
             with self.subTest(retired=retired), tempfile.TemporaryDirectory() as tmp:

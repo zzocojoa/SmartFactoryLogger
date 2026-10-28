@@ -96,8 +96,13 @@ class _RetiredFactGeneration:
         return copy.deepcopy(self.state)
 
     def manifest_summary(self, *, realtime_rows=None) -> dict[str, Any]:
-        if not self.state["writes_drained"] or self.manifest is None or self.destination_path is None:
+        if not self.state["writes_drained"]:
             raise FactPersistencePending("retired observation persistence is not confirmed")
+        return self._verified_file_summary(realtime_rows=realtime_rows)
+
+    def _verified_file_summary(self, *, realtime_rows=None) -> dict[str, Any]:
+        if self.manifest is None or self.destination_path is None:
+            raise FactPersistencePending("retired observation manifest is unavailable")
         if self.file_identity != _required_file_identity(self.destination_path.lstat()):
             raise RuntimeError("retired observation fact changed outside its manifest generation")
         # Closeout only. Reuse the disk-backed summary join rather than
@@ -132,7 +137,7 @@ class SpotObservationQueue:
                  *, config_generation: int | None = None,
                  previous_owner: SpotObservationQueue | None = None,
                  configured_path: Path | None = None, destination_path: Path | None = None,
-                 destination_predecessor: SpotObservationQueue | None = None):
+                 destination_predecessor: SpotObservationQueue | _RetiredFactGeneration | None = None):
         if isinstance(capacity, bool) or capacity <= 0:
             raise ValueError("capacity must be positive")
         self._factory = factory
@@ -194,7 +199,7 @@ class SpotObservationQueue:
             "storage_probe_manual_recovery": False,
             "retiring": False,
         }
-        if destination_predecessor is not None:
+        if isinstance(destination_predecessor, SpotObservationQueue):
             # A ready predecessor can hand over queued admissions after its
             # thread exits. While recovery is pending, do not fill its shared
             # memory budget with work that cannot run until that recovery ends.
@@ -754,12 +759,27 @@ class SpotObservationQueue:
         started = time.monotonic()
         try:
             predecessor = self._destination_predecessor
-            if predecessor is not None:
+            if isinstance(predecessor, SpotObservationQueue):
                 # Join only on the replacement's worker, never on poll/health.
                 # close(timeout) still reports this worker if handoff is stuck.
                 predecessor._thread.join()
                 if not predecessor._destination_release_ready():
                     raise RuntimeError("previous observation destination release is unconfirmed")
+                with predecessor._lock:
+                    predecessor = _RetiredFactGeneration(
+                        predecessor.configured_path, predecessor.destination_path, predecessor.snapshot(),
+                        copy.deepcopy(predecessor._summary), predecessor._required_file_identity)
+                self._destination_predecessor = predecessor
+            if predecessor is not None:
+                try:
+                    # Verify the released file before a fresh writer adopts it.
+                    # Historical failures remain in the shared registry even
+                    # when physical recovery permits this next generation.
+                    predecessor._verified_file_summary()
+                except Exception:
+                    with self._lock:
+                        self._state["initialization_manual_recovery"] = True
+                    raise
                 self._destination_predecessor = None
                 predecessor = None
             writer = self._factory()
@@ -787,7 +807,8 @@ class SpotObservationQueue:
                 self._state["write_failure_count"] = self._worker_failure_count + (
                     self._writer.failure_count if self._writer is not None else 0)
                 self._state["initialization_manual_recovery"] = bool(
-                    self._writer is not None and self._writer.initialization_manual_recovery)
+                    self._state["initialization_manual_recovery"]
+                    or (self._writer is not None and self._writer.initialization_manual_recovery))
                 self._state["last_error_code"] = "initialization_failed"
             return  # Accepted-but-unwritten items remain visible; never claim clean.
         while not self._stop.is_set() or not self._queue.empty():
