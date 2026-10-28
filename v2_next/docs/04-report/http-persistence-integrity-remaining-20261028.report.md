@@ -1,7 +1,7 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 점검일: 2026-10-28 KST · 브랜치: `codex/production-release-risk-validation-20261010`
-기준 commit: `2448964f13c3d1c3aab85ddcfff766dbd879097a`와 후속 U03 파일 보존 수정. 최신 소스는 아래 hash와 검산 기록에 결합한다.
+기준 commit: `7d5a4abbe509e1a906b7d07dcb08bf7b27beb2c2`와 후속 U03 읽기 경계 시험. 최신 소스는 아래 hash와 검산 기록에 결합한다.
 
 **기존 실행계획에서 남은 것은 U03–U09의 7개 묶음·36개 하위 단계다.** 현재 작업 목록은 45개 중 완료 9개, 진행 1개, 대기 35개다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 36개와 별도로 기록한다.
 
@@ -32,10 +32,12 @@ sidecar는 CSV와 함께 저장하는 `.metadata.json` 설명 파일이다. 최�
 |---|---|---|
 | 3.2 | [복구 함수](../../backend/FacilityData/repository.py#L2204)는 보관된 최초 생성 내용을 재시도한다. [갱신](../../backend/FacilityData/repository.py#L1587)·[미완료 표시](../../backend/FacilityData/repository.py#L1733)의 실패는 미해결 상태에 남지만 해당 갱신 내용을 복구하는 경로가 없다. | 실패 당시 경로·설정 세대·내용을 유지해 갱신/마감을 복구한다. 오래된 최초 내용을 최신 갱신의 성공으로 대신하지 않는다. 실제 복구 확인 뒤 현재 상태만 회복하고 과거 실패는 보존한다. |
 | 3.2 | [기존 metadata 처리](../../backend/FacilityData/repository.py#L1793)는 파일 존재/캐시만으로 건너뛴다. 재시도 대상이 아닌 정상 metadata를 계속 검사하는 연결도 부족하다. | 새 입력·화면 조회가 없어도 필수 파일의 누락·손상·교체를 감지한다. 다른 경로나 세대의 정상 결과를 차용하지 않는다. |
-| 3.2 | 복구 후 읽기·닫기 오류, 부분 쓰기, 예약 메모리·재시도 간격·종료 경계의 검증이 미완료다. | 실제 파일과 자원으로 시험한다. 닫힘/소유권이 불확실하면 원문과 잔량을 보존하고 자동 정상 판정을 막는다. |
+| 3.2 | 생성/쓰기·flush·쓰기 handle 닫기, 예산 포화·재시도 상한·종료 경쟁 경계의 검증이 미완료다. 읽기 재시도·읽기 handle 닫기 세 경우는 아래 근거로 확인했다. | 실제 파일과 자원으로 시험한다. 닫힘/소유권이 불확실하면 원문과 잔량을 보존하고 자동 정상 판정을 막는다. |
 | 3.3 | 실행 중 상태와 [종료 검증기](../../backend/FacilityData/persistence_validation.py)의 내용·해시·계약 판정을 연결한 전체 경계 시험이 남았다. | 누락·손상·교체, 설정/날짜 전환을 대조한다. CSV 행·metadata·원래 세대와 종료 결과가 일치해야 한다. 비필수·legacy 계약은 소급 변경하지 않는다. |
 
 파일 교체 후 종료 보호는 보완했다. 실제 재시도 파일 열기 경계에서 외부 metadata를 만든 뒤, 정상 종료가 그 원문을 바꾸는 실패를 재현했다. 수정 후 수동 확인 상태에서는 갱신·미완료 표시도 파일을 변경하지 않는다. CSV 원문과 과거 실패는 보존된다. [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-foreign-verification.json)의 관련 200개 회귀·exit 0은 이 경계의 근거이며, 위 나머지 3.2–3.3 완료를 뜻하지 않는다.
+
+복구 파일의 일시 읽기 실패와 닫기 실패(실제 handle이 열린 경우/이미 닫힌 경우)는 [읽기 경계 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-readback-verification.json)에서 처음부터 통과했다. 같은 파일 재검산·재생성 없음·예약 유지/해제·원문 보존·미해결 종료/재시작 차단을 확인했다. 새 제품 수정으로 세지 않으며, 1개 시험/3개 경우를 기존 200개 회귀와 합산하지 않는다.
 
 ## U07 — 파일 교체·정리·시작 중단 경계
 
@@ -134,12 +136,12 @@ npm run health
 
 ## 이번 점검의 식별값과 제외 범위
 
-후속 파일 보존 수정과 200개 회귀가 확인한 주요 소스다. 제품과 시험 모두 이전 539개 검사 당시 hash와 구분한다.
+제품 소스는 파일 보존 수정의 200개 회귀 이후 동일하다. 시험 파일에는 위 읽기 경계 1개가 추가됐으며, 기존 시험 AST의 동일성과 추가 시험 실행을 따로 확인했다. 이전 539개 검사 당시 hash와 구분한다.
 
 | 파일 | SHA256 |
 |---|---|
 | `backend/FacilityData/repository.py` | `1f1d1a267c3c988da6d88958ed95b94d11147d0ffc14c7334e6da61e52e81ed6` |
-| `backend/tests/test_csv_logger_service.py` | `1d88f3baa7bd900a4b19fd43ef815f210db2ec1e087d7d4a065e869b562e4983` |
+| `backend/tests/test_csv_logger_service.py` | `b4a0a0690fba607528ed057b057baee936171b5394d608c0626825fa592032f2` |
 | `backend/FacilityData/drivers/spot_api.py` | `8ea6a04a8da0447a34fd79d45b775d3b96ce3e2225ff0953a07d45ff6da4ff49` |
 | `backend/tests/test_temperature_followup_polling.py` | `a59d9d5de2ea2383e99c34441d5601679330c330f2f48bae15c8dfcc56289e42` |
 | `backend/Configuration/Configuration_DB_Manager.py` | `6268cf4e44f7e62c0794a43df2abf0a4847b515e4db72d84fe10ccbeaaaeae58` |

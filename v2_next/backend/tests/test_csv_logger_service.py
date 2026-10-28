@@ -69,6 +69,111 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_recovery_readback_failures_preserve_pending(self) -> None:
+        for fault in ("read", "close_before", "close_after"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                original_open = Path.open
+                failed = threading.Event()
+                blocked = threading.Event()
+                blocked.set()
+                handles, read_attempts, creates = [], [], []
+
+                class ReadbackFile:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def read(self, size=-1):
+                        read_attempts.append(time.monotonic())
+                        if fault == "read" and blocked.is_set():
+                            failed.set()
+                            raise PermissionError("injected metadata read denial")
+                        return self.handle.read(size)
+
+                    def close(self):
+                        if fault.startswith("close"):
+                            if fault == "close_after":
+                                self.handle.close()
+                            failed.set()
+                            raise OSError("injected metadata read handle close failure")
+                        self.handle.close()
+
+                def open_metadata(path, mode="r", *args, **kwargs):
+                    if path.parent == tmp_dir and path.name.endswith(".metadata.json"):
+                        if mode == "w":
+                            raise PermissionError("injected initial metadata write denial")
+                        if mode == "x":
+                            creates.append(path)
+                        if mode == "rb":
+                            handle = original_open(path, mode, *args, **kwargs)
+                            handles.append(handle)
+                            return ReadbackFile(handle)
+                    return original_open(path, mode, *args, **kwargs)
+
+                with patch.object(Path, "open", open_metadata):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                        self.assertTrue(failed.wait(5), "Recovery never reached metadata readback")
+                        deadline = time.monotonic() + 3
+                        while True:
+                            state = service.get_runtime_state()
+                            pending = state["csv_sidecar_pending"]
+                            if (state["pending_event_count"] == 0 and pending
+                                    and pending[0]["failure_count"] >= 2) or time.monotonic() >= deadline:
+                                break
+                            time.sleep(.01)
+                        self.assertEqual(state["pending_event_count"], 0)
+                        self.assertEqual(len(pending), 1)
+                        self.assertGreaterEqual(pending[0]["failure_count"], 2)
+                        self.assertEqual(pending[0]["manual_recovery_required"], fault != "read")
+                        reserved = pending[0]["recovery_payload_bytes"]
+                        self.assertGreater(reserved, 0)
+                        self.assertGreaterEqual(state["pending_payload_bytes"], reserved)
+                        self.assertLessEqual(state["pending_payload_bytes"], state["pending_payload_byte_limit"])
+                        csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                        csv_content = csv_path.read_bytes()
+                        metadata_path = csv_path.with_suffix(".metadata.json")
+                        with original_open(metadata_path, "rb") as stream:
+                            original_metadata = stream.read()
+                        self.assertIn("schema_metadata", json.loads(original_metadata))
+                        self.assertEqual(len(creates), 1)
+                        if fault == "read":
+                            blocked.clear()
+                            deadline = time.monotonic() + 5
+                            while time.monotonic() < deadline:
+                                state = service.get_runtime_state()
+                                if not state["csv_sidecar_pending"]:
+                                    break
+                                time.sleep(.01)
+                            self.assertFalse(state["csv_sidecar_pending"], "Transient readback never recovered")
+                            self.assertGreaterEqual(len(read_attempts), 2)
+                            self.assertGreaterEqual(read_attempts[1] - read_attempts[0], 1.9)
+                            self.assertEqual(state["pending_payload_bytes"], state["csv_probe_workspace_bytes"])
+                            with original_open(metadata_path, "rb") as stream:
+                                self.assertEqual(stream.read(), original_metadata)
+                            self.assertEqual(len(creates), 1, "Readback retry recreated an already owned file")
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        self.assertEqual(csv_path.read_bytes(), csv_content)
+                        if fault != "read":
+                            with original_open(metadata_path, "rb") as stream:
+                                self.assertEqual(stream.read(), original_metadata)
+                            after = service.get_runtime_state()
+                            self.assertEqual(after["csv_sidecar_pending"][0]["recovery_payload_bytes"], reserved)
+                            self.assertEqual(after["pending_payload_bytes"], reserved)
+                            self.assertEqual(handles[0].closed, fault == "close_after")
+                            with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                                service.start()
+                    finally:
+                        service.stop(timeout_sec=5)
+                        for handle in handles:
+                            handle.close()
+
     def test_sidecar_recovery_preserves_foreign_file_through_stop(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
