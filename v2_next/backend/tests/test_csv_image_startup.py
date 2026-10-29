@@ -9,7 +9,7 @@ import threading
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -201,6 +201,191 @@ class CsvImageStartupTests(unittest.TestCase):
                 self.assertEqual(writer.fact_path.exists(), replacement)
                 if replacement:
                     self.assertEqual(writer.fact_path.read_bytes(), original)
+
+    def test_initializer_rejects_foreign_reader_even_when_original_path_returns(self):
+        file_open = Path.open
+        for mode in ('rb', 'r'):
+            with self.subTest(mode=mode):
+                log_path, image_root = self.root / mode / 'fact', self.root / mode / 'images'
+                seed = SpotImageCaptureWriter(log_path=log_path, capture_root=image_root)
+                seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
+                                   source_url='http://spot.invalid/image.jpg', source='source-a',
+                                   image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+                path = seed.fact_path
+                original = path.read_bytes()
+                foreign = original.replace(b'source-a', b'source-b')
+                self.assertNotEqual(foreign, original)
+                self.assertEqual(len(foreign), len(original))
+                alternate, retained = path.with_suffix('.foreign'), path.with_suffix('.retained')
+                alternate.write_bytes(foreign)
+                original_id = (path.stat().st_dev, path.stat().st_ino)
+                foreign_id = (alternate.stat().st_dev, alternate.stat().st_ino)
+                self.assertNotEqual(original_id, foreign_id)
+                opened = []
+
+                @contextmanager
+                def foreign_reader(*args, **kwargs):
+                    path.rename(retained)
+                    alternate.rename(path)
+                    try:
+                        with file_open(path, mode, *args, **kwargs) as handle:
+                            opened.append(handle)
+                            yield handle
+                    finally:
+                        path.rename(alternate)
+                        retained.rename(path)
+
+                def open_file(candidate, opened_mode='r', *args, **kwargs):
+                    if candidate == path and opened_mode == mode and not opened:
+                        return foreign_reader(*args, **kwargs)
+                    return file_open(candidate, opened_mode, *args, **kwargs)
+
+                with patch.object(Path, 'open', open_file):
+                    writer = SpotImageCaptureWriter(log_path=log_path, capture_root=image_root)
+                self.assertEqual(len(opened), 1)
+                self.assertTrue(opened[0].closed)
+                self.assertEqual((path.stat().st_dev, path.stat().st_ino), original_id)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(alternate.read_bytes(), foreign)
+                self.assertFalse(writer.try_manifest_stats()[2],
+                                 'Initializer accepted a foreign reader after the original path returned')
+                for _ in range(2):
+                    result = writer.probe_storage_destinations(captured_at=1793106000.0)[0]
+                    self.assertEqual(result['current_storage_availability'], 'blocked')
+                    self.assertTrue(result['manual_recovery_required'])
+                restarted = SpotImageCaptureWriter(log_path=log_path, capture_root=image_root)
+                self.assertFalse(restarted.try_manifest_stats()[2])
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(alternate.read_bytes(), foreign)
+
+    def test_initial_reader_preserves_files_during_replacement_attempt(self):
+        file_open = Path.open
+        for mode in ('rb', 'r'):
+            for timing in ('before_read', 'after_read'):
+                with self.subTest(mode=mode, timing=timing):
+                    root = self.root / mode / timing
+                    seed = SpotImageCaptureWriter(log_path=root / 'fact', capture_root=root / 'images')
+                    seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
+                                       source_url='http://spot.invalid/image.jpg', source='source-a',
+                                       image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+                    path = seed.fact_path
+                    original = path.read_bytes()
+                    foreign = original.replace(b'source-a', b'source-b')
+                    alternate, retained = path.with_suffix('.foreign'), path.with_suffix('.retained')
+                    alternate.write_bytes(foreign)
+                    attempts, handles = [], []
+
+                    def attempt_replacement():
+                        if attempts:
+                            return
+                        try:
+                            path.rename(retained)
+                        except OSError as exc:
+                            # Windows normally denies renaming an open Python file.
+                            attempts.append(('denied', exc))
+                        else:
+                            alternate.rename(path)
+                            attempts.append(('replaced', None))
+
+                    class Reader:
+                        def __init__(self, handle):
+                            self.handle = handle
+
+                        def __getattr__(self, name):
+                            return getattr(self.handle, name)
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            return self.handle.__exit__(*args)
+
+                        def readinto(self, buffer):
+                            if timing == 'before_read':
+                                attempt_replacement()
+                            result = self.handle.readinto(buffer)
+                            if timing == 'after_read':
+                                attempt_replacement()
+                            return result
+
+                        def readline(self, limit):
+                            if timing == 'before_read':
+                                attempt_replacement()
+                            result = self.handle.readline(limit)
+                            if timing == 'after_read':
+                                attempt_replacement()
+                            return result
+
+                    def open_file(candidate, opened_mode='r', *args, **kwargs):
+                        handle = file_open(candidate, opened_mode, *args, **kwargs)
+                        if candidate == path and opened_mode == mode and not handles:
+                            handles.append(handle)
+                            return Reader(handle)
+                        return handle
+
+                    with patch.object(Path, 'open', open_file):
+                        writer = SpotImageCaptureWriter(log_path=seed.log_path, capture_root=seed.capture_root)
+                    self.assertEqual(len(attempts), 1)
+                    self.assertTrue(handles[0].closed)
+                    replaced = attempts[0][0] == 'replaced'
+                    if not replaced:
+                        self.assertIsInstance(attempts[0][1], PermissionError)
+                    self.assertEqual((retained if replaced else path).read_bytes(), original)
+                    self.assertEqual((path if replaced else alternate).read_bytes(), foreign)
+                    stats = writer.try_manifest_stats()
+                    self.assertEqual(stats[2], not replaced)
+                    if not replaced:
+                        self.assertEqual(stats[:2], (1, hashlib.sha256(original).hexdigest()))
+                    result = writer.probe_storage_destinations(captured_at=1793106000.0)[0]
+                    self.assertEqual(result['current_storage_availability'], 'blocked' if replaced else 'available')
+                    self.assertEqual(result['manual_recovery_required'], replaced)
+                    self.assertEqual((retained if replaced else path).read_bytes(), original)
+                    self.assertEqual((path if replaced else alternate).read_bytes(), foreign)
+
+    def test_initial_reader_stat_failure_remains_retryable_on_original_file(self):
+        file_open, file_stat = Path.open, spot_image_fact.os.fstat
+        for mode in ('rb', 'r'):
+            for failed_check in (1, 2):
+                with self.subTest(mode=mode, failed_check=failed_check):
+                    root = self.root / mode / str(failed_check)
+                    seed = SpotImageCaptureWriter(log_path=root / 'fact', capture_root=root / 'images')
+                    seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
+                                       source_url='http://spot.invalid/image.jpg', source='test',
+                                       image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+                    original = seed.fact_path.read_bytes()
+                    handles, checks, failures, blocked = [], {}, [], [True]
+
+                    def open_file(path, opened_mode='r', *args, **kwargs):
+                        handle = file_open(path, opened_mode, *args, **kwargs)
+                        if path == seed.fact_path and opened_mode == mode:
+                            handles.append(handle)
+                            checks[id(handle)] = 0
+                        return handle
+
+                    def stat_file(fd):
+                        for handle in handles:
+                            if not handle.closed and handle.fileno() == fd:
+                                checks[id(handle)] += 1
+                                if blocked[0] and checks[id(handle)] == failed_check:
+                                    failures.append(fd)
+                                    raise OSError('temporary initial reader identity access failure')
+                                break
+                        return file_stat(fd)
+
+                    with patch.object(Path, 'open', open_file), patch.object(spot_image_fact.os, 'fstat', stat_file):
+                        writer = SpotImageCaptureWriter(log_path=seed.log_path, capture_root=seed.capture_root)
+                        self.assertTrue(failures)
+                        self.assertFalse(writer.try_manifest_stats()[2])
+                        result = writer.probe_storage_destinations(captured_at=1793106000.0)[0]
+                        self.assertEqual(result['current_storage_availability'], 'blocked')
+                        self.assertFalse(result['manual_recovery_required'])
+                        blocked[0] = False
+                        result = writer.probe_storage_destinations(captured_at=1793106000.0)[0]
+                        self.assertEqual(result['current_storage_availability'], 'available')
+                        self.assertEqual(writer.try_manifest_stats(), (1, hashlib.sha256(original).hexdigest(), True))
+                    self.assertTrue(all(handle.closed for handle in handles))
+                    self.assertEqual(writer.destination_probe_retry_snapshot()['failure_count'], 1)
+                    self.assertEqual(seed.fact_path.read_bytes(), original)
 
     def test_destination_probe_does_not_reuse_fact_directory_success(self):
         log_path = self.root / 'fact'

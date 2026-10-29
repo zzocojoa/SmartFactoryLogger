@@ -1,11 +1,11 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 최종 코드 대조: **2026-10-29 재점검** · 브랜치: `codex/production-release-risk-validation-20261010`
-제품 코드 기준: **`9dba78b30563bab72a7108ec94fb5fbf2bd9392a`**. 이후 제품 변경 없이 3.2·3.3의 남은 시험을 마쳤다. 이번 점검의 기준 HEAD는 `e09c05130f0b887404a30b0cc3cdfdf10f537e15`이며, 여기에 CSV 시험 2개와 문서·상태 기록을 추가했다. **앞으로 진행할 작업만** 정리한다. [최신 코드·문서 점검 r7](../../.taskmaster/reports/remaining-code-audit-20261029-r7.json)에 실제 소스·근거·현재 단계 수를 연결한다. 파일명의 20261028은 최초 작성일이다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에서 관리한다.
+이번 수정의 기준 HEAD는 **`b86c1ef3808777295c9ba48cca5fdcf404fe9fd7`**이며, 여기에 이미지 초기 reader 신원 확인과 회귀 시험을 추가했다. 정확한 소스 hash와 결과는 [4.1 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.1-image-initial-reader-verification.json)에 연결한다. **앞으로 진행할 작업만** 정리한다. [코드·문서 점검 r7](../../.taskmaster/reports/remaining-code-audit-20261029-r7.json)은 이 수정 전의 34개 잔여 단계 스냅샷으로 보존한다. 파일명의 20261028은 최초 작성일이다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에서 관리한다.
 
-**기존 실행계획에서 남은 것은 U04–U09의 6개 묶음·34개 하위 단계다.** 현재 작업 목록은 45개 중 완료 11개, 진행 0개, 대기 34개다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 34개와 별도로 기록한다.
+**기존 실행계획에서 남은 것은 U04–U09의 6개 묶음·33개 하위 단계다.** 현재 작업 목록은 45개 중 완료 12개, 진행 0개, 대기 33개다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 33개와 별도로 기록한다.
 
-이 문서는 구현 부족, 검증 부족, 최종 검사·통합을 구분한다. **34개 모두가 확인된 결함이라는 뜻은 아니다.** 아래 판정은 개발 브랜치 기준이며, 같은 문제가 운영 서버에서 발생했다는 판정이 아니다. 완료 이력과 예전 실패 로그는 별도 수행 기록에 보존한다.
+이 문서는 구현 부족, 검증 부족, 최종 검사·통합을 구분한다. **33개 모두가 확인된 결함이라는 뜻은 아니다.** 아래 판정은 개발 브랜치 기준이며, 같은 문제가 운영 서버에서 발생했다는 판정이 아니다. 완료 이력과 예전 실패 로그는 별도 수행 기록에 보존한다.
 
 기준: [현재 작업 목록](../../.taskmaster/tasks/tasks.json), [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md), [구현 계약 r4](../01-plan/features/http-persistence-integrity.plan.md). 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에서 관리한다.
 
@@ -20,17 +20,17 @@
 
 | 실행 순서 | ID / 단계 수 | 앞으로 할 일 | 분류 |
 |---|---|---|---|
-| 1 | U07 / 9개: 4.1–6.3 | 파일 교체·자원 정리 실패·시작 취소 경계 시험 | 먼저 검증, 실패한 처리만 수정 |
+| 1 | U07 / 8개: 4.2–6.3 | 파일 교체·자원 정리 실패·시작 취소 경계 시험 | 먼저 검증, 실패한 처리만 수정 |
 | 2 | U05 / 4개: 7.1–7.4 | 예산 밖 메모리 비용과 접수 전 지연 보완·계측 | 구현·계측 |
 | 3 | U04 / 6개: 8.1–8.6 | 온도·이미지·CSV의 생산부터 저장·종료까지 독립 대조 | 구현·검증 보완 |
 | 4 | U06 / 5개: 9.1–9.5 | 저장 상태를 API·화면·최종 판정에 일관되게 연결 | 계약·소비부 보완 |
 | 5 | U08 / 7개: 10.1–11.4 | 17개 명세 대응, 시험 오류 정비, 최종 전체 검사·설치본 검증 | 검증·패키징 |
 | 6 | U09 / 3개: 12.1–12.3 | 검증된 변경의 master 통합·원격 반영 | 통합 |
-| 별도 | A01 / 기존 34개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
+| 별도 | A01 / 기존 33개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
 
-현재 **U01–U03을 완료했고 다음 순서는 U07/4.1**이다. 다른 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
+현재 **U01–U03과 U07/4.1을 완료했고 다음 순서는 4.2**다. 다른 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
 
-**바로 다음 작업:** 4.1에서 이미지 기록을 처음 읽는 도중 파일이 교체되는 경계를 실제 파일로 검사한다. 기존 일시 읽기 오류·시도 사이 교체 시험을 재사용하고, 새 경계가 실패할 때만 제품을 수정한다. A01은 별도 계획 등록 대상이고, poll 시험 구성 오류는 U08 대상이다.
+**바로 다음 작업:** 4.2에서 초기 이미지 기록 reader의 닫기 오류를 실제 자원으로 검사한다. 읽기 오류가 해소된 경우와 파일 handle의 해제가 미확정인 경우를 구분하며, 열린 자원·원본을 잃거나 자동 성공으로 바뀌면 수정한다. A01은 별도 계획 등록 대상이고, poll 시험 구성 오류는 U08 대상이다.
 
 ## U07 — 파일 교체·정리·시작 중단 경계
 
@@ -38,8 +38,7 @@
 
 | 단계 | 실제 코드 근거 | 남은 시험·완료 조건 |
 |---|---|---|
-| 4.1 | [이미지 초기 읽기](../../backend/FacilityData/spot_image_fact.py#L598), [초기화](../../backend/FacilityData/spot_image_fact.py#L703) | 파일 열기 직전/도중 교체. 다른 파일을 원래 자료로 채택하지 않는지 확인한다. |
-| 4.2 | [이미지 해시 reader](../../backend/FacilityData/spot_image_fact.py#L757) | reader 닫기 오류. 일시 읽기 오류와 자원 해제 불확실성을 구분하며 원문·열린 자원을 보존한다. |
+| 4.2 | [이미지 해시 reader](../../backend/FacilityData/spot_image_fact.py#L771), [행 reader](../../backend/FacilityData/spot_image_fact.py#L610) | reader 닫기 오류. 일시 읽기 오류와 자원 해제 불확실성을 구분하며 원문·열린 자원을 보존한다. |
 | 4.3 | [writer 선택](../../backend/FacilityData/drivers/spot_api.py#L776), [이전 writer 정리](../../backend/FacilityData/drivers/spot_api.py#L969) | 목적지 변경 중 이전 retention scan 닫기 실패. 이전 자원·실패 근거를 잃거나 새 경로를 잘못 available로 판정하지 않는다. |
 | 5.1 | [spool 추가 쓰기](../../backend/FacilityData/spot_observation_fact.py#L763) | 마지막 검사와 append 사이 교체. 다른 파일을 변경하지 않고 원래 미저장 자료·ID를 보존한다. |
 | 5.2 | [복구 후 삭제](../../backend/FacilityData/spot_observation_fact.py#L595) | 마지막 검사와 unlink 사이 교체. 다른 파일 삭제와 이미 저장한 관측의 중복 쓰기를 막는다. |
@@ -100,7 +99,7 @@
 
 **11.1의 알려진 시험 구성 오류:** [기존 poll 시험](../../backend/tests/test_temperature_followup_polling.py#L54)은 `facts.csv`, [실제 목적지 함수](../../backend/FacilityData/drivers/spot_api.py#L3075)가 쓰는 [파일명 상수](../../backend/FacilityData/spot_observation_fact.py#L45)는 `spot_observation_fact.csv`다. 실제 생성 owner의 종료/정리까지 맞춰 원본 시험을 다시 실행해야 한다. [기존 분리 검사](../../.tmp_data_quality_audit_20261028/failure-recheck.log)는 7개 실행에 failures=3/errors=3이며 관련 소스는 현재와 같다. 파일명만 메모리에서 바꾼 진단 결과로 원본 시험 통과를 대신하지 않는다.
 
-**최종 검사에 남은 조건:** 이번 최종 상태에서 관련 **12개·0 skip·58.459초·exit 0**, ruff·mypy(14개 소스) exit 0을 확인했다([최신 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.3-sidecar-validator-verification.json)). 기존 138개 CSV 시험의 AST는 그대로이며 새 시험 2개만 추가했다. 이전 관련 8개 모듈 **490개·0 skip·456.841초·exit 0**의 [검산 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staging-budget-verification.json)과 이후 3.2의 11개 영향 검사 근거는 재사용하되, 새 494개 전체를 실행했다고 표현하지 않는다. 최종 전체 health·17개 명세·새 설치본 검증은 아직 남았다. 이전 오류 기록도 보존한다.
+**최종 검사에 남은 조건:** 이번 최종 상태에서 이미지 초기화·보존·연결·파일 검증·API·종료 관련 7개 모듈 **387개·0 skip·145.988초·exit 0**, ruff·mypy(14개 소스) exit 0을 확인했다([최신 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.1-image-initial-reader-verification.json)). 기존 초기화 시험 36개 AST는 그대로이며 새 시험 3개를 추가했다. [이전 CSV 설명 파일 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.3-sidecar-validator-verification.json)과 이번 실행은 범위가 다르며 전체 health 통과로 합산하지 않는다. 최종 전체 health·17개 명세·새 설치본 검증은 아직 남았다. 이전 오류 기록도 보존한다.
 
 F01은 사용자 준비가 필요한 미완료에서 제외한다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)의 존재·크기·hash를 재확인했다. [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1677)은 환경변수가 없으면 skip하므로, **최종 검사에 아래 환경변수를 포함하는 것이 개발 측 조치**다.
 
@@ -123,7 +122,7 @@ npm run health
 
 ## A01 — 별도 조치가 필요한 설정 주기 결함
 
-**확인된 결함이며 기존 34개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
+**확인된 결함이며 기존 33개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
 
 [Configuration manager](../../backend/Configuration/Configuration_DB_Manager.py#L383)는 새 INI 대신 기존 `config.INTERVAL_SEC`으로 값을 만들고, [변경 비교](../../backend/Configuration/Configuration_DB_Manager.py#L475)는 `system.intervalsec`을 사용해 생성 키 `system.interval_sec`와 다르다. [설정 저장 함수](../../backend/Configuration/service.py#L703)는 파일 저장 후 이 reload/apply 경로를 사용한다.
 
@@ -133,7 +132,7 @@ npm run health
 
 ## 점검 근거와 적용 범위
 
-[문서 점검 r7](../../.taskmaster/reports/remaining-code-audit-20261029-r7.json)은 34개 잔여 단계와 현재 소스·문서 링크·검증 기록 hash를 대조한 결과다. 이전 r6의 소스 25개 중 CSV 시험만 달라졌으며 나머지 24개는 같은 바이트다. 이번에 참조 코드 위치도 다시 읽고 [3.3 검증](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.3-sidecar-validator-verification.json)을 완료했다. Task Master의 3.3과 부모 U03은 done이며, 전체 제품 무결성 검증은 여전히 U04에 남는다. 제품 코드는 변경하지 않았고 시험·문서·작업 상태만 갱신했다. 전체 health·서버 확인·설치·배포·원격 쓰기는 수행하지 않았다.
+[문서 점검 r7](../../.taskmaster/reports/remaining-code-audit-20261029-r7.json)은 4.1 수정 전의 소스·문서 링크·검증 기록 hash 스냅샷이다. 이후 [4.1 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.1-image-initial-reader-verification.json)에서 실제 교체 오류의 재현·수정·관련 387개 회귀를 완료했고, Task Master의 4.1을 done으로 갱신해 33개가 남았다. 이미지 writer·초기화 시험 이외의 기존 감사 소스는 유지했다. 전체 제품 무결성 검증은 U04에 남으며 전체 health·서버 확인·설치·배포·원격 쓰기는 수행하지 않았다.
 
 **지금 사용자가 준비할 자료나 수행할 조작은 없다.** F01 확보는 완료됐고, 남은 항목은 개발·시험·통합 작업이다. 향후 격리 VM 인증처럼 실제 사용자 입력이 필요한 단계는 구체적인 실행이 준비됐을 때만 안내한다.
 

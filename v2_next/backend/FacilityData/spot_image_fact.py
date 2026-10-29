@@ -594,6 +594,18 @@ class SpotImageCaptureWriter:
                 buffer.close()
                 buffer = None
 
+    def _assert_initial_reader_identity(self, handle: Any) -> None:
+        if not self._initialization_identity_observed:
+            return
+        opened = os.fstat(handle.fileno())
+        identity = (opened.st_dev, opened.st_ino, opened.st_size, opened.st_mtime_ns)
+        expected = self._initialization_identity
+        if (expected is None or not stat.S_ISREG(opened.st_mode) or identity != expected
+                or self._fact_identity_snapshot() != expected):
+            with _SPOT_IMAGE_FACT_FILE_LOCK:
+                self._mark_fact_append_uncertain()
+            raise OSError("SPOT image fact changed during initialization read")
+
     @contextmanager
     def _read_fact_rows(
         self, *, row_byte_limit: int = SPOT_IMAGE_FACT_ROW_BYTE_LIMIT,
@@ -607,11 +619,13 @@ class SpotImageCaptureWriter:
                        if self.payload_reservation is not None else nullcontext())
         with reservation:
             with self.fact_path.open("r", encoding="utf-8-sig", newline="") as handle:
+                self._assert_initial_reader_identity(handle)
                 reader = _bounded_fact_rows(handle, row_byte_limit=row_byte_limit)
                 try:
                     yield reader
                 finally:
                     reader.close()
+                self._assert_initial_reader_identity(handle)
 
     def _prepare_fact_file_for_append(self) -> bool:
         if not self.fact_path.exists() or self.fact_path.stat().st_size == 0:
@@ -762,6 +776,7 @@ class SpotImageCaptureWriter:
         last_byte = b""
         with reservation, memoryview(bytearray(scratch)) as window:
             with self.fact_path.open("rb", buffering=0) as handle:
+                self._assert_initial_reader_identity(handle)
                 handle.seek(offset)
                 remaining = size
                 while remaining:
@@ -771,6 +786,7 @@ class SpotImageCaptureWriter:
                     digest.update(window[:count])
                     last_byte = bytes(window[count - 1:count])
                     remaining -= count
+                self._assert_initial_reader_identity(handle)
         return last_byte
 
     def _extend_manifest_digest(
