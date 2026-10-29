@@ -3505,6 +3505,130 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 await spot_api.stop_spot_poll_loop()
                 await asyncio.to_thread(logger.stop, timeout_sec=3)
 
+    async def test_cancelled_start_retains_journal_initialization_until_explicit_drain(self):
+        async with self.storage_lifecycle_fixture() as (_root, _url, requests):
+            spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = True
+            entered, release = threading.Event(), threading.Event()
+            journals = []
+
+            def delayed_journal(*args, **kwargs):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release journal initialization')
+                journal = SpotDiagnosticRequestJournal(*args, **kwargs)
+                journals.append(journal)
+                return journal
+
+            with patch.object(spot_api, 'SpotDiagnosticRequestJournal', side_effect=delayed_journal), \
+                    patch.object(spot_api, '_SPOT_BACKGROUND_SHUTDOWN_TIMEOUT_SEC', .02):
+                start = asyncio.create_task(spot_api.start_spot_poll_loop())
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    owner = spot_api._spot_observation_queue
+                    self.assertIsNotNone(owner)
+                    self.assertTrue(owner.snapshot()['writer_alive'])
+                    start.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await start
+                    status = spot_api.get_spot_poll_shutdown_status()
+                    self.assertEqual(status['tasks'].get('journal_initialization'), 'cancelled_pending')
+                    self.assertFalse(status['tasks_settled'])
+                    self.assertFalse(await asyncio.wait_for(spot_api.stop_spot_poll_loop(), 2))
+                    stopped = spot_api.get_spot_poll_shutdown_status()
+                    self.assertEqual(stopped['tasks']['journal_initialization'], 'timeout_pending')
+                    self.assertFalse(stopped['complete'])
+                    self.assertFalse(owner.snapshot()['writer_alive'])
+                    self.assertFalse(journals)
+                    with self.assertRaisesRegex(RuntimeError, 'journal initialization shutdown is incomplete'):
+                        await asyncio.wait_for(spot_api.start_spot_poll_loop(), .5)
+                    self.assertEqual(spot_api.get_spot_poll_shutdown_status(), stopped)
+                    self.assertIs(spot_api._spot_observation_queue, owner)
+                    release.set()
+                    for _ in range(200):
+                        if spot_api.get_spot_poll_shutdown_status()['tasks_settled']:
+                            break
+                        await asyncio.sleep(.01)
+                    self.assertEqual(len(journals), 1)
+                    self.assertIs(spot_api._spot_diagnostic_journal, journals[0])
+                    self.assertTrue(journals[0]._writer_thread.is_alive())
+                    with self.assertRaisesRegex(RuntimeError, 'journal initialization shutdown is incomplete'):
+                        await spot_api.start_spot_poll_loop()
+                    self.assertTrue(await spot_api.stop_spot_poll_loop())
+                    self.assertTrue(await asyncio.to_thread(spot_api.stop_spot_diagnostic_request_journal, 2))
+                    self.assertFalse(journals[0]._writer_thread.is_alive())
+                    self.assertFalse(requests, 'cancelled startup must not dispatch sensor requests')
+                    await spot_api.start_spot_poll_loop()
+                    self.assertEqual(len(journals), 2)
+                    self.assertIsNot(spot_api._spot_diagnostic_journal, journals[0])
+                    self.assertIsNot(spot_api._spot_observation_queue, owner)
+                    self.assertTrue(await spot_api.stop_spot_poll_loop())
+                    self.assertTrue(await asyncio.to_thread(spot_api.stop_spot_diagnostic_request_journal, 2))
+                    self.assertTrue(all(not j._writer_thread.is_alive() for j in journals))
+                finally:
+                    release.set()
+                    if not start.done():
+                        start.cancel()
+                    await asyncio.gather(start, return_exceptions=True)
+                    # The RED implementation loses its asyncio handle. Wait for
+                    # the real constructor before the fixture closes its writer.
+                    for _ in range(200):
+                        if journals and (spot_api._spot_diagnostic_journal is journals[0]
+                                         or all(not j._writer_thread.is_alive() for j in journals)):
+                            break
+                        await asyncio.sleep(.01)
+
+    async def test_cancelled_start_keeps_late_journal_failure_in_shutdown_evidence(self):
+        async with self.storage_lifecycle_fixture() as (_root, _url, requests):
+            spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = True
+            entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+            recovery_threads = []
+
+            def failed_recovery(journal):
+                recovery_threads.append(threading.current_thread())
+                entered.set()
+                try:
+                    if not release.wait(5):
+                        raise TimeoutError('test did not release journal recovery')
+                    raise OSError('injected journal initialization failure')
+                finally:
+                    finished.set()
+
+            with patch.object(SpotDiagnosticRequestJournal, '_recover_retained_events', failed_recovery), \
+                    patch.object(spot_api, '_SPOT_BACKGROUND_SHUTDOWN_TIMEOUT_SEC', .02):
+                start = asyncio.create_task(spot_api.start_spot_poll_loop())
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    start.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await start
+                    self.assertFalse(await spot_api.stop_spot_poll_loop())
+                    self.assertFalse(spot_api.get_spot_poll_shutdown_status()['tasks_settled'])
+                    release.set()
+                    for _ in range(200):
+                        if spot_api.get_spot_poll_shutdown_status()['tasks_settled']:
+                            break
+                        await asyncio.sleep(.01)
+                    failed = spot_api.get_spot_poll_shutdown_status()
+                    self.assertEqual(failed['tasks']['journal_initialization'], 'failed_late')
+                    self.assertFalse(failed['complete'])
+                    self.assertTrue(finished.is_set())
+                    self.assertEqual(len(recovery_threads), 1)
+                    self.assertIsNot(recovery_threads[0], threading.current_thread())
+                    with self.assertRaisesRegex(RuntimeError, 'journal initialization shutdown is incomplete'):
+                        await spot_api.start_spot_poll_loop()
+                    self.assertEqual(spot_api.get_spot_poll_shutdown_status(), failed)
+                    self.assertFalse(await spot_api.stop_spot_poll_loop())
+                    self.assertEqual(spot_api.get_spot_poll_shutdown_status()['tasks']['journal_initialization'], 'failed')
+                    self.assertIsNone(spot_api._spot_diagnostic_journal)
+                    self.assertFalse(spot_api._spot_observation_queue.snapshot()['writer_alive'])
+                    self.assertFalse(requests)
+                finally:
+                    release.set()
+                    if not start.done():
+                        start.cancel()
+                    await asyncio.gather(start, return_exceptions=True)
+                    self.assertTrue(await asyncio.to_thread(finished.wait, 2))
+
     async def test_monitor_stop_timeout_rejects_restart_without_rewriting_shutdown_evidence(self):
         async with self.storage_lifecycle_fixture() as (root, _url, _requests):
             logger = CSVLoggerService()

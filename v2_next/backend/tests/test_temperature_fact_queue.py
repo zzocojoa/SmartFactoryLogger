@@ -1605,7 +1605,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
             for name, value in {"_spot_observation_queue": owner, "_spot_observation_queue_path": path.resolve(),
                                 "_spot_poll_seq": 0, "_spot_observation_seq": 0,
                                 "_spot_temperature_snapshot": None, "_spot_http_transport": None,
-                                "_spot_http_transport_enforcement_required": False}.items():
+                                "_spot_http_transport_enforcement_required": False,
+                                "_spot_http_transport_shutdown_started": False}.items():
                 stack.enter_context(patch.object(spot_api, name, value))
             responses = iter(["501", "502"])
             try:

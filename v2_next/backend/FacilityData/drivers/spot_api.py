@@ -4544,6 +4544,7 @@ _spot_poll_task: Optional[asyncio.Task] = None
 _internal_temperature_task: Optional[asyncio.Task] = None
 _spot_poll_running = False
 _spot_poll_lifecycle_lock = asyncio.Lock()
+_spot_journal_initialization_task: asyncio.Task[None] | None = None
 _spot_shutdown_state_lock = threading.Lock()
 _spot_shutdown_task_states: dict[str, str] = {
     "diagnostics": "not_started",
@@ -4624,6 +4625,10 @@ async def start_spot_poll_loop(
         await _start_spot_poll_loop(storage_sample_provider=storage_sample_provider)
 
 
+async def _initialize_spot_journal_for_start() -> None:
+    await asyncio.to_thread(_get_spot_diagnostic_request_journal)
+
+
 async def _start_spot_poll_loop(
     *, storage_sample_provider: Callable[[], Iterable[StoragePressureSample]] | None = None,
 ):
@@ -4635,6 +4640,9 @@ async def _start_spot_poll_loop(
     global _spot_diagnostic_journal_closed_snapshot
     global _spot_observation_queue
     global _storage_pressure_monitor, _spot_shutdown_pressure_monitor_stopped
+    global _spot_journal_initialization_task
+    if _spot_journal_initialization_task is not None:
+        raise RuntimeError("SPOT journal initialization shutdown is incomplete")
     if _spot_poll_task and not _spot_poll_task.done():
         if not _spot_poll_running:
             raise RuntimeError("SPOT polling shutdown is incomplete")
@@ -4668,7 +4676,25 @@ async def _start_spot_poll_loop(
         _spot_shutdown_image_refresh_stopped = False
         _spot_shutdown_transport_stopped = False
         _spot_shutdown_started_monotonic = None
-    await asyncio.to_thread(_get_spot_diagnostic_request_journal)
+    _spot_journal_initialization_task = asyncio.create_task(_initialize_spot_journal_for_start())
+    with _spot_shutdown_state_lock:
+        _spot_shutdown_task_states['journal_initialization'] = 'running'
+    try:
+        # Cancelling to_thread's await does not stop its file I/O or writer
+        # creation. Retain the shielded task until explicit shutdown settles it.
+        await asyncio.shield(_spot_journal_initialization_task)
+    except asyncio.CancelledError:
+        with _spot_shutdown_state_lock:
+            _spot_shutdown_task_states['journal_initialization'] = 'cancelled_pending'
+        raise
+    except BaseException:
+        with _spot_shutdown_state_lock:
+            _spot_shutdown_task_states['journal_initialization'] = 'failed'
+        raise
+    else:
+        _spot_journal_initialization_task = None
+        with _spot_shutdown_state_lock:
+            _spot_shutdown_task_states['journal_initialization'] = 'completed'
     _activate_spot_image_storage()
     _storage_pressure_monitor = StoragePressureMonitor(
         lambda: _storage_pressure_samples(storage_sample_provider))
@@ -4695,18 +4721,20 @@ async def _stop_spot_poll_loop() -> bool:
     global _internal_temperature_task, _spot_poll_task, _spot_poll_running, _spot_diagnostics_task
     global _spot_shutdown_image_refresh_stopped, _spot_shutdown_started_monotonic
     global _spot_shutdown_transport_stopped
+    global _spot_journal_initialization_task
     _spot_poll_running = False
     shutdown_started_monotonic = time.monotonic()
     with _spot_shutdown_state_lock:
         _spot_shutdown_started_monotonic = shutdown_started_monotonic
 
     task_entries = (
+        ("journal_initialization", _spot_journal_initialization_task),
         ("diagnostics", _spot_diagnostics_task),
         ("poll", _spot_poll_task),
         ("internal_temperature", _internal_temperature_task),
     )
-    for _, task in task_entries:
-        if task is not None and not task.done():
+    for task_name, task in task_entries:
+        if task is not None and not task.done() and task_name != "journal_initialization":
             task.cancel()
 
     active_tasks = {
@@ -4776,6 +4804,8 @@ async def _stop_spot_poll_loop() -> bool:
             },
         )
 
+    if _spot_journal_initialization_task is not None and _spot_journal_initialization_task.done():
+        _spot_journal_initialization_task = None
     if _spot_diagnostics_task is None or _spot_diagnostics_task.done():
         _spot_diagnostics_task = None
     if _spot_poll_task is None or _spot_poll_task.done():

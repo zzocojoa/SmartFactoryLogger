@@ -287,7 +287,7 @@
         "description": "시작 취소/예외와 poll 외 producer만 남은 상태에서 중복 시작·이전 종료 근거 초기화를 막는다.",
         "details": "spot_api.py _start_spot_poll_loop/_stop_spot_poll_loop, app.py lifespan/control; 실제 fact/image owner.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "journal to_thread 중 취소, monitor 시작 전 오류, diagnostics/internal-temperature만 pending인 재시작을 실제 task/owner로 확인한다. 중복thread0·상태 보존·정확한 마감 판정.",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [
           "2",
           "4"
@@ -299,10 +299,11 @@
             "title": "journal 초기화 도중 시작 취소 검증",
             "description": "to_thread 초기화 await 중 취소시 background 초기화와 owner가 뒤에 남는지 실제 경계로 검사한다.",
             "details": "코드/근거: spot_api.py _start_spot_poll_loop, journal 초기화.\n검증·완료 조건: 취소 후 중복 owner/누출0, 남은 작업은 명시적 pending, 다음 시작이 상태를 지우지 않음.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T05:27:59.724Z"
           },
           {
             "id": 2,
@@ -328,7 +329,8 @@
             "parentTaskId": 6,
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-10-29T05:27:59.724Z"
       },
       {
         "id": "7",
@@ -717,7 +719,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T05:04:04.677Z",
+      "lastModified": "2026-10-29T05:27:59.724Z",
       "taskCount": 12,
       "completedCount": 5,
       "tags": [
