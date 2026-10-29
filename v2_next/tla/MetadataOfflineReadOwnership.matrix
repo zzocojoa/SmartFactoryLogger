@@ -1,0 +1,34 @@
+spec MetadataOfflineReadOwnership.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned UseIntact ReleaseOnce CleanDone RetainedOwned RetryGuard MarkerStable NoFailedDelivery CleanupOrder
+check PROPERTIES Progress
+reach Idle | idle
+reach Denied | zero
+reach Used | exact
+reach Clean | normal
+reach ErrorCatch | read-error
+reach ErrorCatch | decode-error
+reach Retained | retained
+reach ClosedMarker | closed-error
+reach BlockedRetry | retry-open
+reach BlockedRetry | retry-closed
+reach Overlap | two-room
+reach PeerFull | peer-full
+run idle | Callers=0 Capacity=0 Base=0 Credit=1 Peer=0 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run zero | Callers=1 Capacity=0 Base=0 Credit=1 Peer=0 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run exact | Callers=1 Capacity=1 Base=0 Credit=1 Peer=0 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run normal | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run early | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=1
+run consumer-error | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=2
+run read-error | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Mode=1 FailAt=1 SamePath=FALSE Ordered=FALSE Outcome=0
+run decode-error | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Mode=2 FailAt=1 SamePath=FALSE Ordered=FALSE Outcome=0
+run retained | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Mode=3 FailAt=1 SamePath=FALSE Ordered=FALSE Outcome=0
+run closed-error | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Mode=4 FailAt=1 SamePath=FALSE Ordered=FALSE Outcome=0
+run retry-open | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Mode=3 FailAt=1 SamePath=TRUE Ordered=TRUE Outcome=0
+run retry-closed | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Mode=4 FailAt=1 SamePath=TRUE Ordered=TRUE Outcome=0
+run retry-ordinary | Callers=2 Capacity=2 Base=0 Credit=2 Peer=0 Mode=1 FailAt=1 SamePath=TRUE Ordered=TRUE Outcome=0
+run two-room | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run two-tight | Callers=2 Capacity=2 Base=0 Credit=2 Peer=1 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run peer-race | Callers=1 Capacity=2 Base=0 Credit=2 Peer=1 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run peer-full | Callers=1 Capacity=3 Base=0 Credit=2 Peer=1 Mode=0 FailAt=0 SamePath=FALSE Ordered=FALSE Outcome=0
+run two-retained | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Mode=3 FailAt=1 SamePath=FALSE Ordered=FALSE Outcome=0
+run same-race | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Mode=3 FailAt=1 SamePath=TRUE Ordered=FALSE Outcome=0

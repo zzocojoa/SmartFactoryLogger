@@ -70,12 +70,117 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
-    def test_metadata_decode_failure_retains_credit_until_error_is_released(self) -> None:
-        for operation in ("refresh", "suppress"):
-            with self.subTest(operation=operation):
-                self._assert_metadata_decode_failure_credit(operation=operation)
+    def test_unregistered_reader_keeps_credit_for_uncertain_close(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            producer = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            producer.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "offline-read-credit.csv"
+            csv_path.write_text("Time,Spot\n", encoding="utf-8")
+            producer._write_v2_sidecar(csv_path)
+            metadata = csv_path.with_suffix(".metadata.json")
+            payload = json.loads(metadata.read_bytes())
+            payload["source_lifetime_probe"] = "온도🙂\n" * 10000
+            metadata.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            originals = {path: path.read_bytes() for path in (csv_path, metadata)}
+            offline = self.create_service(tmp_dir, False)
+            self.assertFalse(offline._csv_sidecar_receipts)
+            self.assertFalse(offline._csv_sidecar_generations)
+            original_open, readers, read_credit = Path.open, [], []
 
-    def _assert_metadata_decode_failure_credit(self, *, operation: str) -> None:
+            class Reader:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def read(self, size=-1):
+                    read_credit.append(offline.get_runtime_state()["pending_payload_bytes"])
+                    return self.handle.read(size)
+
+                def close(self):
+                    raise OSError("injected unregistered reader close uncertainty")
+
+            def open_file(path, mode="r", *args, **kwargs):
+                handle = original_open(path, mode, *args, **kwargs)
+                if path == metadata and mode == "rb":
+                    reader = Reader(handle)
+                    readers.append(reader)
+                    return reader
+                return handle
+
+            try:
+                with patch.object(Path, "open", open_file):
+                    self.assertIsNone(offline._suppress_spot_observation_fact_manifest_for_csv(csv_path))
+                self.assertEqual(len(readers), 1)
+                self.assertFalse(readers[0].closed)
+                self.assertIs(offline._csv_metadata_read_failures[metadata], readers[0])
+                self.assertGreaterEqual(offline.get_runtime_state()["pending_payload_bytes"], io.DEFAULT_BUFFER_SIZE,
+                                        "unregistered metadata handle retained without workspace credit")
+                self.assertEqual(len(read_credit), 1)
+                self.assertGreaterEqual(read_credit[0], len(originals[metadata]) + io.DEFAULT_BUFFER_SIZE,
+                                        "unregistered source read began without workspace credit")
+                self.assertFalse(offline.stop())
+                retained_credit = offline.get_runtime_state()["pending_payload_bytes"]
+                self.assertIsNone(offline._suppress_spot_observation_fact_manifest_for_csv(csv_path))
+                self.assertEqual(len(read_credit), 1)
+                self.assertEqual(offline.get_runtime_state()["pending_payload_bytes"], retained_credit)
+                self.assertFalse(offline._csv_sidecar_pending)
+                self.assertFalse(offline._csv_sidecar_receipts)
+                self.assertEqual({path: path.read_bytes() for path in originals}, originals)
+            finally:
+                for reader in readers:
+                    reader.handle.close()
+
+    def test_unregistered_metadata_budget_denial_preserves_source_and_retries(self) -> None:
+        from backend.FacilityData.repository import CSV_PENDING_PAYLOAD_BYTE_LIMIT
+
+        with self.create_temp_dir() as tmp_dir:
+            producer = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            producer.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "offline-budget.csv"
+            csv_path.write_text("Time,Spot\n", encoding="utf-8")
+            producer._write_v2_sidecar(csv_path)
+            metadata = csv_path.with_suffix(".metadata.json")
+            originals = {path: path.read_bytes() for path in (csv_path, metadata)}
+            offline = self.create_service(tmp_dir, False)
+            original_open, reads = Path.open, []
+
+            def open_file(path, mode="r", *args, **kwargs):
+                if path == metadata and mode == "rb":
+                    reads.append(path)
+                return original_open(path, mode, *args, **kwargs)
+
+            pressure = CSV_PENDING_PAYLOAD_BYTE_LIMIT - io.DEFAULT_BUFFER_SIZE
+            with offline._reserve_csv_output(pressure):
+                competing_payload = bytearray(pressure)
+                try:
+                    self.assertEqual(len(competing_payload), pressure)
+                    with patch.object(Path, "open", open_file):
+                        self.assertIsNone(offline._suppress_spot_observation_fact_manifest_for_csv(csv_path))
+                    self.assertEqual(reads, [], "Denied workspace must not open the source file")
+                    self.assertEqual(offline.get_runtime_state()["pending_payload_bytes"], pressure)
+                    self.assertFalse(offline._csv_metadata_read_failures)
+                    self.assertFalse(offline._csv_metadata_read_reservations)
+                    self.assertFalse(offline._csv_sidecar_pending)
+                    self.assertFalse(offline._csv_sidecar_receipts)
+                    self.assertEqual({path: path.read_bytes() for path in originals}, originals)
+                finally:
+                    del competing_payload
+            self.assertEqual(offline.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(offline._suppress_spot_observation_fact_manifest_for_csv(
+                csv_path, reason="budget-retry"), metadata)
+            self.assertEqual(json.loads(metadata.read_bytes())["spot_observation_fact_closeout"]["reason"], "budget-retry")
+            self.assertEqual(csv_path.read_bytes(), originals[csv_path])
+            self.assertEqual(offline.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertTrue(offline.stop())
+
+    def test_metadata_decode_failure_retains_credit_until_error_is_released(self) -> None:
+        for operation, registered in ((op, owner) for op in ("refresh", "suppress") for owner in (True, False)):
+            with self.subTest(operation=operation, registered=registered):
+                self._assert_metadata_decode_failure_credit(operation=operation, registered=registered)
+
+    def _assert_metadata_decode_failure_credit(self, *, operation: str, registered: bool) -> None:
         import logging
         from logging.handlers import QueueHandler
         import weakref
@@ -97,6 +202,8 @@ class CSVLoggerServiceTests(unittest.TestCase):
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             receipt, = service._csv_sidecar_receipts.values()
             self.assertEqual(receipt.expected_sha256, hashlib.sha256(original).hexdigest())
+            if not registered:
+                service = self.create_service(tmp_dir, False)
             # Same-size external corruption reaches the real JSON decoder;
             # the registered identity/expected digest are not rewritten.
             corrupted = b"[" + original[1:]
@@ -150,9 +257,15 @@ class CSVLoggerServiceTests(unittest.TestCase):
             self.assertIsNone(queued.exc_info)
             self.assertIn("line", queued.getMessage())
             self.assertTrue(log_queue.empty())
-            pending, = service.get_runtime_state()["csv_sidecar_pending"]
-            self.assertTrue(pending["manual_recovery_required"])
-            self.assertEqual(pending["last_error"], "JSONDecodeError")
+            if registered:
+                pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertTrue(pending["manual_recovery_required"])
+                self.assertEqual(pending["last_error"], "JSONDecodeError")
+            else:
+                self.assertFalse(service._csv_sidecar_pending)
+                self.assertFalse(service._csv_sidecar_receipts)
+                self.assertFalse(service._csv_metadata_read_failures)
+                self.assertTrue(service.stop())
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             self.assertEqual(receipt.expected_sha256, hashlib.sha256(original).hexdigest())
             self.assertIsNone(receipt.unclosed_handle)
@@ -161,11 +274,11 @@ class CSVLoggerServiceTests(unittest.TestCase):
             self.assertFalse(metadata.with_name(metadata.name + ".tmp").exists())
 
     def test_metadata_source_stays_reserved_until_update_finishes(self) -> None:
-        for fail_open in (False, True):
-            with self.subTest(fail_open=fail_open):
-                self._assert_metadata_source_reservation_lifetime(fail_open=fail_open)
+        for fail_open, registered in ((fault, owner) for fault in (False, True) for owner in (True, False)):
+            with self.subTest(fail_open=fail_open, registered=registered):
+                self._assert_metadata_source_reservation_lifetime(fail_open=fail_open, registered=registered)
 
-    def _assert_metadata_source_reservation_lifetime(self, *, fail_open: bool) -> None:
+    def _assert_metadata_source_reservation_lifetime(self, *, fail_open: bool, registered: bool) -> None:
         from backend.FacilityData import repository as repository_module
         from backend.FacilityData.persistence_payload import decoded_string_bytes
 
@@ -183,6 +296,8 @@ class CSVLoggerServiceTests(unittest.TestCase):
             # checks, rather than inventing a receipt for the larger fixture.
             with csv_path.open("r+", encoding="utf-8") as handle:
                 service._write_v2_sidecar(csv_path, csv_handle=handle)
+            if not registered:
+                service = self.create_service(tmp_dir, False)
             self.assertEqual(service.get_runtime_state()["csv_sidecar_pending"], [])
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             original_prepare = repository_module.prepare_json_payload
@@ -236,9 +351,13 @@ class CSVLoggerServiceTests(unittest.TestCase):
             if fail_open:
                 self.assertIsNone(result)
                 self.assertEqual(metadata.read_bytes(), original_metadata)
-                pending, = service.get_runtime_state()["csv_sidecar_pending"]
-                self.assertTrue(pending["manual_recovery_required"])
-                self.assertEqual(pending["last_error"], "PermissionError")
+                if registered:
+                    pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                    self.assertTrue(pending["manual_recovery_required"])
+                    self.assertEqual(pending["last_error"], "PermissionError")
+                else:
+                    self.assertFalse(service._csv_sidecar_pending)
+                    self.assertFalse(service._csv_sidecar_receipts)
             else:
                 self.assertEqual(result, metadata)
                 self.assertEqual(result_payload["spot_observation_fact_closeout"]["reason"], "source-lifetime")
@@ -475,6 +594,12 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         self.assertEqual(state["csv_metadata_read_unclosed_handle_count"], int(fault == "close_before"))
                         self.assertIs(offline._csv_metadata_read_failures[metadata],
                                       readers[0] if fault == "close_before" else None)
+                        if fault == "close_before":
+                            self.assertGreaterEqual(state["pending_payload_bytes"], io.DEFAULT_BUFFER_SIZE)
+                            self.assertIn(metadata, offline._csv_metadata_read_reservations)
+                        else:
+                            self.assertEqual(state["pending_payload_bytes"], 0)
+                            self.assertFalse(offline._csv_metadata_read_reservations)
                         self.assertFalse(offline.stop(), "Repeated stop must not forget the cleanup failure")
                         self.assertIsNone(update(csv_path))
                         self.assertEqual(len(readers), 1, "Unconfirmed cleanup must block another read of this file")

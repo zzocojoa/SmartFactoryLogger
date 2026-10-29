@@ -534,6 +534,7 @@ class CSVLoggerService:
         # Offline/compatibility reads have no admitted producer generation.
         # Keep uncertain cleanup separately; do not invent a required output.
         self._csv_metadata_read_failures: dict[Path, BinaryIO | None] = {}
+        self._csv_metadata_read_reservations: dict[Path, ContextManager[None]] = {}
         self._csv_recovery_sinks: set[tuple[int, str]] = set()
         self._csv_probe_failure_count = 0
         self._csv_probe_workspace_bytes = 0
@@ -1823,7 +1824,21 @@ class CSVLoggerService:
                 receipt = self._csv_sidecar_receipts.get((generation, path)) if generation is not None else None
             if generation is None or receipt is None:
                 # Compatibility/offline calls have no registered owner identity.
-                return self._read_csv_metadata_update_source(path)
+                # Bound the existing reader's maximum input, including its
+                # buffer, before opening a file without a trusted receipt size.
+                reservation = self._reserve_csv_output(9 * (TRACE_SEGMENT_BYTE_LIMIT + 1) + io.DEFAULT_BUFFER_SIZE)
+                reservation.__enter__()
+                try:
+                    payload, stamp, digest = self._read_csv_metadata_update_source(path)
+                finally:
+                    with self._runtime_lock:
+                        if self._csv_metadata_read_failures.get(path) is not None:
+                            self._csv_metadata_read_reservations[path] = reservation
+                        else:
+                            resources.callback(reservation.__exit__, None, None, None)
+                if isinstance(payload, dict):
+                    resources.callback(payload.clear)
+                return payload, stamp, digest
             try:
                 if receipt.registration is not None:
                     raise _CSVRecordUncertain("metadata_update_before_registration")
