@@ -1,4 +1,5 @@
 import csv
+import gc
 import hashlib
 import os
 import queue
@@ -6,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+import weakref
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -245,6 +247,64 @@ class SpotImageRetentionTests(unittest.TestCase):
         pending.put(api._SpotImageCaptureEvent(image_bytes=f"new capture {number}".encode(),
                     captured_at=time.time(), source_url="http://spot.invalid/image.jpg", source="test",
                     image_age_ms=None, link_checked_at=None, observation_snapshot=None))
+
+    def test_scan_close_failure_retains_actual_directory_resource(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            writer = SpotImageCaptureWriter(log_path=root, capture_root=root / 'images',
+                                            config_generation=41, last_cleanup_at=0)
+            files = self.make_files(writer.capture_root, 600)
+            scandir = os.scandir
+            references, close_calls = [], []
+
+            class Directory:
+                def __init__(self, iterator):
+                    self.iterator = iterator
+
+                def __enter__(self):
+                    return self.iterator
+
+                def __exit__(self, *args):
+                    close_calls.append(threading.current_thread())
+                    raise OSError('actual directory close was not confirmed')
+
+            def open_directory(path):
+                iterator = scandir(path)
+                if Path(path).is_relative_to(writer.capture_root):
+                    resource = Directory(iterator)
+                    references.append(weakref.ref(resource))
+                    return resource
+                return iterator
+
+            try:
+                with patch.object(spot_image_fact.os, 'scandir', open_directory), \
+                        patch.object(spot_image_fact.time, 'perf_counter', return_value=0.0):
+                    writer._cleanup_retention(time.time())
+                    self.assertIsNotNone(writer._retention_scan)
+                    with self.assertRaises(OSError):
+                        writer.close_retention_scan()
+                gc.collect()
+                self.assertTrue(writer.probe_manual_recovery_required(),
+                                'retention close failure lost its manual recovery state')
+                self.assertEqual(len(references), 4)
+                self.assertTrue(all(reference() is not None for reference in references),
+                                'failed nested directory context lost its resource owner')
+                self.assertIsNotNone(writer._retention_scan)
+                writer.bind_destination_probe_generation(42)
+                self.assertEqual(writer.destination_probe_retry_snapshot()['config_generation'], 41)
+                with patch.object(spot_image_fact.os, 'scandir', side_effect=AssertionError('uncertain scan reopened')):
+                    with self.assertRaises(RuntimeError):
+                        writer.close_retention_scan()
+                    with self.assertRaises(RuntimeError):
+                        writer._cleanup_retention(time.time() + 7200)
+                    writer.probe_storage_destinations(captured_at=time.time())
+                self.assertEqual(len(close_calls), 4, 'cleanup was automatically retried after uncertainty')
+                self.assertTrue(all(path.read_bytes() == b'preserved-image' for path in files))
+            finally:
+                for reference in references:
+                    resource = reference()
+                    if resource is not None:
+                        resource.iterator.close()
 
     def test_worker_idle_finishes_started_scan_and_preserves_capture_accounting(self):
         with tempfile.TemporaryDirectory() as directory, self.writer(directory) as writer, self.worker_state(writer) as (api, pending, stop):

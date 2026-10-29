@@ -179,6 +179,8 @@ class SpotImageCaptureWriter:
     _fact_reader_reservation: ContextManager[None] | None = field(default=None, init=False, repr=False)
     _fact_recovery_key: bytes = field(default=b"", init=False, repr=False)
     _retention_scan: Optional[Generator[None, None, None]] = field(default=None, init=False, repr=False)
+    _retention_close_uncertain: bool = field(default=False, init=False, repr=False)
+    _unclosed_retention_directories: list[tuple[Path, Any, Any]] = field(default_factory=list, init=False, repr=False)
     _destination_probe_results: tuple[dict[str, Any], ...] = field(default=(), init=False, repr=False)
     _destination_probe_retry_at: Optional[float] = field(default=None, init=False, repr=False)
     _destination_probe_check_at: Optional[float] = field(default=None, init=False, repr=False)
@@ -301,7 +303,8 @@ class SpotImageCaptureWriter:
 
     def probe_manual_recovery_required(self) -> bool:
         with self._destination_probe_lock:
-            return self._destination_probe_manual_recovery or self._fact_reader_close_uncertain
+            return (self._destination_probe_manual_recovery or self._fact_reader_close_uncertain
+                    or self._retention_close_uncertain)
 
     def destination_probe_retry_snapshot(self) -> dict[str, Any]:
         with self._destination_probe_lock:
@@ -315,7 +318,8 @@ class SpotImageCaptureWriter:
         with self._destination_probe_lock:
             if generation == self.config_generation:
                 return
-            if self._destination_probe_manual_recovery or self._fact_reader_close_uncertain:
+            if (self._destination_probe_manual_recovery or self._fact_reader_close_uncertain
+                    or self._retention_close_uncertain):
                 return  # Preserve the original failed destination and generation.
             self.config_generation = generation
             self._destination_probe_results = ()
@@ -878,6 +882,8 @@ class SpotImageCaptureWriter:
                 raise OSError("SPOT image fact identity is unavailable")
 
     def _cleanup_retention(self, now: float, *, allow_start: bool = True) -> None:
+        if self._retention_close_uncertain:
+            raise RuntimeError("SPOT image retention cleanup is unconfirmed")
         if self.retention_days <= 0:
             self.close_retention_scan()
             return
@@ -899,16 +905,39 @@ class SpotImageCaptureWriter:
 
     def close_retention_scan(self) -> None:
         """Release the scan on its owning capture worker, including on shutdown."""
-        scan, self._retention_scan = self._retention_scan, None
+        if self._retention_close_uncertain:
+            raise RuntimeError("SPOT image retention cleanup is unconfirmed")
+        scan = self._retention_scan
         if scan is not None:
-            scan.close()
+            try:
+                scan.close()
+            except Exception:
+                self._retention_close_uncertain = True
+                raise
+            self._retention_scan = None
+
+    @contextmanager
+    def _owned_retention_directory(self, directory: Path) -> Generator[Any, None, None]:
+        resource = os.scandir(directory)
+        entries = resource.__enter__()
+        try:
+            yield entries
+        finally:
+            try:
+                resource.__exit__(*sys.exc_info())
+            except Exception:
+                # A failed generator close unwinds its frame. Keep the actual
+                # directory resource separately; scandir exposes no closed flag.
+                self._retention_close_uncertain = True
+                self._unclosed_retention_directories.append((directory, resource, entries))
+                raise
 
     def _retention_steps(self, cutoff: float) -> Generator[None, None, None]:
         def walk(directory: Path, depth: int) -> Generator[None, None, bool]:
             removed_child = False
             # Path.iterdir/glob can materialize an entire directory. Keep only
             # the current entries and at most four scandir handles instead.
-            with os.scandir(directory) as entries:
+            with self._owned_retention_directory(directory) as entries:
                 for entry in entries:
                     yield
                     if entry.is_symlink() or getattr(entry.stat(follow_symlinks=False), "st_file_attributes", 0) & 0x400:

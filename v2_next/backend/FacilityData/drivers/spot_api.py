@@ -790,6 +790,13 @@ def _get_spot_image_capture_writer(
         if _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.is_set():
             raise RuntimeError("SPOT image owner resource release is unconfirmed")
         if _spot_image_capture_writer is None or _spot_image_capture_writer_signature != signature:
+            if _spot_image_capture_writer is not None:
+                owner = _spot_image_capture_thread
+                if (_spot_image_capture_writer._retention_scan is not None
+                        and owner is not None and owner.is_alive()
+                        and threading.current_thread() is not owner):
+                    raise FactPersistencePending("image retention scan must be released by its owner")
+                _spot_image_capture_writer.close_retention_scan()
             _spot_image_capture_writer = SpotImageCaptureWriter(
                 log_path=signature[0],
                 capture_root=signature[1],

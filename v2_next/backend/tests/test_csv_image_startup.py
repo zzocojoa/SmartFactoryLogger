@@ -4,6 +4,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import tempfile
 import threading
 import time
@@ -1476,6 +1477,134 @@ class CsvImageStartupTests(unittest.TestCase):
                 patch.object(spot_api, '_img_accepting_requests', False), \
                 patch.object(spot_api, '_spot_diagnostic_journal_shutdown_started', False):
             asyncio.run(exercise())
+
+    def test_path_change_keeps_previous_owner_when_actual_scan_close_fails(self):
+        self.exercise_path_change_with_scan_close_failure(with_capture=False)
+
+    def test_accepted_capture_survives_previous_scan_close_failure(self):
+        self.exercise_path_change_with_scan_close_failure(with_capture=True)
+
+    def exercise_path_change_with_scan_close_failure(self, *, with_capture):
+        ready, release = threading.Event(), threading.Event()
+        root, changed = self.root, self.root / 'next-generation'
+        seed = SpotImageCaptureWriter(log_path=root, capture_root=root / 'spot_images')
+        fact = seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
+                           source_url='http://spot.invalid/image.jpg', source='test',
+                           image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+        original = seed.fact_path.read_bytes()
+        capture_bytes = b'capture queued before cleanup failed'
+        scandir = os.scandir
+        initialize = SpotImageCaptureWriter._initialize_manifest_state
+        probe = SpotImageCaptureWriter.probe_storage_destinations
+        resources, created, previous, closed_by, uncaught = [], [], [], [], []
+
+        class Directory:
+            def __init__(self, iterator):
+                self.iterator = iterator
+
+            def __enter__(self):
+                return self.iterator
+
+            def __exit__(self, *args):
+                closed_by.append(threading.current_thread())
+                raise OSError('previous generation directory close failed')
+
+        def open_directory(path):
+            entries = scandir(path)
+            if Path(path) == seed.capture_root:
+                resource = Directory(entries)
+                resources.append(resource)
+                return resource
+            return entries
+
+        def initialized(writer):
+            created.append(writer.log_path)
+            return initialize(writer)
+
+        def start_scan(writer, *, captured_at):
+            result = probe(writer, captured_at=captured_at)
+            if not previous:
+                previous.append(writer)
+                writer.last_cleanup_at = 0
+                with patch.object(spot_image_fact.time, 'perf_counter', side_effect=(0, 0, 1)):
+                    writer._cleanup_retention(time.time())
+                ready.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release the previous scan owner')
+            return result
+
+        try:
+            with patch.object(spot_image_fact.os, 'scandir', open_directory), \
+                    patch.object(SpotImageCaptureWriter, '_initialize_manifest_state', initialized), \
+                    patch.object(SpotImageCaptureWriter, 'probe_storage_destinations', start_scan), \
+                    patch.object(spot_api, '_request_spot_image_manifest_initialization', self.request_initializer), \
+                    patch.object(spot_api.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', False), \
+                    patch.object(threading, 'excepthook', side_effect=lambda args: uncaught.append(args.exc_type)):
+                spot_api._activate_spot_image_storage()
+                self.assertTrue(ready.wait(2))
+                old = previous[0]
+                generation = old.config_generation
+                self.assertIsNotNone(old._retention_scan)
+                owner = spot_api._spot_image_capture_thread
+                with patch.object(spot_api.config, 'LOG_PATH', changed):
+                    with self.assertRaises(spot_api.FactPersistencePending):
+                        spot_api.get_spot_image_capture_manifest_stats(
+                            fact_path=changed / spot_image_fact.SPOT_IMAGE_FACT_FILENAME)
+                    self.assertEqual(closed_by, [], 'a non-owner thread attempted to close the active scan')
+                    if with_capture:
+                        admission = spot_api._maybe_enqueue_spot_image_capture(
+                            image_bytes=capture_bytes, captured_at=1793106001.0,
+                            image_url='http://spot.invalid/image.jpg', source='test', image_age_ms=None,
+                            capture_id='capture-next-generation')
+                        self.assertTrue(admission.accepted)
+                    else:
+                        spot_api._activate_spot_image_storage()
+                    release.set()
+                    owner.join(2)
+                    self.assertFalse(owner.is_alive())
+                    self.assertIs(spot_api._spot_image_capture_writer, old,
+                                  'new writer replaced the owner of the failed directory resource')
+                    self.assertEqual(created, [root], 'replacement initialized before previous cleanup succeeded')
+                    self.assertTrue(old.probe_manual_recovery_required())
+                    self.assertEqual(old.config_generation, generation)
+                    self.assertEqual(closed_by, [owner])
+                    self.assertIsNotNone(old._retention_scan)
+                    self.assertEqual(len(old._unclosed_retention_directories), 1)
+                    spot_api._activate_spot_image_storage()
+                    self.request_initializer()
+                    spot_api._start_spot_image_capture_worker(force=True)
+                    self.assertIs(spot_api._spot_image_capture_thread, owner)
+                    samples = spot_api.get_spot_image_storage_pressure_samples()
+                    self.assertTrue(samples)
+                    self.assertTrue(all(s.availability == 'blocked' and s.manual_recovery_required for s in samples))
+                    self.assertFalse(spot_api.stop_spot_image_capture_for_shutdown(timeout_sec=2))
+                    status = spot_api.get_spot_image_capture_shutdown_status()
+                    self.assertFalse(status['writes_drained'])
+                    self.assertTrue(status['owner_release_failed'])
+                    self.assertTrue(status['accounting_consistent'])
+                    self.assertEqual(status['enqueued_count'], int(with_capture))
+                    self.assertEqual(status['failure_count'], 0)
+                    self.assertEqual(status['unfinished_tasks'], int(with_capture))
+                    self.assertEqual(status['written_count'], 0)
+                    self.assertEqual(status['pending_recovery'], int(with_capture))
+                    self.assertEqual(status['pending_payload_bytes'], len(capture_bytes) if with_capture else 0)
+                    if with_capture:
+                        event = spot_api._spot_image_capture_recovery
+                        self.assertIsNotNone(event)
+                        self.assertEqual(event.image_bytes, capture_bytes)
+                        self.assertEqual(event.capture_id, 'capture-next-generation')
+                        self.assertEqual(event.writer_signature[0], changed)
+                        self.assertTrue(all(p['config_generation'] > generation for p in status['pending_destinations']))
+                    with self.assertRaises(RuntimeError):
+                        spot_api.get_spot_image_capture_manifest_stats(fact_path=seed.fact_path)
+                self.assertEqual(uncaught, [])
+        finally:
+            release.set()
+            spot_api.stop_spot_image_capture_writer(timeout_sec=2)
+            for resource in resources:
+                resource.iterator.close()
+        self.assertEqual(seed.fact_path.read_bytes(), original)
+        self.assertEqual((root / fact['spot_image_path']).read_bytes(), b'preserved capture')
 
     def test_failed_owner_cleanup_blocks_initializer_replacement(self):
         cleaning = threading.Event()

@@ -185,7 +185,7 @@
         "description": "초기 파일 식별·reader close·owner 교체의 불확실성을 먼저 검증하고 실패한 부분만 수정한다.",
         "details": "spot_image_fact.py _initialize_manifest_state/_read_fact_rows/_read_fact_digest/close_retention_scan, spot_api.py capture worker; FR-T01/RR-T02.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "초기 open 직전/중간 교체, reader 닫기 오류, 교체 중 이전 retention scan 정리 오류에서 원본/자원/이전 세대 증거가 보존되는지 실제 owner로 확인한다.",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "high",
         "subtasks": [
@@ -218,15 +218,16 @@
             "title": "이미지 owner 교체 중 이전 정리 실패 검증",
             "description": "새 writer가 생성되는 동안 이전 scan close/세대 미확정 상태를 보존하는지 확인한다.",
             "details": "코드/근거: spot_api.py _get_spot_image_capture_writer/_spot_image_capture_worker, close_retention_scan.\n검증·완료 조건: 이전 close실패와 목적지전환에서 이전 근거 유실0·잘못된 새 available0·중복 owner0. 기존 정상교체 시험 유지.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               2
             ],
             "parentTaskId": 4,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T03:47:34.333Z"
           }
         ],
-        "updatedAt": "2026-10-29T03:27:03.691Z"
+        "updatedAt": "2026-10-29T03:47:34.333Z"
       },
       {
         "id": "5",
@@ -712,9 +713,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T03:27:03.691Z",
+      "lastModified": "2026-10-29T03:47:34.333Z",
       "taskCount": 12,
-      "completedCount": 3,
+      "completedCount": 4,
       "tags": [
         "master"
       ]
