@@ -4605,6 +4605,147 @@ raise AssertionError('The actual retirement boundary was not reached')
                         finally:
                             service.stop(timeout_sec=5)
 
+    def test_sidecar_runtime_and_validator_agree_after_file_transition(self) -> None:
+        for transition in ("configuration", "date"):
+            for fault in (None, "missing", "corrupt", "replacement"):
+                with self.subTest(transition=transition, fault=fault), self.create_temp_dir() as tmp_dir:
+                    first_dir, second_dir = tmp_dir / "first", tmp_dir / "second"
+                    service = self.create_service(first_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                    service.apply_config(csv_v2_sidecar_enabled=True)
+
+                    def wait_for(predicate, message):
+                        deadline = time.monotonic() + 6
+                        while time.monotonic() < deadline:
+                            state = service.get_runtime_state()
+                            if predicate(state):
+                                return state
+                            time.sleep(.01)
+                        self.fail(message)
+
+                    service.start()
+                    try:
+                        first = service.enqueue_detailed(self.create_data("2026-03-09T23:59:59.900", 30.0))
+                        self.assertEqual(first["status"], "ACCEPTED")
+                        original_generation = wait_for(lambda s: s["pending_event_count"] == 0,
+                                                       "First CSV did not finish")["csv_config_generation"]
+                        first_csv = service._current_v2_csv_path
+                        if transition == "configuration":
+                            service.apply_config(log_path=second_dir)
+                        second = service.enqueue_detailed(self.create_data(
+                            "2026-03-09T23:59:59.950" if transition == "configuration"
+                            else "2026-03-10T00:00:00.100", 40.0))
+                        self.assertEqual(second["status"], "ACCEPTED")
+                        state = wait_for(lambda s: s["pending_event_count"] == 0,
+                                         "Second CSV did not finish")
+                        current_csv = service._current_v2_csv_path
+                        self.assertNotEqual(first_csv, current_csv)
+                        generation = state["csv_config_generation"]
+                        self.assertEqual(generation == original_generation, transition == "date")
+                        originals = {p: p.read_bytes() for p in (first_csv, current_csv)}
+                        metadata = current_csv.with_suffix(".metadata.json")
+                        displaced = metadata.with_name(metadata.name + ".original")
+                        with service._csv_sidecar_update_lock:
+                            original_metadata = metadata.read_bytes()
+                            original_identity = service._sidecar_file_identity(metadata.stat())
+                            if fault == "missing":
+                                metadata.unlink()
+                            elif fault == "corrupt":
+                                metadata.write_bytes(original_metadata + b"!")
+                            elif fault == "replacement":
+                                metadata.rename(displaced)
+                                metadata.write_bytes(original_metadata)
+                                self.assertNotEqual(service._sidecar_file_identity(metadata.stat()), original_identity)
+                        if fault:
+                            state = wait_for(lambda s: bool(s["csv_sidecar_pending"]),
+                                             "Owner did not detect the current metadata mutation")
+                            pending, = state["csv_sidecar_pending"]
+                            self.assertEqual(pending["config_generation"], generation)
+                            self.assertEqual(pending["required_file_key"],
+                                             hashlib.sha256(str(metadata).encode()).hexdigest())
+                            self.assertTrue(pending["manual_recovery_required"])
+                            self.assertEqual(StoragePressureController().evaluate(
+                                service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                            ).current_storage_availability, "blocked")
+                        else:
+                            self.assertFalse(state["csv_sidecar_pending"])
+                        self.assertEqual(service.stop(timeout_sec=5), fault is None)
+                    finally:
+                        if service.running:
+                            service.stop(timeout_sec=5)
+                    self.assertEqual({p: p.read_bytes() for p in originals}, originals)
+                    if fault == "missing":
+                        self.assertFalse(metadata.exists())
+                    elif fault == "corrupt":
+                        self.assertEqual(metadata.read_bytes(), original_metadata + b"!")
+                    elif fault == "replacement":
+                        self.assertEqual(metadata.read_bytes(), original_metadata)
+                        self.assertEqual(displaced.read_bytes(), original_metadata)
+                    paths = sorted(tmp_dir.rglob("*.trace.jsonl"))
+                    preserved = {p: p.read_bytes() for p in tmp_dir.rglob("*") if p.is_file()}
+                    result = validate_csv_persistence_trace(paths, data_roots=[tmp_dir])
+                    self.assertEqual(result["checked_csv_metadata"], 2)
+                    self.assertEqual(result["checked_csv_rows"], 2)
+                    self.assertEqual(result["row_bytes_status"], "VERIFIED")
+                    self.assertEqual(result["csv_integrity_status"], "INCOMPLETE" if fault else "VERIFIED")
+                    self.assertEqual(result["runtime_closeout_status"], "INCOMPLETE" if fault else "VERIFIED")
+                    if fault == "missing":
+                        self.assertIn("csv_metadata_missing", result["issues"])
+                    elif fault == "corrupt":
+                        self.assertIn("invalid_csv_metadata", result["issues"])
+                    elif fault == "replacement":
+                        self.assertEqual(result["metadata_bytes_status"], "INCOMPLETE")
+                    else:
+                        self.assertEqual(result["issues"], [])
+                        self.assertEqual(result["metadata_contract_status"], "VERIFIED")
+                    self.assertEqual({p: p.read_bytes() for p in preserved}, preserved)
+                    records = [json.loads(line) for p in paths for line in p.read_text(encoding="utf-8").splitlines()[1:]]
+                    rows = [r for r in records if r["kind"] == "csv_row_data"]
+                    self.assertEqual(len(rows), 2)
+                    for row, admission in zip(sorted(rows, key=lambda r: r["producer_seq"]), (first, second)):
+                        self.assertEqual(row["producer_seq"], admission["producer_seq"])
+                        self.assertEqual(row["source_payload_hash"], admission["source_payload_hash"])
+                        self.assertEqual(row["config_generation"], admission["config_generation"])
+                    self.assertEqual(result["data_integrity_status"], "NOT_EVALUATED")
+
+    def test_optional_sidecar_runtime_success_is_not_metadata_verification(self) -> None:
+        for v2 in (False, True):
+            with self.subTest(v2=v2), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=not v2, csv_v2_enabled=v2)
+                service.apply_config(csv_v2_sidecar_enabled=False)
+                service.start()
+                try:
+                    admission = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
+                    self.assertEqual(admission["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 5
+                    while time.monotonic() < deadline:
+                        state = service.get_runtime_state()
+                        if state["pending_event_count"] == 0 and state["csv_storage_destinations"]:
+                            break
+                        time.sleep(.01)
+                    self.assertEqual(state["pending_event_count"], 0)
+                    self.assertFalse(state["csv_sidecar_pending"])
+                    self.assertEqual(state["csv_sidecar_write_failure_count"], 0)
+                    self.assertEqual(StoragePressureController().evaluate(
+                        service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                    ).current_storage_availability, "available")
+                    self.assertTrue(service.stop(timeout_sec=5))
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+                self.assertEqual(list(tmp_dir.rglob("*.metadata.json")), [])
+                preserved = {p: p.read_bytes() for p in tmp_dir.rglob("*") if p.is_file()}
+                result = validate_csv_persistence_trace(sorted(tmp_dir.rglob("*.trace.jsonl")), data_roots=[tmp_dir])
+                self.assertEqual(result["checked_csv_rows"], 1)
+                self.assertEqual(result["row_bytes_status"], "VERIFIED")
+                self.assertEqual(result["runtime_closeout_status"], "VERIFIED")
+                # The existing strict v2 validator cannot certify absent metadata.
+                # That evidence gap must not fabricate a runtime write failure.
+                self.assertEqual(result["metadata_contract_status"], "INCOMPLETE" if v2 else "NOT_EVALUATED")
+                self.assertEqual(result["csv_integrity_status"], "INCOMPLETE" if v2 else "VERIFIED")
+                self.assertEqual(result["issues"], ["csv_metadata_missing"] if v2 else [])
+                self.assertEqual(result["data_integrity_status"], "NOT_EVALUATED")
+                self.assertEqual({p: p.read_bytes() for p in preserved}, preserved)
+
     @contextmanager
     def create_temp_dir(self) -> Path:
         if not _TEMP_ROOT_READY:

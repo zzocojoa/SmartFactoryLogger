@@ -1,0 +1,635 @@
+{
+  "schema": "sfl-remaining-code-document-audit-v7",
+  "checked_at": "2026-10-29T11:49:11.496482+09:00",
+  "scope": "Final source inspection and task/document reconciliation after Task 3.3 verification. No product edits.",
+  "base_head": "e09c05130f0b887404a30b0cc3cdfdf10f537e15",
+  "product_base_commit": "9dba78b30563bab72a7108ec94fb5fbf2bd9392a",
+  "documents": [
+    {
+      "path": "docs\\04-report\\http-persistence-integrity-remaining-20261028.report.md",
+      "sha256": "03762e54949a9fcd1e624813ac84ea96cafe4e7b6ff26f1ee360e16637cef273"
+    },
+    {
+      "path": "docs\\04-report\\http-persistence-taskmaster-progress-20261028.report.md",
+      "sha256": "35e09e20f4ac400e3e0aa5160f43bb870ac4529f1d009773209fc15f57492f20"
+    }
+  ],
+  "task_file_sha256": "2d8f91b1ff7bfadc77820a02c734369f610127f21cbf9ee9179f1053c2d6fa2a",
+  "subtask_counts": {
+    "done": 11,
+    "pending": 34
+  },
+  "remaining_subtasks": [
+    {
+      "id": "4.1",
+      "title": "이미지 초기 reader의 파일 교체 경계 검증",
+      "status": "pending"
+    },
+    {
+      "id": "4.2",
+      "title": "이미지 초기 reader 닫기 불확실성 검증",
+      "status": "pending"
+    },
+    {
+      "id": "4.3",
+      "title": "이미지 owner 교체 중 이전 정리 실패 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.1",
+      "title": "spool append 직전 파일 교체 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.2",
+      "title": "spool unlink 직전 파일 교체 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.3",
+      "title": "spool 삭제 실패 재시도와 잔량 일치",
+      "status": "pending"
+    },
+    {
+      "id": "6.1",
+      "title": "journal 초기화 도중 시작 취소 검증",
+      "status": "pending"
+    },
+    {
+      "id": "6.2",
+      "title": "비-poll producer만 남은 재시작 검증",
+      "status": "pending"
+    },
+    {
+      "id": "6.3",
+      "title": "실제 owner로 부분 시작 오류 마감 검증",
+      "status": "pending"
+    },
+    {
+      "id": "7.1",
+      "title": "온도 fact 읽기 scratch 예약 보완",
+      "status": "pending"
+    },
+    {
+      "id": "7.2",
+      "title": "sidecar와 임시 metadata 사본 비용 반영",
+      "status": "pending"
+    },
+    {
+      "id": "7.3",
+      "title": "이력 인덱스·Python 객체 비용 별도 계측",
+      "status": "pending"
+    },
+    {
+      "id": "7.4",
+      "title": "접수 전 직렬화·잠금 지연과 수집 연속성 확인",
+      "status": "pending"
+    },
+    {
+      "id": "8.1",
+      "title": "온도 생산 경계와 제외·거절 ID 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.2",
+      "title": "이미지 생산·정책 제외·거절 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.3",
+      "title": "required 출력별 상태와 evidence pending 연결",
+      "status": "pending"
+    },
+    {
+      "id": "8.4",
+      "title": "독립 validator에서 실제 파일·ID·내용 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.5",
+      "title": "종료 경계·drain·세대별 manifest 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.6",
+      "title": "추적 한도·legacy·증거 부족의 정직한 판정",
+      "status": "pending"
+    },
+    {
+      "id": "9.1",
+      "title": "설정·build·도구 식별과 공개 계약 정의",
+      "status": "pending"
+    },
+    {
+      "id": "9.2",
+      "title": "현재 가용성·복구·과거 무결성 API/소비부 연결",
+      "status": "pending"
+    },
+    {
+      "id": "9.3",
+      "title": "화면에서 freshness와 저장 실패 구분",
+      "status": "pending"
+    },
+    {
+      "id": "9.4",
+      "title": "새 관측과 반복 참조의 10대10 계약 검증",
+      "status": "pending"
+    },
+    {
+      "id": "9.5",
+      "title": "진단 참고값과 운영 budget의 호환 판정",
+      "status": "pending"
+    },
+    {
+      "id": "10.1",
+      "title": "17개 명세의 기대 결과별 증거 대응표 작성",
+      "status": "pending"
+    },
+    {
+      "id": "10.2",
+      "title": "미충족 경계만 하나씩 보완",
+      "status": "pending"
+    },
+    {
+      "id": "10.3",
+      "title": "계약·상태 전파·민감정보 최종 검토",
+      "status": "pending"
+    },
+    {
+      "id": "11.1",
+      "title": "최종 소스의 전체 health 실행",
+      "status": "pending"
+    },
+    {
+      "id": "11.2",
+      "title": "변경 검증 도구의 독립 검사 실행",
+      "status": "pending"
+    },
+    {
+      "id": "11.3",
+      "title": "최종 프런트·backend·NSIS 산출물 생성과 검산",
+      "status": "pending"
+    },
+    {
+      "id": "11.4",
+      "title": "격리 설치·기동·정상 종료 및 데이터 보존 검증",
+      "status": "pending"
+    },
+    {
+      "id": "12.1",
+      "title": "master 통합 전 변경과 승인 범위 검토",
+      "status": "pending"
+    },
+    {
+      "id": "12.2",
+      "title": "master 통합과 영향 검사",
+      "status": "pending"
+    },
+    {
+      "id": "12.3",
+      "title": "원격 반영과 최종 완료 기록",
+      "status": "pending"
+    }
+  ],
+  "additional_issue": {
+    "id": "A01",
+    "included_in_34": false,
+    "status": "Reproduced interval mismatch; register scope then fix and verify"
+  },
+  "sources": [
+    {
+      "path": "backend/Configuration/Configuration_DB_Manager.py",
+      "sha256": "6268cf4e44f7e62c0794a43df2abf0a4847b515e4db72d84fe10ccbeaaaeae58",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/Configuration/service.py",
+      "sha256": "d8eccd80544419def2310e1153be743d9ebd3cb7b93c5bc59f90b9b520016f24",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/drivers/spot_api.py",
+      "sha256": "8ea6a04a8da0447a34fd79d45b775d3b96ce3e2225ff0953a07d45ff6da4ff49",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/metadata_publication.py",
+      "sha256": "52cffa57d16f754577865d0f2bcdff22fa688e8b5c0b62aebae9bbf44c083ad4",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/persistence_validation.py",
+      "sha256": "f1cc19aa72897714a424650aedaac84e9b36dee154825bf3674aa3429dfe3085",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/repository.py",
+      "sha256": "a04c3beaa84c0db171f91d6426cd07688e43c02fe8864e6cf199634d51a44ecc",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/service.py",
+      "sha256": "6c0effd844fe899aa4b6f3d5605784def85c461a93389b5ff3928685d7a5528a",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/spot_image_fact.py",
+      "sha256": "ecfd18bfae00e46584e91fcedeae40e239ac7f52fa7086787e947906eb550104",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/spot_observation_fact.py",
+      "sha256": "a1e4cb3805cc087170bee0a0c499aeed7b1ec9fce29ec1fdd09a2dd723b2e9ce",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/FacilityData/spot_observation_queue.py",
+      "sha256": "f14f040d68740c96b1da735c3d349f61da86f200c8d5fbc657557f58c1a6add8",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/tests/test_csv_image_startup.py",
+      "sha256": "37b0344003aa7753c095ef5e316899601db8951c53bf7d833e3004389bec42a7",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/tests/test_csv_logger_service.py",
+      "sha256": "553e8cd0de1d0b7eca774100a6a1e1bb5a6792b8a99a02f381e5c686de3838a0",
+      "same_as_r6": false
+    },
+    {
+      "path": "backend/tests/test_spot_api.py",
+      "sha256": "8c2013fccf1ad1205a6faf29a5e96f40ddbc73c2e56034807376f371f54c4ee8",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/tests/test_spot_image_retention.py",
+      "sha256": "b9c1a1f20b5a56b1f7d24894f9384f2bb6778a8fc5699387163e9caccaa65c4b",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/tests/test_temperature_fact_queue.py",
+      "sha256": "797a779832bb6180af0aaf6e77f39a27bb4dd7c8c6e6d72e4060d7b935f8fb8e",
+      "same_as_r6": true
+    },
+    {
+      "path": "backend/tests/test_temperature_followup_polling.py",
+      "sha256": "a59d9d5de2ea2383e99c34441d5601679330c330f2f48bae15c8dfcc56289e42",
+      "same_as_r6": true
+    },
+    {
+      "path": "frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx",
+      "sha256": "da38bf290bb3e51411814819872837dadcf7bc010ece4fabaa87d466730c062f",
+      "same_as_r6": true
+    },
+    {
+      "path": "frontend/src/domains/FacilityData/hooks/useSpotViewModelEffects.test.ts",
+      "sha256": "b5ee8f64951aaef50f43a97da722cc712084153bb672eca632384a93d015d29a",
+      "same_as_r6": true
+    },
+    {
+      "path": "frontend/src/domains/Observability/hooks/useSystemViewModel.health.ts",
+      "sha256": "a783b8f44d690f82c7516e748fe820c441ca52d143ee3ec39b907540e8098c9b",
+      "same_as_r6": true
+    },
+    {
+      "path": "package.json",
+      "sha256": "dcfe861125c379e9b7cea8bd1ce288d64733a32c50f7effee76ece9c2a7581b9",
+      "same_as_r6": true
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "cbb9cd3a1faf049f78a6dbc42f0eeb42960f8296f375926ad92f9b4b8db2c28a",
+      "same_as_r6": true
+    },
+    {
+      "path": "scripts/deploy.ps1",
+      "sha256": "76fd4b70a143224b8997a8b902fb5099a4922f3152cf16fa8ddd2949f4cdeb50",
+      "same_as_r6": true
+    },
+    {
+      "path": "scripts/field-v1028/field_operational_assessment.py",
+      "sha256": "06db4693038e827e9bfb3187ee976f814679c30d36b830185932ee2e2685cd06",
+      "same_as_r6": true
+    },
+    {
+      "path": "scripts/run_backend_unittest.cjs",
+      "sha256": "205e3e3251ba716678c3b8fd57822b8dd11688a35bfbb3ea050c98450677c0a8",
+      "same_as_r6": true
+    },
+    {
+      "path": "scripts/validate_spot_image_files.py",
+      "sha256": "217aef8d7f407666afc566de2a23d6563da516069e3ebadfd9434fff4e3e7eba",
+      "same_as_r6": true
+    }
+  ],
+  "historical_reproduction_sources": [
+    {
+      "path": "backend/Configuration/Configuration_DB_Manager.py",
+      "sha256": "6268cf4e44f7e62c0794a43df2abf0a4847b515e4db72d84fe10ccbeaaaeae58"
+    },
+    {
+      "path": "backend/tests/test_temperature_followup_polling.py",
+      "sha256": "a59d9d5de2ea2383e99c34441d5601679330c330f2f48bae15c8dfcc56289e42"
+    },
+    {
+      "path": "backend/FacilityData/drivers/spot_api.py",
+      "sha256": "8ea6a04a8da0447a34fd79d45b775d3b96ce3e2225ff0953a07d45ff6da4ff49"
+    }
+  ],
+  "historical_reproduction": [
+    {
+      "path": ".tmp_data_quality_audit_20261028\\interval-probe.json",
+      "sha256": "96287daf565596e46d1b8adc373a5c11585118f0d93f04350d4d9584f8e96727"
+    },
+    {
+      "path": ".tmp_data_quality_audit_20261028\\failure-recheck.log",
+      "sha256": "032955f6edf909e180f9800e93efa1166c357e5bcf1ddfb39e901d1b6e496964"
+    }
+  ],
+  "static_findings": {
+    "frontend_files_searched": 227,
+    "frontend_observation_persistence_matches": [],
+    "validator_coverage": "CSV_ADMISSION_AND_REQUIRED_SINK_EVIDENCE",
+    "full_data_integrity": "NOT_EVALUATED",
+    "optional_sidecar": "Verified runtime availability and successful stop, without asserting v2 metadata proof; broader public contract remains U04/U06",
+    "poll_fixture_configuration": "facts.csv test vs spot_observation_fact.csv actual filename; original test owner cleanup still pending",
+    "interval_configuration": "Snapshot reads old config.INTERVAL_SEC; change-key typo system.intervalsec remains"
+  },
+  "verified_evidence": [
+    {
+      "path": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.3-sidecar-validator-verification.json",
+      "sha256": "a647f70c9540af359d246087c0cdb831cba27147f922bb539e2dfb0cc7c9cb93"
+    },
+    {
+      "path": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-initial-cap-verification.json",
+      "sha256": "97d064e3191851196813e22ec544fecab20aa9ce9b77c92e6351a248b03353d5"
+    },
+    {
+      "path": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-staging-budget-verification.json",
+      "sha256": "e35b077d9fd76e1df3c9a15ede4808950b42d593696833c90e65563941227537"
+    }
+  ],
+  "fixture": {
+    "path": "C:\\Users\\user\\Downloads\\Codex_Temperature_20260909_Goal_Package\\fixtures\\F01_startup_and_poll1.csv",
+    "bytes": 1303015,
+    "sha256": "bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4",
+    "user_action_required": false
+  },
+  "local_links_checked": [
+    {
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r7.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r7.json"
+    },
+    {
+      "target": "http-persistence-taskmaster-progress-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-taskmaster-progress-20261028.report.md"
+    },
+    {
+      "target": "../../.taskmaster/tasks/tasks.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\tasks\\tasks.json"
+    },
+    {
+      "target": "../01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\01-plan\\features\\http-persistence-taskmaster-20261028.plan.md"
+    },
+    {
+      "target": "../01-plan/features/http-persistence-integrity.plan.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\01-plan\\features\\http-persistence-integrity.plan.md"
+    },
+    {
+      "target": "http-persistence-taskmaster-progress-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-taskmaster-progress-20261028.report.md"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_image_fact.py#L598",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_image_fact.py#L703",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_image_fact.py#L757",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L776",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L969",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L763",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L595",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L569",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4664",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4631",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4670",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../backend/tests/test_csv_image_startup.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_image_startup.py"
+    },
+    {
+      "target": "../../backend/tests/test_spot_image_retention.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_spot_image_retention.py"
+    },
+    {
+      "target": "../../backend/tests/test_temperature_fact_queue.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_fact_queue.py"
+    },
+    {
+      "target": "../../backend/tests/test_spot_api.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_spot_api.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L1038",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L1132",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "target": "../../backend/FacilityData/repository.py#L2505",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py"
+    },
+    {
+      "target": "../../backend/FacilityData/repository.py#L1904",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py"
+    },
+    {
+      "target": "../../backend/FacilityData/repository.py#L1861",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_observation_queue.py#L286",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_queue.py"
+    },
+    {
+      "target": "../../backend/FacilityData/persistence_validation.py#L900",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\persistence_validation.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L3100",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../scripts/validate_spot_image_files.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\validate_spot_image_files.py"
+    },
+    {
+      "target": "../../backend/tests/test_csv_logger_service.py#L4710",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_logger_service.py"
+    },
+    {
+      "target": "../../backend/FacilityData/service.py#L608",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\service.py"
+    },
+    {
+      "target": "../../frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\frontend\\src\\domains\\FacilityData\\components\\widgets\\SpotWidget.tsx"
+    },
+    {
+      "target": "../../frontend/src/domains/Observability/hooks/useSystemViewModel.health.ts",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\frontend\\src\\domains\\Observability\\hooks\\useSystemViewModel.health.ts"
+    },
+    {
+      "target": "../../scripts/field-v1028/field_operational_assessment.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\field-v1028\\field_operational_assessment.py"
+    },
+    {
+      "target": "../../frontend/src/domains/FacilityData/hooks/useSpotViewModelEffects.test.ts",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\frontend\\src\\domains\\FacilityData\\hooks\\useSpotViewModelEffects.test.ts"
+    },
+    {
+      "target": "../../scripts/deploy.ps1",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\deploy.ps1"
+    },
+    {
+      "target": "../../package.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\package.json"
+    },
+    {
+      "target": "../../backend/tests/test_temperature_followup_polling.py#L54",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_followup_polling.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L3075",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L45",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "target": "../../.tmp_data_quality_audit_20261028/failure-recheck.log",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.tmp_data_quality_audit_20261028\\failure-recheck.log"
+    },
+    {
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.3-sidecar-validator-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.3-sidecar-validator-verification.json"
+    },
+    {
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staging-budget-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-staging-budget-verification.json"
+    },
+    {
+      "target": "C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv",
+      "resolved": "C:\\Users\\user\\Downloads\\Codex_Temperature_20260909_Goal_Package\\fixtures\\F01_startup_and_poll1.csv"
+    },
+    {
+      "target": "../../backend/tests/test_temperature_fact_queue.py#L1677",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_fact_queue.py"
+    },
+    {
+      "target": "../../scripts/run_backend_unittest.cjs",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\run_backend_unittest.cjs"
+    },
+    {
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r6.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r6.json"
+    },
+    {
+      "target": "../../backend/Configuration/Configuration_DB_Manager.py#L383",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\Configuration\\Configuration_DB_Manager.py"
+    },
+    {
+      "target": "../../backend/Configuration/Configuration_DB_Manager.py#L475",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\Configuration\\Configuration_DB_Manager.py"
+    },
+    {
+      "target": "../../backend/Configuration/service.py#L703",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\Configuration\\service.py"
+    },
+    {
+      "target": "../../.tmp_data_quality_audit_20261028/interval-probe.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.tmp_data_quality_audit_20261028\\interval-probe.json"
+    },
+    {
+      "target": "../../.tmp_data_quality_audit_20261028/recheck-source-hashes.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.tmp_data_quality_audit_20261028\\recheck-source-hashes.json"
+    },
+    {
+      "target": "../../backend/FacilityData/service.py#L161",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\service.py"
+    },
+    {
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4558",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r7.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r7.json"
+    },
+    {
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.3-sidecar-validator-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.3-sidecar-validator-verification.json"
+    },
+    {
+      "target": "../V2/05_운영_배포/operating_rollback_baseline.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\V2\\05_운영_배포\\operating_rollback_baseline.md"
+    }
+  ],
+  "preservation": {
+    "protected_untracked_file": "docs\\04-report\\data-collection-six-criteria-audit-20261028.report.md",
+    "sha256": "7e8140c3935ceced7cda34814f03b45d2c247ffbba84b52e960e1e14ed7cd602",
+    "protected_stash": "f470f32d650badc72d684e79a0cdd2fd0dbb32b6",
+    "historical_r6_sha256": "3254fe17c580fa8d8c076be1ebb642859e2e0aa345c0994f5c9e83c970a493b2",
+    "task_scope_unchanged": true
+  },
+  "checks": {
+    "source_comparison": true,
+    "task_counts": true,
+    "task_status_only_change": true,
+    "all_local_links": true,
+    "code_anchors_read": true,
+    "evidence_hashes": true,
+    "diff_check_exit": 0
+  },
+  "limitations": [
+    "No final full health or new installer validation.",
+    "Remote refs were not reread; the r6 Git snapshot is historical.",
+    "Existing isolated historical reproductions were not rerun; linked source hashes are unchanged.",
+    "No server operations, backup, deployment, or remote write."
+  ]
+}
