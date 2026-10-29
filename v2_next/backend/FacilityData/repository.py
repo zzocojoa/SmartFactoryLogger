@@ -1960,6 +1960,7 @@ class CSVLoggerService:
             for source in (path, update.staged_path):
                 files.append(MetadataFile(source))
                 update.publication_handles = tuple(files)
+                files[-1].open()
             original, staged = files
             self._verify_metadata_publication_handle(original, update.source_stamp, update.source_sha256)
             self._verify_metadata_publication_handle(staged, update.staged_stamp, update.expected_sha256)

@@ -70,6 +70,175 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_conversion_cleanup_failure_retains_native_owner(self) -> None:
+        import ctypes
+        from ctypes import wintypes
+        import msvcrt
+        from types import SimpleNamespace
+
+        api = ctypes.WinDLL("kernel32", use_last_error=True)
+        api.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                   wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        api.CreateFileW.restype = wintypes.HANDLE
+        api.CloseHandle.argtypes = [wintypes.HANDLE]
+        api.CloseHandle.restype = wintypes.BOOL
+        api.GetFileType.argtypes = [wintypes.HANDLE]
+        api.GetFileType.restype = wintypes.DWORD
+        real_open_fd, real_fdopen, real_close_fd = msvcrt.open_osfhandle, os.fdopen, os.close
+        real_open = MetadataFile.open
+        cases = [(target, stage, cleanup) for target in ("original", "staged")
+                 for stage in ("native", "descriptor", "stream")
+                 for cleanup in (("clean",) if stage == "native" else ("clean", "before", "after"))]
+        for target, stage, cleanup in cases:
+            with self.subTest(target=target, stage=stage, cleanup=cleanup), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                service.start()
+                owners, attempts, cleanup_calls = [], [], []
+                native_paths, descriptor_handles = {}, {}
+                actually_closed = set()
+                faults_active = True
+
+                def wait_for(predicate, message):
+                    deadline = time.monotonic() + 6
+                    while time.monotonic() < deadline:
+                        with service._csv_sidecar_update_lock:
+                            state = service.get_runtime_state()
+                            if predicate(state):
+                                return state
+                        time.sleep(.01)
+                    self.fail(message)
+
+                def open_owner(owned):
+                    owners.append(owned)
+                    return real_open(owned)
+
+                def create_file(*args):
+                    path = Path(args[0])
+                    attempts.append(path)
+                    if faults_active and stage == "native" and path == target_path:
+                        ctypes.set_last_error(5)
+                        return ctypes.c_void_p(-1).value
+                    handle = api.CreateFileW(*args)
+                    if handle != ctypes.c_void_p(-1).value:
+                        native_paths[handle] = path
+                    return handle
+
+                def open_fd(handle, flags):
+                    if faults_active and stage == "descriptor" and native_paths[handle] == target_path:
+                        raise OSError("injected descriptor allocation failure")
+                    fd = real_open_fd(handle, flags)
+                    descriptor_handles[fd] = handle
+                    return fd
+
+                def fdopen(fd, *args, **kwargs):
+                    if (faults_active and stage == "stream" and fd in descriptor_handles
+                            and native_paths[descriptor_handles[fd]] == target_path):
+                        raise OSError("injected stream allocation failure")
+                    return real_fdopen(fd, *args, **kwargs)
+
+                def close_handle(handle):
+                    cleanup_calls.append(("native", handle))
+                    failed = faults_active and cleanup != "clean" and native_paths[handle] == target_path
+                    if not failed or cleanup == "after":
+                        self.assertTrue(api.CloseHandle(handle))
+                        actually_closed.add(handle)
+                    if failed:
+                        ctypes.set_last_error(5)
+                        return 0
+                    return 1
+
+                def close_fd(fd):
+                    handle = descriptor_handles.get(fd)
+                    if handle is None or native_paths[handle] != target_path:
+                        return real_close_fd(fd)
+                    cleanup_calls.append(("descriptor", handle))
+                    failed = faults_active and cleanup != "clean"
+                    if not failed or cleanup == "after":
+                        real_close_fd(fd)
+                        actually_closed.add(handle)
+                    if failed:
+                        raise OSError("injected descriptor close uncertainty")
+
+                proxy = SimpleNamespace(CreateFileW=create_file, CloseHandle=close_handle,
+                                        SetFileInformationByHandle=api.SetFileInformationByHandle)
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    initial = wait_for(lambda state: not state["pending_event_count"], "CSV row did not finish")
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_path.with_suffix(".metadata.json")
+                    staged = metadata.with_name(metadata.name + ".tmp")
+                    target_path = metadata if target == "original" else staged
+                    originals = {csv_path: csv_path.read_bytes(), metadata: metadata.read_bytes()}
+                    with service._csv_sidecar_update_lock, \
+                            patch("backend.FacilityData.metadata_publication.ctypes.WinDLL", return_value=proxy), \
+                            patch.object(MetadataFile, "open", open_owner), \
+                            patch.object(msvcrt, "open_osfhandle", open_fd), \
+                            patch.object(os, "fdopen", fdopen), patch.object(os, "close", close_fd):
+                        self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(csv_path))
+                        self.assertEqual(attempts, [metadata] if target == "original" else [metadata, staged])
+                        state = service.get_runtime_state()
+                        pending, = state["csv_sidecar_pending"]
+                        recovery, = service._csv_sidecar_recovery.values()
+                        self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                        self.assertGreater(pending["recovery_payload_bytes"], 0)
+                        self.assertGreater(state["csv_sidecar_write_failure_count"], 0)
+                        if cleanup == "clean":
+                            self.assertEqual({p: p.read_bytes() for p in originals}, originals)
+                            expected = json.loads(staged.read_bytes())
+                            self.assertFalse(pending["manual_recovery_required"])
+                            self.assertFalse(recovery.publication_handles)
+                            self.assertTrue(all(owned.closed for owned in owners))
+                        else:
+                            self.assertTrue(pending["manual_recovery_required"])
+                            owned, = recovery.publication_handles
+                            self.assertIs(owned, owners[-1])
+                            self.assertFalse(owned.closed)
+                            self.assertTrue(all(item.closed for item in owners[:-1]))
+                            self.assertEqual(len(cleanup_calls), 1)
+                            if cleanup == "before":
+                                self.assertEqual(api.GetFileType(owned._native), 1,
+                                                 "The injected close must leave the real resource open")
+                            else:
+                                self.assertIn(owned._native, actually_closed)
+                            before_retry = list(attempts), list(cleanup_calls)
+                            self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(csv_path))
+                            self.assertEqual((attempts, cleanup_calls), before_retry,
+                                             "Unconfirmed resource was reacquired or reclosed")
+                    faults_active = False
+                    if cleanup == "clean":
+                        # The actual background owner must retry without new arrivals.
+                        recovered = wait_for(lambda state: not state["csv_sidecar_pending"],
+                                             "Clean acquisition failure did not recover")
+                        with service._csv_sidecar_update_lock:
+                            self.assertEqual(json.loads(metadata.read_bytes()), expected)
+                        self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
+                                                state["csv_sidecar_write_failure_count"])
+                    else:
+                        if cleanup == "before":
+                            owned.close()  # Explicit test cleanup, not automatic recovery.
+                            self.assertTrue(owned.closed)
+                        # After-close uncertainty deliberately retains an unconfirmed owner.
+                        # Never reclose the numeric fd/handle: it may have been reused.
+                        self.assertEqual({p: p.read_bytes() for p in originals}, originals)
+                        self.assertTrue(staged.is_file())
+                        self.assertEqual(hashlib.sha256(staged.read_bytes()).hexdigest(), recovery.expected_sha256)
+                    self.assertEqual(csv_path.read_bytes(), originals[csv_path])
+                    self.assertFalse(service.stop(timeout_sec=5), "Historical failure must survive recovery")
+                    if cleanup != "clean":
+                        with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                            service.start()
+                finally:
+                    faults_active = False
+                    # Only release resources still owned by this exact acquisition;
+                    # do not probe/reclose old numeric handles after a confirmed close.
+                    for owned in owners:
+                        if not owned.closed and owned._native not in actually_closed:
+                            owned.close()
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
     def test_unregistered_metadata_reader_close_failure_remains_owned(self) -> None:
         for operation, fault, running in ((op, failure, active) for op in ("refresh", "suppress")
                                           for failure in ("close_before", "close_after") for active in (False, True)):
@@ -2312,6 +2481,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                     self.fail(message)
 
                 service.start()
+                observe_retry, retry_open, resume_retry = threading.Event(), threading.Event(), threading.Event()
                 try:
                     self.assertEqual(service.enqueue_detailed(
                         self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
@@ -2330,6 +2500,10 @@ raise AssertionError('The actual retirement boundary was not reached')
                         if source.path == staged and destination == metadata and blocked.is_set():
                             source.stream.seek(0)
                             denied.append(source.stream.read())
+                            if observe_retry.is_set():
+                                retry_open.set()
+                                if not resume_retry.wait(10):
+                                    raise TimeoutError("Test did not release protected metadata retry")
                             raise PermissionError("injected metadata publication denial")
                         return original_rename(source, destination)
 
@@ -2338,17 +2512,24 @@ raise AssertionError('The actual retirement boundary was not reached')
                         self.assertEqual(service.enqueue_detailed(
                             self.create_data("2026-03-09T07:20:26.000", 40.0))["status"], "ACCEPTED")
                         pending = wait_for(lambda state: state["pending_event_count"] == 0, "B row did not finish")
-                        self.assertGreaterEqual(len(denied), 2)
-                        self.assertEqual(staged.read_bytes(), denied[-1])
-                        self.assertFalse(pending["csv_sidecar_pending"][0]["manual_recovery_required"])
-                        csv_after, = after.glob("Factory_Integrated_Log*.csv")
-                        csv_bytes = {path: path.read_bytes() for path in (csv_before, csv_after)}
-                        foreign = b'{"external_owner":"preserve this replacement"}'
-                        replacement = before / "external.json"
-                        replacement.write_bytes(foreign)
-                        target = metadata if boundary == "destination" else staged
-                        os.replace(replacement, target)
-                        blocked.clear()
+                        observe_retry.set()
+                        self.assertTrue(retry_open.wait(10), "Background retry did not reach protected staging file")
+                        with self.assertRaises(PermissionError):
+                            staged.read_bytes()  # The real publication handle still protects this name.
+                        resume_retry.set()
+                        with service._csv_sidecar_update_lock:
+                            self.assertGreaterEqual(len(denied), 2)
+                            self.assertEqual(staged.read_bytes(), denied[-1])
+                            pending = service.get_runtime_state()
+                            self.assertFalse(pending["csv_sidecar_pending"][0]["manual_recovery_required"])
+                            csv_after, = after.glob("Factory_Integrated_Log*.csv")
+                            csv_bytes = {path: path.read_bytes() for path in (csv_before, csv_after)}
+                            foreign = b'{"external_owner":"preserve this replacement"}'
+                            replacement = before / "external.json"
+                            replacement.write_bytes(foreign)
+                            target = metadata if boundary == "destination" else staged
+                            os.replace(replacement, target)
+                            blocked.clear()
                         recovered = wait_for(
                             lambda state: bool(state["csv_sidecar_pending"])
                             and state["csv_sidecar_pending"][0]["manual_recovery_required"],
@@ -2365,6 +2546,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                         self.assertEqual(target.read_bytes(), foreign)
                         self.assertTrue(service.get_runtime_state()["csv_sidecar_pending"])
                 finally:
+                    resume_retry.set()
                     if service.running:
                         service.stop(timeout_sec=5)
 
