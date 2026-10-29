@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from datetime import datetime
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Any
+import traceback
+from typing import Any, Callable, ContextManager
+
+from backend.FacilityData.persistence_payload import PayloadBudgetExceeded
 
 __version__ = "1.0.32"
 
@@ -101,28 +105,69 @@ def verify_build_source_commit(project_root: Path, expected_commit: str) -> str:
     return actual_commit
 
 
-def read_bundled_git_commit(provenance_path: Path | None = None) -> str | None:
+def read_bundled_git_commit(
+    provenance_path: Path | None = None, *,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    payload_byte_limit: int = sys.maxsize,
+) -> str | None:
+    """Read bounded provenance contents; callers own the returned 40-byte SHA.
+
+    The source workspace covers raw bytes, decoded text, parsed string contents
+    and one text-sized parsing/diagnostic margin. Object/allocator overhead is
+    separate. A budgeted caller reserves the returned SHA before this call and
+    keeps that credit until all of its references have been released.
+    """
     path = provenance_path or Path(__file__).resolve().with_name(BUILD_PROVENANCE_FILENAME)
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError):
+        source_size = path.stat().st_size
+    except OSError:
         return None
-    if not isinstance(payload, dict):
-        return None
-    if payload.get("schema_version") != BUILD_PROVENANCE_SCHEMA_VERSION:
-        return None
-    if payload.get("source") != BUILD_PROVENANCE_SOURCE:
-        return None
-    return validate_git_commit(payload.get("git_commit"))
+    workspace = 13 * (source_size + 1) + 512
+    if workspace > payload_byte_limit:
+        raise PayloadBudgetExceeded("provenance_source_byte_limit")
+    reservation = payload_reservation(workspace) if payload_reservation is not None else nullcontext()
+    raw = b""
+    text = ""
+    payload: Any = None
+    with reservation:
+        try:
+            with path.open("rb", buffering=0) as source:
+                raw = source.read(source_size + 1)
+            if len(raw) != source_size:
+                return None  # Growth/truncation must not certify a partial source.
+            text = raw.decode("utf-8")
+            payload = json.loads(text)
+            if not isinstance(payload, dict):
+                return None
+            if payload.get("schema_version") != BUILD_PROVENANCE_SCHEMA_VERSION:
+                return None
+            if payload.get("source") != BUILD_PROVENANCE_SOURCE:
+                return None
+            return validate_git_commit(payload.get("git_commit"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            traceback.clear_frames(exc.__traceback__)
+            return None
+        except Exception as exc:
+            traceback.clear_frames(exc.__traceback__)
+            raise
+        finally:
+            # JSONDecodeError.doc and completed decoder frames can otherwise
+            # retain source text after the shared workspace has been returned.
+            raw = b""
+            text = ""
+            payload = None
 
 
 def resolve_runtime_git_commit(
     *,
     project_root: Path | None = None,
     provenance_path: Path | None = None,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    payload_byte_limit: int = sys.maxsize,
 ) -> str | None:
     if _resolve_runtime_kind() == "frozen":
-        return read_bundled_git_commit(provenance_path)
+        return read_bundled_git_commit(
+            provenance_path, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
     return resolve_clean_git_commit(project_root)
 
 

@@ -70,6 +70,249 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_bundled_provenance_bounds_errors_and_cleanup(self) -> None:
+        from backend.FacilityData.persistence_payload import PayloadBudgetExceeded
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        base = {"git_commit": self.VALID_GIT_COMMIT,
+                "schema_version": backend_version.BUILD_PROVENANCE_SCHEMA_VERSION,
+                "source": backend_version.BUILD_PROVENANCE_SOURCE}
+        cases = [(b"", None), (b"\xff", None), (b'{"unfinished":', None), (b"[]", None),
+                 (json.dumps(dict(base, source="wrong")).encode(), None)]
+        for value in ("ascii", "온도", "🙂", "\\\n\t\"", ["중복"] * 1000):
+            cases.append((json.dumps(dict(base, ignored=value), ensure_ascii=False).encode("utf-8"),
+                          self.VALID_GIT_COMMIT))
+        cases.append((json.dumps(dict(base, ignored="tail" * 2048)).encode() + b" trailing", None))
+        with self.create_temp_dir() as tmp_dir:
+            path = tmp_dir / "provenance.json"
+            service = self.create_service(tmp_dir, True)
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            original_open = Path.open
+            for raw, expected in cases:
+                with self.subTest(bytes=len(raw), expected=expected):
+                    path.write_bytes(raw)
+                    workspace = 13 * (len(raw) + 1) + 512
+                    reads, released = [], []
+
+                    @contextmanager
+                    def reserve(size):
+                        with service._reserve_csv_output(size):
+                            try:
+                                yield
+                            finally:
+                                frame = sys._getframe(1)
+                                while frame and frame.f_code.co_name != "read_bundled_git_commit":
+                                    frame = frame.f_back
+                                self.assertIsNotNone(frame)
+                                self.assertEqual(frame.f_locals["raw"], b"")
+                                self.assertEqual(frame.f_locals["text"], "")
+                                self.assertIsNone(frame.f_locals["payload"])
+                                released.append(size)
+
+                    class Reader:
+                        def __init__(self, handle):
+                            self.handle = handle
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            return self.handle.__exit__(*args)
+
+                        def read(self, size):
+                            reads.append(size)
+                            return self.handle.read(size)
+
+                    def open_source(candidate, mode="r", *args, **kwargs):
+                        handle = original_open(candidate, mode, *args, **kwargs)
+                        return Reader(handle) if candidate == path and mode == "rb" else handle
+
+                    with patch.object(Path, "open", open_source):
+                        with self.assertRaisesRegex(PayloadBudgetExceeded, "provenance_source_byte_limit"):
+                            backend_version.read_bundled_git_commit(
+                                path, payload_reservation=reserve, payload_byte_limit=workspace - 1)
+                        self.assertEqual(reads, [])
+                        self.assertEqual(released, [])
+                        with service._reserve_csv_output(limit - workspace + 1):
+                            with self.assertRaises(CSVOutputBudgetExceeded):
+                                backend_version.read_bundled_git_commit(path, payload_reservation=reserve)
+                            self.assertEqual(reads, [])
+                        with service._reserve_csv_output(40):
+                            actual = backend_version.read_bundled_git_commit(
+                                path, payload_reservation=reserve, payload_byte_limit=workspace)
+                            self.assertEqual(actual, expected)
+                            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 40)
+                            actual = None  # Caller retires its returned reference before credit.
+                    self.assertEqual(reads, [len(raw) + 1])
+                    self.assertEqual(released, [workspace])
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                    self.assertEqual(path.read_bytes(), raw)
+
+            valid = json.dumps(base).encode()
+            for fault in ("grow", "truncate", "read", "close"):
+                with self.subTest(fault=fault):
+                    path.write_bytes(valid)
+                    calls = []
+
+                    class FailingReader(Reader):
+                        def read(self, size):
+                            calls.append(size)
+                            if fault == "read":
+                                raise OSError("injected provenance read failure")
+                            return self.handle.read(size)
+
+                        def __exit__(self, *args):
+                            self.handle.__exit__(*args)
+                            if fault == "close":
+                                raise OSError("injected provenance close failure after actual close")
+
+                    def changed_source(candidate, mode="r", *args, **kwargs):
+                        if candidate == path and mode == "rb":
+                            if fault in ("grow", "truncate"):
+                                with original_open(path, "wb") as writer:
+                                    writer.write(valid + b" " if fault == "grow" else valid[:-1])
+                            return FailingReader(original_open(candidate, mode, *args, **kwargs))
+                        return original_open(candidate, mode, *args, **kwargs)
+
+                    with patch.object(Path, "open", changed_source):
+                        self.assertIsNone(backend_version.read_bundled_git_commit(
+                            path, payload_reservation=reserve))
+                    self.assertEqual(calls, [len(valid) + 1])
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
+    def test_bundled_provenance_caller_failure_releases_commit(self) -> None:
+        import gc
+
+        with self.create_temp_dir() as tmp_dir:
+            source = tmp_dir / backend_version.BUILD_PROVENANCE_FILENAME
+            source.write_text(json.dumps({"git_commit": self.VALID_GIT_COMMIT,
+                "schema_version": backend_version.BUILD_PROVENANCE_SCHEMA_VERSION,
+                "source": backend_version.BUILD_PROVENANCE_SOURCE}), encoding="utf-8")
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "caller-error.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            original_write = Path.write_text
+            caught, release_checks = [], []
+            previous = sys.getprofile()
+            gc_enabled = gc.isenabled()
+
+            def failed_write(path, *args, **kwargs):
+                if path == csv_path.with_suffix(".metadata.json"):
+                    held_commit = sys._getframe(1).f_locals["runtime_git_commit"]
+                    self.assertEqual(held_commit, self.VALID_GIT_COMMIT)
+                    try:
+                        raise ValueError("injected inner failure")
+                    except ValueError as inner:
+                        caught.append(inner)
+                        raise OSError("injected metadata failure") from inner
+                return original_write(path, *args, **kwargs)
+
+            def observe_release(frame, event, arg):
+                if (event != "return" or frame.f_code is not CSVLoggerService._reserve_csv_output.__wrapped__.__code__
+                        or frame.f_locals.get("size") != 40 or not caught):
+                    return
+                owner = frame.f_back
+                while owner and owner.f_code.co_name != "_write_v2_sidecar":
+                    owner = owner.f_back
+                if owner is not None:
+                    self.assertIsNone(owner.f_locals["runtime_git_commit"])
+                    self.assertIsNone(owner.f_locals["payload"])
+                    self.assertIsNone(owner.f_locals["prepared"])
+                    for error in caught:
+                        tb = error.__traceback__
+                        while tb:
+                            if tb.tb_frame.f_code is failed_write.__code__:
+                                self.assertEqual(tb.tb_frame.f_locals, {}, "chained error retains the returned commit")
+                            tb = tb.tb_next
+                    release_checks.append(True)
+
+            try:
+                gc.disable()
+                sys.setprofile(observe_release)
+                with patch.object(backend_version.sys, "frozen", True, create=True), \
+                        patch.object(backend_version, "__file__", str(source.with_name("version.py"))), \
+                        patch.object(Path, "write_text", failed_write):
+                    service._write_v2_sidecar(csv_path)
+            finally:
+                sys.setprofile(previous)
+                if gc_enabled:
+                    gc.enable()
+            self.assertEqual(release_checks, [True])
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            pending, = service.get_runtime_state()["csv_sidecar_pending"]
+            self.assertTrue(pending["manual_recovery_required"])
+            self.assertEqual(pending["last_error"], "OSError")
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+            self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+
+    def test_bundled_provenance_admission_and_retained_commit(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            provenance_path = tmp_dir / backend_version.BUILD_PROVENANCE_FILENAME
+            original = json.dumps({
+                "git_commit": self.VALID_GIT_COMMIT,
+                "schema_version": backend_version.BUILD_PROVENANCE_SCHEMA_VERSION,
+                "source": backend_version.BUILD_PROVENANCE_SOURCE,
+                "ignored": "온도🙂" * 2048,
+            }, ensure_ascii=False).encode("utf-8")
+            provenance_path.write_bytes(original)
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "denied-provenance.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            original_open, reads, parses, renders = Path.open, [], [], []
+
+            def observe_open(path, mode="r", *args, **kwargs):
+                if path == provenance_path:
+                    reads.append(service.get_runtime_state()["pending_payload_bytes"])
+                return original_open(path, mode, *args, **kwargs)
+
+            def observe_json(frame, event, arg):
+                if event != "call":
+                    return
+                if frame.f_code is json.loads.__code__:
+                    caller = frame.f_back
+                    if caller is not None and caller.f_code.co_name == "read_bundled_git_commit":
+                        parses.append(service.get_runtime_state()["pending_payload_bytes"])
+                if frame.f_code is json.dumps.__code__:
+                    value = frame.f_locals.get("obj")
+                    if isinstance(value, dict) and "schema_metadata" in value:
+                        from backend.FacilityData.persistence_payload import prepare_json_payload
+                        _, _, characters, width = prepare_json_payload(value, limit, indent=2, allow_nan=True)
+                        renders.append(service.get_runtime_state()["pending_payload_bytes"]
+                                       - characters * (width + 8) - 2 * io.DEFAULT_BUFFER_SIZE)
+
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            previous = sys.getprofile()
+            with patch.object(backend_version.sys, "frozen", True, create=True), \
+                    patch.object(backend_version, "__file__", str(provenance_path.with_name("version.py"))), \
+                    patch.object(Path, "open", observe_open):
+                try:
+                    sys.setprofile(observe_json)
+                    with service._reserve_csv_output(limit):
+                        service._write_v2_sidecar(csv_path)
+                        self.assertEqual(reads, [], "bundled provenance read before workspace admission")
+                        self.assertEqual(parses, [])
+                        self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], limit)
+                    pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                    self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                    self.assertTrue(pending["manual_recovery_required"])
+                    available = tmp_dir / "available-provenance.csv"
+                    available.write_bytes(b"Time,Spot\n")
+                    service._write_v2_sidecar(available)
+                finally:
+                    sys.setprofile(previous)
+            workspace = 13 * (len(original) + 1) + 512
+            self.assertEqual(reads, [workspace + 40])
+            self.assertEqual(parses, [workspace + 40])
+            self.assertEqual(renders, [40], "returned commit lost its reservation before metadata serialization")
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+            metadata = json.loads(available.with_suffix(".metadata.json").read_bytes())
+            self.assertEqual(metadata["schema_metadata"]["git_commit"], self.VALID_GIT_COMMIT)
+            self.assertEqual(provenance_path.read_bytes(), original)
+
     def test_fixed_sentinel_digest_reuses_verified_contract_without_rendering(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)

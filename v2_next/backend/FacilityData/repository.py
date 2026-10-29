@@ -12,6 +12,7 @@ import queue
 import stat
 import threading
 import time
+import traceback
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, BinaryIO, Callable, ContextManager, Optional, Iterable, Iterator, Literal, Protocol, TextIO, Tuple
@@ -2112,7 +2113,8 @@ class CSVLoggerService:
 
 
     def _resolve_clean_git_commit(self) -> Optional[str]:
-        return resolve_runtime_git_commit()
+        return resolve_runtime_git_commit(
+            payload_reservation=self._reserve_csv_output, payload_byte_limit=CSV_PENDING_PAYLOAD_BYTE_LIMIT)
 
     def _verify_existing_csv_sidecar_registration(self, path: Path, receipt: _CSVSidecarReceipt) -> None:
         assert receipt.registration is not None
@@ -2217,8 +2219,15 @@ class CSVLoggerService:
         reserved = retained = False
         csv_identity = None
         recovery = None
+        provenance_resources = ExitStack()
+        runtime_git_commit = payload = prepared = None
         try:
+            # A validated commit is 40 ASCII characters, shared by the schema
+            # and configuration snapshot. Source/parsing workspace is separate.
+            provenance_resources.enter_context(self._reserve_csv_output(40))
             runtime_git_commit = self._resolve_clean_git_commit()
+            if runtime_git_commit is None:
+                provenance_resources.close()
             payload = {
                 "schema_metadata": {
                     "schema_version": active_contract.schema_version,
@@ -2592,12 +2601,27 @@ class CSVLoggerService:
                 with self._runtime_lock:
                     self._csv_sidecar_pending[key]["manual_recovery_required"] = True
             self.logger.warning("Failed to write CSV v2 sidecar metadata: %s", exc)
+            # A chained preflight/serialization error can keep a shared commit
+            # in completed frames even after the caller drops its root dict.
+            errors: list[BaseException] = [exc]
+            cleared = set()
+            while errors:
+                error = errors.pop()
+                if id(error) in cleared:
+                    continue
+                cleared.add(id(error))
+                traceback.clear_frames(error.__traceback__)
+                errors.extend(cause for cause in (error.__cause__, error.__context__) if cause is not None)
         finally:
+            runtime_git_commit = payload = prepared = None
             content = ""
             if recovery is not None and not retained:
                 recovery.content = ""
-            if reserved and not retained and reservation is not None:
-                reservation.__exit__(None, None, None)
+            try:
+                if reserved and not retained and reservation is not None:
+                    reservation.__exit__(None, None, None)
+            finally:
+                provenance_resources.close()
 
     def _record_csv_sidecar_write_failure(
         self, csv_path: Path, exc: Exception, *, generation: Optional[int] = None, recovering: bool = False,

@@ -1,0 +1,89 @@
+mutation duplicate open counter
+detects TypeOK
+only exact
+- /\ c'=[c EXCEPT !.opened=@+1,!.pc=IF Mode=6 THEN "childFrames" ELSE "read",
++ /\ c'=[c EXCEPT !.opened=@+2,!.pc=IF Mode=6 THEN "childFrames" ELSE "read",
+
+mutation ignore existing aggregate occupancy
+detects CapacityBound
+only parent-only
+- /\ IF charged+Request[c.stage]<=Capacity
++ /\ IF Request[c.stage]<=Capacity
+
+mutation refund peer credit with child
+detects Conservation
+only peer
+- /\ charged'=charged-c.held[2]
++ /\ charged'=charged-c.held[2]-Base
+
+mutation original unreserved child read
+detects SourceAdmitted
+only exact
+- /\ c'=[c EXCEPT !.pc=IF Mode=1 THEN "noneRelease" ELSE "reserve",!.stage=2,
++ /\ c'=[c EXCEPT !.pc=IF Mode=1 THEN "noneRelease" ELSE "open",!.stage=2,
+
+mutation retain raw beyond child release
+detects SourceOwned
+only exact
+- /\ c'=[c EXCEPT !.raw=FALSE,!.text=FALSE,!.payload=FALSE,!.pc="childRelease"]
++ /\ c'=[c EXCEPT !.text=FALSE,!.payload=FALSE,!.pc="childRelease"]
+
+mutation retain cause frame beyond parent release
+detects CommitOwned
+only later
+- /\ c'=[c EXCEPT !.parentFrame=FALSE,!.causeFrame=FALSE,!.pc="parentLocals"]
++ /\ c'=[c EXCEPT !.parentFrame=FALSE,!.pc="parentLocals"]
+
+mutation return retained serialization credit
+detects SerializationOwned
+only retained
+- /\ c'=[c EXCEPT !.held[3]=IF c.retained THEN @ ELSE 0,
++ /\ c'=[c EXCEPT !.held[3]=0,
+
+mutation decode changed-size source
+detects NoPartialParse
+only changed
+- /\ c'=[c EXCEPT !.pc=IF Mode=2 THEN "childLocals" ELSE "decode",
++ /\ c'=[c EXCEPT !.pc="decode",
+
+mutation validate invalid commit
+detects ValidCommit
+only invalid
+- /\ c'=[c EXCEPT !.commit=(Mode#5),!.commitEver=(Mode#5),!.pc="childLocals",
++ /\ c'=[c EXCEPT !.commit=TRUE,!.commitEver=TRUE,!.pc="childLocals",
+
+mutation delay unused parent release
+detects EarlyNoneRelease
+only missing
+- /\ c'=[c EXCEPT !.held[1]=0,!.refunds[1]=@+1,!.pc="build"]
++ /\ c'=[c EXCEPT !.refunds[1]=@+1,!.pc="build"]
+
+mutation count child refund twice
+detects Once
+only exact
+- /\ c'=[c EXCEPT !.held[2]=0,!.refunds[2]=@+1,
++ /\ c'=[c EXCEPT !.held[2]=0,!.refunds[2]=@+2,
+
+mutation leave caller roots through completion
+detects EndClean
+only exact
+- /\ c'=[c EXCEPT !.commit=FALSE,!.roots=FALSE,!.serialized=IF c.retained THEN @ ELSE FALSE,!.pc="serializationRelease"]
++ /\ c'=[c EXCEPT !.commit=FALSE,!.serialized=IF c.retained THEN @ ELSE FALSE,!.pc="serializationRelease"]
+
+mutation hide parent admission failure
+detects ResultContract
+only zero
+- /\ c'=[c EXCEPT !.denied=c.stage,!.result="failed",!.pc="parentFrames"]
++ /\ c'=[c EXCEPT !.denied=c.stage,!.result="written",!.pc="parentFrames"]
+
+mutation parent cleanup never finishes
+detects Progress
+only exact
+- /\ c'=[c EXCEPT !.parentFrame=FALSE,!.causeFrame=FALSE,!.pc="parentLocals"]
++ /\ c'=[c EXCEPT !.parentFrame=FALSE,!.causeFrame=FALSE,!.pc="parentFrames"]
+
+mutation retain child error diagnostic
+detects SourceOwned
+only json
+- /\ c'=[c EXCEPT !.childFrame=FALSE,!.diagnostic=FALSE,!.pc="childLocals"]
++ /\ c'=[c EXCEPT !.childFrame=FALSE,!.pc="childLocals"]

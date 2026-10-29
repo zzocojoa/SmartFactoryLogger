@@ -1531,6 +1531,46 @@ DO: [고정 상수](../../backend/FacilityData/repository.py#L91)를 사용해 `
 
 CHECK: 이 고정 해시 재사용 단위의 native 검사와 소스 검산을 마쳤다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표 r13](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r13.json)에 최초 시각/경로·설정 스냅샷의 새 문자열과 반환 digest 수명, manifest 반환 문자열, 실행 버전 정보 읽기를 남겼다. 이 경계들은 이번 시험으로 확인된 결함이라고 일괄 단정하지 않는다. 공유 문자열/컨테이너 사본/새 내용은 구분한다. 하위21완료·1진행·23대기와 별도 A01은 유지한다. 사용자 AGENTS.md·별도 감사 문서·보호 stash·F01과 기존 자료를 보존했다. F01 시험, 전체 health, 빌드·설치·서버·VM·배포·백업·원격 쓰기는 수행하지 않았다.
 
+## 2026-10-30 — 7.2 설치본 provenance 읽기와 반환 commit 예약
+
+PLAN: 기준 HEAD `68d6c40490605c4b32ff9e9427a930e0bed7550c`에서 `AGENTS.md`를 다시 읽고 Git 기준과 비교했다. 추가된 위험 기반 형식 검증은 자원 소유권·영속성 등의 위험 평가, 실행 전 속성/가정/경계/시간 기록, 의도적 오류 탐지, 실제 시험과 모델 결과의 구분을 요구한다. 이 규칙 자체가 설치·커밋·배포 승인은 아니다. 기존 U01–U09 실행 승인 범위에서 진행하며 사용자 AGENTS.md는 수정하거나 이번 커밋에 포함하지 않는다. 이번 변경은 부모/자식 예약과 오류 정리 순서가 결합돼 고위험으로 평가했다. [사전 범위·시간 계획](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-bundled-provenance-plan-r1.md)에 따라 기존 TLC·Lean READY/exit0를 확인하고 모델별15분·checker당60초 timeout을 적용했다. 도구 설치는 하지 않았다.
+
+DO: 이전 [read_bundled_git_commit](../../backend/version.py#L108)은 CSV 예산이 가득 찬 상태에서도 `build_provenance.json`을 읽었다. 실제 frozen 호출부에서 이를 재현했다(`reproduced`). 이제 stat 크기 n에 대해 r=n+1, W=13r+512를 열기 전에 예약하고 unbuffered read(r) 후 실제 크기가 n과 다르면 decode하지 않는다. UTF-8·JSON 오류/일반 오류의 완료된 프레임과 raw/text/payload를 정리한 뒤 W를 반환한다. [호출자](../../backend/FacilityData/repository.py#L2222)는 검증된 40자 ASCII commit의 예약을 별도로 보유하고 schema/config에서 공유하며, 사용·완료된 연결 예외 프레임·지역 참조 정리 후 반환한다. None이면 사용하지 않는40을 즉시 반환한다. 복구를 위해 보유하는 직렬화 내용의 기존 예약은 독립적으로 유지한다.
+
+| 실제 검사 | 결과 |
+|---|---|
+| admission RED→GREEN | `test_bundled_provenance_admission_and_retained_commit`: 기존은 full64MiB에서 읽기1회, `[67108864] != []`·exit1. 수정 후 거절 시 읽기/parse0, 허용 시 기존 commit·CSV·원문 보존, 반환 commit40의 사용 중 예약과 종료 후0 확인. |
+| 오류·경계·수명 | 새3시험 exit0. 빈/invalid UTF-8/JSON·잘못된 필드·ASCII/BMP/nonBMP·escape/반복문자열, W-1/W, 공유 예산 거절, 성장/축소·read/close 오류. GC를 끈 후 연결 오류 프레임의 commit 참조와 caller roots 정리를 반환 경계에서 확인했다. |
+| Lean→Python | 실제 파일11개 × 한도4경계=44호출, 2^64 산술 전용1개, 2tests exit0. 실제 reader와 `_reserve_csv_output`을 사용했고 최종 부모 Lean 출력12개와 완전 일치. 거대한 파일은 만들지 않았다. |
+| 최종 관련 회귀 | 7개 전체 모듈+10개 선택 호출자, **392개·0 skip·445.593초·exit0**. 기존 frozen/dev/build provenance 시험 포함. |
+| 정적 검사 | Ruff3파일·프로젝트 Mypy14소스·version 직접 Mypy1소스·diff 검사 exit0. 최초 프로젝트 Mypy의 BaseException 타입1오류는 주석 보완 후 해결; 최초 실패 기록은 보존. |
+
+| 형식 검증 대상 | 주 담당자가 최종 파일로 직접 재실행한 결과 |
+|---|---|
+| [BundledProvenanceLifetime](../../tla/BundledProvenanceLifetime.tla) | 파일 접근 전 예약, 내용/반환값 참조 정리 후 반환, None 조기 반환, 복구 직렬화 예약 보존: **22/22 설정·14/14 도달·377상태**, [의도적 오류](../../tla/BundledProvenanceLifetime.mutations) **15/15 탐지**, exit0. |
+| [BundledProvenanceBudget](../../lean/Model/BundledProvenanceBudget.lean) | 명시한 내용량 가정에서 W·40·다른 소유자 예약의 합과 정확한 한도·크기 gate: **정리8개·대상61선언**, 전체 Lean336선언·미완성 증명/추가 공리0·exit0. [의도적 오류](../../lean/Model/BundledProvenanceBudget.mutations) **12/12 탐지**, exit0. |
+
+TLC는 작은 상태의 모든 모델 전이를 검사했다.377은 실제 프로그램 실행 횟수가 아니다. 부모1·자식1/3/5·직렬화2의 정규화 용량, 단일 동기 caller와 고정된 다른 소유자 점유량, 정상 close/clear_frames/ExitStack 완료, 실행 가능한 동작이 진행된다는 약한 공정성을 가정한다. [전체 반례의 상태 변경](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-bundled-provenance-negative-deltas-r1.txt)을 읽고23개 record필드와 charged 변경을 검산했다. 인위적 변이 자체는 `model-only`이며 예약 없는 읽기는 별도의 실제 RED에서도 재현됐다. 나머지를 현재 제품 결함으로 주장하지 않는다.
+
+Lean은 Python 비음수 무제한 정수를 Nat로 대응한다. raw≤r, decoded≤4r, parsed strings≤4r, parsing/diagnostic margin≤4r+512, 결과≤40이라는 **가정 아래 산술 함의**를 증명한다. n=0..5/128/1024/65536의 끝점432건은 중복 포함 열거 수다. 이 산식은 CPython의 C 파서·객체·컨테이너·codec/allocator·RSS에 대한 증명이 아니다. native 검사는 실제 제어 경계·오류·반환값을 확인했으며 C 내부 순간 최대량까지 측정하지 않았다. 동적인 다른 caller 경합, 임의 외부 별칭/예외 인수 보관, OOM/BaseException, 같은 크기 외부 교체, 전체 서비스 정확성은 이번 범위 밖이다.
+
+초기 TLA IF 괄호 오류, reach 이름 부분 일치 오류, 한 차례 Naturals 조회 오류와 Lean decide 증명 스크립트 오류2회를 원로그로 보존했다. 모델 표현/증명 본문·설정 이름을 고친 뒤 최종 파일로 독립 재검사했고 속성을 완화하지 않았다. Naturals 조회 오류 원인은 미확정이며 이후 단독 실행은 통과했다. 모델 작업은 각각15분 이내였고 timeout은 없었다. 에이전트 Lean 변이의 WSL 포함 wall time62.045초는 timeout 대상 프로세스60초와 구분한다. native 벡터 추가 검사는 계획/행동을 설명했지만 새 시험명·assert를 실행 전에 나열하지 않은 절차 편차가 있었다. 이는 수정 후 대조이며 추가 RED로 세지 않는다.
+
+최종 로그·exit·실행 전후 소스 hash·원래 RED·이전 실패·보호 상태는 [이번 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-bundled-provenance-verification-r1.json)에 결합했다. 실제 native 명령은 같은 폴더의 `executed-bundled-provenance-regression-r1.ps1`과 `verify-bundled-provenance-vectors.py`에 있다. 모델 재검사(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/BundledProvenanceLifetime.matrix
+# SUMMARY 22 of 22 runs passed, 14 of 14 reach checks passed, 377 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/BundledProvenanceLifetime.mutations
+# SUMMARY 15 of 15 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 336 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/BundledProvenanceBudget.mutations
+# SUMMARY 12 of 12 mutations detected
+```
+
+CHECK: 이 budgeted frozen 읽기/반환값 단위의 코드·관련 회귀·한정 모델 대조 완료. ACT: **7.2 in-progress 유지**. [다음 코드 대응표r14](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r14.json)에 최초 시각/경로·설정 snapshot의 strip/lower·반환 digest·manifest 새 문자열, 개발 환경 Git stdout/stderr와 기본 import/offline 호출 범위를 남겼다. 기본 호출에는 bounded read와 정리 변경이 적용되지만 공유 CSV 총예산 보장을 주장하지 않는다. 7.3 객체/RSS와7.4 접수 전 지연은 별도다. 하위21완료/1진행/23대기 및 별도A01은 유지한다. F01은 보유 hash만 재확인했고 이번 선택 시험에 포함하지 않았다. 사용자 AGENTS.md·별도 감사 문서·보호 stash·원래 증거를 보존했다. 전체 health·빌드/설치·서버/VM·배포·백업·원격 쓰기는 수행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 고정 sentinel 해시는 동일한 상수로 공유해 반복 JSON·UTF-8·hex 생성을 제거했다. 나머지 최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 고정 sentinel 해시는 동일한 상수로 공유해 반복 JSON·UTF-8·hex 생성을 제거했다. 설치본의 bundled provenance 원문·decode·파싱 내용은 읽기 전에 예약하고, 반환된 40자 commit은 호출자의 사용·오류 정리가 끝날 때까지 별도로 예약하는 경계도 검증했다. 나머지 최초 새/공유 문자열·개발 환경 Git 출력·기타 provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
