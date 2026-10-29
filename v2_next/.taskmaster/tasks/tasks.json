@@ -354,23 +354,24 @@
             "title": "온도 fact 읽기 scratch 예약 보완",
             "description": "초기/digest 읽기의 1MiB버퍼가 기존 payload예약과 어떻게 중첩되는지 측정하고 필요한 예약을 연결한다.",
             "details": "코드/근거: spot_observation_fact.py _load_manifest_state_from_output/_extend_manifest_digest.\n검증·완료 조건: 한도경계에서 초과할당/미설명거절0, 초기화/복구·기존 ID보존.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 7,
             "parentId": "undefined",
-            "updatedAt": "2026-10-29T06:34:00.569Z"
+            "updatedAt": "2026-10-29T09:49:36.169Z"
           },
           {
             "id": 2,
             "title": "sidecar와 임시 metadata 사본 비용 반영",
             "description": "JSON 생성과 고정계약/추적 metadata의 살아있는 사본을 확인해 실제 중첩분을 계수한다.",
             "details": "코드/근거: repository.py sidecar/admission, persistence_payload.py.\n검증·완료 조건: 큰 metadata와 반복실패에서 workspace예산 유지, 공유참조 중복청구0, 정상수집 유지.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [
               1
             ],
             "parentTaskId": 7,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T09:49:37.518Z"
           },
           {
             "id": 3,
@@ -397,7 +398,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-29T06:34:00.569Z"
+        "updatedAt": "2026-10-29T09:49:37.518Z"
       },
       {
         "id": "8",
@@ -723,7 +724,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T06:34:00.570Z",
+      "lastModified": "2026-10-29T09:49:37.519Z",
       "taskCount": 12,
       "completedCount": 6,
       "tags": [

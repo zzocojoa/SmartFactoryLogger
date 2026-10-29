@@ -1,9 +1,11 @@
 spec FactAppendDigest.tla
-check INVARIANTS TypeOK ConfirmedRegistered NoDuplicateRows ManifestHonest StickyInvalid PrewriteSafe ResourceSafety QueueFailureHonest
+check INVARIANTS TypeOK ConfirmedRegistered NoDuplicateRows ManifestHonest StickyInvalid PrewriteSafe ResourceSafety QueueFailureHonest BorrowOwnership NoDoubleCharge NoCapacityOnlyDigestFailure
 check PROPERTIES Progress
 reach EmptyClosed | empty
 reach PreDenied | zero
-reach PostDenied | one
+reach BorrowedAtFull | one
+reach PeerFilledBeforeBorrow | three
+reach ReadAtFull | one
 reach ReadFailed | three
 reach SameIdNoAppend | three
 reach NewIdAfterInvalid | three
@@ -15,4 +17,5 @@ run one | Calls=3 Capacity=1 Noop=FALSE
 run single | Calls=1 Capacity=2 Noop=FALSE
 run three | Calls=3 Capacity=2 Noop=FALSE
 run five | Calls=5 Capacity=2 Noop=FALSE
+run capacity-three | Calls=3 Capacity=3 Noop=FALSE
 run noop | Calls=3 Capacity=0 Noop=TRUE

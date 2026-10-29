@@ -7,8 +7,9 @@ only short
 mutation return reservation before destroying root buffer
 detects MemoryCovered
 only short
--                /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0, !.pc = "release"]
-+                /\ r' = [r EXCEPT !.pc = "release"]
+-                /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0,
+-                         !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
++                /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
 
 mutation omit existing aggregate budget check
 detects AggregateBudget
@@ -79,3 +80,56 @@ only short
 -            /\ UNCHANGED <<peer, lock>>
 + Release == /\ r.pc = "releaseLocked" /\ lock = "reader"
 +            /\ UNCHANGED vars
+
+mutation zero credit bypasses its own reservation
+detects ReservationMode
+only one
+-               /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrow" ELSE "reserve"]
++               /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrow" ELSE "allocate"]
+
+mutation borrow beyond caller supplied credit
+detects BorrowCoverage
+only borrowed-one
+-           /\ r' = [r EXCEPT !.borrowed = Min(Scratch,Credit), !.granted = Min(Scratch,Credit),
++           /\ r' = [r EXCEPT !.borrowed = Credit+1, !.granted = Min(Scratch,Credit),
+
+mutation ignore existing CSV workspace and reserve again
+detects GrantPolicy
+only borrowed-full
+-               /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrow" ELSE "reserve"]
++               /\ r' = [r EXCEPT !.pc = "reserve"]
+
+mutation borrowing double charges existing CSV bytes
+detects AggregateBudget
+only borrowed-full
+- Borrow == /\ r.pc = "borrow"
+-           /\ r' = [r EXCEPT !.borrowed = Min(Scratch,Credit), !.granted = Min(Scratch,Credit),
+-                    !.available = Credit, !.checked = TRUE, !.pc = "allocate"]
+-           /\ UNCHANGED <<peer, charged, lock>>
++ Borrow == /\ r.pc = "borrow"
++           /\ r' = [r EXCEPT !.borrowed = Min(Scratch,Credit), !.granted = Min(Scratch,Credit),
++                    !.available = Credit, !.checked = TRUE, !.pc = "allocate"]
++           /\ charged' = charged + r'.borrowed /\ UNCHANGED <<peer, lock>>
+
+mutation helper releases caller owned CSV budget
+detects AggregateBudget
+only borrowed-full
+- BorrowReturn == /\ r.pc = "borrowReturn"
+-                 /\ r' = [r EXCEPT !.borrowed = 0, !.pc = "done"]
+-                 /\ UNCHANGED <<peer, charged, lock>>
++ BorrowReturn == /\ r.pc = "borrowReturn"
++                 /\ r' = [r EXCEPT !.borrowed = 0, !.pc = "done"]
++                 /\ charged' = charged - r.borrowed /\ UNCHANGED <<peer, lock>>
+
+mutation return borrowed authorization with buffer still live
+detects CleanupOrder
+only borrowed-full
+-                /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0,
+-                         !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
++                /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
+
+mutation helper retains borrowed authorization after return
+detects NoLeaks
+only borrowed-full
+-                 /\ r' = [r EXCEPT !.borrowed = 0, !.pc = "done"]
++                 /\ r' = [r EXCEPT !.pc = "done"]

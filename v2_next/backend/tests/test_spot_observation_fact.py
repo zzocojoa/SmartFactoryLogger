@@ -27,21 +27,36 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
-    def test_post_append_hash_budget_denial_keeps_confirmed_row(self) -> None:
+    def test_post_append_hash_read_error_keeps_confirmed_row(self) -> None:
         live = 0
-        denied = []
+        failed = []
+        original_open = Path.open
 
         @contextmanager
         def reserve(size, reason):
             nonlocal live
-            if reason == "fact_digest_byte_limit":
-                denied.append(size)
-                raise FactPayloadBudgetExceeded(reason)
             live += size
             try:
                 yield
             finally:
                 live -= size
+
+        class FailedHashRead:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __getattr__(self, name):
+                return getattr(self.stream, name)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return self.stream.__exit__(*args)
+
+            def readinto(self, target):
+                failed.append(len(target))
+                raise PermissionError("injected hash read failure after confirmed append")
 
         snapshot = {"spot_service_instance_id": "append-budget", "spot_poll_seq": 1,
                     "spot_poll_status": "success", "spot_raw_value_text": "455.0",
@@ -53,11 +68,17 @@ class SpotObservationFactTests(unittest.TestCase):
             original = path.read_bytes()
             writer.payload_reservation = reserve
             second = {**snapshot, "spot_poll_seq": 2}
-            self.assertIsNotNone(writer.write_fact(second))
+
+            def fail_hash_read(target, mode="r", *args, **kwargs):
+                stream = original_open(target, mode, *args, **kwargs)
+                return FailedHashRead(stream) if target == path and mode == "rb" else stream
+
+            with patch.object(Path, "open", fail_hash_read):
+                self.assertIsNotNone(writer.write_fact(second))
             confirmed = path.read_bytes()
             self.assertTrue(confirmed.startswith(original))
-            self.assertEqual(len(denied), 1)
-            self.assertGreater(denied[0], 0)
+            self.assertEqual(len(failed), 1)
+            self.assertGreater(failed[0], 0)
             self.assertEqual(live, 0)
             self.assertIsNone(writer.write_fact(second))
             self.assertEqual(path.read_bytes(), confirmed)
@@ -66,7 +87,7 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertEqual(writer.spool_pending_count(), 0)
             with self.assertRaisesRegex(RuntimeError, "manifest state is unavailable"):
                 writer.manifest_summary()
-            # Removing pressure alone cannot silently restore an unverified digest.
+            # Restoring reads cannot silently restore an unverified digest.
             writer.payload_reservation = None
             self.assertIsNone(writer.write_fact(second))
             with self.assertRaisesRegex(RuntimeError, "manifest state is unavailable"):
@@ -95,13 +116,12 @@ class SpotObservationFactTests(unittest.TestCase):
             nonlocal reserved
             if reason == "fact_digest_byte_limit":
                 self.assertLessEqual(size, 4096)
-                reserved += size
                 reservations.append(size)
+            reserved += size
             try:
                 yield
             finally:
-                if reason == "fact_digest_byte_limit":
-                    reserved -= size
+                reserved -= size
 
         class ObservedReader:
             def __init__(self, stream):
@@ -301,6 +321,101 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertEqual(rows, [build_spot_observation_fact(snapshot), build_spot_observation_fact(second)])
             self.assertEqual(writer.spool_pending_count(), 0)
             self.assertEqual(writer.failure_count, 1)
+
+    def test_pending_fact_read_reuses_live_csv_allowance(self) -> None:
+        original_open = Path.open
+        snapshot = {"spot_service_instance_id": "csv-credit", "spot_poll_seq": 1,
+                    "spot_poll_status": "success", "spot_raw_value_text": "450.0",
+                    "spot_last_poll_completed_at": "2026-10-29T00:00:00Z"}
+        limit = 16 * 1024**2
+        live, csv_workspace, reads = [0], [0], []
+
+        @contextmanager
+        def reserve(size, reason):
+            if live[0] + size > limit:
+                raise FactPayloadBudgetExceeded(reason)
+            live[0] += size
+            peer = 0
+            if reason == "csv_output_byte_limit":
+                csv_workspace[0] = size
+                peer = limit - live[0]
+                live[0] += peer
+            try:
+                yield size
+            finally:
+                live[0] -= peer + size
+                if reason == "csv_output_byte_limit":
+                    csv_workspace[0] = 0
+
+        class FailedClose:
+            def __init__(self, handle):
+                self.handle = handle
+
+            def __enter__(self):
+                return self.handle
+
+            def __exit__(self, *args):
+                self.handle.close()
+                raise OSError("closed append requires verification")
+
+        class ObservedRead:
+            def __init__(self, handle):
+                self.handle = handle
+
+            def __getattr__(self, name):
+                return getattr(self.handle, name)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return self.handle.__exit__(*args)
+
+            def read(self, size=-1):
+                reads.append((size, csv_workspace[0], live[0]))
+                return self.handle.read(size)
+
+            def readinto(self, target):
+                reads.append((len(target), csv_workspace[0], live[0]))
+                return self.handle.readinto(target)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            writer = SpotObservationFactWriter(path)
+            for seq in range(1, 7):
+                self.assertIsNotNone(writer.write_fact({**snapshot, "spot_poll_seq": seq}))
+            prefix = path.read_bytes()
+            self.assertGreater(len(prefix), 4096)
+
+            def fail_close(target, mode="r", *args, **kwargs):
+                handle = original_open(target, mode, *args, **kwargs)
+                return FailedClose(handle) if target == path and mode == "a" else handle
+
+            with patch.object(Path, "open", fail_close):
+                self.assertIsNone(writer.write_fact({**snapshot, "spot_poll_seq": 7}))
+            before = path.read_bytes()
+            self.assertEqual(writer.spool_pending_count(), 1)
+            writer.payload_reservation = reserve
+
+            def observe_read(target, mode="r", *args, **kwargs):
+                handle = original_open(target, mode, *args, **kwargs)
+                return ObservedRead(handle) if target == path and mode == "rb" else handle
+
+            with patch.object(Path, "open", observe_read):
+                writer._flush_spool()
+            self.assertEqual(live[0], 0)
+            self.assertEqual(csv_workspace[0], 0)
+            self.assertTrue(reads)
+            self.assertTrue(all(0 < size <= 4096 <= csv and total == limit for size, csv, total in reads))
+            self.assertEqual(writer.spool_pending_count(), 0)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertTrue(before.startswith(prefix))
+            self.assertEqual(writer.failure_count, 1)
+            self.assertEqual(writer.manifest_summary()["row_count"], 7)
+            self.assertEqual(writer.manifest_summary()["sha256"], hashlib.sha256(before).hexdigest())
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(handle)],
+                                 [f"csv-credit:{seq}" for seq in range(1, 8)])
 
     def test_recovery_read_uses_partial_grant_and_releases_on_error(self) -> None:
         original_open = Path.open

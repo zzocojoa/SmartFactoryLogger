@@ -4,12 +4,11 @@ only single
 - !.buffer = 1]
 + !.buffer = 2]
 
-mutation original postappend budget exception bypasses registration
+mutation skip confirmed registration after digest cleanup
 detects ConfirmedRegistered
 only one
-- THEN [s EXCEPT !.pc = "register", !.other = occupied,
--                                     !.hashValid = FALSE, !.everInvalid = TRUE]
-+ THEN [s EXCEPT !.pc = "return", !.outcome = "escape", !.other = occupied]
+- !.pc = "register", !.scratch = 0, !.extraCharge = 0]
++ !.pc = "return", !.scratch = 0, !.extraCharge = 0, !.outcome = "escape"]
 
 mutation skip ID deduplication
 detects NoDuplicateRows
@@ -26,8 +25,8 @@ only one
 mutation repair invalid digest merely because budget returned
 detects StickyInvalid
 only three
-- THEN [s EXCEPT !.pc = "register", !.other = occupied]
-+ THEN [s EXCEPT !.pc = "register", !.other = occupied, !.hashValid = TRUE]
+- THEN [s EXCEPT !.pc = "register"]
++ THEN [s EXCEPT !.pc = "register", !.hashValid = TRUE]
 
 mutation append despite prewrite reservation refusal
 detects PrewriteSafe
@@ -58,3 +57,33 @@ detects Progress
 only empty
 - s' = [s EXCEPT !.pc = "closed"]
 + s' = [s EXCEPT !.pc = "idle"]
+
+mutation borrow while CSV encoder or file buffer remains live
+detects BorrowOwnership
+only one
+- !.pc = "peer", !.csvLive = FALSE,
++ !.pc = "peer", !.csvLive = TRUE,
+
+mutation restore independent digest reservation with room available
+detects NoDoubleCharge
+only single
+- ELSE [s EXCEPT !.pc = "allocate", !.scratch = 1]
++ ELSE IF s.csv + s.other = Capacity THEN [s EXCEPT !.pc = "register", !.hashValid = FALSE, !.everInvalid = TRUE] ELSE [s EXCEPT !.pc = "allocate", !.scratch = 1, !.extraCharge = 1]
+
+mutation restore independent digest reservation at full shared capacity
+detects NoCapacityOnlyDigestFailure
+only one
+- ELSE [s EXCEPT !.pc = "allocate", !.scratch = 1]
++ ELSE IF s.csv + s.other = Capacity THEN [s EXCEPT !.pc = "register", !.hashValid = FALSE, !.everInvalid = TRUE] ELSE [s EXCEPT !.pc = "allocate", !.scratch = 1, !.extraCharge = 1]
+
+mutation release borrowed credit while hash view remains alive
+detects ResourceSafety
+only single
+- !.pc = "release", !.buffer = 0,
++ !.pc = "release", !.buffer = 1,
+
+mutation ignore real digest read error when invalidating the hash
+detects StickyInvalid
+only one
+- !.hashValid = s.hashValid /\ ok,
++ !.hashValid = s.hashValid,

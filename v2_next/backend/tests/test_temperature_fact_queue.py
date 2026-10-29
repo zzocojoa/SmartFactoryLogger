@@ -1966,7 +1966,7 @@ def observation(seq=1):
 
 
 class FactQueueTests(unittest.TestCase):
-    def test_post_append_hash_denial_at_full_shared_budget(self):
+    def test_post_append_hash_reuses_csv_workspace_at_full_budget(self):
         original_open = Path.open
         armed = threading.Event()
         captured, reads = [], []
@@ -2026,24 +2026,24 @@ class FactQueueTests(unittest.TestCase):
                         time.sleep(.01)
                     self.assertTrue(owner.enqueue(observation(2)))
                     self.assertTrue(owner.enqueue(observation(3)))
-                    self.assertFalse(owner.close(5))
+                    self.assertTrue(owner.close(5),
+                                    "pre-reserved CSV read workspace should prevent avoidable hash denial")
                     state = owner.snapshot()
                     self.assertEqual(len(captured), 1)
                     self.assertEqual(captured[0]["budget_pending_bytes"], limit)
                     self.assertGreater(captured[0]["processing_payload_bytes"], 0)
-                    self.assertEqual(reads, [])
+                    self.assertTrue(reads)
+                    self.assertTrue(all(0 < size <= 4096 for size in reads))
                     self.assertEqual(state["accepted_count"], 3)
                     self.assertEqual(state["completed_count"], 3)
                     self.assertEqual(state["pending_write_count"], 0)
                     self.assertEqual(state["budget_pending_bytes"], 0)
                     self.assertEqual(state["processing_payload_bytes"], 0)
                     self.assertEqual(state["spool_pending_count"], 0)
-                    self.assertEqual(state["last_error_code"], "writer_state_unavailable")
-                    self.assertGreater(state["write_failure_count"], 0)
+                    self.assertEqual(state["write_failure_count"], 0)
                     self.assertFalse(state["writer_alive"])
-                    self.assertFalse(state["writes_drained"])
-                    with self.assertRaises(FactPersistencePending):
-                        owner.manifest_summary()
+                    self.assertTrue(state["writes_drained"])
+                    self.assertEqual(owner.manifest_summary()["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
                 finally:
                     owner.close(5)
             content = path.read_bytes()

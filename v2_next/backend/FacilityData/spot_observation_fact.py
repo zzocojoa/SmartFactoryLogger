@@ -431,7 +431,9 @@ class SpotObservationFactWriter:
                         or location.length != fingerprint.length or location.digest != digest):
                     self._append_manual_recovery = True
                     raise RuntimeError("observation fact retry content or destination changed")
-                if self._pending_fact_exists(location):
+                # The encoder has been released; no append handle is open yet.
+                # Reuse the CSV reservation's I/O allowance for this read.
+                if self._read_pending_fact(location, min(FACT_DIGEST_BUFFER_BYTES, io.DEFAULT_BUFFER_SIZE)):
                     self._finish_fact_append(fact, location)
                     return
             handle = None
@@ -552,7 +554,10 @@ class SpotObservationFactWriter:
         return before
 
     def _finish_fact_append(self, fact: Mapping[str, str], location: _FactAppendLocation) -> None:
-        self._extend_manifest_digest(location.offset)
+        # Both callers still own the CSV workspace, with encoder/file buffers
+        # already closed or released before this unbuffered hash read.
+        self._extend_manifest_digest(
+            location.offset, reserved_scratch=min(FACT_DIGEST_BUFFER_BYTES, io.DEFAULT_BUFFER_SIZE))
         self._record_manifest_row(fact)
         self._pending_append = None
 
@@ -1203,9 +1208,12 @@ class SpotObservationFactWriter:
         except FileNotFoundError:
             return 0
 
-    def _read_manifest_digest(self, handle: Any, size: int) -> int | None:
+    def _read_manifest_digest(self, handle: Any, size: int, *, reserved_scratch: int = 0) -> int | None:
         scratch = min(FACT_DIGEST_BUFFER_BYTES, size)
-        reservation = (self.payload_reservation(scratch, "fact_digest_byte_limit")
+        # A caller may lend its live CSV I/O allowance after releasing its
+        # previous buffers. The same bytes must not be charged a second time.
+        reservation = (nullcontext(min(scratch, reserved_scratch)) if reserved_scratch > 0
+                       else self.payload_reservation(scratch, "fact_digest_byte_limit")
                        if self.payload_reservation is not None else nullcontext())
         last_byte = None
         # Unbuffered callers own one reusable byte buffer. Release every view,
@@ -1228,7 +1236,7 @@ class SpotObservationFactWriter:
                         remaining -= count
         return last_byte
 
-    def _extend_manifest_digest(self, previous_size: int) -> None:
+    def _extend_manifest_digest(self, previous_size: int, *, reserved_scratch: int = 0) -> None:
         if not self._manifest_state_ready:
             return
         try:
@@ -1238,7 +1246,8 @@ class SpotObservationFactWriter:
                 return
             with self.output_path.open("rb", buffering=0) as handle:
                 handle.seek(previous_size)
-                self._read_manifest_digest(handle, current_size - previous_size)
+                self._read_manifest_digest(handle, current_size - previous_size,
+                                           reserved_scratch=reserved_scratch)
             if self._output_size() != current_size:
                 self._manifest_state_ready = False
                 return

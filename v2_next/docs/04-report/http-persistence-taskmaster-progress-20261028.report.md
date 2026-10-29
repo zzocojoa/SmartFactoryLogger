@@ -965,6 +965,48 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactRecoveryScratch
 
 CHECK: 제품/시험 diff·호출부·원본/ID 보존·오류 분류·예약 반환을 직접 검토했다. Count·공정 상태·sentinel·캐시/TTL·권한·저장 형식·수집 주기는 변경하지 않았다. 별도 security-review 도구 대신 데이터 보존과 오류/공개 경로를 직접 확인했다. ACT: **append 재시도에서 기존 CSV 공간과 추가 scratch가 겹치는 경계**를 다음 검증으로 남긴다. 정적 검토 사항이며 아직 실제 실패로 확정하지 않았다. 7.1은 in-progress다. 전체 health·새 설치본·서버·백업·원격 쓰기는 실행하지 않았다.
 
+## 7.1 완료 — CSV 작업 공간의 중복 예약 제거
+
+기준 HEAD `d6b10268a1df8c8ef273095e356c62973223e9fa`에서 CSV 작업 공간에는 이미 8KiB I/O 여유가 포함돼 있었다. 그러나 저장 후 해시와 pending append 확인은 별도 읽기 예약을 요청했다. 실제 owner가 CSV 공간을 확보한 뒤 나머지 공유 예산을 채우면 저장한 행은 존재하지만 해시 확인이 거절돼 정상 마감을 막았다. `test_post_append_hash_reuses_csv_workspace_at_full_budget`의 RED는 **1개·0.052초·exit 1**이며, 예상한 `pre-reserved CSV read workspace should prevent avoidable hash denial` 실패다. 실제 파일과 예약 API로 재현했으므로 **reproduced**이며, 운영 서버에서 이 장애를 관찰했다는 뜻은 아니다.
+
+[append 재시도](../../backend/FacilityData/spot_observation_fact.py#L434)와 [저장 후 해시](../../backend/FacilityData/spot_observation_fact.py#L556)는 기존 CSV 예약의 I/O 공간을 최대 4KiB만 빌려 쓴다. 앞선 encoder·append handle의 버퍼가 먼저 해제되고, 읽기 블록/뷰를 정리한 뒤 CSV 예약이 반환되는 호출 순서를 확인했다. [해시 helper](../../backend/FacilityData/spot_observation_fact.py#L1211)는 호출자가 빌려 준 공간을 다시 청구하거나 반환하지 않는다. 최초 파일 읽기·idle probe는 바깥 CSV 예약이 없어 기존 독립 예약을 유지한다. 공유 예산 16MiB·저장 형식·수집 주기는 그대로다.
+
+동일 시험의 GREEN은 **1개·0.035초·exit 0**이다. 실제 공유 예산 16MiB가 가득 찬 시점에도 readinto≤4KiB·ID 1/2/3 각각 한 행·중복 재쓰기 0·접수/완료 3·예산/processing/spool 잔량 0·실제 SHA256과 public manifest 일치·정상 close를 확인했다. 새 pending 복구 시험은 실제 close 오류로 spool을 만든 뒤 CSV 예약 시점에 나머지 예산을 채운다. 기존 7개 ID와 원문을 바꾸지 않고 복구 읽기·후속 해시·spool 제거가 끝나며 과거 실패 횟수 1은 보존된다. 이 추가 시험의 예산은 callback으로 경계를 고정했으며 앞의 실제 owner 시험과 구분한다. 부분 배정·idle 재시도까지 포함한 경계 **4개·0.720초·exit 0**이다.
+
+이전 ‘저장 후 hash 예약 거절’ 시험은 이제 정상 호출에서 불필요한 거절을 기대하면 안 된다. 실제 파일 읽기에 PermissionError를 주입하는 `test_post_append_hash_read_error_keeps_confirmed_row`로 바꾸어, 확인된 행/ID는 유지하지만 manifest는 unavailable이라는 계약을 계속 검사했다. 단순히 실패 검사를 없애지 않았으며 이전 시험·FAIL 로그는 원래 커밋과 증거에 남겼다. 전체 읽기량 검사는 독립 hash 예약뿐 아니라 바깥 CSV 예약도 함께 집계하도록 변경했다.
+
+최종 관련 5개 모듈은 **476개·0 skip·200.930초·exit 0**, Ruff exit 0·Mypy 14개 소스 exit 0이다. F01도 포함됐다. 기존 475개 결과와 합산하지 않는다. [최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-csv-read-workspace-verification-r2.json)에 RED/GREEN·경계·실제 명령·전체 로그·소스 hash·변경된 시험 목록·Task Master 상태를 연결한다. 로그의 의도적인 500/502와 종료 실패 메시지는 예외 경로 시험의 출력이며 unittest 실패는 0건이다. 기존 Starlette deprecation warning은 별도로 남아 있다.
+
+### 새 AGENTS 위험 평가 적용
+
+추가된 `Risk-Based Formal Verification`에 따라 자원 소유권·동시 점유·저장/ID/완료 순서를 고위험으로 평가했다. 런타임 시험이 고정한 순서 외에 예약 확보 뒤 다른 owner가 남은 공간을 쓰는 순서, read 오류, 같은/새 ID, stop을 작은 모델에서 탐색하는 가치가 있다. 기존 설치 도구의 READY/exit 0을 확인했으며 새 도구 설치는 하지 않았다. 대상별 모델 준비·검사 예산은 15분, 명령별 제한은 60초다. 주 담당자가 최종 모델·행렬·의도적 오류·반례를 소스와 대조하고 아래 검사를 직접 재실행했다.
+
+TLC 결과는 **명시한 작은 크기의 모델에서 허용된 순서를 탐색한 결과**다. 상태 수는 실제 서버 실행 횟수가 아니며 Python 전체 구현의 증명이 아니다. 의도적 오류를 사본에 넣어 탐지하는 검사는 해당 속성이 실제로 실패할 수 있음을 확인한다.
+
+| 모델·소스 대응 | 항상 지켜야 할 조건과 진행 조건 | 최종 결과 |
+|---|---|---|
+| [FactDigestScratch](../../tla/FactDigestScratch.tla): hash helper·공유 예약 | 독립/차용 모드의 실제 배정, 읽기≤버퍼≤소유 공간, 기존 예약 중복 청구/오반환 0, 오류·부분 읽기의 정리와 반환 | [matrix](../../tla/FactDigestScratch.matrix) **15/15·도달성 14/14·7,816상태**, [변이](../../tla/FactDigestScratch.mutations) **20/20 탐지**, 각각 exit 0 |
+| [FactAppendDigest](../../tla/FactAppendDigest.tla): CSV 예약→버퍼 해제→hash→ID 등록→queue 마감 | 차용 중 CSV 예약 유지·이전 버퍼와 배타적 사용, 용량만으로 hash 무효화 금지, 실제 읽기 오류의 정직한 판정, ID 단일 저장·조건부 종료 | [matrix](../../tla/FactAppendDigest.matrix) **8/8·도달성 10/10·3,307상태**, [변이](../../tla/FactAppendDigest.mutations) **15/15 탐지**, 각각 exit 0 |
+
+독립 예약을 복원한 helper의 4상태 반례는 `GrantPolicy`, append의 7상태 반례는 `NoCapacityOnlyDigestFailure`를 위반했다. 실제 RED와 같은 중복 예약 결함이므로 **reproduced**로 연결한다. 버퍼 해제 누락·다른 owner의 예약 반환 같은 나머지 의도적 오류는 **model-only 검사**이며 추가 제품 결함으로 세지 않는다. 기존 `PostDenied` 도달성은 제품이 더 이상 이 추가 예약을 요청하지 않으므로 `BorrowedAtFull`로 바꾸고, 옛 동작은 오류 탐지 사례에 남겼다. `ResourceSafety`는 차용 공간을 별도 사용량으로 더하지 않는 대신 살아 있는 CSV 소유권·버퍼 배타성·추가 charge 0을 함께 검사한다.
+
+helper 범위는 reader/경쟁자 각 1개·축소 크기 0–5·독립 10/차용 5구성이다. 양수 credit은 이미 바깥에서 예약됐고 반환 전까지 독점 사용한다는 호출자 계약을 가정한다. append 모델은 호출 수 0/1/3/5, CSV 작업 공간 단위로 정규화한 용량 0–3, 같은/새 ID와 no-op을 검사한다. 단일 writer·확인된 append/close/파일 신원을 전제로 하며 불확실 append·spool 전체·파일 교체·재시작은 범위 밖이다. 이 중 실제 pending 복구는 위 Python 시험과 기존 회귀로 대조했다. I/O/해시가 반환하고 실행 가능한 작업이 실행 기회를 얻는다는 진행 가정이 있으며 무한 I/O 장애·종료 시간 제한·모든 정수 크기·Python 객체/RSS를 증명하지 않는다.
+
+append 모델의 첫 실행은 IF/record 괄호 해석 오류로 실패했다. 모델 인코딩을 고쳤고 최초 실패 로그도 보존했다. 별도 idle 복구 모델과 해당 제품 경로는 변경하지 않아 이전 [FactRecoveryScratch 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-recovery-scratch-verification.json)을 재사용하며 새 실행으로 세지 않는다. 각 모델의 가정·최신 소스 대응은 모델 머리말을 기준으로 한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactDigestScratch.matrix
+# SUMMARY 15 of 15 runs passed, 14 of 14 reach checks passed, 7816 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactDigestScratch.mutations
+# SUMMARY 20 of 20 mutations detected
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactAppendDigest.matrix
+# SUMMARY 8 of 8 runs passed, 10 of 10 reach checks passed, 3307 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactAppendDigest.mutations
+# SUMMARY 15 of 15 mutations detected
+```
+
+CHECK: 최종 제품/시험 diff·호출부·실제 원문/ID/hash·자원 수명을 직접 검토했다. 권한·Count·공정 상태·sentinel·캐시/TTL은 영향이 없고, 별도 security-review 도구 대신 영속성/오류/공개 경로를 직접 검토했다. 7.1의 초기화·증분 hash·idle/append 복구 읽기 예약 조건을 완료했다. 초기 CSV 파싱·Python 객체/이력 인덱스·마감 전체 파일 요약 비용은 계획의 7.3 별도 계측 대상이다. ACT: 미완료 목록에서 7.1을 내리고 7.2의 metadata 직렬화 전 예약과 반환 payload 수명을 다음 RED 대상으로 대조한다. 전체 health·설치본·서버·백업·원격 쓰기는 이번 단위에서 실행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 완료. 7.1 진행 중이며 하위 단계 완료 20개·진행 1개·대기 24개다. 남은 단계는 진행 중인 7.1을 포함해 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 코드 대조를 시작했으며 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

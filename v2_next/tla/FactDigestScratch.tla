@@ -1,14 +1,25 @@
 -------------------------- MODULE FactDigestScratch --------------------------
 EXTENDS Naturals, Sequences
-(* Bound callback path ONLY. fact.py = backend/FacilityData/spot_observation_fact.py:
-   _read_manifest_digest 1192-1216, callers 1117-1118 and 1225-1227, chunk constant53.
+(* Runtime own reservation OR borrowed CSV-credit helper path.
+   fact.py = backend/FacilityData/spot_observation_fact.py:
+   _read_manifest_digest1211-1237, _extend_manifest_digest1239-1259,
+   initial caller1137, _finish_fact_append556-562, chunk constant53.
    queue.py = backend/FacilityData/spot_observation_queue.py: shared RLock185,
    reserve/check/charge 478-497, finally release499-505, competing admission294-344.
-   Runtime factory spot_api.py288 defers initial I/O; queue.py845-849 binds its
+   Runtime factory spot_api.py288 defers initial I/O; queue.py847-851 binds its
    callback before ensure. Eager standalone/unbound writers and caller treatment
    of budget denial are outside THIS helper model; see QueueFactInitialization.
    One reader, one bounded competing admission/release, Base pre-existing bytes
    (including enclosing output/recovery reservations) never disappear implicitly.
+   Credit models reserved_scratch: zero takes the existing shared reservation;
+   positive credit lends min(Scratch,Credit) through nullcontext without a new
+   charge or budget return. Credit<=Base is a CALLER CONTRACT: it is already
+   charged inside the live CSV workspace, its prior encoder/append-file buffers
+   have been released, and nobody reuses/returns it before this helper returns.
+   This model verifies helper borrowing/cleanup under that contract, not the
+   caller's CSV phase ordering or exact _csv_output_reservation arithmetic.
+   FactAppendDigest owns those caller phases; _read_pending_fact's borrowed
+   read and FactRecoveryScratch's idle protocol are separate targets.
    The peer abstracts one aggregate budget charge/release; it does not encode
    producer serialization's 2x peak -> retained-payload lifecycle. The separate
    QueueFactInitialization model covers that producer admission boundary.
@@ -33,20 +44,23 @@ EXTENDS Naturals, Sequences
    OS I/O termination, None-returning standalone callbacks, non-digest exact-size
    reservations, or queue initialization/retry lifecycle. No condition wait,
    next/close API, worker pool or arithmetic involving modulo belongs here.
+   No stop check exists inside this helper: an already-started read finishes or
+   errors before its caller can finish stopping; ReaderReturns covers both
+   ownership modes under I/O-return assumptions, not cancellation latency.
    WF assumes caller
    and lock-holder progress plus modeled I/O returns; no whole-app time bound.
 *)
-CONSTANTS Budget, Base, Size, Chunk, PeerSize
+CONSTANTS Budget, Base, Size, Chunk, PeerSize, Credit
 VARIABLES r, peer, charged, lock
 vars == <<r, peer, charged, lock>>
 Min(a,b) == IF a < b THEN a ELSE b
 Scratch == Min(Chunk, Size)
 Prefix(n) == [i \in 1..n |-> i]
-ReaderPhases == {"reserve", "reserveLocked", "unlockReserve", "allocate",
+ReaderPhases == {"select", "borrow", "borrowReturn", "reserve", "reserveLocked", "unlockReserve", "allocate",
                  "target", "read", "hash", "advance", "cleanupViews",
                  "cleanupRoot", "release", "releaseLocked", "unlockReturn", "done"}
 Init ==
-    /\ r = [pc |-> "reserve", reserved |-> 0, granted |-> 0, available |-> 0,
+    /\ r = [pc |-> "select", reserved |-> 0, borrowed |-> 0, granted |-> 0, available |-> 0,
              checked |-> FALSE, buffer |-> 0,
              window |-> FALSE, target |-> FALSE, chunk |-> FALSE,
              remaining |-> Size, consumed |-> 0, request |-> 0, count |-> 0,
@@ -54,6 +68,13 @@ Init ==
     /\ peer = [pc |-> "admit", bytes |-> 0]
     /\ charged = Base /\ lock = "free"
 
+SelectMode == /\ r.pc = "select"
+              /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrow" ELSE "reserve"]
+              /\ UNCHANGED <<peer, charged, lock>>
+Borrow == /\ r.pc = "borrow"
+          /\ r' = [r EXCEPT !.borrowed = Min(Scratch,Credit), !.granted = Min(Scratch,Credit),
+                   !.available = Credit, !.checked = TRUE, !.pc = "allocate"]
+          /\ UNCHANGED <<peer, charged, lock>>
 ReserveLock == /\ r.pc = "reserve" /\ lock = "free"
                /\ lock' = "reader" /\ r' = [r EXCEPT !.pc = "reserveLocked"]
                /\ UNCHANGED <<peer, charged>>
@@ -99,8 +120,12 @@ CleanupViews == /\ r.pc = "cleanupViews"
                 /\ r' = [r EXCEPT !.chunk = FALSE, !.target = FALSE, !.pc = "cleanupRoot"]
                 /\ UNCHANGED <<peer, charged, lock>>
 CleanupRoot == /\ r.pc = "cleanupRoot"
-               /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0, !.pc = "release"]
+               /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0,
+                        !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
                /\ UNCHANGED <<peer, charged, lock>>
+BorrowReturn == /\ r.pc = "borrowReturn"
+                /\ r' = [r EXCEPT !.borrowed = 0, !.pc = "done"]
+                /\ UNCHANGED <<peer, charged, lock>>
 ReleaseLock == /\ r.pc = "release" /\ lock = "free"
                /\ lock' = "reader" /\ r' = [r EXCEPT !.pc = "releaseLocked"]
                /\ UNCHANGED <<peer, charged>>
@@ -110,7 +135,7 @@ Release == /\ r.pc = "releaseLocked" /\ lock = "reader"
            /\ UNCHANGED <<peer, lock>>
 UnlockReturn == /\ r.pc = "unlockReturn" /\ lock' = "free"
                 /\ r' = [r EXCEPT !.pc = "done"] /\ UNCHANGED <<peer, charged>>
-Reader == ReserveLock \/ Reserve \/ UnlockReserve \/ Allocate \/ Target \/ Read
+Reader == SelectMode \/ Borrow \/ BorrowReturn \/ ReserveLock \/ Reserve \/ UnlockReserve \/ Allocate \/ Target \/ Read
           \/ Hash \/ Advance \/ Fail \/ CleanupViews \/ CleanupRoot
           \/ ReleaseLock \/ Release \/ UnlockReturn
 
@@ -133,15 +158,23 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Reader) /\ WF_vars(Peer)
 
 TypeOK == /\ r.pc \in ReaderPhases /\ lock \in {"free", "reader", "peer"}
           /\ r.reserved \in Nat /\ r.buffer \in Nat /\ charged \in Nat
+          /\ r.borrowed \in Nat
           /\ r.granted \in 0..Scratch /\ r.available \in 0..Budget
           /\ r.checked \in BOOLEAN /\ peer.bytes \in 0..PeerSize
           /\ r.remaining \in 0..Size /\ r.consumed \in 0..Size
           /\ r.allocations \in 0..1
 GrantPolicy == r.checked =>
-                 IF Scratch = 0 \/ r.available > 0
+                 IF Credit > 0
+                   THEN r.granted = Min(Scratch,Credit) /\ r.error # "denied"
+                 ELSE IF Scratch = 0 \/ r.available > 0
                    THEN r.granted = Min(Scratch, r.available) /\ r.error # "denied"
                    ELSE r.granted = 0 /\ r.error = "denied"
-MemoryCovered == /\ r.buffer <= r.reserved
+ReservationMode == /\ (Credit > 0 => r.reserved = 0 /\ r.error # "denied"
+                         /\ r.pc \notin {"reserve","reserveLocked","unlockReserve","release","releaseLocked","unlockReturn"})
+                   /\ (Credit = 0 => r.borrowed = 0 /\ r.pc \notin {"borrow","borrowReturn"})
+                   /\ (r.pc = "allocate" => r.checked)
+BorrowCoverage == r.borrowed <= Credit /\ Credit <= Base
+MemoryCovered == /\ r.buffer <= r.reserved + r.borrowed
                  /\ ((r.window \/ r.target \/ r.chunk) => r.buffer = r.granted)
 ReadExtent == r.pc = "read" => r.remaining > 0 /\ r.request > 0
                /\ r.request <= r.remaining /\ r.request <= r.buffer
@@ -151,9 +184,9 @@ ReadAccounting == /\ r.remaining + r.consumed = Size
                   /\ r.hashed = Prefix(Len(r.hashed))
                   /\ Len(r.hashed) = r.consumed + (IF r.pc = "advance" THEN r.count ELSE 0)
                   /\ (r.pc = "done" /\ r.error = "none" => r.hashed = Prefix(Size) /\ r.remaining = 0)
-CleanupOrder == r.pc \in {"release", "releaseLocked", "unlockReturn", "done"} =>
+CleanupOrder == r.pc \in {"borrowReturn", "release", "releaseLocked", "unlockReturn", "done"} =>
                   r.buffer = 0 /\ ~r.window /\ ~r.target /\ ~r.chunk
-NoLeaks == r.pc = "done" => r.reserved = 0 /\ r.buffer = 0
+NoLeaks == r.pc = "done" => r.reserved = 0 /\ r.borrowed = 0 /\ r.buffer = 0
            /\ ~r.window /\ ~r.target /\ ~r.chunk /\ lock # "reader"
 ReaderReturns == <> (r.pc = "done")
 
@@ -167,4 +200,8 @@ PartialGrant == r.pc = "allocate" /\ r.granted > 0 /\ r.granted < Scratch
 PartialSuccess == SuccessfulDigest /\ r.granted < Scratch
 FullGrant == r.pc = "allocate" /\ r.granted = Scratch /\ Scratch > 0
 AllocationErrorClean == r.pc = "done" /\ r.error = "allocation_or_hash" /\ r.allocations = 0
+BorrowedAtFull == Credit > 0 /\ charged = Budget /\ r.pc = "read"
+BorrowedSuccess == Credit > 0 /\ SuccessfulDigest
+BorrowedReadError == Credit > 0 /\ ReadErrorClean
+BorrowedAllocationError == Credit > 0 /\ AllocationErrorClean
 =============================================================================
