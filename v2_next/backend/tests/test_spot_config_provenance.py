@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 from pathlib import Path
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import configparser
+import gc
 import hashlib
 import inspect
 import json
+import sys
 from types import SimpleNamespace
 import tempfile
 import unittest
+import weakref
 from unittest.mock import patch
 
 from backend.FacilityData.persistence_payload import (
@@ -73,6 +76,148 @@ def attest(config: SimpleNamespace, fingerprint: str) -> SimpleNamespace:
 
 
 class SpotConfigProvenanceTests(unittest.TestCase):
+    def test_settings_parser_contents_released_without_gc(self) -> None:
+        ini = "[DEFAULT]\nshared = " + "내용😀" * 500 + "\n[SPOT]\nmodel = AL\n"
+        expected = hashlib.sha256(json.dumps(
+            {"spot": {"shared": "내용😀" * 500, "model": "AL"}},
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        held, parser_refs = [], []
+
+        @contextmanager
+        def reserve(amount):
+            frame = inspect.currentframe().f_back
+            while frame and frame.f_code.co_name != "compute_settings_file_sha256":
+                frame = frame.f_back
+            parser = frame.f_locals.get("parser")
+            if parser is not None:
+                parser_refs.append(weakref.ref(parser))
+            parser = frame = None
+            held.append(amount)
+            try:
+                yield
+            finally:
+                held.pop()
+
+        enabled = gc.isenabled()
+        try:
+            gc.disable()
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "parser-lifetime.ini"
+                path.write_text(ini, encoding="utf-8", newline="\n")
+                self.assertEqual(compute_settings_file_sha256(path, payload_reservation=reserve), expected)
+                self.assertEqual(held, [])
+                self.assertTrue(parser_refs)
+                for parser_ref in parser_refs:
+                    parser = parser_ref()
+                    if parser is not None:
+                        self.assertEqual(decoded_string_bytes([parser._sections, parser.defaults()]), 0,
+                                         "parser retained source strings after reservation release")
+                self.assertEqual(path.read_text(encoding="utf-8"), ini)
+        finally:
+            if enabled:
+                gc.enable()
+            gc.collect()
+
+    def test_settings_parser_cleanup_on_all_ordinary_exits(self) -> None:
+        valid = "[DEFAULT]\nshared = 내용😀\n[SPOT]\nmodel = AL\n"
+        expected = hashlib.sha256(json.dumps(
+            {"spot": {"shared": "내용😀", "model": "AL"}},
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        empty_hash = hashlib.sha256(b"{}").hexdigest()
+        cases = [
+            ("", "none", empty_hash),
+            ("[DEFAULT]\nonly = value\n", "none", empty_hash),
+            (valid, "none", expected),
+            ("missing section\n", "none", ""),
+            (valid + "bad line\n", "none", ""),
+            (valid + "model = duplicate\n", "none", ""),
+            (valid + "[SPOT]\n", "none", ""),
+            (valid, "denied", None),
+            (valid, "hash", None),
+        ]
+        enabled, previous_trace = gc.isenabled(), sys.gettrace()
+        try:
+            gc.disable()
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "parser-exits.ini"
+                for budgeted in (False, True):
+                    for ini, fault, expected_hash in cases:
+                        if fault == "denied" and not budgeted:
+                            continue
+                        for repeat in range(3):
+                            with self.subTest(budgeted=budgeted, fault=fault, ini=ini, repeat=repeat):
+                                parsers, streams, error_frames, held = [], [], [], []
+                                path.write_text(ini, encoding="utf-8", newline="\n")
+
+                                def trace_parser(frame, event, arg):
+                                    if frame.f_code is configparser.ConfigParser._read.__code__:
+                                        if event == "call":
+                                            parsers.append(weakref.ref(frame.f_locals["self"]))
+                                            streams.append(frame.f_locals["fp"])
+                                        elif event == "exception" and isinstance(arg[1], configparser.Error):
+                                            error_frames.append(frame)
+                                    return trace_parser
+
+                                def assert_cleaned():
+                                    self.assertTrue(parsers)
+                                    self.assertTrue(all(stream.closed for stream in streams))
+                                    for reference in parsers:
+                                        parser = reference()
+                                        if parser is not None:
+                                            self.assertEqual(parser.sections(), [])
+                                            self.assertEqual(parser.defaults(), {})
+                                    for frame in error_frames:
+                                        self.assertEqual(frame.f_locals, {}, "caught parser frame retained input")
+
+                                @contextmanager
+                                def reserve(amount):
+                                    if held and fault == "denied":
+                                        raise PayloadBudgetExceeded("injected normalization denial")
+                                    source_lease = not held
+                                    held.append(amount)
+                                    try:
+                                        yield
+                                    finally:
+                                        if source_lease:
+                                            assert_cleaned()
+                                        held.pop()
+
+                                hash_fault = patch.object(
+                                    hashlib, "sha256", side_effect=OSError("injected parser caller hash failure")
+                                ) if fault == "hash" else nullcontext()
+                                saved_error = None
+                                sys.settrace(trace_parser)
+                                try:
+                                    with hash_fault:
+                                        try:
+                                            actual = compute_settings_file_sha256(
+                                                path, payload_reservation=reserve if budgeted else None)
+                                        except (PayloadBudgetExceeded, OSError) as exc:
+                                            saved_error = exc
+                                finally:
+                                    sys.settrace(previous_trace)
+                                if fault == "none":
+                                    self.assertIsNone(saved_error)
+                                    self.assertEqual(actual, expected_hash)
+                                else:
+                                    self.assertIsInstance(saved_error,
+                                                          PayloadBudgetExceeded if fault == "denied" else OSError)
+                                    current = saved_error.__traceback__
+                                    while current:
+                                        if current.tb_frame.f_code.co_name == "compute_settings_file_sha256":
+                                            self.assertIsNone(current.tb_frame.f_locals["parser"])
+                                            self.assertIsNone(current.tb_frame.f_locals["text"])
+                                            self.assertEqual(current.tb_frame.f_locals["raw"], b"")
+                                        current = current.tb_next
+                                assert_cleaned()
+                                self.assertEqual(held, [])
+                                self.assertEqual(path.read_text(encoding="utf-8"), ini)
+        finally:
+            sys.settrace(previous_trace)
+            if enabled:
+                gc.enable()
+            gc.collect()
+
     def test_settings_normalization_limits_compatibility_and_error_cleanup(self) -> None:
         inputs = [
             "", "# comment\n", "bad\n", "[empty]\n",

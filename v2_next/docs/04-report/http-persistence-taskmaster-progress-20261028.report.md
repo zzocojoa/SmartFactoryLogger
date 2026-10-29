@@ -1436,6 +1436,47 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/SettingsNorm
 
 CHECK: 이 정규화 경계의 수정·회귀를 검산했으며 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존한다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r10.json)의 parser/StringIO와 최초 새/공유 문자열·runtime provenance가 남았다. 전체 health·새 설치본·VM/서버·배포·백업·원격 쓰기는 실행하지 않았다.
 
+## 7.2 진행 — 파서 내용과 스트림의 명시적 정리 (2026-10-30)
+
+[AGENTS.md](../../AGENTS.md)의 추가된 Risk-Based Formal Verification 절을 다시 읽었다. 위험 평가·도구 준비 확인·가정/범위/시간 제한·의도적 오류 검사·반례 분류·native 회귀 유지·한정된 완료 보고를 이번 변경에 적용했다. 사용자 지침 파일 자체는 수정하거나 이번 커밋에 넣지 않는다.
+
+기준 HEAD `1cca0b284dc19cdf63ced51e8209d68c29166db3`에서 [실제 재현 시험](../../backend/tests/test_spot_config_provenance.py#L78)은 자동 순환 참조 수거를 끈 상태로 해시를 계산했다. 결과 해시는 맞았지만 source 예약 반환 뒤 ConfigParser가 설정 문자열 내용 **6,017바이트**를 계속 보관했다. RED는 1개·0.013초·exit1, 최소 수정 GREEN은 1개·0.008초·exit0이다. 개발 코드에서 재현한 `reproduced`이며 운영 서버에서 관측한 장애가 아니다. parser와 SectionProxy 사이 순환 참조 때문에 지역 변수 소멸만으로 내용 정리가 보장되지 않았다.
+
+[수정 함수](../../backend/FacilityData/spot_config_provenance.py#L74)는 StringIO를 직접 소유해 `with` 종료 때 닫고, 잡힌 파싱 오류의 완료된 프레임을 비운다. 마지막에는 `parser.clear()`로 섹션을 제거하고 `parser[parser.default_section].clear()`로 DEFAULT를 별도 제거한 뒤 지역 참조를 해제한다. source 예약 반환보다 먼저 처리한다. Python의 전체 GC를 강제로 실행하지 않으며 해시 정규화·민감 항목 제외·빈 해시/오류 전파 의미는 유지한다. 기존 source/정규화/JSON 예약 산식은 변경하지 않았다.
+
+### 실제 코드 검사
+
+- 설정 모듈 경계 16개·0.230초·exit0. 추가 회귀는 예산 callback 유무, 빈 파일·DEFAULT-only·정상·부분 파싱 실패·중복 option/section·정규화 예약 거절·hash 오류의 **51회 조합**을 실제 ConfigParser로 실행한다. GC를 끈 채 실제 파서와 스트림을 관찰하며 정상 해시, 원본 불변, source 반환 전 정리, 일반 오류를 저장한 경우의 지역 참조 정리를 확인한다. 이 추가 검사는 GREEN 뒤 회귀이며 별도 RED로 세지 않는다.
+- 첫 정적 검사에서 새 `defaults().clear()` 호출에 타입 오류 1개가 나왔다. 공개 mutable SectionProxy 경로로 수정했다. 당시 전체 회귀 r1은 중단해 **NOT VERIFIED**로 보존했다. 최종 제품으로 다시 실행한 r2는 **7개 전체 모듈+10개 호출자 385개·0 skip·433.493초·exit0**이다. 최종 385개에 위 16개가 포함되므로 성공 횟수를 합산하지 않는다.
+- Ruff·프로젝트 기본 Mypy(14소스)는 exit0. 설정 지문 파일 직접 Mypy는 기존 `optionxform=str` 오류 2개·exit1로 남았으며 이전 정규화 검사와 메시지가 같다. 전체 health나 새 설치본 검증을 대신하지 않는다.
+
+명령·전체 로그·실행 전후 소스 hash·기존 실패·F01 보유 hash·보호 상태는 [최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-parser-lifetime-verification-r1.json)에 연결했다. 회귀 로그의 의도적 저장/종료 오류와 기존 Starlette 경고는 보존한다. AST상 제품 함수 변경은 compute_settings_file_sha256 하나다. 큐/잠금·영속 파일·Count·공정 상태·sentinel·캐시/TTL·권한·네트워크를 변경하지 않았고 비밀을 새로 출력하지 않는다. F01은 이번 선택 시험에 없으며 최종 전체 검사 때 사용할 보유 자료를 재검산했다.
+
+### 위험 평가와 상태 모델
+
+위험 대상은 **일반 성공/실패 후 살아있는 자료의 소유권과 예약 반환 순서**다. callback을 반복하는 경로에서 GC를 기다리는 동안 내용이 예약 밖에 남을 수 있어 높은 위험으로 평가했다. [실행 전 범위](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-parser-lifetime-plan-r1.md)를 정하고 기존 TLC READY·exit0를 확인했다. 새 산식을 도입하지 않아 이번에는 별도 Lean 증명을 추가하지 않았다. 전체 모델 작업 12분·checker당60초 한도이며 모델 최종 검사는 7분3초 안에 끝났다. 설치나 환경 변경은 하지 않았다.
+
+| 모델 | 주 담당자가 최종 파일로 재실행한 결과 |
+|---|---|
+| [SettingsParserLifetime](../../tla/SettingsParserLifetime.tla) | DEFAULT/section·StringIO·완료된 오류 프레임·지역 참조 정리 후 source 반환, 자식부터 한 번씩 반환, 빈 결과/오류 전파 보존. **17/17 설정·18/18 도달·239상태**, [의도적 오류](../../tla/SettingsParserLifetime.mutations) **12/12 탐지**, 모두 exit0. |
+
+TLC는 단일 동기 caller, DEFAULT/section 수 0·1·3·5, 입력 유무, 조기 실패·부분 파싱·정규화 거절·후속 오류를 작은 상태로 탐색했다.239는 실제 앱 실행 횟수가 아니다. source와 자식 예약은 소유권 표식이며 바이트 비용을 모델링하지 않는다. stock ConfigParser와 StringIO.close·공개 cleanup이 정상 완료되고 일반 Exception이 finally로 들어오며 실행 가능한 작업이 진행된다는 약한 공정성을 가정한다. 파서/StringIO **할당 전 예약은 아직 미완료**, 내부/객체 할당·RSS, 임의 외부 참조·예외 인수, OOM/BaseException, 전체 서비스 정확성은 범위 밖이다.
+
+주 담당자는 [12개 반례의 전체 상태 변경](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-parser-negative-deltas-r1.txt)을 읽고 각 record의19개 필드가 누락되지 않았음을 검산했다. DEFAULT·section 정리 누락은 source 반환 뒤 상태20, 스트림 종료 누락도 상태20, 파싱 오류 프레임 누락은 상태15, 후속 오류 프레임 누락은 상태21, 조기 반환/중복 반환/정리 중단/오류 삼킴도 해당 속성이 탐지한다. 개별 변이는 모두 `model-only`; 실제 Python의 원래 RED를 별도 `reproduced`로 기록한다. 의도적 오류를 모델에 넣어 검사 실패를 확인한 것이며 실제 코드에 그 오류를 추가한 것은 아니다.
+
+초기 모델의 토큰 공백 오류(matrix-r1), IF 괄호 누락에 따른 평가 오류 5경로(matrix-r2)와 첫 변이 미판정은 모델 표현 오류로 보존했다. 가정이나 속성을 약화하지 않고 표현을 고친 뒤 최종 검사를 독립 재실행했다. 모든 초기/최종 로그는 같은 증거 폴더의 `parser-lifetime-tla-agent-*` 파일에 둔다.
+
+재검사 명령(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SettingsParserLifetime.matrix
+# SUMMARY 17 of 17 runs passed, 18 of 18 reach checks passed, 239 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SettingsParserLifetime.mutations
+# SUMMARY 12 of 12 mutations detected
+```
+
+CHECK: 이 내용 정리 경계는 수정·회귀·한정 모델 검산을 마쳤다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r11.json)의 parser/StringIO 할당 전 예약, 최초 새/공유 문자열, 런타임 provenance 비용이 남았다. U01·U02·U03·U07 및7.1 완료, 하위 단계21완료/1진행/23대기와 별도 A01 상태는 바꾸지 않는다. 사용자 AGENTS.md·별도 감사 문서·보호 stash와 기존 운영 자료를 보존했다. 서버·VM·배포·백업·원격 쓰기는 실행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. parser/StringIO 자료·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 할당 전 예약·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

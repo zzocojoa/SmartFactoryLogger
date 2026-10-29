@@ -5,6 +5,7 @@ from contextlib import ExitStack, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import hmac
+import io
 import json
 import math
 from pathlib import Path
@@ -90,6 +91,7 @@ def compute_settings_file_sha256(
     config_path = Path(path)
     raw = b""
     text: str | None = None
+    parser: configparser.ConfigParser | None = None
     canonical: dict[str, dict[str, str]] = {}
     sort_keys: dict[str, str] = {}
     normalized_keys: dict[str, str] = {}
@@ -133,8 +135,12 @@ def compute_settings_file_sha256(
             parser = configparser.ConfigParser(interpolation=None)
             parser.optionxform = str
             try:
-                parser.read_string(text)
-            except configparser.Error:
+                with io.StringIO(text) as settings_source:
+                    parser.read_file(settings_source, source="<string>")
+            except configparser.Error as exc:
+                # Invalid input may leave parser/StringIO aliases in a finished
+                # frame. Do not wait for cyclic GC to release those contents.
+                traceback.clear_frames(exc.__traceback__)
                 return ""
 
             if payload_reservation is not None:
@@ -185,6 +191,12 @@ def compute_settings_file_sha256(
             normalized_values.clear()
             values.clear()
             section = key = value = normalized_section = normalized_key = ""
+            if parser is not None:
+                # SectionProxy objects form cycles with the parser. Its public
+                # clear() excludes DEFAULT, so both stores need explicit cleanup.
+                parser.clear()
+                parser[parser.default_section].clear()
+                parser = None
 
 
 def build_spot_config_fingerprint_payload(

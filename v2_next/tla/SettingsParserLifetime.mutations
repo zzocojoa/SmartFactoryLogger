@@ -1,0 +1,71 @@
+mutation parser store exceeds modeled content
+detects TypeOK
+only success
+- /\ c'=[c EXCEPT !.defaults=Defaults,
++ /\ c'=[c EXCEPT !.defaults=Defaults+1,
+
+mutation source credit returned while parser stream still open
+detects LeaseOwnership
+only success
+- /\ c'=[c EXCEPT !.parser=TRUE, !.streamOpen=TRUE, !.streamData=Input,
++ /\ c'=[c EXCEPT !.held[1]=0, !.parser=TRUE, !.streamOpen=TRUE, !.streamData=Input,
+
+mutation omit DEFAULT content cleanup
+detects DefaultClean
+only default-only
+- /\ c'=[c EXCEPT !.defaults=0, !.pc="dropParser"]
++ /\ c'=[c EXCEPT !.pc="dropParser"]
+
+mutation omit section content cleanup
+detects SectionClean
+only section-only
+- /\ c'=[c EXCEPT !.sections=0, !.pc="clearDefaults"]
++ /\ c'=[c EXCEPT !.pc="clearDefaults"]
+
+mutation forget StringIO close
+detects StreamClosed
+only success
+- /\ c'=[c EXCEPT !.streamOpen=FALSE, !.streamData=FALSE, !.closed=@+1,
++ /\ c'=[c EXCEPT !.closed=@,
+
+mutation retain parse failure finished-frame aliases
+detects FramesClean
+only parse-both
+- /\ c'=[c EXCEPT !.frameData=FALSE, !.pc="locals"]
++ /\ c'=[c EXCEPT !.pc="locals"]
+
+mutation retain downstream finished-frame aliases
+detects FramesClean
+only hash-error
+- /\ c'=[c EXCEPT !.frameData=FALSE, !.pc="locals"]
++ /\ c'=[c EXCEPT !.pc="locals"]
+
+mutation retain normalization credit across source release
+detects ReleaseOrder
+only success
+- /\ c'=[c EXCEPT !.held[2]=0, !.releases[2]=@+c.leases[2], !.pc="sourceRelease"]
++ /\ c'=[c EXCEPT !.releases[2]=@+c.leases[2], !.pc="sourceRelease"]
+
+mutation refund source lease twice
+detects ReleaseOnce
+only success
+- /\ c'=[c EXCEPT !.held[1]=0, !.releases[1]=@+c.leases[1], !.pc="done", !.result=c.outcome]
++ /\ c'=[c EXCEPT !.held[1]=0, !.releases[1]=@+2*c.leases[1], !.pc="done", !.result=c.outcome]
+
+mutation retain current raw and text locals at return
+detects EndClean
+only success
+- /\ c'=[c EXCEPT !.raw=FALSE, !.text=FALSE, !.normalized=FALSE, !.pc="clearSections"]
++ /\ c'=[c EXCEPT !.normalized=FALSE, !.pc="clearSections"]
+
+mutation swallow downstream error as blank
+detects ResultContract
+only hash-error
+- /\ c'=[c EXCEPT !.held[1]=0, !.releases[1]=@+c.leases[1], !.pc="done", !.result=c.outcome]
++ /\ c'=[c EXCEPT !.held[1]=0, !.releases[1]=@+c.leases[1], !.pc="done", !.result="blank"]
+
+mutation parser cleanup does not advance
+detects Progress
+only success
+- /\ c'=[c EXCEPT !.parser=FALSE, !.pc="normalizationRelease"]
++ /\ c'=[c EXCEPT !.parser=FALSE, !.pc="dropParser"]
