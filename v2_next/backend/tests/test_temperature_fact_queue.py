@@ -2725,6 +2725,134 @@ class FactQueueTests(unittest.TestCase):
             self.assertIsNone(restarted.write_fact(observation(1)))
             self.assertEqual(restarted.manifest_summary()["row_count"], 1)
 
+    def test_idle_recovery_reserves_read_budget_and_retries_denial(self):
+        original_open = Path.open
+        clock, held_bytes, reads, attempts = [100.0], [0], [], []
+        limit = 16 * 1024**2
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            writer = SpotObservationFactWriter(path)
+            for seq in range(1, 21):
+                self.assertIsNotNone(writer.write_fact(observation(seq)))
+            prefix = path.read_bytes()
+            self.assertGreater(len(prefix), 4096)
+
+            class FailedClose:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __enter__(self):
+                    return self.handle
+
+                def __exit__(self, *args):
+                    self.handle.close()
+                    raise OSError("synthetic closed append awaiting verification")
+
+            class ObservedRead:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return self.handle.__exit__(*args)
+
+                def read(self, size=-1):
+                    state = owner.snapshot()
+                    reads.append((size, state["processing_payload_bytes"] - held_bytes[0],
+                                  state["budget_pending_bytes"]))
+                    return self.handle.read(size)
+
+                def readinto(self, target):
+                    state = owner.snapshot()
+                    reads.append((len(target), state["processing_payload_bytes"] - held_bytes[0],
+                                  state["budget_pending_bytes"]))
+                    return self.handle.readinto(target)
+
+            def observed_open(target, mode="r", *args, **kwargs):
+                handle = original_open(target, mode, *args, **kwargs)
+                if target == path and mode == "a":
+                    attempts.append(threading.current_thread())
+                    if len(attempts) == 1:
+                        return FailedClose(handle)
+                if target == path and mode == "rb":
+                    return ObservedRead(handle)
+                return handle
+
+            def wait_for(predicate):
+                deadline = time.perf_counter() + 3
+                while not predicate() and time.perf_counter() < deadline:
+                    threading.Event().wait(.01)
+                self.assertTrue(predicate(), owner.snapshot())
+
+            with patch.object(Path, "open", observed_open), \
+                    patch("backend.FacilityData.spot_observation_queue.time.monotonic", side_effect=lambda: clock[0]):
+                owner = SpotObservationQueue(lambda: writer)
+                try:
+                    wait_for(lambda: owner.snapshot()["required_file_availability"] == "available")
+                    self.assertTrue(owner.enqueue(observation(21)))
+                    wait_for(lambda: owner.snapshot()["completed_count"] == 1)
+                    self.assertEqual(owner.snapshot()["spool_pending_count"], 1)
+                    original = original_open(path, "rb")
+                    with original:
+                        appended = original.read()
+                    spool = writer._active_spool_segment
+                    spool_bytes = spool.read_bytes()
+                    reads.clear()
+                    held_bytes[0] = limit
+                    with owner._reserve_writer_payload(limit, "fixture_competing_owner"):
+                        for now, due in ((101.0, 102.0), (102.0, 104.0)):
+                            clock[0] = now
+                            wait_for(lambda: owner.snapshot()["required_file_checked_monotonic"] == now)
+                            state = owner.snapshot()
+                            self.assertEqual(reads, [], "recovery probe read bytes without scratch reservation")
+                            self.assertEqual(state["required_file_error_type"], "FactPayloadBudgetExceeded")
+                            self.assertEqual(state["required_file_availability"], "blocked")
+                            self.assertFalse(state["required_file_manual_recovery"])
+                            self.assertFalse(writer._append_manual_recovery)
+                            self.assertEqual(state["required_file_next_probe_monotonic"], due)
+                            self.assertEqual(state["spool_pending_count"], 1)
+                            self.assertEqual(spool.read_bytes(), spool_bytes)
+                    held_bytes[0] = 0
+                    clock[0] = 103.99
+                    threading.Event().wait(.08)
+                    self.assertEqual(reads, [])
+                    clock[0] = 104.0
+                    wait_for(lambda: owner.snapshot()["spool_recovered_count"] == 1)
+                    self.assertEqual(owner.snapshot()["required_file_failure_count"], 2)
+                    self.assertEqual(owner.snapshot()["required_file_availability"], "available")
+                    self.assertEqual(owner.snapshot()["spool_pending_count"], 0)
+                    self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
+                    self.assertTrue(reads)
+                    for size, reserved, total in reads:
+                        self.assertGreater(size, 0)
+                        self.assertLessEqual(size, 4096)
+                        self.assertGreaterEqual(reserved, size)
+                        self.assertLessEqual(total, limit)
+                    self.assertEqual(attempts, [owner._thread])
+                    with original_open(path, "rb") as handle:
+                        self.assertEqual(handle.read(), appended)
+                    self.assertTrue(owner.enqueue(observation(22)))
+                    self.assertFalse(owner.close(5))
+                    state = owner.snapshot()
+                    self.assertEqual(state["accepted_count"], 2)
+                    self.assertEqual(state["completed_count"], 2)
+                    self.assertEqual(state["pending_payload_bytes"], 0)
+                    self.assertFalse(state["writer_alive"])
+                    self.assertGreater(state["write_failure_count"], 0)
+                    self.assertFalse(state["writes_drained"])
+                finally:
+                    owner.close(5)
+            content = path.read_bytes()
+            self.assertTrue(content.startswith(prefix))
+            self.assertEqual([r["spot_observation_key"] for r in self.read_rows(path)],
+                             [f"synthetic-A:{seq}" for seq in range(1, 23)])
+            self.assertEqual(writer.manifest_summary()["sha256"], hashlib.sha256(content).hexdigest())
+
     def test_uncertain_fact_owner_preserves_changed_and_open_files(self):
         original_open = Path.open
         for fault in ("replacement", "tail_rewrite", "prefix_rewrite", "partial", "unclosed"):

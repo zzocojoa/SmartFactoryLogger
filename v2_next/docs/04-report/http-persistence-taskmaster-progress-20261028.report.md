@@ -927,6 +927,44 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactAppendDigest.mu
 
 CHECK: 제품 diff는 예외 분류 한 곳이고 실제 파일의 prefix·ID·SHA256·예약 반환을 검토했다. 별도 `/security-review` 명령은 현재 도구 목록에 없었으며 직접 데이터 보존·오류 경로를 검토했다. Count·공정 상태·sentinel·캐시/TTL·권한·저장 형식·수집 주기는 변경하지 않았다. ACT: [verify_recovery_file_identity](../../backend/FacilityData/spot_observation_fact.py#L523)에서 호출하는 prefix/행 확인 읽기의 별도 예약·수명·반복 회복을 다음 경계로 남긴다. append 중 CSV 작업 공간과 주기적 접근 확인 경로를 구분해야 한다. 아직 그 경계의 실제 재현 전이므로 확정 결함으로 세지 않는다. **7.1과 전체 목표는 미완료**이며 전체 health·새 설치본·서버·백업·원격 쓰기는 실행하지 않았다.
 
+
+## 7.1 진행 — idle 복구 읽기의 예약과 재시도
+
+기준 HEAD `c1494f7a1221ce71cd84f35d03aa32818185d943`에서, 닫기 오류가 난 append를 idle owner가 확인하는 경로는 CSV 작업 공간 밖에서 prefix/행을 최대 8KiB씩 읽었다. 실제 16MiB 예산을 모두 점유한 시험에서 예약 없이 8,192/8,192/2,241/875바이트 읽기가 관찰됐다. `test_idle_recovery_reserves_read_budget_and_retries_denial`의 RED는 **1개·0.353초·exit 1**, 예상한 “recovery probe read bytes without scratch reservation” 실패다. 실제 공유 예약 API와 임시 파일을 사용한 재현이며 운영 서버 장애를 관찰했다는 뜻은 아니다.
+
+[읽기 예약](../../backend/FacilityData/spot_observation_fact.py#L477)을 파일 열기 전에 확보하고, 실제 배정량 이내에서 최대 4KiB씩 읽는다. [block 정리](../../backend/FacilityData/spot_observation_fact.py#L531)는 오류 traceback이 남아도 예약 반환 전에 실행된다. [주기적 probe](../../backend/FacilityData/spot_observation_queue.py#L657)는 예산 부족을 파일 변조의 RuntimeError와 구분해 재시도한다. 원본 신원·prefix/tail·불완전 extent·확실하지 않은 close의 기존 차단을 유지했다.
+
+동일 시험의 GREEN은 **1개·0.441초·exit 0**이다. 0공간에서 읽기 0회, 101→102→104의 backoff, 공간 반환 뒤 새 입력 없는 복구, spool 원문/기존 prefix 보존, 중복 append 0, 다음 ID 저장, 예약 잔량 0과 종료를 확인했다. 복구 후에도 과거 쓰기 실패 때문에 close/writes_drained는 false다. 정상 복구를 과거 실행의 무오류로 바꾸지 않는다.
+
+추가 경계 시험은 **1/4095/4096바이트 배정과 1바이트 읽기 중 PermissionError**다. 실제 prefix/행 검산·예약 반환·재시도와 원문/hash 보존을 확인했으며 두 새 시험 합계 **0.619초·exit 0**이다. 이 추가 시험은 예산 callback의 작은 배정을 확인하는 경계이며 앞의 실제 owner 전체 예산 시험과 구분한다. 첫 시도는 시험 입력에 `spot_last_poll_completed_at`을 빠뜨려 원본 파일이 생성되지 않은 **시험 구성 오류 4건(exit 1)**이었다. 제품 코드 변경 없이 fixture를 보완했고, 실패 로그도 보존했다.
+
+최종 관련 5개 모듈은 **475개·0 skip·199.471초·exit 0**, ruff exit 0·mypy 14개 소스 exit 0이다. F01을 포함했고 기존 fact 시험 65개·queue 시험 95개의 AST는 변경하지 않았다. 새 시험 전 474개 실행과 이전 473개 결과를 합산하지 않는다. [최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-recovery-scratch-verification.json)에 실제 명령·전체 로그·exit·소스 식별자와 시험 구성 오류를 연결한다.
+
+### 복구 확인의 위험 평가와 제한된 모델 검사
+
+단일 복구 owner의 예약/읽기/해시/닫기/반환/재시도와 다른 owner의 예산 반환, 종료 요청 순서가 대상이다. 실제 테스트에서 고정한 순서 외의 작은 순서를 탐색하는 데 형식 검증의 가치가 있다. 항상 지켜야 할 조건과, 조건이 충족되면 결국 복구 확인이 끝나는 조건을 나눴다.
+
+| 대상·실제 소스 | 확인한 내용 | 주 담당자의 최종 재실행 |
+|---|---|---|
+| [FactRecoveryScratch](../../tla/FactRecoveryScratch.tla), fact 477–552·queue 예약/probe/idle recovery | 읽기량≤예약량·합산 한도, 실제 부분 배정, 입력 순서, block 해제 후 반환, 0공간의 재시도 가능성, 원문 불변, 불확실 파일의 자동 정상 전환 차단, 조건부 종결·stop 응답 | [matrix](../../tla/FactRecoveryScratch.matrix) **14/14·도달성 12/12·3,011상태**, [의도적 오류](../../tla/FactRecoveryScratch.mutations) **13/13 탐지**, 두 명령 exit 0 |
+
+TLC는 명시한 작은 크기에서 모델이 허용하는 순서를 탐색했고 위 조건 위반을 발견하지 않았다. 3,011은 실제 서버 실행 수가 아닌 모델의 상태 수다. 의도적인 잘못된 변경 13개를 사본에 넣어 모두 탐지했으므로 검사기가 실패를 감지할 수 있음도 확인했다. 원래 무예약 읽기를 복원한 변경은 `BudgetCovered`에서 실패하며 실제 RED와 같은 결함 범주로 **reproduced**다. 다른 오류 주입은 제품의 추가 결함 발견을 뜻하지 않는 **model-only 검사**다.
+
+범위는 복구 owner 1개·예산 반환 경쟁자 1개·0–5바이트로 축소한 입력/공간의 14구성·한 번의 선택적 오류다. 닫히지 않은 handle는 해제된 것으로 가정하지 않는다. 실제 close OSError는 writer의 수동 복구 플래그를 먼저 세우고, 바깥 probe는 다음 호출에서 RuntimeError를 받아 queue의 수동 복구 상태를 게시하는 두 단계를 반영했다. stop은 이미 진행 중인 읽기를 취소하는 보장이 아니다.
+
+진행 보장은 I/O/해시가 반환하고 계속 실행 가능한 owner·timer가 기회를 얻으며, 경쟁자가 공간을 반환해 양수 공간이 생기는 조건에 따른다. 무한 I/O 장애·영구 0공간·OS/파일시스템 보장·모든 정수 크기·SHA256 정확성·Python RSS·임의 MemoryError·전체 큐/spool 성공을 증명하지 않는다. **CSV 바깥 예약을 Base로만 추상화하므로 실제 CSV 작업 공간과의 이중 계산·불필요한 거절은 범위 밖**이다. 종료 시 독립적인 전체 파일 요약/보존 세대 prefix 검산의 비용도 이 모델의 runtime 복구 scratch와 구분하며 7.3 계측 대상에 남긴다.
+
+모델의 첫 오류 탐지 실행은 부분 공간 거절 변이를 놓쳤다(12/13, exit 1). denial 분기에서 실제 남은 용량 대신 0을 기록해 위반 조건을 숨기던 모델 오류를 수정했다. 속성을 약화하지 않고 실제 남은 용량을 보존한 뒤 전체 matrix와 오류 탐지를 다시 실행했다. 이는 제품 결함과 구분한다. 기존 WSL 도구의 READY/exit 0을 확인했으며 설치는 하지 않았다. 모델 작성·검사는 15분 예산 중 12분 2초, 주 담당자의 최종 재검사는 별도로 명령별 60초 제한을 적용했다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactRecoveryScratch.matrix
+# SUMMARY 14 of 14 runs passed, 12 of 12 reach checks passed, 3011 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactRecoveryScratch.mutations
+# SUMMARY 13 of 13 mutations detected
+```
+
+CHECK: 제품/시험 diff·호출부·원본/ID 보존·오류 분류·예약 반환을 직접 검토했다. Count·공정 상태·sentinel·캐시/TTL·권한·저장 형식·수집 주기는 변경하지 않았다. 별도 security-review 도구 대신 데이터 보존과 오류/공개 경로를 직접 확인했다. ACT: **append 재시도에서 기존 CSV 공간과 추가 scratch가 겹치는 경계**를 다음 검증으로 남긴다. 정적 검토 사항이며 아직 실제 실패로 확정하지 않았다. 7.1은 in-progress다. 전체 health·새 설치본·서버·백업·원격 쓰기는 실행하지 않았다.
+
 ## 현재 상태
 
 U01·U02·U03·U07 완료. 7.1 진행 중이며 하위 단계 완료 20개·진행 1개·대기 24개다. 남은 단계는 진행 중인 7.1을 포함해 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

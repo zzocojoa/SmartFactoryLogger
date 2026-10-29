@@ -475,7 +475,17 @@ class SpotObservationFactWriter:
             encoder = None
 
     def _pending_fact_exists(self, location: _FactAppendLocation) -> bool:
+        scratch = min(FACT_DIGEST_BUFFER_BYTES, max(location.offset, location.length))
+        reservation = (self.payload_reservation(scratch, "fact_digest_byte_limit")
+                       if self.payload_reservation is not None else nullcontext())
+        # Idle access probes have no enclosing CSV workspace. Reserve before
+        # opening the file so a denied read remains safe to retry later.
+        with reservation as granted:
+            return self._read_pending_fact(location, scratch if granted is None else granted)
+
+    def _read_pending_fact(self, location: _FactAppendLocation, scratch: int) -> bool:
         reader = None
+        block = None
         try:
             expected = self._initial_fact_identity()
             if expected is None or expected[:2] != (location.device, location.inode):
@@ -491,24 +501,24 @@ class SpotObservationFactWriter:
                 prefix_digest = hashlib.sha256()
                 remaining = location.offset
                 while remaining:
-                    block = reader.read(min(remaining, io.DEFAULT_BUFFER_SIZE))
+                    block = reader.read(min(remaining, scratch))
                     if not block:
                         raise RuntimeError("observation fact retry prefix read incomplete")
                     prefix_digest.update(block)
                     remaining -= len(block)
-                    del block
+                    block = None
                 if prefix_digest.digest() != self._manifest_digest.digest():
                     raise RuntimeError("observation fact retry prefix changed")
                 present = opened.st_size != location.offset
                 digest = hashlib.sha256()
                 remaining = location.length if present else 0
                 while remaining:
-                    block = reader.read(min(remaining, io.DEFAULT_BUFFER_SIZE))
+                    block = reader.read(min(remaining, scratch))
                     if not block:
                         raise RuntimeError("observation fact retry read incomplete")
                     digest.update(block)
                     remaining -= len(block)
-                    del block
+                    block = None
                 if ((present and digest.digest() != location.digest)
                         or _spool_file_stamp(os.fstat(reader.fileno())) != expected):
                     raise RuntimeError("observation fact retry bytes changed")
@@ -519,6 +529,10 @@ class SpotObservationFactWriter:
             if isinstance(exc, RuntimeError) or (reader is not None and not reader.closed):
                 self._append_manual_recovery = True
             raise
+        finally:
+            # Tracebacks may retain this frame; release bytes before the caller
+            # returns the reservation even when reading or hashing raises.
+            block = None
 
     def verify_recovery_file_identity(
         self, expected: tuple[int, int, int, int] | None,

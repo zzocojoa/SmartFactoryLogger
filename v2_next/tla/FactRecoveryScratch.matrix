@@ -1,0 +1,29 @@
+spec FactRecoveryScratch.tla
+check INVARIANTS TypeOK BudgetCovered GrantPolicy ReadOrder CleanupOrder NoScratchLeak RetryNotManual StableOriginal VerifiedSafe ManualGate
+check PROPERTIES ConditionalProgress StopReturns
+reach EmptySuccess | empty
+reach DeniedBackoff | full
+reach RetriedSuccess | full
+reach PartialRead | partial
+reach ShortRead | short
+reach ReadRetry | read-error
+reach HashErrorHeld | hash-error
+reach EofManual | eof-error
+reach MismatchManual | mismatch
+reach CloseUncertain | close-error
+reach CloseEscalated | close-error
+reach StoppedDuringWait | full
+run empty | Budget=0 Base=0 PeerBytes=0 PrefixSize=0 TailSize=0 Chunk=1 Present=TRUE Fault="none"
+run one | Budget=1 Base=0 PeerBytes=0 PrefixSize=0 TailSize=1 Chunk=1 Present=TRUE Fault="none"
+run short | Budget=3 Base=0 PeerBytes=1 PrefixSize=3 TailSize=5 Chunk=2 Present=TRUE Fault="none"
+run full | Budget=2 Base=0 PeerBytes=2 PrefixSize=3 TailSize=1 Chunk=2 Present=TRUE Fault="none"
+run partial | Budget=3 Base=2 PeerBytes=0 PrefixSize=5 TailSize=3 Chunk=2 Present=TRUE Fault="none"
+run absent | Budget=2 Base=0 PeerBytes=1 PrefixSize=3 TailSize=5 Chunk=2 Present=FALSE Fault="none"
+run read-error | Budget=2 Base=0 PeerBytes=1 PrefixSize=3 TailSize=1 Chunk=2 Present=TRUE Fault="read"
+run hash-error | Budget=2 Base=0 PeerBytes=1 PrefixSize=3 TailSize=1 Chunk=2 Present=TRUE Fault="hash"
+run mismatch | Budget=2 Base=0 PeerBytes=1 PrefixSize=3 TailSize=1 Chunk=2 Present=TRUE Fault="identity"
+run prefix-error | Budget=2 Base=0 PeerBytes=1 PrefixSize=3 TailSize=1 Chunk=2 Present=TRUE Fault="prefix"
+run tail-error | Budget=2 Base=0 PeerBytes=1 PrefixSize=1 TailSize=3 Chunk=2 Present=TRUE Fault="tail"
+run post-error | Budget=2 Base=0 PeerBytes=1 PrefixSize=1 TailSize=3 Chunk=2 Present=TRUE Fault="post"
+run close-error | Budget=2 Base=0 PeerBytes=1 PrefixSize=3 TailSize=1 Chunk=2 Present=TRUE Fault="close"
+run eof-error | Budget=2 Base=0 PeerBytes=1 PrefixSize=3 TailSize=1 Chunk=2 Present=TRUE Fault="eof"

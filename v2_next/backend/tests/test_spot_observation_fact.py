@@ -302,6 +302,106 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertEqual(writer.spool_pending_count(), 0)
             self.assertEqual(writer.failure_count, 1)
 
+    def test_recovery_read_uses_partial_grant_and_releases_on_error(self) -> None:
+        original_open = Path.open
+        snapshot = {"spot_service_instance_id": "audit", "spot_poll_seq": 1,
+                    "spot_observation_seq": 1, "spot_poll_status": "success",
+                    "spot_raw_validity": "valid_temperature", "spot_raw_value_text": "450.0",
+                    "spot_last_poll_completed_at": "2026-06-26T00:00:00Z"}
+        for capacity, fail_read in ((1, False), (4095, False), (4096, False), (1, True)):
+            with self.subTest(capacity=capacity, fail_read=fail_read), tempfile.TemporaryDirectory() as tmp:
+                output = Path(tmp) / "facts.csv"
+                writer = SpotObservationFactWriter(output)
+                for seq in range(1, 7):
+                    self.assertIsNotNone(writer.write_fact(
+                        {**snapshot, "spot_poll_seq": seq, "spot_observation_seq": seq}))
+                expected = writer._initial_fact_identity()
+                self.assertGreater(expected[2], 4096)
+
+                class FailedClose:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __enter__(self):
+                        return self.handle
+
+                    def __exit__(self, *args):
+                        self.handle.close()
+                        raise OSError("closed append requires verification")
+
+                def fail_close(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    return FailedClose(handle) if path == output and mode == "a" else handle
+
+                with patch.object(Path, "open", fail_close):
+                    self.assertIsNone(writer.write_fact({**snapshot, "spot_poll_seq": 7, "spot_observation_seq": 7}))
+                before = output.read_bytes()
+                live, reads, released, failed = [0], [], [], [False]
+
+                @contextmanager
+                def reserve(size, reason):
+                    self.assertEqual(reason, "fact_digest_byte_limit")
+                    self.assertEqual(live[0], 0)
+                    self.assertEqual(size, 4096)
+                    live[0] = min(size, capacity)
+                    try:
+                        yield live[0]
+                    except Exception as exc:
+                        trace = exc.__traceback__
+                        while trace is not None:
+                            if trace.tb_frame.f_code.co_name == "_read_pending_fact":
+                                self.assertIsNone(trace.tb_frame.f_locals["block"])
+                            trace = trace.tb_next
+                        raise
+                    finally:
+                        released.append(live[0])
+                        live[0] = 0
+
+                class ReadWindow:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.handle.__exit__(*args)
+
+                    def read(self, size=-1):
+                        reads.append((size, live[0]))
+                        if fail_read and len(reads) == 2 and not failed[0]:
+                            failed[0] = True
+                            raise PermissionError("retry read failed after one chunk")
+                        return self.handle.read(size)
+
+                def observe_read(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    return ReadWindow(handle) if path == output and mode == "rb" else handle
+
+                writer.payload_reservation = reserve
+                with patch.object(Path, "open", observe_read):
+                    if fail_read:
+                        with self.assertRaises(PermissionError):
+                            writer.verify_recovery_file_identity(expected)
+                        self.assertEqual(live[0], 0)
+                        self.assertFalse(writer._append_manual_recovery)
+                    self.assertEqual(writer.verify_recovery_file_identity(expected), writer._initial_fact_identity())
+                writer.payload_reservation = None
+                self.assertTrue(reads)
+                self.assertTrue(all(0 < size <= reserved <= capacity for size, reserved in reads))
+                self.assertEqual(released, [capacity] * (2 if fail_read else 1))
+                self.assertEqual(live[0], 0)
+                self.assertEqual(output.read_bytes(), before)
+                self.assertEqual(writer.spool_pending_count(), 1)
+                writer._flush_spool()
+                self.assertEqual(writer.spool_pending_count(), 0)
+                self.assertEqual(output.read_bytes(), before)
+                self.assertEqual(writer.manifest_summary()["row_count"], 7)
+                self.assertEqual(writer.manifest_summary()["sha256"], hashlib.sha256(before).hexdigest())
+
     def test_fact_retry_reader_close_failure_stays_unconfirmed(self) -> None:
         snapshot = {
             "spot_service_instance_id": "audit", "spot_poll_seq": 1,

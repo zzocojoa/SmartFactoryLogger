@@ -655,6 +655,8 @@ class SpotObservationQueue:
                     raise RuntimeError("observation fact handle changed during access verification")
             if _required_file_identity(writer.output_path.lstat()) != expected:
                 raise RuntimeError("observation fact changed after access verification")
+        except FactPayloadBudgetExceeded as exc:
+            error_type = type(exc).__name__
         except (FileNotFoundError, RuntimeError) as exc:
             error_type, manual_recovery = type(exc).__name__, True
         except OSError as exc:
