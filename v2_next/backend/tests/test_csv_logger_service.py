@@ -70,6 +70,155 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_unregistered_metadata_reader_close_failure_remains_owned(self) -> None:
+        for operation, fault, running in ((op, failure, active) for op in ("refresh", "suppress")
+                                          for failure in ("close_before", "close_after") for active in (False, True)):
+            with self.subTest(operation=operation, fault=fault, running=running), self.create_temp_dir() as tmp_dir:
+                producer = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                producer.apply_config(csv_v2_sidecar_enabled=True)
+                producer.start()
+                try:
+                    self.assertEqual(producer.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                finally:
+                    self.assertTrue(producer.stop(timeout_sec=5))
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                originals = {csv_path: csv_path.read_bytes(), metadata: metadata.read_bytes()}
+                offline = self.create_service(tmp_dir, False)
+                self.assertFalse(offline._csv_sidecar_generations)
+                self.assertFalse(offline._csv_sidecar_receipts)
+                self.assertIsNone(offline._persistence_trace)
+                if running:
+                    offline.start()
+                readers = []
+                original_open = Path.open
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+                        self.close_calls = 0
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def close(self):
+                        self.close_calls += 1
+                        if fault == "close_after":
+                            self.handle.close()
+                        raise OSError("injected unregistered metadata reader close failure")
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    if path == metadata and mode == "rb":
+                        reader = Reader(handle)
+                        readers.append(reader)
+                        return reader
+                    return handle
+
+                update = (offline.refresh_spot_observation_fact_manifest_for_csv if operation == "refresh"
+                          else offline._suppress_spot_observation_fact_manifest_for_csv)
+                try:
+                    with patch.object(Path, "open", open_file):
+                        self.assertIsNone(update(csv_path))
+                        self.assertEqual(len(readers), 1)
+                        self.assertEqual(readers[0].handle.closed, fault == "close_after")
+                        self.assertFalse(offline.stop(), "An unresolved metadata reader was reported as stopped")
+                        state = offline.get_runtime_state()
+                        self.assertEqual(state["csv_metadata_read_unresolved_count"], 1)
+                        self.assertEqual(state["csv_metadata_read_unclosed_handle_count"], int(fault == "close_before"))
+                        self.assertIs(offline._csv_metadata_read_failures[metadata],
+                                      readers[0] if fault == "close_before" else None)
+                        self.assertFalse(offline.stop(), "Repeated stop must not forget the cleanup failure")
+                        self.assertIsNone(update(csv_path))
+                        self.assertEqual(len(readers), 1, "Unconfirmed cleanup must block another read of this file")
+                        with self.assertRaisesRegex(RuntimeError, "metadata reader cleanup"):
+                            offline.start()
+                        self.assertEqual(readers[0].close_calls, 1)
+                    self.assertEqual({p: p.read_bytes() for p in originals}, originals)
+                    self.assertFalse(offline._csv_sidecar_generations)
+                    self.assertFalse(offline._csv_sidecar_pending)
+                    self.assertFalse(offline._csv_sidecar_receipts)
+                    self.assertEqual(offline.get_runtime_state()["csv_sidecar_write_failure_count"], 0)
+                    self.assertEqual(offline.get_runtime_state()["pending_event_count"], 0)
+                finally:
+                    if offline.running:
+                        offline.stop(timeout_sec=5)
+                    for reader in readers:
+                        reader.handle.close()
+
+    def test_unregistered_metadata_read_errors_close_resources_and_allow_retry(self) -> None:
+        for operation, fault in ((op, failure) for op in ("refresh", "suppress")
+                                 for failure in ("open", "read", "json")):
+            with self.subTest(operation=operation, fault=fault), self.create_temp_dir() as tmp_dir:
+                producer = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                producer.apply_config(csv_v2_sidecar_enabled=True)
+                producer.start()
+                try:
+                    producer.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
+                finally:
+                    self.assertTrue(producer.stop(timeout_sec=5))
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                originals = {csv_path: csv_path.read_bytes(), metadata: metadata.read_bytes()}
+                offline = self.create_service(tmp_dir, False)
+                original_open, readers = Path.open, []
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+                        self.close_calls = 0
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def read(self, size=-1):
+                        if fault == "read":
+                            raise OSError("injected offline metadata read failure")
+                        raw = self.handle.read(size)
+                        return b"[" + raw[1:]
+
+                    def close(self):
+                        self.close_calls += 1
+                        self.handle.close()
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == metadata and mode == "rb":
+                        if fault == "open":
+                            raise PermissionError("injected offline metadata open failure")
+                        reader = Reader(original_open(path, mode, *args, **kwargs))
+                        readers.append(reader)
+                        return reader
+                    return original_open(path, mode, *args, **kwargs)
+
+                update = (offline.refresh_spot_observation_fact_manifest_for_csv if operation == "refresh"
+                          else offline._suppress_spot_observation_fact_manifest_for_csv)
+                try:
+                    with patch.object(Path, "open", open_file):
+                        self.assertIsNone(update(csv_path))
+                    self.assertEqual(len(readers), int(fault != "open"))
+                    for reader in readers:
+                        self.assertTrue(reader.handle.closed)
+                        self.assertEqual(reader.close_calls, 1)
+                    self.assertEqual({p: p.read_bytes() for p in originals}, originals)
+                    self.assertTrue(offline.stop())
+                    self.assertEqual(offline.get_runtime_state()["csv_metadata_read_unresolved_count"], 0)
+                    self.assertFalse(offline._csv_sidecar_generations)
+                    self.assertFalse(offline._csv_sidecar_pending)
+                    self.assertFalse(offline._csv_sidecar_receipts)
+                    self.assertEqual(update(csv_path), metadata)
+                    self.assertEqual(csv_path.read_bytes(), originals[csv_path])
+                    changed = json.loads(metadata.read_bytes())
+                    if operation == "refresh":
+                        self.assertEqual(changed["csv_closeout"]["final_persisted_sample_seq"], 1)
+                    else:
+                        self.assertFalse(changed["spot_observation_fact_closeout"]["finalized"])
+                    self.assertTrue(offline.stop())
+                    self.assertEqual(offline.get_runtime_state()["csv_sidecar_write_failure_count"], 0)
+                finally:
+                    for reader in readers:
+                        reader.handle.close()
+
     def test_sidecar_final_publication_does_not_overwrite_a_foreign_destination(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)

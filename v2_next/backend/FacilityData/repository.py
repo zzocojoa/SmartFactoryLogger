@@ -531,6 +531,9 @@ class CSVLoggerService:
         self._csv_sidecar_receipts: dict[tuple[int, Path], _CSVSidecarReceipt] = {}
         self._csv_sidecar_update_lock = threading.RLock()
         self._csv_sidecar_write_failure_count = 0
+        # Offline/compatibility reads have no admitted producer generation.
+        # Keep uncertain cleanup separately; do not invent a required output.
+        self._csv_metadata_read_failures: dict[Path, BinaryIO | None] = {}
         self._csv_recovery_sinks: set[tuple[int, str]] = set()
         self._csv_probe_failure_count = 0
         self._csv_probe_workspace_bytes = 0
@@ -664,6 +667,8 @@ class CSVLoggerService:
                     raise RuntimeError("CSV output evidence remains unresolved for the previous generation.")
                 if self._csv_sidecar_pending:
                     raise RuntimeError("CSV metadata remains unresolved for the previous generation.")
+                if self._csv_metadata_read_failures:
+                    raise RuntimeError("CSV metadata reader cleanup requires manual recovery before restart.")
                 admission = self._admission_ledger.snapshot()
                 if (admission["pending_rejection_count"]
                         or (self._persistence_trace is not None and admission["pending_exclusion_count"])):
@@ -745,8 +750,11 @@ class CSVLoggerService:
                         self.thread = None
             else:
                 flush_succeeded = False
-            return stopped and flush_succeeded
-        with self._lifecycle_lock:
+            with self._runtime_lock:
+                return stopped and flush_succeeded and not self._csv_metadata_read_failures
+        with self._lifecycle_lock, self._runtime_lock:
+            if self._csv_metadata_read_failures:
+                return False
             if self._shutdown_flush_succeeded is None:
                 return True
             return self._shutdown_flush_succeeded is True
@@ -1613,8 +1621,9 @@ class CSVLoggerService:
 
     def _csv_sidecar_requires_manual_recovery(self, metadata_path: Path) -> bool:
         with self._runtime_lock:
-            return any(path == metadata_path and state["manual_recovery_required"]
-                       for (_, path), state in self._csv_sidecar_pending.items())
+            return (metadata_path in self._csv_metadata_read_failures
+                    or any(path == metadata_path and state["manual_recovery_required"]
+                           for (_, path), state in self._csv_sidecar_pending.items()))
 
     def refresh_spot_observation_fact_manifest_for_csv(
         self,
@@ -1803,6 +1812,8 @@ class CSVLoggerService:
         reserved = retained = False
         with self._csv_sidecar_update_lock:
             with self._runtime_lock:
+                if path in self._csv_metadata_read_failures:
+                    raise _CSVRecordUncertain("metadata_reader_cleanup_unconfirmed")
                 generation = self._csv_sidecar_generations.get(csv_path)
                 receipt = self._csv_sidecar_receipts.get((generation, path)) if generation is not None else None
             if generation is None or receipt is None:
@@ -1856,7 +1867,12 @@ class CSVLoggerService:
                 raise _CSVRecordUncertain("metadata_update_source_changed")
         finally:
             if recovery is None:
-                handle.close()
+                try:
+                    handle.close()
+                except Exception as exc:
+                    with self._runtime_lock:
+                        self._csv_metadata_read_failures[path] = None if handle.closed else handle
+                    raise _CSVRecordUncertain("metadata_reader_cleanup_unconfirmed") from exc
             else:
                 self._close_sidecar_recovery_handle(recovery, handle)
         if self._sidecar_file_stamp(path.lstat()) != stamp:
@@ -4794,6 +4810,9 @@ class CSVLoggerService:
                                   and "csv_v2" in current_settings.required_sinks and current_settings.sidecar_enabled))
                                   for item in self._csv_sidecar_pending.values()]
             csv_sidecar_write_failure_count = self._csv_sidecar_write_failure_count
+            csv_metadata_read_unresolved_count = len(self._csv_metadata_read_failures)
+            csv_metadata_read_unclosed_handle_count = sum(
+                handle is not None and not handle.closed for handle in self._csv_metadata_read_failures.values())
             csv_probe_workspace_bytes = self._csv_probe_workspace_bytes
             probe = self._csv_active_probe
             csv_probe_stage = ({"config_generation": probe[0], "sink_id": probe[1], "started_monotonic": probe[3]}
@@ -4844,6 +4863,8 @@ class CSVLoggerService:
             "csv_probe_failure_count": csv_probe_failure_count,
             "csv_sidecar_pending": csv_sidecar_pending,
             "csv_sidecar_write_failure_count": csv_sidecar_write_failure_count,
+            "csv_metadata_read_unresolved_count": csv_metadata_read_unresolved_count,
+            "csv_metadata_read_unclosed_handle_count": csv_metadata_read_unclosed_handle_count,
             "csv_probe_workspace_bytes": csv_probe_workspace_bytes,
             "csv_probe_stage": csv_probe_stage,
             "csv_pending_data_stages": csv_pending_data_stages,
