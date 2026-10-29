@@ -6,6 +6,7 @@ import io
 import json
 import os
 import stat
+import sys
 import tempfile
 import threading
 import time
@@ -172,6 +173,10 @@ class SpotImageCaptureWriter:
     _historical_fact_mtime: Optional[float] = field(default=None, init=False, repr=False)
     _historical_fact_metadata_readable: bool = field(default=True, init=False, repr=False)
     _fact_append_uncertain: bool = field(default=False, init=False, repr=False)
+    _fact_reader_close_uncertain: bool = field(default=False, init=False, repr=False)
+    _unclosed_fact_reader: Any = field(default=None, init=False, repr=False)
+    _unclosed_fact_reader_context: Any = field(default=None, init=False, repr=False)
+    _fact_reader_reservation: ContextManager[None] | None = field(default=None, init=False, repr=False)
     _fact_recovery_key: bytes = field(default=b"", init=False, repr=False)
     _retention_scan: Optional[Generator[None, None, None]] = field(default=None, init=False, repr=False)
     _destination_probe_results: tuple[dict[str, Any], ...] = field(default=(), init=False, repr=False)
@@ -296,7 +301,7 @@ class SpotImageCaptureWriter:
 
     def probe_manual_recovery_required(self) -> bool:
         with self._destination_probe_lock:
-            return self._destination_probe_manual_recovery
+            return self._destination_probe_manual_recovery or self._fact_reader_close_uncertain
 
     def destination_probe_retry_snapshot(self) -> dict[str, Any]:
         with self._destination_probe_lock:
@@ -310,9 +315,9 @@ class SpotImageCaptureWriter:
         with self._destination_probe_lock:
             if generation == self.config_generation:
                 return
-            self.config_generation = generation
-            if self._destination_probe_manual_recovery:
+            if self._destination_probe_manual_recovery or self._fact_reader_close_uncertain:
                 return  # Preserve the original failed destination and generation.
+            self.config_generation = generation
             self._destination_probe_results = ()
             self._destination_probe_retry_at = None
             self._destination_probe_check_at = None
@@ -594,6 +599,36 @@ class SpotImageCaptureWriter:
                 buffer.close()
                 buffer = None
 
+    @contextmanager
+    def _owned_fact_reader(self, mode: str, workspace: int, reason: str, **kwargs: Any) -> Generator[Any, None, None]:
+        if self._fact_reader_close_uncertain:
+            raise RuntimeError("SPOT image fact reader cleanup is unconfirmed")
+        reservation = (self.payload_reservation(workspace, reason, "image_fact", self.fact_path, self.config_generation)
+                       if self.payload_reservation is not None else nullcontext())
+        retained = False
+        reservation.__enter__()
+        try:
+            resource = self.fact_path.open(mode, **kwargs)
+            handle = resource.__enter__()
+            try:
+                yield handle
+            finally:
+                try:
+                    resource.__exit__(*sys.exc_info())
+                except Exception as exc:
+                    with _SPOT_IMAGE_FACT_FILE_LOCK:
+                        self._mark_fact_append_uncertain()
+                        self._fact_reader_close_uncertain = True
+                        if not handle.closed:
+                            self._unclosed_fact_reader = handle
+                            self._unclosed_fact_reader_context = resource
+                            self._fact_reader_reservation = reservation
+                            retained = True
+                    raise OSError("SPOT image fact reader cleanup is unconfirmed") from exc
+        finally:
+            if not retained:
+                reservation.__exit__(*sys.exc_info())
+
     def _assert_initial_reader_identity(self, handle: Any) -> None:
         if not self._initialization_identity_observed:
             return
@@ -614,18 +649,15 @@ class SpotImageCaptureWriter:
         # UTF-8 size-check copy and returned cell strings. File length does
         # not enlarge this reservation; each logical row stays bounded.
         workspace = 24 * (row_byte_limit + 1) + 2 * io.DEFAULT_BUFFER_SIZE
-        reservation = (self.payload_reservation(workspace, "image_fact_read_byte_limit", "image_fact",
-                                               self.fact_path, self.config_generation)
-                       if self.payload_reservation is not None else nullcontext())
-        with reservation:
-            with self.fact_path.open("r", encoding="utf-8-sig", newline="") as handle:
-                self._assert_initial_reader_identity(handle)
-                reader = _bounded_fact_rows(handle, row_byte_limit=row_byte_limit)
-                try:
-                    yield reader
-                finally:
-                    reader.close()
-                self._assert_initial_reader_identity(handle)
+        with self._owned_fact_reader("r", workspace, "image_fact_read_byte_limit",
+                                     encoding="utf-8-sig", newline="") as handle:
+            self._assert_initial_reader_identity(handle)
+            reader = _bounded_fact_rows(handle, row_byte_limit=row_byte_limit)
+            try:
+                yield reader
+            finally:
+                reader.close()
+            self._assert_initial_reader_identity(handle)
 
     def _prepare_fact_file_for_append(self) -> bool:
         if not self.fact_path.exists() or self.fact_path.stat().st_size == 0:
@@ -770,23 +802,20 @@ class SpotImageCaptureWriter:
 
     def _read_fact_digest(self, digest: Any, offset: int, size: int) -> bytes:
         scratch = min(SPOT_IMAGE_FACT_DIGEST_BUFFER_BYTES, size)
-        reservation = (self.payload_reservation(scratch, "fact_digest_byte_limit", "image_fact",
-                                               self.fact_path, self.config_generation)
-                       if self.payload_reservation is not None else nullcontext())
         last_byte = b""
-        with reservation, memoryview(bytearray(scratch)) as window:
-            with self.fact_path.open("rb", buffering=0) as handle:
-                self._assert_initial_reader_identity(handle)
-                handle.seek(offset)
-                remaining = size
-                while remaining:
-                    count = handle.readinto(window[:min(len(window), remaining)])
-                    if not count:
-                        raise OSError("SPOT image fact digest read was truncated")
-                    digest.update(window[:count])
-                    last_byte = bytes(window[count - 1:count])
-                    remaining -= count
-                self._assert_initial_reader_identity(handle)
+        with self._owned_fact_reader("rb", scratch, "fact_digest_byte_limit", buffering=0) as handle, \
+                memoryview(bytearray(scratch)) as window:
+            self._assert_initial_reader_identity(handle)
+            handle.seek(offset)
+            remaining = size
+            while remaining:
+                count = handle.readinto(window[:min(len(window), remaining)])
+                if not count:
+                    raise OSError("SPOT image fact digest read was truncated")
+                digest.update(window[:count])
+                last_byte = bytes(window[count - 1:count])
+                remaining -= count
+            self._assert_initial_reader_identity(handle)
         return last_byte
 
     def _extend_manifest_digest(

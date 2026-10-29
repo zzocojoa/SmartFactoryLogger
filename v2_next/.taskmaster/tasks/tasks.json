@@ -205,12 +205,13 @@
             "title": "이미지 초기 reader 닫기 불확실성 검증",
             "description": "read오류와 close/자원해제 불확실성이 구분되는지 시험하고 자동 재시도 성공으로 지워지면 수정한다.",
             "details": "코드/근거: spot_image_fact.py 초기 read context manager.\n검증·완료 조건: close불확실 시 원본/자원 근거 보존·자동 정상전환 차단. 정상인 경계는 근거로 종료.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 4,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T03:27:03.691Z"
           },
           {
             "id": 3,
@@ -225,7 +226,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-29T03:01:55.720Z"
+        "updatedAt": "2026-10-29T03:27:03.691Z"
       },
       {
         "id": "5",
@@ -711,7 +712,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T03:01:55.720Z",
+      "lastModified": "2026-10-29T03:27:03.691Z",
       "taskCount": 12,
       "completedCount": 3,
       "tags": [

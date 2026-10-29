@@ -387,6 +387,232 @@ class CsvImageStartupTests(unittest.TestCase):
                     self.assertEqual(writer.destination_probe_retry_snapshot()['failure_count'], 1)
                     self.assertEqual(seed.fact_path.read_bytes(), original)
 
+    def test_initial_reader_close_failure_preserves_resource_and_manual_state(self):
+        file_open = Path.open
+        for mode in ('rb', 'r'):
+            for actually_closed, read_failure in ((False, False), (True, False), (False, True), (True, True)):
+                with self.subTest(mode=mode, actually_closed=actually_closed, read_failure=read_failure):
+                    root = self.root / mode / str(actually_closed) / str(read_failure)
+                    seed = SpotImageCaptureWriter(log_path=root / 'fact', capture_root=root / 'images')
+                    seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
+                                       source_url='http://spot.invalid/image.jpg', source='test',
+                                       image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+                    original = seed.fact_path.read_bytes()
+                    handles, close_calls = [], []
+
+                    class Reader:
+                        def __init__(self, handle):
+                            self.handle = handle
+
+                        def __getattr__(self, name):
+                            return getattr(self.handle, name)
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            self.close()
+
+                        def readinto(self, target):
+                            result = self.handle.readinto(target)
+                            if read_failure:
+                                raise OSError('initial image digest read failed')
+                            return result
+
+                        def readline(self, *args):
+                            result = self.handle.readline(*args)
+                            if read_failure:
+                                raise OSError('initial image row read failed')
+                            return result
+
+                        def close(self):
+                            close_calls.append(self)
+                            if actually_closed:
+                                self.handle.close()
+                            raise OSError('initial image reader close is unconfirmed')
+
+                    def open_file(path, opened_mode='r', *args, **kwargs):
+                        handle = file_open(path, opened_mode, *args, **kwargs)
+                        if path == seed.fact_path and opened_mode == mode:
+                            reader = Reader(handle)
+                            handles.append(reader)
+                            return reader
+                        return handle
+
+                    try:
+                        with patch.object(Path, 'open', open_file):
+                            writer = SpotImageCaptureWriter(log_path=seed.log_path, capture_root=seed.capture_root,
+                                                            config_generation=17)
+                        self.assertEqual(len(handles), 1)
+                        self.assertEqual(handles[0].closed, actually_closed)
+                        self.assertFalse(writer.try_manifest_stats()[2])
+                        self.assertTrue(writer.probe_manual_recovery_required(),
+                                        'Reader close failure was treated as an ordinary retryable read error')
+                        self.assertIs(writer._unclosed_fact_reader, None if actually_closed else handles[0])
+                        writer.bind_destination_probe_generation(18)
+                        self.assertEqual(writer.destination_probe_retry_snapshot()['config_generation'], 17,
+                                         'Unconfirmed reader was attributed to a new generation')
+                        with patch.object(Path, 'open', side_effect=AssertionError('unconfirmed reader must not reopen')):
+                            for _ in range(2):
+                                writer.probe_storage_destinations(captured_at=1793106000.0)
+                                self.assertFalse(writer.try_manifest_stats()[2])
+                            restarted = SpotImageCaptureWriter(log_path=seed.log_path, capture_root=seed.capture_root)
+                            self.assertFalse(restarted.try_manifest_stats()[2])
+                        self.assertEqual(len(close_calls), 1)
+                    finally:
+                        for reader in handles:
+                            reader.handle.close()
+                    self.assertEqual(seed.fact_path.read_bytes(), original)
+
+    def test_initial_reader_body_error_with_confirmed_close_remains_retryable(self):
+        file_open = Path.open
+        for mode in ('rb', 'r'):
+            with self.subTest(mode=mode):
+                root = self.root / mode
+                seed = SpotImageCaptureWriter(log_path=root, capture_root=root / 'images')
+                seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
+                                   source_url='http://spot.invalid/image.jpg', source='test',
+                                   image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+                original = seed.fact_path.read_bytes()
+                handles = []
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        self.handle.close()
+
+                    def readinto(self, target):
+                        self.handle.readinto(target)
+                        raise OSError('temporary image digest read failure')
+
+                    def readline(self, *args):
+                        self.handle.readline(*args)
+                        raise OSError('temporary image row read failure')
+
+                def open_file(path, opened_mode='r', *args, **kwargs):
+                    handle = file_open(path, opened_mode, *args, **kwargs)
+                    if path == seed.fact_path and opened_mode == mode:
+                        handles.append(handle)
+                        return Reader(handle)
+                    return handle
+
+                with patch.object(Path, 'open', open_file):
+                    writer = SpotImageCaptureWriter(log_path=seed.log_path, capture_root=seed.capture_root)
+                self.assertEqual(len(handles), 1)
+                self.assertTrue(handles[0].closed)
+                self.assertFalse(writer.try_manifest_stats()[2])
+                self.assertFalse(writer.probe_manual_recovery_required())
+                result = writer.probe_storage_destinations(captured_at=1793106000.0)
+                self.assertTrue(all(item['current_storage_availability'] == 'available' for item in result))
+                self.assertEqual(writer.try_manifest_stats(), (1, hashlib.sha256(original).hexdigest(), True))
+                self.assertEqual(seed.fact_path.read_bytes(), original)
+
+    def test_initial_reader_close_failure_retains_worker_budget_and_blocks_shutdown(self):
+        file_open = Path.open
+        for mode in ('rb', 'r'):
+            for actually_closed in (False, True):
+                with self.subTest(mode=mode, actually_closed=actually_closed):
+                    spot_api._reset_spot_image_capture_state_for_tests()
+                    root = self.root / mode / str(actually_closed)
+                    seed = SpotImageCaptureWriter(log_path=root, capture_root=root / 'spot_images')
+                    seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
+                                       source_url='http://spot.invalid/image.jpg', source='test',
+                                       image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+                    original = seed.fact_path.read_bytes()
+                    handles, close_threads = [], []
+                    writer = None
+
+                    class Reader:
+                        def __init__(self, handle):
+                            self.handle = handle
+
+                        def __getattr__(self, name):
+                            return getattr(self.handle, name)
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            close_threads.append(threading.current_thread())
+                            if actually_closed:
+                                self.handle.close()
+                            raise OSError('worker reader cleanup is unconfirmed')
+
+                    def open_file(path, opened_mode='r', *args, **kwargs):
+                        handle = file_open(path, opened_mode, *args, **kwargs)
+                        if path == seed.fact_path and opened_mode == mode:
+                            reader = Reader(handle)
+                            handles.append(reader)
+                            return reader
+                        return handle
+
+                    try:
+                        with patch.object(spot_api.config, 'LOG_PATH', root), \
+                                patch.object(spot_api, '_request_spot_image_manifest_initialization', self.request_initializer), \
+                                patch.object(Path, 'open', open_file):
+                            spot_api._activate_spot_image_storage()
+                            deadline = time.monotonic() + 2
+                            while spot_api._spot_image_capture_writer is None and time.monotonic() < deadline:
+                                time.sleep(.01)
+                            writer = spot_api._spot_image_capture_writer
+                            self.assertIsNotNone(writer, 'failed initialization discarded the resource owner')
+                            owner = spot_api._spot_image_capture_thread
+                            self.assertEqual(close_threads, [owner])
+                            self.assertTrue(writer.probe_manual_recovery_required())
+                            generation = writer.config_generation
+                            workspace = (min(len(original), spot_image_fact.SPOT_IMAGE_FACT_DIGEST_BUFFER_BYTES)
+                                         if mode == 'rb' else
+                                         24 * (spot_image_fact.SPOT_IMAGE_FACT_ROW_BYTE_LIMIT + 1) + 2 * io.DEFAULT_BUFFER_SIZE)
+                            expected_bytes = 0 if actually_closed else workspace
+                            with patch.object(Path, 'open', side_effect=AssertionError('blocked owner performed file I/O')):
+                                with patch.object(spot_api.config, 'LOG_PATH', root / 'new-generation'):
+                                    spot_api._activate_spot_image_storage()
+                                    self.request_initializer()
+                                    spot_api._start_spot_image_capture_worker(force=True)
+                                    self.assertIs(spot_api._spot_image_capture_writer, writer)
+                                    self.assertIs(spot_api._spot_image_capture_thread, owner)
+                                    self.assertEqual(writer.config_generation, generation)
+                                    samples = spot_api.get_spot_image_storage_pressure_samples()
+                                    self.assertTrue(samples)
+                                    self.assertTrue(all(s.availability == 'blocked' and s.manual_recovery_required for s in samples))
+                                self.assertFalse(spot_api.stop_spot_image_capture_for_shutdown(timeout_sec=2))
+                                status = spot_api.get_spot_image_capture_shutdown_status()
+                                self.assertFalse(status['worker_alive'])
+                                self.assertFalse(status['writes_drained'])
+                                self.assertTrue(status['integrity_unresolved'])
+                                self.assertTrue(status['probe_manual_recovery_required'])
+                                self.assertTrue(status['accounting_consistent'])
+                                self.assertEqual(status['enqueued_count'], 0)
+                                self.assertEqual(status['failure_count'], 0)
+                                self.assertEqual(status['pending_payload_bytes'], expected_bytes)
+                                self.assertEqual(status['pending_workspace_payload_bytes'], expected_bytes)
+                                pending = status['pending_destinations']
+                                self.assertEqual(len(pending), int(not actually_closed))
+                                if pending:
+                                    self.assertEqual(pending[0]['config_generation'], generation)
+                                    self.assertEqual(pending[0]['destination_key'], spot_api._image_destination_key(seed.fact_path))
+                                    self.assertEqual(pending[0]['pending_count'], 0)
+                                with self.assertRaises(RuntimeError):
+                                    spot_api.get_spot_image_capture_manifest_stats(fact_path=seed.fact_path)
+                            self.assertEqual(len(handles), 1)
+                            self.assertEqual(handles[0].closed, actually_closed)
+                    finally:
+                        spot_api.stop_spot_image_capture_writer(timeout_sec=2)
+                        for reader in handles:
+                            reader.handle.close()
+                        if writer is not None and writer._fact_reader_reservation is not None:
+                            writer._fact_reader_reservation.__exit__(None, None, None)
+                        spot_api._reset_spot_image_capture_state_for_tests()
+                    self.assertEqual(seed.fact_path.read_bytes(), original)
+
     def test_destination_probe_does_not_reuse_fact_directory_success(self):
         log_path = self.root / 'fact'
         log_path.mkdir()
