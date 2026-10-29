@@ -1909,6 +1909,47 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/HistoricalFactPrefi
 
 ACT: [소스·로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-history-prefix-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
+## 7.2 추가 — 목적지 인계 해시의 작은 예약·재시도 (2026-10-30)
+
+PLAN: 기준 HEAD `f942c9d5dc886bee4b36d90fadfd131714740a81`. [사전 위험 평가·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-handoff-hash-plan-r1.md)에 해시 helper와 인계 controller를 별도 고위험 대상으로 분리했다. 기존 TLC READY를 확인하고 대상별 agent10분·주 담당자 통합10분, 명령별60초로 제한했다. 고정/작은 창 선택과 기존 최소값·재시도 지연 정책을 연결한 변경이며 새 Lean 산술 증명을 주장하지 않는다. 모든 형식 결과는 제한 모델의 결과다.
+
+DO: 실제 A→B→A 인계에서 여유1바이트인데 [해시 helper](../../backend/FacilityData/spot_observation_fact.py#L1545)가 4,096바이트를 읽고 추가 예약은0인 문제를 재현했다(RED1시험·0.179초·exit1, `reproduced`). helper가 callback의 실제 양의 grant를 사용하고, 0/음수/상한 초과는 open·할당 전 거절하도록 했다. [인계 controller](../../backend/FacilityData/spot_observation_queue.py#L846)는 새 담당자의 기존 adaptive 해시 예약을 호출마다 전달한다. callback은 retired 기록에 저장하지 않는다. 일반 종료 summary의 고정4KiB callback과 None을 yield하는 기존 예약 callback은 호환된다. callback 자체가 없는 offline 경로와는 구분한다.
+
+단순 연결 뒤 여유0 시험에서, 읽기 전 예산 거절을 수동 복구로 표시하고 thread가 끝나는 회귀도 재현했다(중간 소스의 zero-RED·0.180초·exit1). 최종 구현은 `FactPayloadBudgetExceeded`만 같은 predecessor로 1→2→4→8→16→30초 상한의 기존 방식으로 재시도한다. 예외 처리 블록을 떠난 뒤 대기해 실패 scan의 traceback을 대기 동안 붙잡지 않는다. 다른 검증 오류는 이전대로 manual 상태·오류 전파를 유지한다. 대기 중 stop을 관찰하면 다음 검증·factory를 시작하지 않고 접수 자료와 predecessor를 미완료로 보존한다. 성공한 검산 뒤에만 predecessor를 해제하고 새 writer를 만든다. 재시도 후 저장해도 실패 이력은 유지한다.
+
+| 검사 | 결과·범위 |
+|---|---|
+| 실제 RED→GREEN | 여유1 시험은 읽기1/예약1로 GREEN r2·0.292초·exit0. 첫 GREEN 시도는 시험 클래스에 없는 read_rows 참조로 exit1이었으며 기존 csv.DictReader 방식으로 고쳤다. 중간 zero-RED 뒤 같은 시험 zero-GREEN·1.264초·exit0. 최초 실패 원문·중간 제품 hash를 보존한다. |
+| 최종 경계 | 3시험·2.628초·exit0. 실제 API 인계의 여유0/1/4095/4096/4097, 여유0 대기 중 종료, 원본·추가 ID 보존·다른 목적지 bytes 불변·기존 변경 파일 거절을 확인했다. 양의 여유에서는 불필요한 실패0, 여유0 복구 뒤에는 실패1과 close false가 유지됐다. 종료 시 접수1/완료0·원래 payload 예약 유지·임시 processing0·factory0·retry 예정시각 해제를 확인했다. |
+| helper 계약 | None/1/4095/4096 grant의 실제 같은 SHA와 0/-1/4097 거절(open0·반환1)을 확인했다. 실제 `_stop.wait`에서 `sys.exception() is None`을 확인했다. 임의 외부 traceback 참조나 전체 GC 해제를 증명하는 것은 아니다. |
+| 관련 회귀 | **586시험·0 skip·514.846초·exit0**. F01을 포함하는 queue/fact 전체와 CSV·이미지·종료 관련 대상. 기록된 제품/시험26파일 실행 전후 hash 일치. 전체 health나 새 설치본 검사는 아니다. |
+| [SummaryHashGrant](../../tla/SummaryHashGrant.tla) | 주 담당자 TLC **16/16설정·14/14도달·1516상태·exit0**, 의도적 오류 **15/15탐지·exit0**. |
+| [DestinationHandoffBudget](../../tla/DestinationHandoffBudget.tla) | 최종 header 보완 후 주 담당자 TLC **8/8설정·9/9도달·2982상태·exit0**, 의도적 오류 **13/13탐지·exit0**. |
+| 기존 exact 모델·정적 검사 | [InitialFactHashWorkspace](../../tla/InitialFactHashWorkspace.tla)의 exact callback 전제를 보존하고 source 대응 주석을 갱신했다. TLC22/22·도달14/14·1103상태, 변이16/16·exit0. 변경4파일 Ruff exit0, 프로젝트 Mypy14소스 exit0. |
+
+TLC는 작은 설정에서 모델 단계의 순서를 탐색한 결과이며 상태 수는 실제 프로그램 실행 횟수가 아니다. helper는 Buffer1/2/3, 파일0/1/3/5, 한 reader·유한 peer·고정 기존 점유와 adaptive/exact/예약된 None/invalid0·상한초과 callback의 선택된16조건이다. 음수 grant는 native에서만 검사했다. read/hash 오류는 첫 해당 단계에 주입하며 모든 후속 chunk 오류 시점을 열거하지 않았다. 정상 readinto·고정 입력·반환하는 I/O·일반 context 정리를 가정한다. file=false는 close 시도이며 OS 핸들 종료 증명이 아니다. helper에는 stop 검사가 없으므로 이미 시작한 읽기의 취소 시간은 보장하지 않는다.
+
+controller는 실제 matrix의 용량2·3, 초기 접수0·1·추가 접수0~2의 선택된8조건, worker1·유한 producer·peer1·선택적인 stop을 다룬다. 카운터를2에서 포화시킨 것은 유한 모델 표현이며 제품 retry 상한이 아니다. 모델의 Admit +1은 실제 직렬화 최대 사용량 검사보다 보수적인 과대근사다. 성공 done은 인계·유한 초기 drain의 논리 경계이며 실제 worker 종료·향후 접수·전체 close의 증명이 아니다. 후속 writer 초기화/append는 성공·유한하다고 추상화했다. 처음 약한 공정성만 사용한 모델에서 retry/admission/stop-any의 순수 잠금 기아 3반례가 나왔다. peer가 반복해 잠금 기회를 얻으면 결국 획득한다는 강한 공정성을 명시해 조건부 진행을 검사했다. **Python RLock이 이 공정성을 보장하거나 무조건 복구한다는 증명은 아니다.** 실제 대기 시간을 단일 timer 이벤트로 추상화하며 공간이 영원히 없으면 성공을 주장하지 않는다. stop이 관찰되기 전 경쟁이나 마지막 확인 직후의 stop은 별도 도달 상태로 허용한다.
+
+주 담당자는 helper의15음성 대조(14상태 trace+Partial 도달 불가1)와 controller의13전체 trace, 최초 기아3개의 단계 변화를 읽고 소스에 대응했다. helper는 charge·grant·창 크기·읽기·순서·오류 후 성공·view·이중 반환·거절 전 생성·정리 정지와 원래 unbound 조합을, controller는 작업 폐기·검증 전 factory·predecessor 소실·수동 복구 오분류·오류 삼킴·예외 블록 안 대기·이력 초기화·거짓 clean·stop 무시·deadline 잔류·drain 정지를 탐지했다. 개별 추상 변이와 기아 일정은 `model-only`; 원래 unbound 읽기는 native `reproduced`, manual 오분류는 중간 연결 소스에서 native `reproduced`다. 구체적 작은 trace 전체를 실제 Python에서 재현했다는 뜻은 아니다.
+
+실패 보존: helper 첫 matrix는 정수/문자열 None 비교의 모델 인코딩 오류(exit1), 첫 음성 trace 실행은 import 경로 오류(exit1)였다. callback 종류로 표현을 고치고 같은 설치 checker로 최종 검사를 수행했다. controller 최초 기아 반례와 공정성 변경은 위처럼 명시했다. 주 담당자가 producer 과대근사·논리 종료 한계를 최종 header에 보완한 바이트로 직접 재검사했다. 속성이나 원시 실패를 삭제해 PASS로 바꾸지 않았다. 새 모델은 Python 구현 전체·CSV/SQLite 임시 내용·SHAhex·Path/객체/RSS·암호학·파일 변조 전체·OOM/BaseException·디스크 내구성을 보장하지 않는다.
+
+재검사: [실제 native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-handoff-hash-regression-r1.ps1)의 RunName을 새 이름으로 지정한다. 형식 검증은 준비된 `<skill-dir>`·`<repo>`에서 다음 모델마다 수행한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SummaryHashGrant.matrix
+# SUMMARY 16 of 16 runs passed, 14 of 14 reach checks passed, 1516 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SummaryHashGrant.mutations
+# SUMMARY 15 of 15 mutations detected
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/DestinationHandoffBudget.matrix
+# SUMMARY 8 of 8 runs passed, 9 of 9 reach checks passed, 2982 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/DestinationHandoffBudget.mutations
+# SUMMARY 13 of 13 mutations detected
+```
+
+ACT: [소스·로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-handoff-hash-verification-r2.json)에 연결했다. **7.2는 in-progress**다. scan·SHAhex 등 임시 내용·직접 writer·최초 오류 등록·offline 범위가 남는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 종료 manifest의 4KiB 해시 버퍼에 이어, 이전 파일의 원래 구간만 읽는 버퍼도 현재 큐 예산에 선예약하도록 보완했다. 온도 scan·SHA hex 등 임시 내용, 목적지 인계의 예약 연결, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 온도 종료·이전 구간 검산에 이어, 목적지 인계 해시도 새 담당자의 예산에 연결했다. 양의 여유만큼 작은 버퍼를 사용하고, 여유0은 같은 이전 파일로 재시도하며 종료 시 접수 자료를 미완료로 보존한다. 온도 scan·SHA hex 등 임시 내용, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

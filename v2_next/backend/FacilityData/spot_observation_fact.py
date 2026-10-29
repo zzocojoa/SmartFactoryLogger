@@ -1547,11 +1547,14 @@ def _file_sha256_digest(path: Path, *,
     digest = hashlib.sha256()
     reservation = (payload_reservation(FACT_DIGEST_BUFFER_BYTES, "fact_summary_hash_byte_limit")
                    if payload_reservation is not None else nullcontext())
-    with reservation:
+    with reservation as granted:
         # One content buffer, including EOF reads. Unbuffered I/O avoids a
         # hidden read buffer; released views cannot retain it in a traceback
         # after the reservation is returned. Offline callers keep compatibility.
-        with memoryview(bytearray(FACT_DIGEST_BUFFER_BYTES)) as window:
+        scratch = FACT_DIGEST_BUFFER_BYTES if granted is None else granted
+        if not 0 < scratch <= FACT_DIGEST_BUFFER_BYTES:
+            raise ValueError("SPOT summary hash reservation must grant a positive bounded window")
+        with memoryview(bytearray(scratch)) as window:
             with path.open("rb", buffering=0) as handle:
                 while count := handle.readinto(window):
                     with window[:count] as chunk:

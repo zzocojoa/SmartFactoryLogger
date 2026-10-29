@@ -1,0 +1,33 @@
+spec SummaryHashGrant.tla
+check INVARIANTS TypeOK BudgetBound Conservation GrantPolicy LiveOwned ReadReserved OrderedHash NoFalseSuccess CleanDone ReleaseOnce DeniedBeforeIO CleanupOrder
+check PROPERTIES Progress
+reach Successful | partial
+reach Partial | partial
+reach Denied | full
+reach Empty | empty
+reach ShortRead | short
+reach PeerPresent | peer
+reach Invalid | zero-invalid
+reach Invalid | large-invalid
+reach Failed | open-error
+reach Failed | read-error
+reach Failed | hash-error
+reach Failed | close-error
+reach EOF | short
+reach Successful | legacy-none
+run partial | Capacity=3 Base=2 PeerSize=0 Buffer=2 Items=5 Callback=0 Mode=0
+run full | Capacity=2 Base=2 PeerSize=0 Buffer=2 Items=3 Callback=0 Mode=0
+run empty | Capacity=1 Base=0 PeerSize=0 Buffer=1 Items=0 Callback=0 Mode=0
+run one | Capacity=1 Base=0 PeerSize=0 Buffer=1 Items=1 Callback=0 Mode=0
+run short | Capacity=3 Base=0 PeerSize=0 Buffer=3 Items=5 Callback=0 Mode=0
+run peer | Capacity=5 Base=1 PeerSize=2 Buffer=2 Items=3 Callback=0 Mode=0
+run race | Capacity=2 Base=0 PeerSize=2 Buffer=2 Items=3 Callback=0 Mode=0
+run exact | Capacity=2 Base=0 PeerSize=0 Buffer=2 Items=3 Callback=1 Mode=0
+run exact-denied | Capacity=1 Base=0 PeerSize=0 Buffer=2 Items=1 Callback=1 Mode=0
+run legacy-none | Capacity=2 Base=0 PeerSize=0 Buffer=2 Items=3 Callback=2 Mode=0
+run zero-invalid | Capacity=2 Base=0 PeerSize=0 Buffer=2 Items=3 Callback=3 Mode=0
+run large-invalid | Capacity=2 Base=0 PeerSize=0 Buffer=2 Items=3 Callback=4 Mode=0
+run open-error | Capacity=3 Base=0 PeerSize=1 Buffer=2 Items=3 Callback=0 Mode=1
+run read-error | Capacity=3 Base=0 PeerSize=1 Buffer=2 Items=3 Callback=0 Mode=2
+run hash-error | Capacity=3 Base=0 PeerSize=1 Buffer=2 Items=3 Callback=0 Mode=3
+run close-error | Capacity=3 Base=0 PeerSize=1 Buffer=2 Items=3 Callback=0 Mode=4

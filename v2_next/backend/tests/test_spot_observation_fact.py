@@ -28,6 +28,71 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_summary_hash_uses_granted_window_and_rejects_invalid_grants(self):
+        original_open = Path.open
+        for grant in (None, 1, 4095, 4096, 0, -1, 4097):
+            with self.subTest(grant=grant), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fact.csv"
+                content = bytes(index % 251 for index in range(8201))
+                path.write_bytes(content)
+                valid = grant is None or 0 < grant <= 4096
+                scratch = 4096 if grant is None else grant
+                live = opens = releases = 0
+                views, requests = [], []
+
+                @contextmanager
+                def reserve(size, reason):
+                    nonlocal live, releases
+                    self.assertEqual((size, reason), (4096, "fact_summary_hash_byte_limit"))
+                    live = scratch if valid else size
+                    try:
+                        yield grant
+                    finally:
+                        for view in views:
+                            with self.assertRaises(ValueError):
+                                _ = view.obj
+                        live = 0
+                        releases += 1
+
+                class Reader:
+                    def __init__(self, stream):
+                        self.stream = stream
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.stream.__exit__(*args)
+
+                    def readinto(self, target):
+                        self_case.assertEqual(len(target), live)
+                        views.append(target)
+                        requests.append(len(target))
+                        return self.stream.readinto(target)
+
+                self_case = self
+
+                def observed_open(target, mode="r", *args, **kwargs):
+                    nonlocal opens
+                    self.assertTrue(valid)
+                    self.assertEqual((live, mode, kwargs.get("buffering")), (scratch, "rb", 0))
+                    opens += 1
+                    return Reader(original_open(target, mode, *args, **kwargs))
+
+                with patch.object(Path, "open", observed_open):
+                    if valid:
+                        digest = _file_sha256_digest(path, payload_reservation=reserve)
+                        self.assertEqual(digest.hexdigest(), hashlib.sha256(content).hexdigest())
+                        self.assertTrue(requests)
+                        self.assertEqual(set(requests), {scratch})
+                    else:
+                        with self.assertRaisesRegex(ValueError, "positive bounded window"):
+                            _file_sha256_digest(path, payload_reservation=reserve)
+                        self.assertEqual(opens, 0)
+                        self.assertEqual(requests, [])
+                self.assertEqual((live, releases), (0, 1))
+                self.assertEqual(path.read_bytes(), content)
+
     def test_closeout_hash_reuses_one_reserved_buffer_and_preserves_bytes(self):
         original_open = Path.open
         for length in (0, 1, 4095, 4096, 4097, 16401):

@@ -1,0 +1,96 @@
+mutation allocate twice
+detects TypeOK
+only partial
+-             /\ h'=[h EXCEPT !.pc="open", !.buffer=h.grant, !.window=TRUE, !.allocations=@+1]
++             /\ h'=[h EXCEPT !.pc="open", !.buffer=h.grant, !.window=TRUE, !.allocations=@+2]
+
+mutation charge request rather than partial grant
+detects BudgetBound
+only partial
+-     THEN /\ charged'=charged+Charge(free)
++     THEN /\ charged'=charged+Buffer
+
+mutation bypass bound callback charge restores unreserved reader
+detects Conservation
+only partial
+-     THEN /\ charged'=charged+Charge(free)
++     THEN /\ charged'=charged
+
+mutation restore fixed request false denial
+detects GrantPolicy
+only partial
+-     IF Allowed(free)
++     IF Buffer<=free
+
+mutation allocate full request instead of grant
+detects LiveOwned
+only partial
+-             /\ h'=[h EXCEPT !.pc="open", !.buffer=h.grant, !.window=TRUE, !.allocations=@+1]
++             /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE, !.allocations=@+1]
+
+mutation read full request despite smaller window
+detects ReadReserved
+only partial
+-  /\ LET bad == h.buffer>h.held \/ h.buffer#h.grant \/ h.buffer=0 IN
++  /\ LET bad == Buffer>h.held \/ h.buffer#h.grant \/ h.buffer=0 IN
+
+mutation hash chunks in reverse order
+detects OrderedHash
+only short
+-                          !.hashed=IF Mode=3 THEN @ ELSE @ \o h.chunk]
++                          !.hashed=IF Mode=3 THEN @ ELSE h.chunk \o @]
+
+mutation hash failure returns a digest
+detects NoFalseSuccess
+only hash-error
+-            /\ h'=[h EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.digest=(h.error="none")]
++            /\ h'=[h EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.digest=TRUE]
+
+mutation keep root window on return
+detects CleanDone
+only partial
+-               /\ h'=[h EXCEPT !.pc="acquireRelease", !.buffer=0, !.window=FALSE]
++               /\ h'=[h EXCEPT !.pc="acquireRelease", !.buffer=0]
+
+mutation refund twice
+detects ReleaseOnce
+only partial
+-            /\ h'=[h EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.digest=(h.error="none")]
++            /\ h'=[h EXCEPT !.pc="done", !.held=0, !.releases=@+2, !.digest=(h.error="none")]
+
+mutation invalid zero grant still allocates
+detects DeniedBeforeIO
+only zero-invalid
+-     h'=[h EXCEPT !.grant=g, !.pc=IF g>0 /\ g<=Buffer THEN "allocate" ELSE "acquireRelease",
++     h'=[h EXCEPT !.grant=g, !.pc="allocate",
+
+mutation retain chunk view through refund
+detects CleanupOrder
+only partial
+-                               !.view=FALSE, !.chunk= <<>>]
++                               !.chunk= <<>>]
+
+mutation release hangs forever
+detects Progress
+only partial
+- Release == /\ h.pc="release" /\ lock=1 /\ lock'=0
+-            /\ charged'=charged-h.held
+-            /\ h'=[h EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.digest=(h.error="none")]
+-            /\ UNCHANGED peer
++ Release == /\ h.pc="release" /\ lock=1 /\ UNCHANGED vars
+
+mutation reach loses partial read
+detects reach:Partial
+only partial
+-     IF Allowed(free)
++     IF Buffer<=free
+
+mutation restore original unbound full-window read with zero charge
+detects ReadReserved
+only partial
+-     THEN /\ charged'=charged+Charge(free)
+-          /\ h'=[h EXCEPT !.pc="validate", !.held=Charge(free), !.leases=1,
+-                   !.reply=IF Callback=2 THEN Buffer+2 ELSE Grant(free),
++     THEN /\ charged'=charged
++          /\ h'=[h EXCEPT !.pc="validate", !.held=0, !.leases=1,
++                   !.reply=Buffer,

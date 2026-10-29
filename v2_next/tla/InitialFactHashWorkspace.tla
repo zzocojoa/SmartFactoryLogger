@@ -7,20 +7,24 @@ ASSUME /\ Capacity \in Nat /\ Base \in 0..Capacity /\ Peer \in Nat
 (* Existing initial path: changeover_candidate_resolution_fact.py148-160;
    repository.py1620-1635 callbacks,989-1005 CSV ledger,2256+ initial catch.
    New Closeout=TRUE path: spot_observation_fact.py1342/1515 passes callback;
-   1538-1559 helper, constant4096 at53. Queue100-128 retired verification,
-   517-534 closed wrapper,488-515 exact shared reservation. API3854-3901
+   1538-1562 helper, constant4096 at53. Queue100-128 retired verification,
+   525-548 closed wrapper,496-523 exact shared reservation. API3854-3901
    captures current root and supplies its callback per call; retired record
    88-95 has no stored callback. Callback lifetime/routing verified by source
    review, not proved by this one-reader lifecycle model.
-   Current source SHA256s: fact a85329f9eb108aa88514c6669668ae99ee4da2a3170c511f7fcd134c4815ea84;
-   queue 5c3e7c80867ee2b7bc46106ba440d65f0a825e37a557be9bdd423ce540edab30;
-   API cf880d2658d4105a0ff03dd107c136ff705288035f7f1cc12575963bfd78fc20.
-   Fact whole2014lines read afresh. Queue whole973line basis717357b5/hash73bfd9c4
+   Current source SHA256s: fact 3ec057c3f0b1cde37d88bd49b340af63881776efb468f06b7c738208ce20cad2;
+   queue 7fea5d981dd21926b0acb40c7d55ad4a37be99d3ba17ef6c4c523d9d2e790f61;
+   API 8f558f4c8402829152614e4d53f16ff1001bbafbe60e505e26d77f525bb5de38.
+   Original fact whole2014line reading at3fe39269 plus complete current diff
+   reviewed. Queue whole973line basis717357b5/hash73bfd9c4
    and API5355line basise42ba9de/hashffd7ec12 reused with verified CRLF blobs,
    complete diffs and current changed functions; not fresh whole-file reads.
    Original13configs/12properties retained. Buffer1/2 normalizes fixed8192
    initial or4096 closeout. New reason fact_summary_hash_byte_limit is exact;
    adaptive fact_digest_byte_limit and callback=None are outside this model.
+   The helper now honors returned grants; these callers still grant exactly
+   the request or None. SummaryHashGrant models the new adaptive handoff use;
+   DestinationHandoffBudget models its retry/controller, neither covered here.
    Mode0 success,1 open,2 read,3 update,4 close,5 initial-only hexdigest error.
    Closeout skips Hex: views drop, credit refunded, digest object returned.
    Its hexdigest in caller1538-1542 and returned text are outside the model.

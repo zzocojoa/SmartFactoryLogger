@@ -4,6 +4,7 @@ import gc
 import json
 import hashlib
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -34,6 +35,160 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_returning_destination_hash_uses_replacement_budget(self):
+        original_open = Path.open
+        original_verify = _RetiredFactGeneration._verified_file_summary
+        original_writer = SpotObservationFactWriter
+        limit = 16 * 1024**2
+        for available, stop_during_wait in ((0, False), (0, True), (1, False), (4095, False),
+                                            (4096, False), (4097, False)):
+            with self.subTest(available=available, stop=stop_during_wait), \
+                 tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+                paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+                for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                             "_spot_observation_fact_writer"):
+                    stack.enter_context(patch.object(spot_api, name, None))
+                stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(paths[0].parent)))
+                stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+                current = None
+                entered, verify_go, in_verify = threading.Event(), threading.Event(), threading.Event()
+                factory_entered, factory_go = threading.Event(), threading.Event()
+                reads = []
+                wait_entered = threading.Event()
+                waiting_with_exception = []
+                held = 0
+
+                def paused_verify(generation, *args, **kwargs):
+                    entered.set()
+                    if not verify_go.wait(5):
+                        raise TimeoutError("fixture did not release predecessor verification")
+                    in_verify.set()
+                    try:
+                        return original_verify(generation, *args, **kwargs)
+                    finally:
+                        in_verify.clear()
+
+                def paused_factory(*args, **kwargs):
+                    factory_entered.set()
+                    if not factory_go.wait(5):
+                        raise TimeoutError("fixture did not release replacement factory")
+                    return original_writer(*args, **kwargs)
+
+                class Reader:
+                    def __init__(self, stream):
+                        self.stream = stream
+
+                    def __getattr__(self, name):
+                        return getattr(self.stream, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.stream.__exit__(*args)
+
+                    def readinto(self, target):
+                        if in_verify.is_set():
+                            state = current.snapshot()
+                            reads.append((len(target), state["processing_payload_bytes"] - held,
+                                          state["budget_pending_bytes"]))
+                        return self.stream.readinto(target)
+
+                def observed_open(path, mode="r", *args, **kwargs):
+                    stream = original_open(path, mode, *args, **kwargs)
+                    return Reader(stream) if path == paths[0] and mode == "rb" else stream
+
+                try:
+                    for seq, path in enumerate(paths, 1):
+                        spot_api.config.LOG_PATH = str(path.parent)
+                        await spot_api._write_spot_observation_fact_async(observation(seq))
+                        current = spot_api._spot_observation_queue
+                        await asyncio.to_thread(current._queue.join)
+                        self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    originals = {path: path.read_bytes() for path in paths}
+                    stack.enter_context(patch.object(_RetiredFactGeneration, "_verified_file_summary", paused_verify))
+                    stack.enter_context(patch.object(spot_api, "SpotObservationFactWriter", paused_factory))
+                    stack.enter_context(patch.object(Path, "open", observed_open))
+                    spot_api.config.LOG_PATH = str(paths[0].parent)
+                    current = spot_api._get_spot_observation_queue()
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    self.assertTrue(current.enqueue(observation(3)))
+                    original_wait = current._stop.wait
+
+                    def observed_wait(timeout=None):
+                        if current.snapshot()["initialization_state"] == "failed":
+                            waiting_with_exception.append(sys.exception() is not None)
+                            wait_entered.set()
+                        return original_wait(timeout)
+
+                    stack.enter_context(patch.object(current._stop, "wait", observed_wait))
+                    held = limit - current.snapshot()["budget_pending_bytes"] - available
+                    with current._reserve_writer_payload(held, "fixture_competing_owner"):
+                        verify_go.set()
+                        if available == 0:
+                            deadline = time.monotonic() + 2
+                            while (current.snapshot()["initialization_failure_count"] == 0
+                                   and current.snapshot()["writer_alive"] and not factory_entered.is_set()):
+                                self.assertLess(time.monotonic(), deadline, current.snapshot())
+                                await asyncio.sleep(.01)
+                            state = current.snapshot()
+                            self.assertEqual(state["initialization_failure_count"], 1, state)
+                            self.assertFalse(state["initialization_manual_recovery"], state)
+                            self.assertTrue(state["writer_alive"], state)
+                            self.assertIsNotNone(state["initialization_next_retry_monotonic"])
+                            self.assertTrue(await asyncio.to_thread(wait_entered.wait, 1))
+                            self.assertEqual(waiting_with_exception, [False])
+                            self.assertFalse(factory_entered.is_set())
+                            self.assertEqual(reads, [])
+                            if stop_during_wait:
+                                self.assertFalse(await asyncio.to_thread(current.close, 2))
+                                state = current.snapshot()
+                                self.assertFalse(state["writer_alive"])
+                                self.assertFalse(state["writes_drained"])
+                                self.assertFalse(state["initialization_manual_recovery"])
+                                self.assertIsNone(state["initialization_next_retry_monotonic"])
+                                self.assertEqual((state["accepted_count"], state["completed_count"]), (1, 0))
+                                self.assertEqual(state["pending_write_count"], 1)
+                                self.assertFalse(factory_entered.is_set())
+                                self.assertEqual(reads, [])
+                        else:
+                            self.assertTrue(await asyncio.to_thread(factory_entered.wait, 3), current.snapshot())
+                            self.assertTrue(reads)
+                            grant = min(4096, available)
+                            self.assertTrue(all(size == grant and charged == grant
+                                                and total == limit - available + grant
+                                                for size, charged, total in reads), reads[:5])
+                        self.assertIsNone(current._writer)
+                    if stop_during_wait:
+                        state = current.snapshot()
+                        self.assertEqual(state["budget_pending_bytes"], state["pending_source_payload_bytes"])
+                        self.assertGreater(state["budget_pending_bytes"], 0)
+                        self.assertEqual(state["processing_payload_bytes"], 0)
+                        self.assertIsNotNone(current._destination_predecessor)
+                        self.assertEqual({path: path.read_bytes() for path in paths}, originals)
+                        continue
+                    factory_go.set()
+                    deadline = time.monotonic() + 5
+                    while current.snapshot()["pending_write_count"] and current.snapshot()["writer_alive"]:
+                        self.assertLess(time.monotonic(), deadline, current.snapshot())
+                        await asyncio.sleep(.01)
+                    closed = await asyncio.to_thread(current.close, 3)
+                    self.assertEqual(closed, available > 0, current.snapshot())
+                    self.assertEqual(current.snapshot()["initialization_failure_count"], int(available == 0))
+                    self.assertEqual(current.snapshot()["write_failure_count"], int(available == 0))
+                    self.assertFalse(current.snapshot()["initialization_manual_recovery"])
+                    self.assertEqual(current.snapshot()["budget_pending_bytes"], 0)
+                    self.assertTrue(paths[0].read_bytes().startswith(originals[paths[0]]))
+                    self.assertEqual(paths[1].read_bytes(), originals[paths[1]])
+                    with paths[0].open(encoding="utf-8-sig", newline="") as stream:
+                        self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(stream)],
+                                         ["synthetic-A:1", "synthetic-A:3"])
+                finally:
+                    verify_go.set()
+                    factory_go.set()
+                    if current is not None:
+                        await asyncio.to_thread(current.close, 3)
+
     async def test_queue_prefix_verification_uses_own_budget_without_callback(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "fact.csv"

@@ -843,6 +843,43 @@ class SpotObservationQueue:
                 self._state["initialization_next_retry_monotonic"] = None
                 self._state["initialization_manual_recovery"] = writer.initialization_manual_recovery
 
+    def _verify_destination_predecessor(self, predecessor: _RetiredFactGeneration) -> bool:
+        def reserve_hash(size: int, _reason: str) -> ContextManager[int]:
+            # A returning destination may already own queued admissions. Hash
+            # with any positive free window rather than requiring the full 4KiB.
+            return self._reserve_writer_payload(size, "fact_digest_byte_limit")
+
+        delay = 1.0
+        try:
+            while True:
+                try:
+                    predecessor._verified_file_summary(payload_reservation=reserve_hash)
+                    return True
+                except FactPayloadBudgetExceeded as exc:
+                    with self._lock:
+                        self._worker_failure_count += 1
+                        self._state["initialization_state"] = "failed"
+                        self._state["accepting"] = False
+                        self._state["initialization_failure_count"] += 1
+                        self._state["write_failure_count"] = self._worker_failure_count
+                        self._state["last_error_code"] = exc.reason
+                        self._state["required_file_availability"] = "blocked"
+                        self._state["initialization_next_retry_monotonic"] = time.monotonic() + delay
+                        self._state["initialization_retry_delay_sec"] = delay
+                # Leave the except block before waiting so its traceback does
+                # not retain a failed scan's temporary contents through backoff.
+                # Stop preserves admitted work as unresolved on this predecessor.
+                if self._stop.wait(delay):
+                    return False
+                delay = min(30.0, 2 * delay)
+        except Exception:
+            with self._lock:
+                self._state["initialization_manual_recovery"] = True
+            raise
+        finally:
+            with self._lock:
+                self._state["initialization_next_retry_monotonic"] = None
+
     def _run(self) -> None:
         started = time.monotonic()
         try:
@@ -859,15 +896,11 @@ class SpotObservationQueue:
                         copy.deepcopy(predecessor._summary), predecessor._required_file_identity)
                 self._destination_predecessor = predecessor
             if predecessor is not None:
-                try:
-                    # Verify the released file before a fresh writer adopts it.
-                    # Historical failures remain in the shared registry even
-                    # when physical recovery permits this next generation.
-                    predecessor._verified_file_summary()
-                except Exception:
-                    with self._lock:
-                        self._state["initialization_manual_recovery"] = True
-                    raise
+                # Verify the released file before a fresh writer adopts it.
+                # Historical failures remain in the shared registry even when
+                # physical recovery permits this next generation.
+                if not self._verify_destination_predecessor(predecessor):
+                    raise RuntimeError("previous observation verification stopped before budget was available")
                 self._destination_predecessor = None
                 predecessor = None
             writer = self._factory()
