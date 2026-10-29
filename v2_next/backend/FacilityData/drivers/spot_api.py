@@ -3899,12 +3899,10 @@ def get_spot_observation_fact_manifest_summary(
         summary["_persistence_owner_instance_id"] = after["owner_instance_id"]
         summary["_persistence_config_generation"] = after["config_generation"]
         return summary
+    if not allow_offline_rebuild:
+        raise FactPersistencePending("SPOT observation fact runtime persistence owner is unavailable")
     writer = _get_spot_observation_fact_writer()
     if fact_path is not None and not _observation_fact_path_matches(writer.output_path, fact_path):
-        if not allow_offline_rebuild:
-            raise RuntimeError(
-                "SPOT observation fact runtime manifest path does not match closeout path"
-            )
         writer = SpotObservationFactWriter(fact_path)
     return writer.manifest_summary(
         realtime_rows=realtime_rows,
@@ -3939,7 +3937,7 @@ def ensure_spot_observation_fact_initialized(
     fact_path: Path,
     allow_offline_rebuild: bool = True,
 ) -> bool:
-    if _spot_observation_queue is None and _spot_observation_fact_writer is None and not allow_offline_rebuild:
+    if _spot_observation_queue is None and not allow_offline_rebuild:
         _get_spot_observation_queue()
     if _spot_observation_queue is not None:
         root = _spot_observation_queue
@@ -3954,12 +3952,10 @@ def ensure_spot_observation_fact_initialized(
         if state == "pending":
             raise FactPersistencePending("observation writer is initializing")
         return state == "ready"
+    if not allow_offline_rebuild:
+        raise FactPersistencePending("SPOT observation fact runtime persistence owner is unavailable")
     writer = _get_spot_observation_fact_writer()
     if not _observation_fact_path_matches(writer.output_path, fact_path):
-        if not allow_offline_rebuild:
-            raise RuntimeError(
-                "SPOT observation fact runtime manifest path does not match initialization path"
-            )
         writer = SpotObservationFactWriter(fact_path)
     return writer.ensure_initialized()
 

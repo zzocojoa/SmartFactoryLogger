@@ -35,6 +35,155 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_strict_initialization_rechecks_owner_after_bootstrap(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            path = Path(tmp) / "spot_observation_fact.csv"
+            writer = SpotObservationFactWriter(path)
+            self.assertIsNotNone(writer.write_fact(observation(1)))
+            original = path.read_bytes()
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            for name, value in {"_spot_observation_queue": None, "_spot_observation_queue_path": None,
+                                "_spot_observation_fact_writer": writer}.items():
+                stack.enter_context(patch.object(spot_api, name, value))
+            original_get_queue = spot_api._get_spot_observation_queue
+            owners = []
+
+            def bootstrap_then_reap():
+                owner = original_get_queue()
+                owners.append(owner)
+                self.assertTrue(owner.close(3), owner.snapshot())
+                # Same observable reset as poll restart after confirmed close,
+                # forced between bootstrap and the caller's next root check.
+                with spot_api._spot_observation_queue_lock:
+                    spot_api._spot_observation_queue = None
+                return owner
+
+            try:
+                with patch.object(spot_api, "_get_spot_observation_queue", bootstrap_then_reap), \
+                     patch.object(spot_api, "_get_spot_observation_fact_writer",
+                                  wraps=spot_api._get_spot_observation_fact_writer) as standalone:
+                    with self.assertRaisesRegex(FactPersistencePending, "runtime.*owner"):
+                        spot_api.ensure_spot_observation_fact_initialized(
+                            fact_path=path, allow_offline_rebuild=False)
+                    standalone.assert_not_called()
+                self.assertEqual(len(owners), 1)
+                self.assertFalse(owners[0].snapshot()["writer_alive"])
+                self.assertEqual(path.read_bytes(), original)
+            finally:
+                for owner in owners:
+                    await asyncio.to_thread(owner.close, 3)
+
+    async def test_strict_initialization_adopts_cached_writer_through_runtime_queue(self):
+        original_ensure = SpotObservationFactWriter.ensure_initialized
+        for cached in (False, True):
+            with self.subTest(cached=cached), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+                path = Path(tmp) / "spot_observation_fact.csv"
+                writer = SpotObservationFactWriter(path)
+                self.assertIsNotNone(writer.write_fact(observation(1)))
+                original = path.read_bytes()
+                stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+                stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+                for name, value in {"_spot_observation_queue": None, "_spot_observation_queue_path": None,
+                                    "_spot_observation_fact_writer": writer if cached else None}.items():
+                    stack.enter_context(patch.object(spot_api, name, value))
+                entered, release = threading.Event(), threading.Event()
+                caller, worker_calls = threading.get_ident(), []
+
+                def initialize(owned):
+                    worker_calls.append(threading.get_ident())
+                    self.assertNotEqual(threading.get_ident(), caller, "strict initialization ran on the caller")
+                    self.assertIsNotNone(owned.payload_reservation)
+                    entered.set()
+                    if not release.wait(5):
+                        raise TimeoutError("fixture did not release runtime initialization")
+                    return original_ensure(owned)
+
+                stack.enter_context(patch.object(SpotObservationFactWriter, "ensure_initialized", initialize))
+                owner = None
+                try:
+                    with patch.object(spot_api, "_get_spot_observation_fact_writer",
+                                      wraps=spot_api._get_spot_observation_fact_writer) as standalone:
+                        with self.assertRaises(FactPersistencePending):
+                            spot_api.ensure_spot_observation_fact_initialized(
+                                fact_path=path, allow_offline_rebuild=False)
+                        owner = spot_api._spot_observation_queue
+                        self.assertIsNotNone(owner)
+                        self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                        self.assertIs(owner._writer.payload_reservation.__self__, owner)
+                        if cached:
+                            self.assertIs(owner._writer, writer)
+                        with self.assertRaises(FactPersistencePending):
+                            spot_api.get_spot_observation_fact_manifest_summary(
+                                fact_path=path, allow_offline_rebuild=False)
+                        release.set()
+                        deadline = time.monotonic() + 3
+                        while owner.snapshot()["initialization_state"] == "pending":
+                            self.assertLess(time.monotonic(), deadline, owner.snapshot())
+                            await asyncio.sleep(.01)
+                        self.assertTrue(spot_api.ensure_spot_observation_fact_initialized(
+                            fact_path=path, allow_offline_rebuild=False))
+                        self.assertTrue(await asyncio.to_thread(owner.close, 3))
+                        summary = spot_api.get_spot_observation_fact_manifest_summary(
+                            fact_path=path, allow_offline_rebuild=False)
+                        self.assertEqual(summary["_persistence_owner_instance_id"], owner.snapshot()["owner_instance_id"])
+                        with spot_api.spot_observation_fact_closeout_guard(summary) as allowed:
+                            self.assertTrue(allowed)
+                        standalone.assert_not_called()
+                    self.assertTrue(worker_calls)
+                    self.assertEqual(summary["row_count"], 1)
+                    self.assertEqual(summary["sha256"], hashlib.sha256(original).hexdigest())
+                    self.assertEqual(path.read_bytes(), original)
+                finally:
+                    release.set()
+                    if owner is not None:
+                        await asyncio.to_thread(owner.close, 3)
+
+    def test_explicit_offline_summary_and_initialization_keep_standalone_compatibility(self):
+        for cached in (False, True):
+            with self.subTest(cached=cached), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+                path = Path(tmp) / "spot_observation_fact.csv"
+                writer = SpotObservationFactWriter(path)
+                self.assertIsNotNone(writer.write_fact(observation(1)))
+                original = path.read_bytes()
+                stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+                for name, value in {"_spot_observation_queue": None, "_spot_observation_queue_path": None,
+                                    "_spot_observation_fact_writer": writer if cached else None}.items():
+                    stack.enter_context(patch.object(spot_api, name, value))
+                summary = spot_api.get_spot_observation_fact_manifest_summary(
+                    fact_path=path, allow_offline_rebuild=True)
+                self.assertEqual(summary["row_count"], 1)
+                self.assertNotIn("_persistence_owner_instance_id", summary)
+                self.assertTrue(spot_api.ensure_spot_observation_fact_initialized(
+                    fact_path=path, allow_offline_rebuild=True))
+                other = Path(tmp) / "offline-other" / path.name
+                self.assertTrue(spot_api.ensure_spot_observation_fact_initialized(
+                    fact_path=other, allow_offline_rebuild=True))
+                self.assertEqual(spot_api.get_spot_observation_fact_manifest_summary(
+                    fact_path=other, allow_offline_rebuild=True)["row_count"], 0)
+                self.assertIsNone(spot_api._spot_observation_queue)
+                self.assertEqual(path.read_bytes(), original)
+
+    async def test_strict_summary_requires_runtime_owner_even_with_cached_writer(self):
+        for cached in (False, True):
+            with self.subTest(cached=cached), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+                path = Path(tmp) / "spot_observation_fact.csv"
+                writer = SpotObservationFactWriter(path)
+                self.assertIsNotNone(writer.write_fact(observation(1)))
+                original = path.read_bytes()
+                stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+                stack.enter_context(patch.object(spot_api, "_spot_observation_queue", None))
+                stack.enter_context(patch.object(spot_api, "_spot_observation_queue_path", None))
+                stack.enter_context(patch.object(spot_api, "_spot_observation_fact_writer", writer if cached else None))
+                with patch.object(spot_api, "_get_spot_observation_fact_writer",
+                                  wraps=spot_api._get_spot_observation_fact_writer) as standalone:
+                    with self.assertRaisesRegex(FactPersistencePending, "runtime.*owner"):
+                        spot_api.get_spot_observation_fact_manifest_summary(
+                            fact_path=path, allow_offline_rebuild=False)
+                    standalone.assert_not_called()
+                self.assertIsNone(spot_api._spot_observation_queue)
+                self.assertEqual(path.read_bytes(), original)
+
     async def test_returning_destination_hash_uses_replacement_budget(self):
         original_open = Path.open
         original_verify = _RetiredFactGeneration._verified_file_summary

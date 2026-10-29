@@ -1,6 +1,6 @@
 import asyncio
 import csv
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 import hashlib
 import io
@@ -39,6 +39,29 @@ from scripts.validate_csv_v2_shadow import validate_csv_closeout
 
 class ShutdownCloseoutRegressionTests(unittest.TestCase):
     repo_root = Path(__file__).resolve().parents[2]
+
+    @contextmanager
+    def runtime_fact_owner(self, writer):
+        from backend.FacilityData.drivers import spot_api
+        from backend.FacilityData.spot_observation_queue import SpotObservationQueue
+
+        owner = SpotObservationQueue(lambda: writer, configured_path=writer.output_path,
+                                     destination_path=writer.output_path, config_generation=1)
+        try:
+            with ExitStack() as stack:
+                for name, value in {"_spot_observation_queue": owner,
+                                    "_spot_observation_queue_path": writer.output_path,
+                                    "_spot_observation_fact_writer": writer}.items():
+                    stack.enter_context(patch.object(spot_api, name, value))
+                deadline = time.monotonic() + 3
+                while owner.snapshot()["initialization_state"] == "pending":
+                    self.assertLess(time.monotonic(), deadline, owner.snapshot())
+                    time.sleep(.01)
+                self.assertEqual(owner.snapshot()["initialization_state"], "ready")
+                yield owner
+        finally:
+            self.assertTrue(owner.close(3), owner.snapshot())
+            self.assertFalse(owner.snapshot()["writer_alive"], "runtime fixture left a worker alive")
 
     def setUp(self) -> None:
         # os._exit is intercepted by these tests; isolate its process-owned
@@ -597,11 +620,7 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
             }
 
             with (
-                patch.object(
-                    spot_api,
-                    "_spot_observation_fact_writer",
-                    runtime_writer,
-                ),
+                self.runtime_fact_owner(runtime_writer) as owner,
                 patch.object(
                     spot_api.config,
                     "SPOT_OBSERVATION_FACT_ENABLED",
@@ -614,11 +633,13 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
                         enabled=True,
                     )
                 )
-                written = runtime_writer.write_fact(snapshot)
-                summary = runtime_writer.manifest_summary()
+                written = owner.enqueue(snapshot)
+                self.assertTrue(owner.close(3), owner.snapshot())
+                summary = spot_api.get_spot_observation_fact_manifest_summary(
+                    fact_path=fact_path, allow_offline_rebuild=False)
 
             self.assertEqual(initialization_failures, 0)
-            self.assertIsNotNone(written)
+            self.assertTrue(written)
             self.assertEqual(summary["row_count"], 1)
             self.assertEqual(
                 summary["sha256"],
@@ -944,8 +965,6 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
         )
 
     def test_closeout_header_initialization_does_not_index_historical_fact_keys(self) -> None:
-        from backend.FacilityData.drivers import spot_api
-
         with tempfile.TemporaryDirectory() as temp_dir:
             fact_path = Path(temp_dir) / "spot_observation_fact.csv"
             fact_path.write_text(
@@ -956,11 +975,7 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
             service = CSVLoggerService(require_runtime_manifest_state=True)
 
             with (
-                patch.object(
-                    spot_api,
-                    "_spot_observation_fact_writer",
-                    runtime_writer,
-                ),
+                self.runtime_fact_owner(runtime_writer),
                 patch.object(
                     SpotObservationFactWriter,
                     "_load_manifest_state_from_output",
@@ -1007,17 +1022,13 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
                 return original_ensure_dir(path)
 
             with (
+                self.runtime_fact_owner(runtime_writer),
                 patch.object(service, "_ensure_dir", side_effect=fail_configured_log_dir),
                 patch.object(spot_api.config, "LOG_PATH", configured_path),
                 patch.object(
                     spot_api.config,
                     "SPOT_OBSERVATION_FACT_ENABLED",
                     True,
-                ),
-                patch.object(
-                    spot_api,
-                    "_spot_observation_fact_writer",
-                    runtime_writer,
                 ),
                 patch.object(spot_api, "_spot_image_capture_writer", None),
                 patch.object(spot_api, "_spot_image_capture_writer_signature", None),
@@ -1080,16 +1091,12 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
             )
 
             with (
+                self.runtime_fact_owner(runtime_writer),
                 patch.object(spot_api.config, "LOG_PATH", next_path),
                 patch.object(
                     spot_api.config,
                     "SPOT_OBSERVATION_FACT_ENABLED",
                     True,
-                ),
-                patch.object(
-                    spot_api,
-                    "_spot_observation_fact_writer",
-                    runtime_writer,
                 ),
                 patch.object(spot_api, "_spot_image_capture_writer", None),
                 patch.object(spot_api, "_spot_image_capture_writer_signature", None),

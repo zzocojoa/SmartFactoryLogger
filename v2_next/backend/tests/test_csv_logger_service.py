@@ -70,6 +70,30 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    @contextmanager
+    def closed_runtime_fact_owner(self, writer):
+        from backend.FacilityData.drivers import spot_api
+        from backend.FacilityData.spot_observation_queue import SpotObservationQueue
+
+        owner = SpotObservationQueue(lambda: writer, configured_path=writer.output_path,
+                                     destination_path=writer.output_path, config_generation=1)
+        try:
+            deadline = time.monotonic() + 3
+            while owner.snapshot()["initialization_state"] == "pending":
+                self.assertLess(time.monotonic(), deadline, owner.snapshot())
+                time.sleep(.01)
+            self.assertEqual(owner.snapshot()["initialization_state"], "ready")
+            self.assertTrue(owner.close(3), owner.snapshot())
+            with (patch.object(config, "LOG_PATH", str(writer.output_path.parent)),
+                  patch.object(config, "SPOT_OBSERVATION_FACT_ENABLED", True),
+                  patch.object(spot_api, "_spot_observation_fact_writer", writer),
+                  patch.object(spot_api, "_spot_observation_queue", owner),
+                  patch.object(spot_api, "_spot_observation_queue_path", writer.output_path)):
+                yield owner
+        finally:
+            owner.close(3)
+            self.assertFalse(owner.snapshot()["writer_alive"], "runtime fact fixture left a worker alive")
+
     def test_runtime_content_boundaries_and_standalone_compatibility(self) -> None:
         from datetime import datetime, timedelta, timezone
         from pathlib import PurePosixPath, PureWindowsPath
@@ -2857,7 +2881,6 @@ raise AssertionError('The actual retirement boundary was not reached')
                     service.stop(timeout_sec=5)
 
     def test_sidecar_mixed_updates_recover_latest_request_after_budget_pressure(self) -> None:
-        from backend.FacilityData.drivers import spot_api
         from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
 
         for latest in ("refresh", "suppress"):
@@ -2879,9 +2902,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                         time.sleep(.01)
                     self.fail(message)
 
-                with (patch.object(config, "SPOT_OBSERVATION_FACT_ENABLED", True),
-                      patch.object(spot_api, "_spot_observation_fact_writer", writer),
-                      patch.object(spot_api, "_spot_observation_queue", None)):
+                with self.closed_runtime_fact_owner(writer):
                     service.start()
                     try:
                         self.assertEqual(service.enqueue_detailed(
@@ -3081,8 +3102,6 @@ raise AssertionError('The actual retirement boundary was not reached')
 
     def test_closed_csv_refresh_preserves_its_original_persisted_range(self) -> None:
         from datetime import datetime, timezone
-
-        from backend.FacilityData.drivers import spot_api
         from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
 
         for transition in ("day", "config"):
@@ -3107,9 +3126,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                 def rows_finished(state):
                     return state["pending_event_count"] == 0 and state["pending_payload_bytes"] == 0
 
-                with (patch.object(config, "SPOT_OBSERVATION_FACT_ENABLED", True),
-                      patch.object(spot_api, "_spot_observation_fact_writer", fact_writer),
-                      patch.object(spot_api, "_spot_observation_queue", None)):
+                with self.closed_runtime_fact_owner(fact_writer):
                     service.start()
                     try:
                         self.assertEqual(service.enqueue_detailed(
@@ -3194,7 +3211,6 @@ raise AssertionError('The actual retirement boundary was not reached')
                             service.stop(timeout_sec=5)
 
     def test_sidecar_refresh_read_failure_retries_bound_closeout_without_arrivals(self) -> None:
-        from backend.FacilityData.drivers import spot_api
         from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
 
         with self.create_temp_dir() as tmp_dir:
@@ -3215,9 +3231,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                     time.sleep(.01)
                 self.fail(message)
 
-            with (patch.object(config, "SPOT_OBSERVATION_FACT_ENABLED", True),
-                  patch.object(spot_api, "_spot_observation_fact_writer", writer),
-                  patch.object(spot_api, "_spot_observation_queue", None)):
+            with self.closed_runtime_fact_owner(writer):
                 service.start()
                 try:
                     self.assertEqual(service.enqueue_detailed(

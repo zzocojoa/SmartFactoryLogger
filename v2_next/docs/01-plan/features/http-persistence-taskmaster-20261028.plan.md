@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 온도 종료·이전 구간 검산에 이어, 목적지 인계 해시도 새 담당자의 예산에 연결했다. 양의 여유만큼 작은 버퍼를 사용하고, 여유0은 같은 이전 파일로 재시도하며 종료 시 접수 자료를 미완료로 보존한다. 온도 scan·SHA hex 등 임시 내용, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 운영 strict 요약은 실제 큐가 없으면 미완료로 알리고 독립 writer로 우회하지 않는다. strict 초기화는 캐시 유무와 관계없이 실제 큐를 생성하며, bootstrap 후 큐가 제거된 경우도 우회를 차단했다. 명시적 offline 호출의 호환성은 확인했지만 전체 예산 검증 완료가 아니다. 온도 scan·SHA hex 등 임시 내용과 최초 오류 등록·offline 비용 점검은 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

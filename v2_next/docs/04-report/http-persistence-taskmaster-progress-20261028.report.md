@@ -1950,6 +1950,38 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/DestinationHandoffB
 
 ACT: [소스·로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-handoff-hash-verification-r2.json)에 연결했다. **7.2는 in-progress**다. scan·SHAhex 등 임시 내용·직접 writer·최초 오류 등록·offline 범위가 남는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
+## 7.2 추가 — 운영 온도 요약의 실제 큐 소유권 확인 (2026-10-30)
+
+PLAN: 기준 HEAD `2d88af226b389e4a7ffc253b788eeefe88d3615d`. 사용자 요청에 따라 AGENTS.md를 다시 읽고, 추가된 **Risk-Based Formal Verification**의 위험 평가·도구 READY·범위/예산·반례 분류·기존 회귀 유지 요구를 확인했다. 사용자 AGENTS.md의43줄 변경은 보존했다. 운영 summary의 세대 권한과 예약 없는 동기 writer 우회를 고위험으로 평가하고 [사전 범위·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-runtime-summary-gate-plan-r1.md)에 단일 상태 모델 대상, agent/주 담당자 각10분·검사별60초를 정했다. 새 산술 변경이 없어 Lean 대상은 추가하지 않았다.
+
+DO: 큐가 없을 때 `allow_offline_rebuild=False`도 standalone writer의 요약을 반환하는 문제를 캐시 유무 두 조건에서 재현했다(RED1시험·2부분 실패·0.021초·exit1, `reproduced`). [엄격 조회](../../backend/FacilityData/drivers/spot_api.py#L3854)는 큐 부재 때 독립 getter 전에 `FactPersistencePending`을 발생시킨다. 조회가 큐를 임의 생성하지는 않는다. [엄격 초기화](../../backend/FacilityData/drivers/spot_api.py#L3935)는 캐시 유무와 무관하게 실제 큐를 사용하며, worker에서 예산 callback을 연결한 뒤 초기화한다. bootstrap 직후 정상 종료·전역 큐 제거를 강제한 중간 코드에서도 우회가 재현됐다(reset RED1시험·0.024초·exit1). 최종 fallback 앞의 strict 확인으로 차단했다. 명시적 offline=True의 같은/다른 경로 호환성은 유지한다. 기존 runtime 경로·이전 세대 선택·종료 토큰 검사 조건은 유지한다.
+
+| 검사 | 실제 결과·범위 |
+|---|---|
+| 새로운 경계 시험 | 4시험·0.236초·exit0. 캐시 유무·호출자 밖 초기화·예약 callback의 실제 owner 결합·pending/ready/closed·원본 bytes/SHA/행1·최종 토큰·bootstrap 후 제거·명시적 offline 호환성을 확인했다. |
+| 기존 CSV 시험 구성 | strict인 기존3시험이 standalone writer만 연결해 실패했다(15.723초·실패3/오류1·exit1). 실제 ready→정상 종료한 큐로 구성을 바꾸고 CSV 범위·해시·복구 판정은 유지했다. 같은3시험16.294초·exit0. |
+| 종료 시험 구성·후속 경로 | 첫 관련 전체 회귀는590시험·486.940초·실패25/오류2·exit1이었다. 종료 시험의 cached writer 전용 구성이 실제 큐를 전역에 남겨 후속 종료·offline 검증에도 영향을 줬다. 해당4시험에 실제 ready 큐·정상 종료·전역 복원 fixture를 연결했다. 헤더 시험은 실제 큐 enqueue→close→strict summary를 대조한다. 변경4시험과 후속 종료/이미지/replay/validator10시험·1.201초·exit0. 원래 보존·범위·실패 판정을 낮추지 않았다. |
+| 최종 관련 회귀 | **590시험·0 skip·575.569초·exit0**. F01 포함 queue/fact와 CSV·이미지·종료·선택한 schema/validator 대상. 제품/시험27파일 실행 전후 hash 일치. 이후 종료 시험의 불필요해진 local import와 빈 줄만 제거하고, 정확히 그 변경임을 바이트로 대조했다. 해당1시험0.071초·exit0과 최종4파일 Ruff exit0을 추가 확인했다. 전체 health나 설치본 검사는 아니다. |
+| [RuntimeFactSummaryGate](../../tla/RuntimeFactSummaryGate.tla) | strict 호출의 독립 writer 우회 금지, lazy 큐 생성·예산 연결 순서와 선택한 경로·세대·종료 토큰 검사를 확인했다. 주 담당자 TLC17/17설정·13/13도달·218상태·exit0, 의도적 오류12/12탐지·exit0. |
+| 정적 검사 | 최종 변경4파일 Ruff exit0. 제품 코드가 같은 시점의 프로젝트 Mypy14소스 exit0을 재사용했다. 이후 변경은 종료 시험 fixture뿐이며 Mypy를 불필요하게 반복하지 않았다. |
+
+TLC는 아래17개 작은 설정에서 모델 단계의 순서를 모두 탐색한 결과이며218상태는 실제 실행 횟수가 아니다. 단일 동기 caller, 선택적인 초기화 worker1개, root 없음/현재1/교체2, 접수 수0/1, 경로 현재/과거/없음, pending/ready/failed, 잠금 사용자2개의 유한 경쟁을 다뤘다.13개 도달 조건으로 큐 부재·lazy ready/pending/failed·캐시 인수·offline·과거 경로·없는 경로·교체/접수 변경 거절·최종 토큰 거절·정상 종료·bootstrap 후 제거를 확인했다. 모델은 선택한 경쟁 지점과 반환하는 I/O·유한한 공정한 단계 실행을 가정한다. Python 잠금의 공정성을 증명하지 않는다. snapshot은 큐 잠금의 원자적 읽기로 추상화했다. root 제거가 worker 종료 전에도 가능한 일부 모델 스케줄은 실제 정상 종료 후 제거보다 넓은 추상화다. `ensure`에는 원래 post-snapshot root 검사가 없으며 **ensure와 summary의 원자성·모든 Python 전역 읽기 경쟁을 검증하지 않았다.** strict runtime query도 owner 예산으로 I/O를 할 수 있다. 이 검증은 모든 query의 무I/O를 주장하지 않는다.
+
+주 담당자는 [전체 상태 변화](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/runtime-gate-agent-trace-deltas-r1.log)를 읽고 소스에 대조했다. 음성02(strict 우회)와12(bootstrap 후 제거 우회)는 위 native RED에 대응하는 `reproduced`이며 각 모델 스케줄 전체의 실구현 재현은 아니다. 나머지10개는 잠금 값 오류·조회 중 큐 생성·ensure bootstrap 생략·callback 전 읽기·없는 경로 수용·교체 후 게시·미종료 owner 수용·잘못된 토큰·최종 교체 무시·무한 pending의 `model-only` 대조다. [상세 소스 대응·명령·가정](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/runtime-gate-agent-audit-r1.log)을 보존했다. 초기 모델의 종료 stutter 누락과 IF 괄호 오류는 제품 결함이 아닌 모델 표현 오류로 분류하고 원문을 보존한 채 수정했다. 속성을 약화하거나 실패 기록을 삭제하지 않았다.
+
+소스 읽기는 이전 전체 읽기의 commit/hash를 검산하고 현재까지 완전 diff와 변경 함수·호출부를 대조한 방식이다. 현재5354줄 전체를 새로 읽었다고 표현하지 않는다. 경로/CSV/hash 내용 자체·미반환 I/O·OOM/BaseException·전체 큐/drain/종료·allocator/RSS·영구 경쟁·offline 전체 예산은 이 모델의 범위 밖이다. 실제 native 시험은 모델과 별도의 근거다. 최초 실패와 기존 Starlette 경고·시험의 의도적 실패 주입 출력도 보존했다.
+
+재검사: [실제 native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-runtime-summary-gate-regression-r2.ps1)의 RunName을 새 이름으로 지정한다. 준비된 도구·저장소에서 다음을 실행한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/RuntimeFactSummaryGate.matrix
+# SUMMARY 17 of 17 runs passed, 13 of 13 reach checks passed, 218 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/RuntimeFactSummaryGate.mutations
+# SUMMARY 12 of 12 mutations detected
+```
+
+ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-runtime-summary-gate-verification-r1.json)에 연결했다. **7.2는 in-progress**다. scan·SHA hex 등 임시 내용과 최초 오류 등록·offline 비용 점검은 남는다. Path·객체/RSS는7.3, 접수 전 지연은7.4로 구분하며 미검증을 완료로 옮기지 않는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 온도 종료·이전 구간 검산에 이어, 목적지 인계 해시도 새 담당자의 예산에 연결했다. 양의 여유만큼 작은 버퍼를 사용하고, 여유0은 같은 이전 파일로 재시도하며 종료 시 접수 자료를 미완료로 보존한다. 온도 scan·SHA hex 등 임시 내용, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 운영 strict 요약은 실제 큐가 없으면 미완료로 알리고 독립 writer로 우회하지 않는다. strict 초기화는 캐시 유무와 관계없이 실제 큐를 생성하며, bootstrap 후 큐가 제거된 경우도 우회를 차단했다. 명시적 offline 호출의 호환성은 확인했지만 전체 예산 검증 완료가 아니다. 온도 scan·SHA hex 등 임시 내용과 최초 오류 등록·offline 비용 점검은 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

@@ -1,0 +1,33 @@
+spec RuntimeFactSummaryGate.tla
+check INVARIANTS TypeOK RuntimeAuthority QueryNoBootstrap EnsureBootstrap WorkerBudget PathSafe SummaryStable ClosedGate Tokens GuardSafe
+check PROPERTIES Progress
+run strict-missing | Query=TRUE Offline=FALSE Cached=FALSE InitialRoot=0 InitialState=0 PathMode=0 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run strict-cached | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=0 InitialState=0 PathMode=0 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run lazy | Query=FALSE Offline=FALSE Cached=FALSE InitialRoot=0 InitialState=0 PathMode=0 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run adopt | Query=FALSE Offline=FALSE Cached=TRUE InitialRoot=0 InitialState=0 PathMode=0 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run lazy-failed | Query=FALSE Offline=FALSE Cached=TRUE InitialRoot=0 InitialState=0 PathMode=0 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=2
+run offline-same | Query=TRUE Offline=TRUE Cached=TRUE InitialRoot=0 InitialState=0 PathMode=0 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run offline-other | Query=FALSE Offline=TRUE Cached=FALSE InitialRoot=0 InitialState=0 PathMode=2 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run runtime | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=0 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run historical | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=1 Closed=TRUE AllClosed=TRUE Race=0 WorkerOutcome=1
+run missing-path | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=2 Closed=TRUE AllClosed=TRUE Race=0 WorkerOutcome=1
+run ensure-path | Query=FALSE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=2 Closed=FALSE AllClosed=TRUE Race=0 WorkerOutcome=1
+run undrained | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=0 Closed=TRUE AllClosed=FALSE Race=0 WorkerOutcome=1
+run replaced | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=0 Closed=TRUE AllClosed=TRUE Race=1 WorkerOutcome=1
+run accepted | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=0 Closed=TRUE AllClosed=TRUE Race=2 WorkerOutcome=1
+run late-replaced | Query=TRUE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=0 Closed=TRUE AllClosed=TRUE Race=3 WorkerOutcome=1
+run ensure-replaced | Query=FALSE Offline=FALSE Cached=TRUE InitialRoot=1 InitialState=1 PathMode=0 Closed=FALSE AllClosed=TRUE Race=1 WorkerOutcome=1
+reach MissingPending | strict
+reach LazyReady | lazy
+reach LazyPending | adopt
+reach LazyFailed | lazy-failed
+reach Adopted | adopt
+reach OfflineReached | offline
+reach Historical | historical
+reach Mismatch | missing-path
+reach ChangedRejected | replaced
+reach ChangedRejected | accepted
+reach GuardRejected | late-replaced
+reach ClosedSuccess | historical
+run cleared-bootstrap | Query=FALSE Offline=FALSE Cached=TRUE InitialRoot=0 InitialState=0 PathMode=0 Closed=FALSE AllClosed=TRUE Race=4 WorkerOutcome=1
+reach ClearedPending | cleared-bootstrap
