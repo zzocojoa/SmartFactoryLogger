@@ -2,6 +2,7 @@ import csv
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import tracemalloc
 import unittest
@@ -28,6 +29,65 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_summary_releases_finished_parse_roots_before_hash_and_on_failure(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        roots = ("reader", "handle", "row", "key", "identity", "evidence_codes", "provenance")
+        for mode in ("normal", "parse-failure"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fact.csv"
+                wide = "\U0001f642" * 16384
+                with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=SPOT_OBSERVATION_FACT_COLUMNS)
+                    writer.writeheader()
+                    for sequence in (1, 2):
+                        writer.writerow({"spot_observation_key": f"release:{sequence}",
+                                         "spot_service_instance_id": "release", "spot_poll_seq": sequence,
+                                         "instrument_info": wide,
+                                         "spot_diagnostic_evidence_codes": '["alarm_low_signal"]',
+                                         "evidence_provenance_json": json.dumps({"alarm_low_signal": wide}, ensure_ascii=False)})
+                original = path.read_bytes()
+                observed = []
+                original_hash = fact_module._file_sha256
+
+                def observe_hash(*args, **kwargs):
+                    parent = sys._getframe(1)
+                    self.assertIs(parent.f_code, fact_module.summarize_spot_observation_fact.__code__)
+                    observed.append({name: parent.f_locals.get(name) is not None for name in roots})
+                    del parent
+                    return original_hash(*args, **kwargs)
+
+                def fail_identity(*args, **kwargs):
+                    raise OSError("injected summary parse failure")
+
+                with patch.object(fact_module, "_file_sha256", observe_hash):
+                    if mode == "normal":
+                        summary = fact_module.summarize_spot_observation_fact(
+                            fact_path=path, realtime_rows=[{"spot_observation_key": "release:1"},
+                                                          {"spot_observation_key": "release:missing"}])
+                        self.assertEqual(summary["row_count"], 2)
+                        self.assertEqual(summary["sha256"], hashlib.sha256(original).hexdigest())
+                        self.assertEqual(summary["evidence_provenance_coverage"]["provenance_code_count"], 2)
+                        self.assertEqual(summary["link_coverage"]["linked_rows"], 1)
+                        self.assertEqual(summary["link_coverage"]["missing_fact_key_rows"], 1)
+                    else:
+                        with patch.object(fact_module, "_poll_identity", fail_identity):
+                            try:
+                                fact_module.summarize_spot_observation_fact(fact_path=path)
+                            except OSError as exc:
+                                self.assertIn("injected summary", str(exc))
+                                traceback = exc.__traceback__
+                                while traceback is not None:
+                                    frame = traceback.tb_frame
+                                    if frame.f_code is fact_module.summarize_spot_observation_fact.__code__:
+                                        observed.append({name: frame.f_locals.get(name) is not None for name in roots})
+                                    traceback = traceback.tb_next
+                            else:
+                                self.fail("the injected parse failure was swallowed")
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(observed, [dict.fromkeys(roots, False)],
+                                 "finished parsing roots remain through hashing or in the failed summary frame")
+
     def test_summary_hash_uses_granted_window_and_rejects_invalid_grants(self):
         original_open = Path.open
         for grant in (None, 1, 4095, 4096, 0, -1, 4097):

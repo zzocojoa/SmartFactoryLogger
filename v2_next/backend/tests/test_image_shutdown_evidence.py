@@ -1698,6 +1698,22 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
                             raise RuntimeError('test did not release receipt')
                     return real_fsync(fd)
                 stack.enter_context(patch.object(evidence.os, 'fsync', fsync))
+                real_start_io = evidence.ShutdownEvidenceAttempt._start_io
+                def start_at_stall(attempt, io_phase, operation):
+                    started = real_start_io(attempt, io_phase, operation)
+                    if started:
+                        if io_phase == phase:
+                            self.assertTrue(entered.wait(3), 'the fsync stall precondition was not reached')
+                        else:
+                            # The final-stall case requires a verified begin.
+                            # Prepare it before the controller's short wait.
+                            attempt._io_thread.join(3)
+                            self.assertFalse(attempt._io_thread.is_alive())
+                            self.assertTrue(attempt.status()['before_verified'])
+                    return started
+                stack.enter_context(patch.object(evidence.ShutdownEvidenceAttempt, '_start_io', start_at_stall))
+                # Keep the actual timeout short; filesystem preparation and
+                # scheduling must not decide whether the injection occurred.
                 stack.enter_context(patch.object(app, '_SHUTDOWN_EVIDENCE_WAIT_SEC', .05))
                 try:
                     self.assertEqual(self.run_control(), 2)

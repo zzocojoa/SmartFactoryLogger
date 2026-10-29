@@ -1982,6 +1982,45 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/RuntimeFactSummaryG
 
 ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-runtime-summary-gate-verification-r1.json)에 연결했다. **7.2는 in-progress**다. scan·SHA hex 등 임시 내용과 최초 오류 등록·offline 비용 점검은 남는다. Path·객체/RSS는7.3, 접수 전 지연은7.4로 구분하며 미검증을 완료로 옮기지 않는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
+## 7.2 추가 — 완료된 scan 참조 해제와 오류 등록부 비용 구분 (2026-10-30)
+
+PLAN: 기준 HEAD `f16c5f25b2a3eb64b70c7c9972a8246dc98ed794`. 앞선 단위는 실제 큐 우회를 수정·검증해 진전이 있었다. [계측 범위](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-cost-classification-plan-r1.md)와 [수정 위험 평가](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-scan-root-release-plan-r1.md)를 기록했다. 큐 수락·공유 예산·세대·잠금·OS close·카운터는 바꾸지 않고, 소비가 끝난 함수 지역 참조만 해제하는 독립적인 저위험 변경이다. 실제 Python frame이 직접 검증 대상이므로 새 TLA/Lean 모델을 선택하지 않았다. 기존 형식 결과를 이번 참조 해제의 증명으로 사용하지 않는다.
+
+DO: [summary 함수](../../backend/FacilityData/spot_observation_fact.py#L1342)는 CSV 처리 후에도 reader·닫힌 handle·마지막 row/key/identity·evidence set·decoded provenance를 지역 변수에 보유하고 있었다. 넓은 Unicode 입력의 정상 해시 시점과 주입한 파싱 오류의 자기 frame에서1시험·2부분 실패·0.203초·exit1로 재현했다(`reproduced`). 파싱 종료 후 SQL 집계 전에 이7개 지역 참조를 None으로 만들고, 자신의 finally에서도 정리한다. 초기 None 선언을 포함한3대입 외의 제품 AST는 기준과 같음을 검산했다. 원본·row count·link coverage·provenance count·SHA 검사 후 GREEN1시험·0.190초·exit0. 파서의 자식/호출자 traceback을 모두 지우거나 RSS를 즉시 반환한다는 보장은 아니다.
+
+| 실제 관찰 | 결과·해석 |
+|---|---|
+| 입력 크기별 scan | 수정 전 200/2000/6000행 Python traced peak104,775/550,245/1,082,747바이트. 실제 callback 예약은 hash4,096바이트뿐이었다. 입력 파싱/SQLite batch의 비용까지 예약됐다는 증거가 아니며 신규 합격 상한도 아니다. |
+| 서로 다른 내용 | service2000개의 반환 문자열 내용24,766바이트, 상태 문자열2000종22,767바이트. wide20,000문자 셀10행의 입력802,154바이트·traced peak404,675바이트. 이들은 선택된 합성 입력이며 모든 현장 자료 크기를 대표하지 않는다. |
+| batch 수명·공유 | 별도6000행 profile에서4096개 key/service batch의 고유 문자열 내용93,101바이트, 마지막1904개43,792바이트. 현재 행의 key/service와 마지막 batch 항목은 같은 문자열 참조였다. 두 소유자가 있다는 이유로 내용 사본2개로 세지 않는다. |
+| 수정 후 수명 | 해시 시점에 batch3종은 모두 비어 있고, summary 자신의 마지막 row 참조는 없다. 헤더/카운터·범위 내용과 반환 summary1885바이트는 보존됐다. 새 native 시험은7개 지역 참조가 정상/오류 두 경우 모두 None임을 직접 확인한다. 전역 peak 감소 수치나 모든 GC 해제를 주장하지 않는다. |
+| retired 반환 | 6조건 모두 원본·행·SHA를 실제 대조한 뒤 반환 문자열의 새 내용0바이트. 컨테이너는 별도다. 중간 scan의 파서·임시 문자열 비용은 남으며0바이트 결과로 이를 없다고 해석하지 않는다. |
+| 최초 오류 등록 | CSV 논리 예산67,108,864바이트를 모두 예약한 상태에서도 generation/path별 첫 실패를 기록했다. entry1개 식별 SHA 내용128바이트.1000회 반복 뒤에도128바이트·실패 수1001, snapshot 문자열 동일 참조, 원본 bytes 보존. 첫 경로 hash input은 해당 임시 경로에서51/76바이트였으며 일반적인 경로 길이 상한이 아니다. |
+| 등록부 증가 | entry1/10/200의 등록 traced peak2,587/16,503/320,145바이트, 해당 snapshot peak13,962/13,035/75,259바이트. 서비스 설정/경로 준비는 계측 전이고 SQLite/native/RSS·전체 프로세스는 측정하지 않았다.10건 snapshot이1건보다 작다는 관찰을 단조 증가 보장이나 보편적인 크기 산식으로 해석하지 않는다. |
+| 관련 회귀·정적 검사 | **591시험·0 skip·532.107초·exit0**. F01 포함 기존 queue/fact·CSV·이미지·종료·선택 schema/validator. 제품/시험/설정의 고유26파일 실행 전후 hash 일치. 최종3파일 Ruff exit0, 프로젝트 Mypy14소스 exit0. 전체 health/빌드/설치본 시험은 아니다. |
+
+분류: `_csv_sidecar_pending`은 실패를 설명하는 generation/path 등록부다. [등록](../../backend/FacilityData/repository.py#L2694)→[상태 snapshot](../../backend/FacilityData/repository.py#L4975)→[압력 표본](../../backend/FacilityData/repository.py#L4940)은 식별 문자열을 공유한다. 실패한 직렬화 내용은 별도의 `_csv_sidecar_recovery`와 기존 CSV reservation으로 보관하며, 그 bytes를 등록부의128바이트와 대체하지 않는다. 기존7.3에 이미 있던 등록부·Path·Python 객체 비용에 이 측정 근거를 연결한다. 새 고정 상한이나 오류 기록의 예산 의존성은 추가하지 않았다.7.3 자체는 아직 pending이다. 반면 scan 처리 중 파서·decoded JSON·SHA 임시 내용은7.2에 계속 남긴다.
+
+관련 회귀의 최초 실행은591시험·539.440초·실패1·exit1이었다. 기존 [종료 지연 시험](../../backend/tests/test_image_shutdown_evidence.py#L1683)의 final 부분이50ms 안에 fsync 주입 지점까지 도달했다고 가정했으나 entered=false였다. 실제 receipt 준비에100ms를 주입한 동일 시험에서 같은 final 조건을 재현했다(RED0.658초·exit1). [검토안](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-scan-root-release-fixture-review-r1.md)에 따라 시험의 실제 `_start_io`를 사용하되 목표 fsync barrier 도달/다른 begin 완료를 준비 조건으로 확인한 뒤 원래50ms 대기를 시작하도록 구성했다. 운영 timeout은 변경하지 않았다. 같은100ms 주입 GREEN0.686초·exit0, 영향 module54시험14.640초·exit0, 최종3파일 Ruff exit0이다. 실제 worker 정리·exit2·미검증·늦은 I/O가 timeout을 뒤집지 못한다는 기존 판정은 유지한다. 이 재현이 최초 자연 발생 실패의 OS 지연 원인을 유일하게 확정한 것은 아니며, 확인된 시험 준비 경쟁을 제거했다는 범위다.
+
+검산 항목 수 정정: 이전 운영 요약 단위와 이번 첫 회귀 실행기의27개 source 항목에는 shutdown 시험 경로가2번 들어 있어 실제 고유 파일은26개였다. 기존 로그/검산/당시 문구를 재작성하지 않고 여기에 정정한다. 최종 실행기는 중복을 제거했고26개 고유 경로와 각 실행 전후 bytes를 확인했다. 시험 수나 실행 결과를 바꾼 것은 아니다.
+
+자료: [입력별 peak·내용·예약·원본 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-remaining-costs-probe-r3.json), [수정 전 별도 수명 profile](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-scan-lifetimes-r2.json), [수정 후 profile](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-scan-lifetimes-r4.json). peak 실행과 frame profile은 분리했다. profile 자체의 진단 객체 할당을 peak 수치에 혼합하지 않았다. 모든 tracemalloc 값은 Python에서 추적한 선택 실행의 관찰값이며 SQLite 내부 메모리·프로세스 RSS·OS cache·할당기 파편화를 포함한 상한이 아니다.
+
+실패도 보존한다. 최초 probe는 외부 script 경로의 backend import 실패(exit1), 다음 probe는 hash 관찰 중 `_write_settings()`까지 포함한 도구 계측 범위 오류(exit1)였다. PYTHONPATH와 generation 취득 위치를 바로잡은 실행이6scan/4등록 조건을 완료했다(exit0). 수명 profile초안은 진단 사전의 label58바이트를 포함해 content 본문만 세는r2로 구분했고 원문은 보존했다. 수정 후 profile의 첫 관찰기가 row가 항상 dict라고 가정해 exit1이었으며 실제 None을 처리하도록 관찰기만 수정했다. 제품 첫 정적 검사에서는 None 대입에 대한 Mypy12오류(exit1)가 나왔고, 초기 None 선언으로 수명을 표현해 최종14소스 exit0을 확인했다. 합격 조건이나 원시 실패를 삭제하지 않았다.
+
+재검사: [native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-scan-root-release-regression-r2.ps1)의 RunName을 새 이름으로 정한다. 단일 재현은 다음과 같다.
+
+```powershell
+$env:APPDATA = Join-Path (Get-Location) '.tmp_test_appdata'
+$env:SFL_CONFIG_PATH = Join-Path $env:APPDATA 'config.ini'
+.\backend\.venv\Scripts\python.exe -X utf8 -B -m unittest backend.tests.test_spot_observation_fact.SpotObservationFactTests.test_summary_releases_finished_parse_roots_before_hash_and_on_failure -v -b
+```
+
+계측 재현은 `PYTHONPATH=<repo>`와 격리 APPDATA/config를 설정한다. `probe-remaining-costs-r2.py`는 기준HEAD `f16c5f25b2a3eb64b70c7c9972a8246dc98ed794`를 확인하는 수정 전 관찰이므로 그 commit의 격리 작업본·소스 hash로 재현한다. 현재 코드에서 새 관찰을 하려면 그 HEAD 확인과 결과의 기준을 명시적으로 갱신하고 별도 결과 파일명을 사용하며, 이를 옛 결과의 재현으로 표현하지 않는다. `probe-scan-lifetimes-r4.py`도 결과 파일명은 새 이름으로 지정한다. 원래 입력은 임시 폴더에서 만들고 정상 제거했으며 기존 자료는 삭제하지 않았다. probe의 assertion은 선택 입력의 원본/결과/참조 대조이며 제품 전체의 메모리 합격 판정이 아니다.
+
+ACT: [소스·명령·로그·exit·AST/보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-scan-root-release-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 처리 중 parser/JSON/SHA·offline 작업 공간이 아직 남는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 운영 strict 요약은 실제 큐가 없으면 미완료로 알리고 독립 writer로 우회하지 않는다. strict 초기화는 캐시 유무와 관계없이 실제 큐를 생성하며, bootstrap 후 큐가 제거된 경우도 우회를 차단했다. 명시적 offline 호출의 호환성은 확인했지만 전체 예산 검증 완료가 아니다. 온도 scan·SHA hex 등 임시 내용과 최초 오류 등록·offline 비용 점검은 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 운영 strict 큐 우회 차단에 이어 온도 scan의 완료된 파서·마지막 행 참조를 집계/해시 전에 해제했다. 새 metadata 사본과 입력 파싱·인덱스·오류 등록부의 비용을 구분한 계측을 보존했다. 최초 오류 식별 등록부는 7.3의 기존 보관부 대상이며, 전체 메모리 상한을 검증한 것은 아니다. scan 중 파서·JSON·SHA 임시 내용과 offline 작업 공간 점검은 7.2에 남는다. 이력/등록부·Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

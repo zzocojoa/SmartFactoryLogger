@@ -1363,6 +1363,7 @@ def summarize_spot_observation_fact(
     invalid_identity_count = 0
     nonblank_key_count = 0
 
+    reader = handle = row = key = identity = evidence_codes = provenance = None
     distinct_state: sqlite3.Connection | None = None
     try:
         distinct_state = sqlite3.connect("")
@@ -1462,6 +1463,9 @@ def summarize_spot_observation_fact(
                         evidence_codes.intersection(provenance)
                     )
 
+        # Parsing is finished. Do not retain the last row, decoded provenance
+        # or CSV reader's field buffer through SQL aggregation and hashing.
+        reader = handle = row = key = identity = evidence_codes = provenance = None
         flush_distinct_state()
         distinct_observation_key_count = int(
             distinct_state.execute(
@@ -1489,6 +1493,9 @@ def summarize_spot_observation_fact(
         if linked_summary is not None:
             linked_rows = int(linked_summary[0] or 0)
     finally:
+        # A retained error may keep this frame; clear our consumed roots even
+        # when parsing failed. Other/caller traceback frames remain separate.
+        reader = handle = row = key = identity = evidence_codes = provenance = None
         if distinct_state is not None:
             distinct_state.close()
 
