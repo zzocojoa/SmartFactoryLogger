@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import configparser
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from datetime import datetime, timezone
 import hashlib
 import hmac
@@ -12,7 +12,7 @@ import re
 import sys
 from typing import Any, Callable, ContextManager, Mapping
 
-from backend.FacilityData.persistence_payload import prepare_json_payload
+from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, prepare_json_payload
 from backend.version import validate_git_commit
 
 
@@ -78,46 +78,76 @@ def compute_settings_file_sha256(
 
     Excluding attestation keys prevents a circular fingerprint: writing the approved
     fingerprint into config.ini must not alter the value being approved.
+
+    When budgeted, reserve the bounded read and decoded source text before
+    opening the file. Parser/normalization strings and object/decoder internals
+    are separate from these two source payloads.
     """
     if path is None:
         return ""
     config_path = Path(path)
-    try:
-        raw = config_path.read_bytes()
-    except OSError:
-        return ""
-
+    raw = b""
     text: str | None = None
-    for encoding in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
+    with ExitStack() as workspace:
         try:
-            text = raw.decode(encoding)
-            break
-        except UnicodeDecodeError:
-            continue
-    if text is None:
-        return ""
+            if payload_reservation is not None:
+                try:
+                    source_size = config_path.stat().st_size
+                except OSError:
+                    return ""
+                # One extra byte detects growth without an unbounded read.
+                # The supported decoders produce <= one code point per input
+                # byte; Python character contents use at most four bytes.
+                source_workspace = 5 * (source_size + 1)
+                if source_workspace > payload_byte_limit:
+                    raise PayloadBudgetExceeded("settings_source_byte_limit")
+                workspace.enter_context(payload_reservation(source_workspace))
+            try:
+                if payload_reservation is None:
+                    raw = config_path.read_bytes()
+                else:
+                    with config_path.open("rb", buffering=0) as source:
+                        raw = source.read(source_size + 1)
+                    if len(raw) != source_size:
+                        raise ValueError("settings_source_size_changed")
+            except OSError:
+                return ""  # Preserve the existing unreadable-settings contract.
 
-    parser = configparser.ConfigParser(interpolation=None)
-    parser.optionxform = str
-    try:
-        parser.read_string(text)
-    except configparser.Error:
-        return ""
+            for encoding in ("utf-8-sig", "utf-8", "cp949", "euc-kr"):
+                try:
+                    text = raw.decode(encoding)
+                    break
+                except UnicodeDecodeError:
+                    continue
+            if text is None:
+                return ""
 
-    canonical: dict[str, dict[str, str]] = {}
-    for section in sorted(parser.sections(), key=str.casefold):
-        normalized_section = section.strip().casefold()
-        values: dict[str, str] = {}
-        for key, value in sorted(parser.items(section, raw=True), key=lambda item: item[0].casefold()):
-            normalized_key = key.strip().casefold()
-            if (normalized_section, normalized_key) in _ATTESTATION_CONFIG_KEYS:
-                continue
-            if any(part in normalized_key for part in _SENSITIVE_CONFIG_KEY_PARTS):
-                continue
-            values[normalized_key] = str(value).strip()
-        canonical[normalized_section] = values
-    return compute_spot_config_fingerprint(
-        canonical, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.optionxform = str
+            try:
+                parser.read_string(text)
+            except configparser.Error:
+                return ""
+
+            canonical: dict[str, dict[str, str]] = {}
+            for section in sorted(parser.sections(), key=str.casefold):
+                normalized_section = section.strip().casefold()
+                values: dict[str, str] = {}
+                for key, value in sorted(parser.items(section, raw=True), key=lambda item: item[0].casefold()):
+                    normalized_key = key.strip().casefold()
+                    if (normalized_section, normalized_key) in _ATTESTATION_CONFIG_KEYS:
+                        continue
+                    if any(part in normalized_key for part in _SENSITIVE_CONFIG_KEY_PARTS):
+                        continue
+                    values[normalized_key] = str(value).strip()
+                canonical[normalized_section] = values
+            return compute_spot_config_fingerprint(
+                canonical, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
+        finally:
+            # Ordinary downstream errors may retain this frame. Release our
+            # raw/text references before ExitStack returns their reservation.
+            raw = b""
+            text = None
 
 
 def build_spot_config_fingerprint_payload(

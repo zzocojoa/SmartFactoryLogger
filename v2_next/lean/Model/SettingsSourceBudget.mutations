@@ -1,0 +1,35 @@
+mutation omit grow byte from source reservation
+- def compute_settings_file_sha256 (n : Nat) : Nat := 5 * (n + 1)
++ def compute_settings_file_sha256 (n : Nat) : Nat := 5 * n
+
+mutation forget raw copy in source reservation
+- def compute_settings_file_sha256 (n : Nat) : Nat := 5 * (n + 1)
++ def compute_settings_file_sha256 (n : Nat) : Nat := 4 * (n + 1)
+
+mutation omit one-byte grow probe
+- def readCapacity (n : Nat) : Nat := n + 1
++ def readCapacity (n : Nat) : Nat := n
+
+mutation read beyond admitted grow probe
+- def readCapacity (n : Nat) : Nat := n + 1
++ def readCapacity (n : Nat) : Nat := n + 2
+
+mutation accept shortened input
+- def validate_source_size (n raw : Nat) : Bool := raw == n
++ def validate_source_size (n raw : Nat) : Bool := decide (raw ≤ n)
+
+mutation accept one-byte growth
+- def validate_source_size (n raw : Nat) : Bool := raw == n
++ def validate_source_size (n raw : Nat) : Bool := decide (raw ≤ n + 1)
+
+mutation nested hash loses source charge
+-   compute_settings_file_sha256 n + hashCredit
++   hashCredit
+
+mutation nested hash reuses source credit
+-   compute_settings_file_sha256 n + hashCredit
++   compute_settings_file_sha256 n
+
+mutation coverage omits empty sources
+-   (List.range (bound + 1)).flatMap fun n =>
++   ((List.range (bound + 1)).filter (fun n => n != 0)).flatMap fun n =>

@@ -1,0 +1,308 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.SettingsSourceBudget",
+  "declarations": [
+    {
+      "name": "SettingsSourceBudget.Admissible",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Prop",
+      "typeHash": "9503df1c35f11a027a0c06675aa73bf4e22c2d1250bb68eede2390e25f58c127",
+      "valueHash": "31ca4363eb3d88abde7e9d8979d1037c3d8ed35659f749f46b8872f8e6b19a56"
+    },
+    {
+      "name": "SettingsSourceBudget.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : SettingsSourceBudget.Input → Sort u} → (t : SettingsSourceBudget.Input) → ((n raw chars width : Nat) → motive { n := n, raw := raw, chars := chars, width := width }) → motive t",
+      "typeHash": "ea97f4f8a1890ec221f1d2a16da61c2a6bf698deea6a89424e21dd3f4de1362f",
+      "valueHash": "7308a1e96183aff234eaf709873f36ca539072a290ac7eb055661d668943ef8f"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.chars",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Nat",
+      "typeHash": "194ed4efe0270a1a839a7ca3b0f84e56fb01edcae8d9d0d8f67eba18f0a9e718",
+      "valueHash": "45ee7539d25c3f12f938fe10fc68cddf47e858a5aba25bd353bfd7cd2eac32d6"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.ctorIdx",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Nat",
+      "typeHash": "cd3d057f795a7aff5478a3a362dfd0edc390f934c4559fef530610c8121e21a0",
+      "valueHash": "4b6c9dcb5616eb3a73787cf78634bcb5b35b9e269d9b5deb14498abd95b1143f"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → SettingsSourceBudget.Input",
+      "typeHash": "325ba86a5cd415d52709f2ca2e2e2660e3891efdb58fba832d0006447f180ec4",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {n raw chars width n_1 raw_1 chars_1 width_1 : Nat}, { n := n, raw := raw, chars := chars, width := width } = { n := n_1, raw := raw_1, chars := chars_1, width := width_1 } → n = n_1 ∧ raw = raw_1 ∧ chars = chars_1 ∧ width = width_1",
+      "typeHash": "e69110cf43c42d922bfb51a79ca4beb395ff50df3647edc6d4668c60ecca49c3",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (n raw chars width n_1 raw_1 chars_1 width_1 : Nat), ({ n := n, raw := raw, chars := chars, width := width } = { n := n_1, raw := raw_1, chars := chars_1, width := width_1 }) = (n = n_1 ∧ raw = raw_1 ∧ chars = chars_1 ∧ width = width_1)",
+      "typeHash": "e79e8ff595ed3fc013ef8d0fb52b7665610b2c6b2aac1328e109a336a8c99026",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {n raw chars width n' raw' chars' width' : Nat} → { n := n, raw := raw, chars := chars, width := width } = { n := n', raw := raw', chars := chars', width := width' } → (n = n' → raw = raw' → chars = chars' → width = width' → P) → P",
+      "typeHash": "264ed4b0ccd8d0a7477697b36391cb90a44d601af43976552306a1b06573c7a3",
+      "valueHash": "1268f7a80af56197c2a3b8c0f21e5e2b6f4a0799820186698bd1bcdac3e1a103"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (n raw chars width : Nat), sizeOf { n := n, raw := raw, chars := chars, width := width } = 1 + sizeOf n + sizeOf raw + sizeOf chars + sizeOf width",
+      "typeHash": "b3d7f937cc15aacb32310c72ad86c190a6dd6f7649892f0b31856635cbae323e",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.Input.n",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Nat",
+      "typeHash": "194ed4efe0270a1a839a7ca3b0f84e56fb01edcae8d9d0d8f67eba18f0a9e718",
+      "valueHash": "c51bc886b40fccd0fb98ac1652696840dec28607d62a4c036b33e5c4f826a33a"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : SettingsSourceBudget.Input} → t = t' → SettingsSourceBudget.Input.noConfusionType P t t'",
+      "typeHash": "f523cf4df5c65b27ffa65d743a11a4e03212b17c509f915210a04fb086658497",
+      "valueHash": "f15fb6acc29ef424ed74a9d5631e4796931d45533a4d6cbc8eaee42d9b555556"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → SettingsSourceBudget.Input → SettingsSourceBudget.Input → Sort u",
+      "typeHash": "ddc270acb2cc60761b99461f192108f515394565df127e2da0483287da14aea1",
+      "valueHash": "025f8cac34a5aaa5cb0216c97d4bf282167740b8e8090948736a77839f9c272b"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.raw",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Nat",
+      "typeHash": "194ed4efe0270a1a839a7ca3b0f84e56fb01edcae8d9d0d8f67eba18f0a9e718",
+      "valueHash": "0e08cc8d64e6b8195bab8d87871220d696dd0612e22530b7a4c1c785dad86485"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : SettingsSourceBudget.Input → Sort u} → ((n raw chars width : Nat) → motive { n := n, raw := raw, chars := chars, width := width }) → (t : SettingsSourceBudget.Input) → motive t",
+      "typeHash": "743d28deb67fab46dcddd66d25861bc27f1ae77a86fcd4226dec5be2075dc012",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : SettingsSourceBudget.Input → Sort u} → (t : SettingsSourceBudget.Input) → ((n raw chars width : Nat) → motive { n := n, raw := raw, chars := chars, width := width }) → motive t",
+      "typeHash": "ea97f4f8a1890ec221f1d2a16da61c2a6bf698deea6a89424e21dd3f4de1362f",
+      "valueHash": "bf5b80d71d86299a58e7fd0bd967209d7f2919710e219af70996ed7f523c1d2d"
+    },
+    {
+      "name": "SettingsSourceBudget.Input.width",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Nat",
+      "typeHash": "194ed4efe0270a1a839a7ca3b0f84e56fb01edcae8d9d0d8f67eba18f0a9e718",
+      "valueHash": "2318863cd7938d78a615199d2f06af98882f5bfd5b8fcfebd8bcac7f6db9619c"
+    },
+    {
+      "name": "SettingsSourceBudget.ReadWindow",
+      "kind": "definition",
+      "type": "Nat → Prop",
+      "typeHash": "df0da86614263446a9a45988f0af50a4e609ff5a87165133192cb334d37407a6",
+      "valueHash": "a0e677bb2ac76007d892b04ee0a0d362ad1321a581a3964086726b336d7cb7db"
+    },
+    {
+      "name": "SettingsSourceBudget.SizeExact",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Prop",
+      "typeHash": "9503df1c35f11a027a0c06675aa73bf4e22c2d1250bb68eede2390e25f58c127",
+      "valueHash": "af98a72f72a7fb92694aa25b32a90f8e0c92fb54649a85ee5bdcd1b4d4edb5c9"
+    },
+    {
+      "name": "SettingsSourceBudget.badBudget",
+      "kind": "definition",
+      "type": "Nat → List SettingsSourceBudget.Input",
+      "typeHash": "a4dc48799ea8bdf01b7e4432399abdbe6ff2e522ee1577721bda9378cc1b5449",
+      "valueHash": "409de6c4327b52a3828efcf828b331db3a73b36fa6eebb55df4132cbafcdddd3"
+    },
+    {
+      "name": "SettingsSourceBudget.badChecks",
+      "kind": "definition",
+      "type": "Nat → List SettingsSourceBudget.Input",
+      "typeHash": "a4dc48799ea8bdf01b7e4432399abdbe6ff2e522ee1577721bda9378cc1b5449",
+      "valueHash": "36cc5d10cb94c900dd1444adf8ce48d0adebdf7078cb6c2f0d2d7b9f30c56469"
+    },
+    {
+      "name": "SettingsSourceBudget.badCombined",
+      "kind": "definition",
+      "type": "Nat → List (SettingsSourceBudget.Input × Nat)",
+      "typeHash": "8880571ef14467d813b1cc2dab92a0bd76336d22c8375ed92f3c608605ccb288",
+      "valueHash": "8bb03b421687771a597f271c982dbaa2a78f70315ea232d8865fad7e7a024a42"
+    },
+    {
+      "name": "SettingsSourceBudget.boundedInputs",
+      "kind": "definition",
+      "type": "Nat → List SettingsSourceBudget.Input",
+      "typeHash": "a4dc48799ea8bdf01b7e4432399abdbe6ff2e522ee1577721bda9378cc1b5449",
+      "valueHash": "a30bc542e27dd7b7155758ce9e6f7ff357cef473dc2e3571e8709ae5c124e790"
+    },
+    {
+      "name": "SettingsSourceBudget.combinedReservation",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "cb419da8d981c9a5ddb4a00a5d6ae4f08c186f1b6af4db3ad027f211a8a449b7",
+      "valueHash": "1a0d06cdf6667c721df4593813690ba40f872e26da3de18c9e356f3c8d899df2"
+    },
+    {
+      "name": "SettingsSourceBudget.compute_settings_file_sha256",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "21bf999f7df0b4991aefe8ae0c16aedfaa6d4d15a8366d8cf1267481698da03c"
+    },
+    {
+      "name": "SettingsSourceBudget.emitVector",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → IO Unit",
+      "typeHash": "f626ff5b4c0f815dd5ef6c68cd9bd8f04e8bccfe3df50156e77e52a2cea91baa",
+      "valueHash": "18aae9707113b741d577c0de3adf55d584e90c66acf375c5abf62fb6701b8235"
+    },
+    {
+      "name": "SettingsSourceBudget.instDecidableAdmissible",
+      "kind": "definition",
+      "type": "(x : SettingsSourceBudget.Input) → Decidable (SettingsSourceBudget.Admissible x)",
+      "typeHash": "1877fca804998c9080f4d1b25044320467d249ca8142474c310944f2d3b85f0e",
+      "valueHash": "5430ca598466fb86c3fc365b044d799cab7b44acc31822a0db0d5c65f6ea185f"
+    },
+    {
+      "name": "SettingsSourceBudget.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq SettingsSourceBudget.Input",
+      "typeHash": "5b49eab79d839168f68c92c708e7a3710ada3c6126b717cd9d751c8ab3465c99",
+      "valueHash": "c376858d03b68cb2e225646b27a6f5270666c2103a1963e54f4c4274b3eb99c1"
+    },
+    {
+      "name": "SettingsSourceBudget.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : SettingsSourceBudget.Input) → Decidable (x = x_1)",
+      "typeHash": "55fac96fd847439b10891b9b59d24de0652407ce235072a1612e2a3908317740",
+      "valueHash": "b0ffa86aa3a840545eeb95b2f3275852402ce24f61b21cc765ee3714f7c08839"
+    },
+    {
+      "name": "SettingsSourceBudget.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : SettingsSourceBudget.Input → SettingsSourceBudget.Input → Sort u_1) → (x x_1 : SettingsSourceBudget.Input) → ((a a_1 a_2 a_3 b b_1 b_2 b_3 : Nat) → motive { n := a, raw := a_1, chars := a_2, width := a_3 } { n := b, raw := b_1, chars := b_2, width := b_3 }) → motive x x_1",
+      "typeHash": "4734dc41dfd46088affd006861fbd73981367079d53083686393688d538877f9",
+      "valueHash": "63d8955ca64d69dc1231d45f9e427baaed30086277a78527d248518ee0990b01"
+    },
+    {
+      "name": "SettingsSourceBudget.instDecidableReadWindow",
+      "kind": "definition",
+      "type": "(n : Nat) → Decidable (SettingsSourceBudget.ReadWindow n)",
+      "typeHash": "a020a48dc1e6fe80cdd5a12eec8c63654f6ccdbe38286e917baaee975b1784c0",
+      "valueHash": "c62f4968d0d9564b69c478f54d6c9d8f52568dd7d1deb9537583c49db33bb230"
+    },
+    {
+      "name": "SettingsSourceBudget.instDecidableSizeExact",
+      "kind": "definition",
+      "type": "(x : SettingsSourceBudget.Input) → Decidable (SettingsSourceBudget.SizeExact x)",
+      "typeHash": "a2201f371afec22e5e6e4dac4e706319ca7d8bae88d476f0668c109c77daddd7",
+      "valueHash": "62a1dbc489fdeba1344f19298a62d321b7c8cb5561ca99263dfeba36639da65e"
+    },
+    {
+      "name": "SettingsSourceBudget.instReprInput",
+      "kind": "definition",
+      "type": "Repr SettingsSourceBudget.Input",
+      "typeHash": "661d2c1cc67b28020c226e96d756be9df1a437d45e7483e1043c71953e819541",
+      "valueHash": "9e9a80545231beab652c6696b8cefef3a8cdc0ccf2b5c5f02692271d7b542ac6"
+    },
+    {
+      "name": "SettingsSourceBudget.instReprInput.repr",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Nat → Format",
+      "typeHash": "c4e49ad78a61f52941bbbe0002380f12fec9d3d1d44f8fd452df5f33c1ae1760",
+      "valueHash": "76587728d2ef6baabd49772e3d0e6f4a7695ac7a98e551f1cebb487c97cd5e8c"
+    },
+    {
+      "name": "SettingsSourceBudget.jsonNat",
+      "kind": "definition",
+      "type": "String → Nat → String",
+      "typeHash": "bc7504dfff91d0343e7419f31b9e0d624cf8ac1eceec1eed0ef0438e206bdb0b",
+      "valueHash": "d3c64dc5c562f1f64f78027f929b17ef825afff453dc735a51d570ea09314c30"
+    },
+    {
+      "name": "SettingsSourceBudget.readCapacity",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "6cc2cf3846f06d6d729c16a42b39bad1d3a52c27209b213450a9e6779f5df0c1"
+    },
+    {
+      "name": "SettingsSourceBudget.read_window",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), SettingsSourceBudget.ReadWindow n",
+      "typeHash": "0a7f2203b4c6967c53b2ddbe2b070ba681cffb34e12bad93634d29e8f13aac70",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.required",
+      "kind": "definition",
+      "type": "SettingsSourceBudget.Input → Nat",
+      "typeHash": "328182001f2c290bbe191903a4dec659d7646f4ac83535b603a54bf1a467f640",
+      "valueHash": "8ac8a14622c2ba693edc76bf091e26e90aeaf6e18558b04d5146cbcf3edd5e6e"
+    },
+    {
+      "name": "SettingsSourceBudget.size_validation_exact",
+      "kind": "theorem",
+      "type": "∀ (n raw : Nat), SettingsSourceBudget.validate_source_size n raw = true ↔ raw = n",
+      "typeHash": "75923acf4a0fbc06cfce969992c720d97c2b5e6df8d22b78c2ae948b1ab0412b",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.source_covered",
+      "kind": "theorem",
+      "type": "∀ (x : SettingsSourceBudget.Input), SettingsSourceBudget.Admissible x → SettingsSourceBudget.required x ≤ SettingsSourceBudget.compute_settings_file_sha256 x.n",
+      "typeHash": "28a4448483656baae966c501efdcf81261e6ec24935b3c28e6948dab080f172a",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.source_hash_covered",
+      "kind": "theorem",
+      "type": "∀ (x : SettingsSourceBudget.Input) (hashCredit hashPayload : Nat), SettingsSourceBudget.Admissible x → hashPayload ≤ hashCredit → SettingsSourceBudget.required x + hashPayload ≤ SettingsSourceBudget.combinedReservation x.n hashCredit",
+      "typeHash": "cccddf97eaeeb570b0c4f20d904f8edc1f454e3dcb5fd2b885d14c5d180f44c7",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsSourceBudget.validate_source_size",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "5640d238328d740e5d70cbe5a64f9d14555cca86df04197e7d4194dc4c1a8239",
+      "valueHash": "e6b4e7792136d781bb33ecfb00f77a1839f764658a1eb2431683f2529dce3cd0"
+    },
+    {
+      "name": "SettingsSourceBudget.vectors",
+      "kind": "definition",
+      "type": "List SettingsSourceBudget.Input",
+      "typeHash": "4952994ce33efa442b73bb5cd47588df21511e10e3deb47fe77fe8c046282e72",
+      "valueHash": "4a123ab01ae28b239af7de9dad5101dafe0bc8bf06792208d32ea8e4cd2bff5d"
+    }
+  ]
+}

@@ -1360,6 +1360,48 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/ConfigFinger
 
 CHECK: 본 단위의 제한된 경계 수정·회귀 검산을 마쳤으며 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존했다. ACT: **7.2 in-progress 유지**. 다음은 [설정 원문·decode·parser/정규화 문자열과 최초 source 수명](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r8.json)이다. 이번 JSON 사본 예약만으로 그 앞선 원문/파싱 비용을 완료 처리하지 않는다. 7.3 객체/RSS·7.4 지연, 전체 health·새 설치본·VM/서버·원격 반영은 별도 남은 단계다.
 
+## 7.2 진행 — 설정 원문 읽기·decode 내용의 선예약 (2026-10-30)
+
+기준 HEAD `f81cb3cec575f73e2cd256224c451aa3c58bc7f8`에서 JSON 예약 전에 CONFIG_PATH를 통째로 읽었다. 실제 CSV 서비스에 64MiB 기존 예약을 채운 RED는 **1개·0.152초·exit1**이며 `settings source read before workspace admission`과 읽기 당시67108864를 확인했다. 개발 시험에서 **reproduced**이며 운영 서버 사고 판정은 아니다.
+
+[설정 해시 함수](../../backend/FacilityData/spot_config_provenance.py#L72)만 변경했다. callback이 있는 CSV 경로는 stat 크기n에 대해 **5×(n+1)**을 먼저 예약한다. unbuffered `read(n+1)`의 원문과 최대4바이트/문자의 decoded 내용을 포함하는 보수적 상한이다. 반환 길이가n과 다르면 decode 전에 거절하며, source와 기존 JSON 예약을 동시에 유지한다. finally에서 raw/text를 비운 뒤 ExitStack으로 source credit을 돌려준다. stat/open/read/close의 OSError·인코딩/파서 오류는 기존 blank-hash 계약을 유지한다. 크기 불일치·예산 거절·후속 hash 오류는 전파돼 필수 metadata를 미완료로 남긴다. callback이 없는 기존 분석 호출의 내용 처리·정규화·민감 필드 제외·승인 판정은 그대로다.
+
+### 실제 검사
+
+- GREEN **1개·0.097초·exit0**: 예산이 가득 차면 파일 열기 전 거절, CSV/설정 보존, metadata manual pending·예약 반환. 여유가 있으면 독립 SHA256과 일치한다.
+- 경계 **13개·0.267초·exit0**, 추가 연계 **13개·0.248초·exit0**: 빈/잘못된 파일, UTF8/BOM/cp949/euc-kr, source 한도-1 거절 및 정확한 한도, open/read/close/hash 오류, grow/shrink 읽기 상한과 source 참조 정리를 확인했다. 실제 파일이 stat 후 늘어나는 연계 시험에서도 접수한 CSV2행 저장·미저장 이벤트0·예약0·필수 metadata 미완료·정상 종료 거절이었다. 추가 검사는 수정 후 회귀이며 별도 RED로 세지 않는다.
+- 최종 **7개 전체 모듈+10개 호출자 시험381개·0 skip·440.930초·exit0**. Ruff exit0, 기본 Mypy14소스 exit0. 직접 설정 지문 Mypy는 기존 optionxform=str 오류2개·exit1이며 이전 검사 메시지와 일치한다. 의도적 저장/종료 오류 로그와 Starlette 경고도 보존했다. F01은 이번 선택 시험에 없으며 보유 파일/hash는 재확인했다.
+
+[최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-source-verification-r1.json)에 명령·전후 소스 hash·전체 로그·exit·한계를 연결했다. AST 비교에서 제품 함수 변경은 compute_settings_file_sha256 하나다. 기존 예약 mutex, 장비 설정, Count·공정 상태·sentinel 의미·캐시/TTL·권한·네트워크·비밀 노출 경로는 바꾸지 않았다.
+
+### 위험 평가와 독립 재검사
+
+source와 nested JSON의 중첩 소유권·오류 정리, 읽기 상한 산식을 고위험으로 골랐다. 기존 TLC/Lean 도구 READY를 확인했으며 설치 없이 실행했다. 타깃당12분, checker당60초로 제한했다. TLA는10분17초 이내, Lean 모델·검사는 예산 안에 끝났으나 상세 보고서 작성은29초 초과했음을 기록한다.
+
+| 대상 | 주 담당자가 최종 파일로 확인한 결과 |
+|---|---|
+| [SettingsSourceWorkspace](../../tla/SettingsSourceWorkspace.tla) | 예약 전 열기 금지·bounded read·크기 변경 후 decode 금지·중첩 사본 수명·peer 비용·정리 후 한 번 반환·실패 분류. **21/21 설정·15/15 도달·879상태**, [의도적 오류](../../tla/SettingsSourceWorkspace.mutations) **11/11 탐지**, 각각 exit0 |
+| [SettingsSourceBudget](../../lean/Model/SettingsSourceBudget.lean) | 명시한 decoder/폭 가정 아래 read n+1·5(n+1) source 범위·정확한 크기 판정·독립 hash 합산의 **4개 정리**. 전체 Lean 프로젝트 **167선언·미완성 증명0·추가 공리0**, [의도적 오류](../../lean/Model/SettingsSourceBudget.mutations) **9/9 탐지**, 각각 exit0 |
+
+TLC는 caller1/peer1, n0/1/3/5, 반환 길이0..n+1, 폭1/2/4, base-full·peer 경쟁·각 단계 오류의 작은 상태 순서를 탐색했다.879는 실제 앱 실행 횟수가 아니다. 원문≤n+1, 문자인자≤원문, 폭≤4 및 실행 기회가 있는 유한 작업(weak fairness)을 가정한다. 모델은 일반 예외가 finally에 도달한다고 가정하며 OS close 성공·임의 traceback 보관·OOM/BaseException·parser/정규화·내부 allocator·같은 크기의 파일 교체·전체 metadata 게시를 증명하지 않는다. [소스 대응·원래 반례](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/settings-source-tla-agent-findings.md)를 보존했다. 주 담당자는11개 반례의 모든 상태를 field delta로 읽었다. 최초 delta 추출r1은 scalar 줄을 빠뜨려 사용하지 않았고, 모든 할당 수를 대조한 [r2](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-source-negative-deltas-r2.txt)로 재확인했다. #5는 native 무예약 읽기의 위반 종류에 대응하며 나머지는 model-only다.
+
+Lean은 비음수 Python 임의 크기 정수와 Nat을 대응하며, decoder 구현을 증명한 것은 아니다. 1,218개 유한 입력 검사와 증명 전에 동결한 정의/정리도 보존했다. [native unittest](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/test_settings_source_differential.py) **1개·0.006초·exit0**에서16개 예약량·read 인자가 일치했다. 그중14개는 실제 길이 판정과 생성 문자열 내용 비용도 대조했다.2^64 입력2개는 할당 없이 호출 인자만 관찰했으며 해당 크기의 OS 읽기·문자열·크기 검사를 실행했다고 주장하지 않는다. 최종 Lean 출력과 native 입력16개가 같음을 확인했다. [가정·동결·변이별 결과](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/settings-source-lean-agent-findings.md)의 산술 변이9개는 모두 model-only다.
+
+재현 명령(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SettingsSourceWorkspace.matrix
+# SUMMARY 21 of 21 runs passed, 15 of 15 reach checks passed, 879 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SettingsSourceWorkspace.mutations
+# SUMMARY 11 of 11 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 167 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/SettingsSourceBudget.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+CHECK: 이번 source 두 사본 경계를 검증했고 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존했다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r9.json)의 parser/정규화 문자열, 최초 새/공유 문자열·provenance 보조 비용이 남았다. 7.3 객체/RSS·7.4지연과 전체 health·새 설치본·VM/서버·배포·백업·원격 쓰기는 이번 완료 범위가 아니다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode·parser/정규화 문자열·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. parser/정규화 문자열·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

@@ -70,6 +70,85 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_settings_source_growth_keeps_admitted_csv_rows(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            settings_path = tmp_dir / "growing-source.ini"
+            original = b"[SPOT]\nmodel = original\n"
+            settings_path.write_bytes(original)
+            original_open = Path.open
+            changed = threading.Event()
+
+            def open_file(path, mode="r", *args, **kwargs):
+                if path == settings_path and mode == "rb" and not changed.is_set():
+                    self.assertGreaterEqual(service.get_runtime_state()["pending_payload_bytes"],
+                                            5 * (len(original) + 1))
+                    with original_open(path, "ab") as writer:
+                        writer.write(b"# external growth\n")
+                    changed.set()
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(config, "CONFIG_PATH", settings_path), patch.object(Path, "open", open_file):
+                service.start()
+                try:
+                    for index in range(2):
+                        self.assertEqual(service.enqueue_detailed(self.create_data(
+                            f"2026-03-09T07:20:2{index}.000", 30.0 + index))["status"], "ACCEPTED")
+                    self.assertTrue(changed.wait(5))
+                finally:
+                    self.assertFalse(service.stop(timeout_sec=5))
+            state = service.get_runtime_state()
+            self.assertEqual(state["pending_payload_bytes"], 0)
+            self.assertEqual(state["pending_event_count"], 0)
+            pending, = state["csv_sidecar_pending"]
+            self.assertTrue(pending["manual_recovery_required"])
+            self.assertEqual(pending["last_error"], "ValueError")
+            csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+            with csv_path.open(encoding="utf-8-sig", newline="") as handle:
+                self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(handle)], [30.0, 31.0])
+            self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+            self.assertFalse(service._csv_sidecar_recovery)
+            self.assertEqual(settings_path.read_bytes(), original + b"# external growth\n")
+
+    def test_initial_settings_source_reserves_before_read(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            settings_path = tmp_dir / "source-budget.ini"
+            settings_path.write_text("[SPOT]\nmodel = 온도🙂\npassword = excluded\n", encoding="utf-8")
+            original = settings_path.read_bytes()
+            csv_path = tmp_dir / "denied-source.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            original_open, reads = Path.open, []
+
+            def observe_open(path, mode="r", *args, **kwargs):
+                if path == settings_path and mode == "rb":
+                    reads.append(service.get_runtime_state()["pending_payload_bytes"])
+                return original_open(path, mode, *args, **kwargs)
+
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            with patch.object(config, "CONFIG_PATH", settings_path), \
+                    service._reserve_csv_output(limit), patch.object(Path, "open", observe_open):
+                service._write_v2_sidecar(csv_path)
+                self.assertEqual(reads, [], "settings source read before workspace admission")
+                pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                self.assertTrue(pending["manual_recovery_required"])
+                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], limit)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+
+            with patch.object(config, "CONFIG_PATH", settings_path), patch.object(Path, "open", observe_open):
+                snapshot = service._spot_configuration_snapshot("a" * 40)
+            expected = hashlib.sha256(b'{"spot":{"model":"\\uc628\\ub3c4\\ud83d\\ude42"}}').hexdigest()
+            self.assertEqual(snapshot["settings_file_sha256"], expected)
+            self.assertEqual(len(reads), 1)
+            self.assertGreaterEqual(reads[0], len(original))
+            self.assertEqual(settings_path.read_bytes(), original)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
     def test_initial_config_hash_failure_keeps_admitted_csv_rows(self) -> None:
         for fault in ("render", "hash"):
             with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:

@@ -70,6 +70,152 @@ def attest(config: SimpleNamespace, fingerprint: str) -> SimpleNamespace:
 
 
 class SpotConfigProvenanceTests(unittest.TestCase):
+    def test_settings_source_budget_preserves_encodings_and_cleans_up(self) -> None:
+        ini = "[DEFAULT]\nshared = inherited\n[SPOT]\nMODEL = 온도\npassword = excluded\n"
+        inputs = [b"", b"# empty settings\n", b"invalid\n", b"\xff\xff"]
+        inputs += [ini.encode(encoding) for encoding in ("utf-8", "utf-8-sig", "cp949", "euc-kr")]
+        inputs.append("[SPOT]\nmodel = 🙂\n".encode())
+        expected = hashlib.sha256(json.dumps(
+            {"spot": {"model": "온도", "shared": "inherited"}},
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.ini"
+            for raw in inputs:
+                with self.subTest(raw=raw[:24]):
+                    path.write_bytes(raw)
+                    legacy = compute_settings_file_sha256(path)
+                    if raw in inputs[4:8]:
+                        self.assertEqual(legacy, expected)
+                    source_charge = 5 * (len(raw) + 1)
+                    held, history = [], []
+
+                    @contextmanager
+                    def reserve(amount):
+                        source_lease = not held
+                        frame = inspect.currentframe()
+                        while frame and frame.f_code.co_name != "compute_settings_file_sha256":
+                            frame = frame.f_back
+                        self.assertIsNotNone(frame)
+                        if source_lease:
+                            self.assertEqual(amount, source_charge)
+                        else:
+                            self.assertEqual(held[0], source_charge)
+                            self.assertEqual(frame.f_locals["raw"], raw)
+                            self.assertIsInstance(frame.f_locals["text"], str)
+                        held.append(amount)
+                        history.append(sum(held))
+                        try:
+                            yield
+                        finally:
+                            if source_lease:
+                                self.assertEqual(frame.f_locals["raw"], b"")
+                                self.assertIsNone(frame.f_locals["text"])
+                            held.pop()
+                            frame = None
+
+                    self.assertEqual(compute_settings_file_sha256(
+                        path, payload_reservation=reserve, payload_byte_limit=100000), legacy)
+                    self.assertTrue(history)
+                    self.assertEqual(held, [])
+                    self.assertEqual(path.read_bytes(), raw)
+                    with patch.object(Path, "open", side_effect=AssertionError("Denied source was opened")):
+                        with self.assertRaisesRegex(PayloadBudgetExceeded, "settings_source_byte_limit"):
+                            compute_settings_file_sha256(
+                                path, payload_reservation=reserve, payload_byte_limit=source_charge - 1)
+                    self.assertEqual(held, [])
+            # Missing and absent paths retain their original blank-hash contract.
+            with patch.object(Path, "open", side_effect=AssertionError("Missing source was opened")):
+                self.assertEqual(compute_settings_file_sha256(None, payload_reservation=reserve), "")
+                self.assertEqual(compute_settings_file_sha256(
+                    Path(directory) / "missing.ini", payload_reservation=reserve), "")
+            # Exact source-only budget: invalid encoding returns before JSON.
+            raw = b"\xff"
+            source_charge = 5 * (len(raw) + 1)
+            path.write_bytes(raw)
+            self.assertEqual(compute_settings_file_sha256(
+                path, payload_reservation=reserve, payload_byte_limit=source_charge), "")
+            self.assertEqual(held, [])
+
+    def test_settings_source_changes_and_io_failures_are_bounded(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.ini"
+            original = b"[SPOT]\nmodel = original\n"
+            path.write_bytes(original)
+            original_open, original_sha = Path.open, hashlib.sha256
+            for fault in ("none", "open", "read", "close", "grow", "shrink", "hash"):
+                with self.subTest(fault=fault):
+                    held, reads, handles, frames = [], [], [], []
+
+                    @contextmanager
+                    def reserve(amount):
+                        source_lease = not held
+                        held.append(amount)
+                        try:
+                            yield
+                        finally:
+                            if source_lease:
+                                for frame in frames:
+                                    self.assertEqual(frame.f_locals["raw"], b"")
+                                    self.assertIsNone(frame.f_locals["text"])
+                            held.pop()
+
+                    class Reader:
+                        def __init__(self, handle):
+                            self.handle = handle
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            self.handle.close()
+                            if fault == "close":
+                                raise OSError("injected source close")
+
+                        def read(self, limit):
+                            frames.append(inspect.currentframe().f_back)
+                            reads.append(limit)
+                            self_outer.assertEqual(limit, len(original) + 1)
+                            self_outer.assertGreaterEqual(sum(held), 5 * limit)
+                            if fault == "read":
+                                raise OSError("injected source read")
+                            raw = self.handle.read(limit)
+                            return raw + b"x" if fault == "grow" else raw[:-1] if fault == "shrink" else raw
+
+                    self_outer = self
+
+                    def open_file(target, mode="r", *args, **kwargs):
+                        self.assertEqual(target, path)
+                        self.assertEqual((mode, kwargs.get("buffering")), ("rb", 0))
+                        self.assertEqual(held, [5 * (len(original) + 1)])
+                        if fault == "open":
+                            raise OSError("injected source open")
+                        reader = Reader(original_open(target, mode, *args, **kwargs))
+                        handles.append(reader.handle)
+                        return reader
+
+                    def hash_bytes(raw):
+                        if fault == "hash":
+                            self.assertEqual(len(held), 2)
+                            raise OSError("injected downstream hash")
+                        return original_sha(raw)
+
+                    with patch.object(Path, "open", open_file), patch.object(hashlib, "sha256", hash_bytes):
+                        if fault in ("grow", "shrink"):
+                            with self.assertRaisesRegex(ValueError, "settings_source_size_changed"):
+                                compute_settings_file_sha256(path, payload_reservation=reserve)
+                        elif fault == "hash":
+                            with self.assertRaisesRegex(OSError, "injected downstream hash"):
+                                compute_settings_file_sha256(path, payload_reservation=reserve)
+                        else:
+                            result = compute_settings_file_sha256(path, payload_reservation=reserve)
+                            expected = original_sha(b'{"spot":{"model":"original"}}').hexdigest()
+                            self.assertEqual(result, expected if fault == "none" else "")
+                    self.assertEqual(held, [])
+                    self.assertTrue(all(handle.closed for handle in handles))
+                    self.assertEqual(reads, [] if fault == "open" else [len(original) + 1])
+                    self.assertEqual(path.read_bytes(), original)
+                    frames.clear()
+
     def test_ascii_preflight_matches_json_and_budget_boundaries(self) -> None:
         shared = "온도🙂é\u007f\ud800\udfff\n\t\\\"" * 300
         values = [chr(code) for code in range(256)]
