@@ -203,6 +203,7 @@ class SpotObservationQueue:
             "spool_last_error_code": None,
             "spool_pending_count": 0, "inflight": False, "initialization_state": "pending",
             "spool_pending_bytes": None, "spool_retained_bytes": None,
+            "spool_cleanup_pending_count": 0, "spool_cleanup_pending_bytes": 0,
             "spool_pending_byte_limit": FACT_SPOOL_PENDING_BYTE_LIMIT,
             "spool_usage_status": "unknown", "spool_usage_error_type": None,
             "spool_usage_failure_count": 0, "spool_usage_checked_monotonic": None,
@@ -372,7 +373,7 @@ class SpotObservationQueue:
             state["processing_stages"] = {sink: dict(stage) for sink, stage in self._processing_stages.items()}
             oldest = self._pending_enqueued_at[0] if self._pending_enqueued_at else None
             state["memory_oldest_pending_monotonic"] = oldest
-            if state['spool_pending_count'] or state['spool_pending_bytes']:
+            if state['spool_pending_count'] or state['spool_pending_bytes'] or state['spool_cleanup_pending_count']:
                 spool_oldest = state['spool_oldest_pending_monotonic']
                 oldest = (None if state['spool_timing_status'] != 'known'
                           else spool_oldest if oldest is None else min(oldest, spool_oldest))
@@ -388,6 +389,7 @@ class SpotObservationQueue:
             state["initialization_state"] == "ready" and state["pending_write_count"] == 0
             and state["write_failure_count"] == 0 and state["rejected_count"] == 0
             and state["spool_pending_count"] == 0 and state["spool_failure_count"] == 0
+            and state["spool_cleanup_pending_count"] == 0
             and not state["required_file_manual_recovery"]
             and not state["spool_manual_recovery"]
             and not state["storage_probe_manual_recovery"]
@@ -399,7 +401,7 @@ class SpotObservationQueue:
         # Configuration disables only new admissions. Both original destinations
         # remain required while admitted data or its spool still needs recovery.
         required = enabled or bool(state["pending_write_count"] or state["spool_pending_count"]
-                                   or state["spool_pending_bytes"])
+                                   or state["spool_pending_bytes"] or state["spool_cleanup_pending_count"])
         # Repeating the shared budget lets the controller take its maximum;
         # it must not reactivate an old, drained destination by itself.
         budget_active = required or bool(state["pending_payload_bytes"])
@@ -422,7 +424,8 @@ class SpotObservationQueue:
             oldest = (state["memory_oldest_pending_monotonic"] if fact else
                       state["spool_oldest_pending_monotonic"] if state["spool_timing_status"] == "known" else None)
             stage = state["processing_stages"].get(sink_id, {})
-            unknown_spool_clock = (not fact and (state["spool_pending_count"] or state["spool_pending_bytes"])
+            unknown_spool_clock = (not fact and (state["spool_pending_count"] or state["spool_pending_bytes"]
+                                                or state["spool_cleanup_pending_count"])
                                    and state["spool_timing_status"] != "known")
             if stage and not unknown_spool_clock:
                 started = stage["oldest_monotonic"]
@@ -438,7 +441,7 @@ class SpotObservationQueue:
                 count_limit=state["budget_count_limit"], byte_limit=state["pending_payload_byte_limit"],
                 spool_bytes=0 if fact else (state["spool_retained_bytes"] or 0),
                 spool_limit=state["spool_pending_byte_limit"],
-                pending_recovery=0 if fact else state["spool_pending_count"],
+                pending_recovery=0 if fact else state["spool_pending_count"] + state["spool_cleanup_pending_count"],
                 oldest_pending_monotonic=oldest, stage_due_monotonic=oldest,
                 writer_alive=state["writer_alive"], manual_recovery_required=bool(manual),
                 budget_pending_count=state["budget_pending_count"] if budget_active else 0,
@@ -563,6 +566,7 @@ class SpotObservationQueue:
                 and state["accepted_count"] == state["completed_count"]
                 and not state["pending_payload_bytes"] and state["spool_pending_count"] == 0
                 and state["spool_pending_bytes"] == 0 and state["spool_usage_status"] == "measured"
+                and state["spool_cleanup_pending_count"] == 0
                 and state["required_file_availability"] == "available"
                 and not any(state[key] for key in (
                     "initialization_manual_recovery", "required_file_manual_recovery",
@@ -583,6 +587,7 @@ class SpotObservationQueue:
         try:
             pending_bytes, retained_bytes = writer.spool_storage_usage()
             pending = writer.spool_pending_count()
+            cleanup_count, cleanup_bytes = writer.spool_cleanup_usage()
             spool_oldest = writer.spool_oldest_pending_monotonic()
         except Exception as exc:
             with self._lock:
@@ -600,10 +605,11 @@ class SpotObservationQueue:
             raise
         with self._lock:
             self._state.update(spool_pending_bytes=pending_bytes, spool_retained_bytes=retained_bytes,
+                               spool_cleanup_pending_count=cleanup_count, spool_cleanup_pending_bytes=cleanup_bytes,
                                spool_usage_status="measured", spool_usage_error_type=None,
                                spool_usage_checked_monotonic=time.monotonic(),
                                spool_oldest_pending_monotonic=spool_oldest,
-                               spool_timing_status=('empty' if pending == 0 and pending_bytes == 0
+                               spool_timing_status=('empty' if pending == 0 and pending_bytes == 0 and cleanup_count == 0
                                                     else 'known' if spool_oldest is not None else 'unknown'))
             # Recovery remains schedulable while an uncertain append prevents
             # publishing a verified manifest. Do not hide owned spool rows.
@@ -611,7 +617,7 @@ class SpotObservationQueue:
             self._state["spool_failure_count"] = writer.spool_failure_count
             self._state["spool_last_error_code"] = writer.spool_last_error_code
             self._state["spool_pending_count"] = pending
-            if pending == 0:
+            if pending == 0 and cleanup_count == 0:
                 self._spool_recovery_at = None
                 self._spool_recovery_delay = 1.0
             elif self._spool_recovery_at is None:
@@ -763,7 +769,9 @@ class SpotObservationQueue:
             else:
                 self._state["spool_recovery_error_type"] = None
                 self._spool_recovery_delay = 1.0
-                self._spool_recovery_at = (time.monotonic() + 1.0 if self._state["spool_pending_count"] else None)
+                self._spool_recovery_at = (time.monotonic() + 1.0
+                                           if self._state["spool_pending_count"] or self._state["spool_cleanup_pending_count"]
+                                           else None)
                 if recovered:
                     self._state["last_success_at"] = time.time()
             self._state["spool_next_recovery_monotonic"] = self._spool_recovery_at
@@ -833,10 +841,21 @@ class SpotObservationQueue:
             self._register_storage_directories(writer)
             if not self._initialize_writer(writer):
                 raise RuntimeError("fact_header_initialization_failed")
-            writer._flush_spool()
+            cleanup_error = None
+            try:
+                writer._flush_spool()
+            except OSError as exc:
+                # Recovered data is already verified. A closed delete failure
+                # retains its original segment for the same owner's retries.
+                if writer._uncertain_spool_path is not None or not writer.spool_cleanup_usage()[0]:
+                    raise
+                cleanup_error = type(exc).__name__
             self._refresh_state(writer)
             self._probe_storage_destinations()
             with self._lock:
+                if cleanup_error is not None:
+                    self._state["spool_recovery_failure_count"] += 1
+                    self._state["spool_recovery_error_type"] = cleanup_error
                 self._state["initialization_state"] = "ready"
                 self._state["accepting"] = not (
                     self._stop.is_set() or self._state["retiring"] or self._state["storage_probe_manual_recovery"])
@@ -868,6 +887,12 @@ class SpotObservationQueue:
             self._probe_required_file_access(writer)
             if self._state["required_file_manual_recovery"]:
                 break
+            if self._state["spool_cleanup_pending_count"]:
+                # Keep new admissions and their reservations in the bounded
+                # queue. They must not retry early or reopen a recovered segment.
+                if self._stop.wait(.05):
+                    break
+                continue
             try:
                 event = self._queue.get(timeout=.05)
             except queue.Empty:

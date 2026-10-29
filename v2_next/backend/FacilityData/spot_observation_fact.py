@@ -578,14 +578,18 @@ class SpotObservationFactWriter:
                 raise ValueError(f"UNCERTAIN spool write requires manual recovery: {self._uncertain_spool_path}")
             self.spool_storage_usage()
             spool_path = next((path for path in self._spool_recoverable_paths()
-                               if path.exists() and path.stat().st_size > self._spool_read_offsets.get(path, 0)), None)
+                               if path.exists() and (
+                                   path.stat().st_size > self._spool_read_offsets.get(path, 0)
+                                   or (path != self._effective_spool_path() and path in self._spool_read_offsets))), None)
             if spool_path is None:
                 return
             with ExitStack() as recovered_payloads:
                 pending: list[tuple[dict[str, str], int]] = []
                 fact = None
                 try:
-                    pending, end_offset = self._read_spool_batch(spool_path, recovered_payloads)
+                    end_offset = self._spool_read_offsets.get(spool_path, 0)
+                    if end_offset != self._spool_file_stamps[spool_path][2]:
+                        pending, end_offset = self._read_spool_batch(spool_path, recovered_payloads)
                     for fact, row_end in pending:
                         key = fact["spot_observation_key"]
                         if key and not self._known_fact_matches(fact):
@@ -883,6 +887,16 @@ class SpotObservationFactWriter:
             self._spool_file_stamps.update(present)
             return pending, retained
 
+    def spool_cleanup_usage(self) -> tuple[int, int]:
+        """Owner's verified, fully recovered segments still awaiting deletion."""
+        with self._spool_state_lock:
+            count = size = 0
+            for path, stamp in self._spool_file_stamps.items():
+                if path != self._effective_spool_path() and self._spool_read_offsets.get(path, -1) == stamp[2]:
+                    count += 1
+                    size += stamp[2]
+            return count, size
+
     def spool_oldest_pending_monotonic(self) -> float | None:
         """Read bounded head rows on the owner; legacy/replaced-owner clocks remain unknown."""
         with self._spool_state_lock:
@@ -891,8 +905,12 @@ class SpotObservationFactWriter:
             for path in self._spool_pending_paths():
                 stamp = self._spool_file_stamps.get(path)
                 offset = self._spool_read_offsets.get(path, 0)
-                if stamp is None or stamp[2] <= offset:
+                if stamp is None:
                     continue
+                if stamp[2] <= offset:
+                    if path == self._effective_spool_path() or path not in self._spool_read_offsets:
+                        continue
+                    offset = 0  # Cleanup retains this segment's original admission deadline.
                 if path not in self._spool_timed_paths:
                     return None
                 admitted = self._read_spool_admission_time(path, stamp, offset)

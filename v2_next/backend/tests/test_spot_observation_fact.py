@@ -13,6 +13,7 @@ from backend.FacilityData.spot_observation_fact import (
     SPOT_OBSERVATION_FACT_SCHEMA_VERSION,
     SPOT_OBSERVATION_FACT_V1_2_1_COLUMNS,
     SPOT_OBSERVATION_FACT_V1_2_1_SCHEMA_VERSION,
+    FactPayloadBudgetExceeded,
     SpotObservationFactWriter,
     build_spot_observation_fact,
     build_spot_observation_fact_manifest,
@@ -968,6 +969,84 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertEqual(spool.read_bytes(), original)
             self.assertEqual(retained.read_bytes(), original)
             self.assertEqual(list(spool.parent.glob('*.jsonl')), [spool])
+
+    def test_spool_delete_failure_retries_original_without_rewriting_rows(self) -> None:
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            writer = SpotObservationFactWriter(Path(tmp) / 'facts.csv')
+            self.assertTrue(writer.ensure_initialized())
+            writer._spool_fact(self.current_fact_row(1))
+            spool = writer._active_spool_segment
+            original = spool.read_bytes()
+            stamp = writer._spool_file_stamps[spool]
+            attempts = []
+            original_delete = MetadataFile.delete_on_close
+
+            def denied(owner):
+                attempts.append(owner)
+                self.assertEqual(owner.path, spool)
+                raise PermissionError('injected delete-only denial')
+
+            with patch.object(MetadataFile, 'delete_on_close', denied):
+                with self.assertRaisesRegex(PermissionError, 'delete-only denial'):
+                    writer._flush_spool()
+            self.assertEqual(len(attempts), 1)
+            self.assertTrue(attempts[0].closed)
+            self.assertIsNone(writer._spool_cleanup_owner)
+            self.assertIsNone(writer._uncertain_spool_path)
+            self.assertEqual(spool.read_bytes(), original)
+            self.assertEqual(writer._spool_file_stamps[spool], stamp)
+            self.assertEqual(writer._spool_read_offsets[spool], len(original))
+            self.assertEqual(writer.spool_pending_count(), 0)
+            self.assertEqual(writer.spool_storage_usage(), (0, len(original)))
+            saved = writer.output_path.read_bytes()
+            self.assertEqual(writer.manifest_summary()['row_count'], 1)
+
+            def retry(owner):
+                self.assertEqual(owner.path, spool)
+                self.assertEqual(writer._spool_file_stamps[spool], stamp)
+                attempts.append(owner)
+                return original_delete(owner)
+
+            with patch.object(MetadataFile, 'delete_on_close', retry):
+                writer._flush_spool()
+            self.assertEqual(len(attempts), 2, 'fully read segment was not retried for deletion')
+            self.assertTrue(attempts[1].closed)
+            self.assertFalse(spool.exists())
+            self.assertNotIn(spool, writer._spool_file_stamps)
+            self.assertNotIn(spool, writer._spool_read_offsets)
+            self.assertIsNone(writer._active_spool_segment)
+            self.assertEqual(writer.spool_storage_usage(), (0, 0))
+            self.assertEqual(writer.output_path.read_bytes(), saved)
+            writer._flush_spool()
+            self.assertEqual(writer.output_path.read_bytes(), saved)
+
+    def test_spool_completed_cleanup_needs_no_row_read_workspace(self) -> None:
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            writer = SpotObservationFactWriter(Path(tmp) / 'facts.csv')
+            self.assertTrue(writer.ensure_initialized())
+            writer._spool_fact(self.current_fact_row(1))
+            spool = writer._active_spool_segment
+            with patch.object(MetadataFile, 'delete_on_close', side_effect=PermissionError('delete denied')):
+                with self.assertRaises(PermissionError):
+                    writer._flush_spool()
+            saved = writer.output_path.read_bytes()
+            reservations = []
+
+            def unavailable(size, reason):
+                reservations.append((size, reason))
+                raise FactPayloadBudgetExceeded(reason)
+
+            writer.payload_reservation = unavailable
+            writer._flush_spool()
+            self.assertFalse(spool.exists())
+            self.assertEqual(reservations, [])
+            self.assertEqual(writer.spool_cleanup_usage(), (0, 0))
+            self.assertEqual(writer.spool_storage_usage(), (0, 0))
+            self.assertEqual(writer.output_path.read_bytes(), saved)
 
     def test_spool_delete_holds_original_identity_through_native_deletion(self) -> None:
         from backend.FacilityData.metadata_publication import MetadataFile

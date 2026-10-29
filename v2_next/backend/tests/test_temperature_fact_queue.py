@@ -2772,6 +2772,216 @@ class FactQueueTests(unittest.TestCase):
             with self.subTest(mutation=mutation):
                 self._assert_changed_spool_requires_manual_recovery(mutation)
 
+    def test_spool_delete_retry_remains_required_without_new_observations(self):
+        self.assert_spool_delete_retry_with_arrivals(add_arrival=False)
+
+    def test_spool_delete_retry_keeps_new_admission_until_original_cleanup(self):
+        self.assert_spool_delete_retry_with_arrivals(add_arrival=True)
+
+    def test_spool_cleanup_close_preserves_queued_payload_and_reservation(self):
+        self.assert_spool_delete_retry_with_arrivals(add_arrival=True, stop_pending=True)
+
+    def assert_spool_delete_retry_with_arrivals(self, *, add_arrival, stop_pending=False):
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        clock, blocked, deny_delete = [100.0], [True], [True]
+        original_open, original_delete = Path.open, MetadataFile.delete_on_close
+        attempts = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'facts.csv'
+            writer = SpotObservationFactWriter(path)
+            self.assertTrue(writer.ensure_initialized())
+
+            def fact_unavailable(target, mode='r', *args, **kwargs):
+                if target == path and mode == 'a' and blocked[0]:
+                    raise PermissionError('fact temporarily unavailable')
+                return original_open(target, mode, *args, **kwargs)
+
+            def delete(file_owner):
+                attempts.append((file_owner.path, threading.current_thread(), clock[0]))
+                if deny_delete[0]:
+                    raise PermissionError('delete-only denial')
+                return original_delete(file_owner)
+
+            def wait_for(predicate):
+                deadline = time.perf_counter() + 3
+                while not predicate() and time.perf_counter() < deadline:
+                    threading.Event().wait(.01)
+                self.assertTrue(predicate(), owner.snapshot())
+
+            with patch.object(Path, 'open', fact_unavailable), \
+                    patch.object(MetadataFile, 'delete_on_close', delete), \
+                    patch('backend.FacilityData.spot_observation_queue.time.monotonic', side_effect=lambda: clock[0]):
+                owner = SpotObservationQueue(lambda: writer, config_generation=17)
+                try:
+                    wait_for(lambda: owner.snapshot()['initialization_state'] == 'ready')
+                    self.assertTrue(owner.enqueue(observation(1)))
+                    wait_for(lambda: owner.snapshot()['completed_count'] == 1)
+                    spool = writer._active_spool_segment
+                    original = spool.read_bytes()
+                    stamp = writer._spool_file_stamps[spool]
+                    blocked[0], clock[0] = False, 101.0
+                    wait_for(lambda: owner.snapshot()['spool_recovery_failure_count'] == 1)
+                    state = owner.snapshot()
+                    self.assertEqual(state['spool_pending_count'], 0)
+                    self.assertEqual(state['spool_pending_bytes'], 0)
+                    self.assertEqual(state['spool_retained_bytes'], len(original))
+                    self.assertEqual(state['spool_cleanup_pending_count'], 1)
+                    self.assertEqual(state['spool_cleanup_pending_bytes'], len(original))
+                    self.assertEqual(state['pending_payload_bytes'], 0)
+                    self.assertEqual(state['spool_recovered_count'], 1)
+                    self.assertEqual(state['config_generation'], 17)
+                    self.assertEqual(writer._spool_file_stamps[spool], stamp)
+                    self.assertEqual(spool.read_bytes(), original)
+                    saved = path.read_bytes()
+                    self.assertEqual([r['spot_observation_key'] for r in self.read_rows(path)], ['synthetic-A:1'])
+                    pressure = next(s for s in owner.storage_pressure_samples(enabled=False)
+                                    if s.sink_id == 'temperature_spool')
+                    self.assertTrue(pressure.enabled, 'unremoved recovery file was treated as disabled/drained')
+                    self.assertGreater(pressure.pending_recovery, 0)
+                    self.assertEqual(pressure.oldest_pending_monotonic, 100.0)
+                    self.assertFalse(owner._destination_release_ready())
+                    self.assertFalse(state['writes_drained'])
+                    self.assertEqual(len(attempts), 1)
+                    clock[0] = 101.5
+                    if add_arrival:
+                        self.assertTrue(owner.enqueue(observation(2)))
+                    threading.Event().wait(.15)
+                    self.assertEqual(len(attempts), 1, 'retry ignored its scheduled delay')
+                    if add_arrival:
+                        self.assertEqual(owner.snapshot()['completed_count'], 1)
+                        self.assertEqual(owner.snapshot()['budget_pending_count'], 1)
+                        self.assertGreater(owner.snapshot()['pending_payload_bytes'], 0)
+                        self.assertEqual(list(spool.parent.glob('*.jsonl')), [spool])
+                        self.assertEqual(spool.read_bytes(), original)
+                        self.assertEqual(path.read_bytes(), saved)
+                        if stop_pending:
+                            self.assertFalse(owner.close(3))
+                            state = owner.snapshot()
+                            self.assertFalse(state['writer_alive'])
+                            self.assertEqual(state['accepted_count'], 2)
+                            self.assertEqual(state['completed_count'], 1)
+                            self.assertEqual(state['pending_write_count'], 1)
+                            self.assertEqual(state['spool_cleanup_pending_count'], 1)
+                            with owner._queue.mutex:
+                                event = owner._queue.queue[0]
+                                self.assertEqual(event.observation_key, 'synthetic-A:2')
+                                self.assertEqual(json.loads(event.payload), observation(2))
+                                self.assertEqual(state['pending_payload_bytes'], len(event.payload))
+                                self.assertEqual(state['budget_pending_bytes'], len(event.payload))
+                            self.assertEqual(state['budget_pending_count'], 1)
+                            self.assertEqual(path.read_bytes(), saved)
+                            self.assertEqual(spool.read_bytes(), original)
+                            self.assertEqual(writer._spool_file_stamps[spool], stamp)
+                            return
+                    deny_delete[0], clock[0] = False, 102.0
+                    wait_for(lambda: owner.snapshot()['spool_retained_bytes'] == 0)
+                    if add_arrival:
+                        wait_for(lambda: owner.snapshot()['completed_count'] == 2)
+                    state = owner.snapshot()
+                    self.assertEqual(attempts, [(spool, owner._thread, 101.0), (spool, owner._thread, 102.0)])
+                    self.assertFalse(spool.exists())
+                    if add_arrival:
+                        self.assertEqual([r['spot_observation_key'] for r in self.read_rows(path)],
+                                         ['synthetic-A:1', 'synthetic-A:2'])
+                    else:
+                        self.assertEqual(path.read_bytes(), saved)
+                    self.assertEqual(state['spool_recovered_count'], 1)
+                    self.assertEqual(state['spool_recovery_failure_count'], 1)
+                    self.assertIsNone(state['spool_next_recovery_monotonic'])
+                    self.assertEqual(state['pending_payload_bytes'], 0)
+                    self.assertTrue(owner._destination_release_ready())
+                    # Historical write failure remains even after physical recovery.
+                    self.assertFalse(state['writes_drained'])
+                    self.assertFalse(any(s.enabled for s in owner.storage_pressure_samples(enabled=False)))
+                finally:
+                    blocked[0] = False
+                    closed = owner.close(3)
+            self.assertFalse(closed)
+            self.assertFalse(owner._thread.is_alive())
+
+    def test_spool_cleanup_failure_at_restart_keeps_owner_retry_and_blocks_close(self):
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        clock, deny = [100.0], [True]
+        original_delete = MetadataFile.delete_on_close
+        attempts = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'facts.csv'
+            seed = SpotObservationFactWriter(path)
+            self.assertTrue(seed.ensure_initialized())
+            seed._spool_fact(build_spot_observation_fact(observation(1)))
+            spool = seed._active_spool_segment
+            original = spool.read_bytes()
+
+            def delete(file_owner):
+                self.assertEqual(file_owner.path, spool)
+                attempts.append((threading.current_thread(), clock[0]))
+                if deny[0]:
+                    raise PermissionError('cleanup remains unavailable')
+                return original_delete(file_owner)
+
+            with patch.object(MetadataFile, 'delete_on_close', delete):
+                with self.assertRaises(PermissionError):
+                    seed._flush_spool()
+            saved = path.read_bytes()
+            attempts.clear()
+            for recover in (False, True):
+                with self.subTest(recover=recover), \
+                        patch.object(MetadataFile, 'delete_on_close', delete), \
+                        patch('backend.FacilityData.spot_observation_queue.time.monotonic', side_effect=lambda: clock[0]):
+                    writer = SpotObservationFactWriter(path)
+                    owner = SpotObservationQueue(lambda: writer, config_generation=18)
+
+                    def wait_for(predicate):
+                        deadline = time.perf_counter() + 3
+                        while not predicate() and time.perf_counter() < deadline:
+                            threading.Event().wait(.01)
+                        self.assertTrue(predicate(), owner.snapshot())
+
+                    try:
+                        wait_for(lambda: owner.snapshot()['initialization_state'] != 'pending')
+                        state = owner.snapshot()
+                        self.assertEqual(state['initialization_state'], 'ready')
+                        self.assertTrue(state['writer_alive'])
+                        self.assertEqual(state['spool_pending_count'], 0)
+                        self.assertEqual(state['spool_pending_bytes'], 0)
+                        self.assertEqual(state['spool_retained_bytes'], len(original))
+                        self.assertEqual(state['spool_cleanup_pending_count'], 1)
+                        self.assertEqual(state['spool_cleanup_pending_bytes'], len(original))
+                        self.assertEqual(state['pending_payload_bytes'], 0)
+                        self.assertEqual(state['spool_recovery_failure_count'], 1)
+                        self.assertFalse(state['writes_drained'])
+                        self.assertFalse(owner.request_retirement())
+                        self.assertFalse(owner._stop.is_set())
+                        self.assertEqual(path.read_bytes(), saved)
+                        self.assertEqual(spool.read_bytes(), original)
+                        if recover:
+                            deny[0] = False
+                            clock[0] = state['spool_next_recovery_monotonic']
+                            wait_for(lambda: owner.snapshot()['spool_cleanup_pending_count'] == 0)
+                            wait_for(lambda: not owner.snapshot()['writer_alive'])
+                            self.assertEqual(owner.snapshot()['spool_recovery_failure_count'], 1)
+                            self.assertTrue(owner.snapshot()['writes_drained'])
+                            self.assertFalse(spool.exists())
+                        else:
+                            clock[0] = state['spool_next_recovery_monotonic']
+                            wait_for(lambda: owner.snapshot()['spool_recovery_failure_count'] == 2)
+                            self.assertEqual(owner.snapshot()['spool_next_recovery_monotonic'], clock[0] + 2)
+                            self.assertEqual(owner.snapshot()['spool_retained_bytes'], len(original))
+                            self.assertEqual(spool.read_bytes(), original)
+                            self.assertEqual(path.read_bytes(), saved)
+                    finally:
+                        closed = owner.close(3)
+                    self.assertEqual(closed, recover)
+                    self.assertEqual(path.read_bytes(), saved)
+                    self.assertEqual(spool.exists(), not recover)
+                    self.assertFalse(owner._thread.is_alive())
+                    self.assertEqual(owner.snapshot()['budget_pending_bytes'], 0)
+                    clock[0] += 10
+            self.assertEqual(len(attempts), 4)
+            self.assertEqual([r['spot_observation_key'] for r in self.read_rows(path)], ['synthetic-A:1'])
+
     def test_spool_delete_replacement_keeps_actual_owner_and_stored_identity(self):
         from backend.FacilityData.metadata_publication import MetadataFile
 
