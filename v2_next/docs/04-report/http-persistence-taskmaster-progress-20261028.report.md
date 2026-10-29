@@ -1055,7 +1055,7 @@ ACT: **7.2는 아직 미완료다.** 갱신 staging의 render 전 예약, 반환
 
 ## 7.2 진행 — 갱신 metadata JSON의 선예약과 거절 분류
 
-기준 HEAD `0cb08d1353900c9fd6bad077024c07b9a851ae46`의 갱신 staging은 aggregate JSON을 먼저 생성하고 공간을 예약했다. [실제 경계 시험](../../backend/tests/test_csv_logger_service.py#L609)은 실제 CSV/metadata를 만들고 공유 예산 64MiB를 모두 점유한 상태에서 JSON 생성 여부를 기록했다. RED **1개·0.118초·exit 1**은 `staged metadata JSON rendered before workspace was reserved`, 기록값 `[67108864]`였다. 실제 예약 API로 재현했으며 운영 장애를 관찰했다는 뜻은 아니다.
+기준 HEAD `0cb08d1353900c9fd6bad077024c07b9a851ae46`의 갱신 staging은 aggregate JSON을 먼저 생성하고 공간을 예약했다. [실제 경계 시험](../../backend/tests/test_csv_logger_service.py#L713)은 실제 CSV/metadata를 만들고 공유 예산 64MiB를 모두 점유한 상태에서 JSON 생성 여부를 기록했다. RED **1개·0.118초·exit 1**은 `staged metadata JSON rendered before workspace was reserved`, 기록값 `[67108864]`였다. 실제 예약 API로 재현했으며 운영 장애를 관찰했다는 뜻은 아니다.
 
 [갱신 함수](../../backend/FacilityData/repository.py#L1887)는 기존 `prepare_json_payload`로 크기를 먼저 계산하고 공유 공간을 확보한 뒤 JSON을 만든다. 예약량은 `characters * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE`이며 기존 한도·들여쓰기·키 정렬·NaN 허용·readback 여유를 유지했다. 사전 예산 부족은 기존 `CSVOutputBudgetExceeded`로 연결한다. 이번 제품 변경은 이 함수 하나다. helper와 기존 Lean 소스 7개는 이전 검산의 hash와 같다.
 
@@ -1078,14 +1078,51 @@ GREEN **1개·0.149초·exit 0**에서 거절 시 aggregate render 0회·원본 
 render를 예약 앞으로 옮긴 반례는 실제 64MiB RED의 메커니즘과 연결한 **reproduced**다. 다른 10개 변이는 **model-only** 검사로 추가 제품 결함이 아니다. 각각의 전체 반례와 실제 소스 대응·가정은 [모델 검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-metadata-tla-agent-findings.md)에 있다. 모델의 경쟁자 순서를 실제 스케줄로 모두 재현했다고 주장하지 않는다.
 
 ```bash
-timeout 60s bash /home/user/.local/share/agent-formal-verify/run tlc-matrix /mnt/c/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next/tla/MetadataStageAdmission.matrix
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataStageAdmission.matrix
 # SUMMARY 15 of 15 runs passed, 13 of 13 reach checks passed, 256 distinct states in total
-timeout 60s bash /home/user/.local/share/agent-formal-verify/run mutate /mnt/c/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next/tla/MetadataStageAdmission.mutations
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataStageAdmission.mutations
 # SUMMARY 11 of 11 mutations detected
 ```
 
 CHECK: 제품/시험 diff·실제 파일과 hash·수동 복구/재시도 분류·공유 예산·기존 실패 기록을 직접 검토했다. 권한·비밀 공개·Count·공정 상태·sentinel·캐시/TTL은 영향이 없으며 별도 security-review 도구 대신 영속성·오류 경로를 검토했다. ACT: [코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r1.json)의 **갱신 finally의 마지막 참조, 반환된 읽기 payload, 원본/fixed 문자열, 최종 증거 읽기**를 이어서 검증한다. 정적 검토와 실제 실패 재현은 구분하며 **7.2는 in-progress**다. 전체 health·설치본·서버·백업·원격 쓰기는 실행하지 않았다.
 
+## 7.2 진행 — 갱신 문자열 정리 후 예약 반환
+
+기준 HEAD `85bfe692bd5c406a655c52f0ea9f43f6b78d3289`에서 `_stage_csv_sidecar_update`의 `finally`는 지역 `content`와 보관하지 않는 `update.content`가 살아 있는 동안 예약을 반환했다. [파일 열기 실패 시험](../../backend/tests/test_csv_logger_service.py#L609)의 RED **1개·0.137초·exit 1**은 `staged text remained live when its reservation was released`, `[True] != [False]`다. 이는 출력을 위한 예약을 다른 작업이 재사용할 수 있는 시점과 실제 참조 수명이 달라지는 **reproduced** 경계이며 운영 서버 장애 보고가 아니다.
+
+[같은 함수](../../backend/FacilityData/repository.py#L1887)에 6줄을 추가했다. 지역 `content`/`raw`를 초기화하고 `finally`에서 먼저 비우며, 복구 보관 대상이 아닌 `update.content`도 비운 뒤 예약을 반환한다. 복구에 보관한 `update.content`와 예약은 유지한다. 저장 형식·한도·신원 검산·실패 분류·기존 실패 기록은 바꾸지 않았다.
+
+동일 시험 GREEN **1개·0.120초·exit 0**이다. 수명 계측은 실제 `json.dumps` 결과를 내용이 같은 weak-reference 가능한 `str` 하위형으로 감싸고, 실제 예약의 반환 직전에 살아 있는지 확인한다. 이 계측용 사본을 포함한 CPython peak/RSS를 측정했다는 뜻은 아니다. 파일 열기와 rename에만 오류를 주입하며 실제 serializer·예약·쓰기·게시 결과는 유지한다.
+
+[정상 게시/복구 시험](../../backend/tests/test_csv_logger_service.py#L612)은 게시 중 문자열과 예약이 살아 있고, 정상 완료 때 함께 정리되는지 확인한다. staged rename 실패에서는 원본을 복원하고 복구용 문자열·예약을 보존한다. 이후 실제 `_retry_csv_sidecar_once`를 동기 호출해 최신 payload 게시·tmp 제거·예약 0·과거 실패 1을 확인한다. 이 좁은 fixture는 `running` gate만 켰으며 background loop 전체를 검증했다고 부르지 않는다. 새 유입 없는 실제 owner 복구는 함께 실행한 기존 시험의 범위다.
+
+수명 3경계와 이전 선예약·기존 staging 압력 경계를 포함한 집중 검사는 **4개·14.852초·exit 0**이다. 최종 관련 8개 모듈은 **700개·0 skip·566.286초·exit 0**, Ruff exit 0·Mypy **14개 소스·exit 0**이다. F01을 포함했고 이전 698개와 합산하지 않는다. 전체 로그의 의도적인 저장/종료 예외는 시험 실패가 아니며 Starlette deprecation warning은 남아 있다. [최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-lifetime-verification.json)은 실행 전후 소스 hash·AST 변경 범위·명령/exit/log·보호 파일/stash·Task Master 상태를 연결한다.
+
+### 위험 평가와 제한된 수명 모델
+
+예약 반환은 다른 작업의 접수 허용과 연결되므로 소유권·예외/복구 순서를 고위험으로 평가했다. 실제 시험의 특정 순서에 더해 경쟁자가 예약 반환 직전/직후 들어오는 순서와 기존 보관 자료 교체를 작은 모델에서 검사한다. 기존 TLC READY/exit 0을 확인했고 새 설치는 하지 않았다. 모델 준비부터 보고의 최종 hash 확인까지 **13분 19초**로 15분 한도 내, 주 담당자 재검사는 명령별 60초 한도다.
+
+| 대상 | 검증 의미와 한계 | 주 담당자 결과 |
+|---|---|---|
+| [MetadataStageLifetime](../../tla/MetadataStageLifetime.tla) | local text/raw/update가 살아 있으면 해당 예약 유지, 보관 자료 보존, 정상 반환 전 정리, 다른 작업 비용/이전 보관 비용 보존, 중복 반환 금지, 선택한 정상 완료의 진행 | [matrix](../../tla/MetadataStageLifetime.matrix) **11/11·도달성 11/11·311상태**, [의도적 오류](../../tla/MetadataStageLifetime.mutations) **9/9 탐지**, 각각 exit 0 |
+
+TLC는 명시한 작은 상태에서 허용된 순서를 탐색한 것이며 311은 실제 실행 횟수가 아니다. 대상은 stage 호출 1개·경쟁자 1개, 정규화 용량 0/1/3/5·기존 비용 0/1·새 예약 1/2·이전 보관 자료 0/1개다. 별칭마다 중복 청구하지 않고 같은 문자열을 하나의 예약으로 보호한다. 정상 게시, 파일 확보 전 실패, raw 생성 후 실패, 복구 보관과 선택한 후속 성공, 수동 복구 보류를 다룬다. runtime Lock의 예약/반환 경쟁을 명시하고 실행 가능한 유한 동작에 기회가 주어진다고 가정한다. 수동 복구나 끝나지 않는 실제 I/O가 결국 완료된다고 주장하지 않는다.
+
+이전 보관 자료는 그 호출의 `finally`가 끝난 상태라고 가정한다. 진행 중인 외부 호출의 임의 별칭, 타 writer/publication 프레임의 추가 사본, 원본/prepared·읽은 payload, Python 실제 바이트 산식, 임의 OOM·비동기 중단·OS/RSS·파일 복구 전체는 제외한다. 중첩 suppression이 outer 예약을 먼저 반환한다는 의심도 실제 등록부를 대조했다. outer의 새 update는 yield 전에 등록되지 않고 complete는 등록부의 이전 항목만 꺼내므로 제기한 경로는 확인되지 않았다. 이를 새 결함으로 세지 않으며 중첩 수명 전체의 형식 증명도 주장하지 않는다.
+
+local 정리 누락을 복원한 `LiveHasCredit` 반례는 위 실제 RED 메커니즘과 연결한 **reproduced**다. 나머지 8개 의도적 오류는 **model-only 검사**다. 원래 변이 중 하나는 치환 대상이 두 곳이라 실행기 검사에서 실패했으며 해당 로그를 보존했다. 치환 위치를 주석으로 특정한 뒤 같은 속성과 전이로 재검사했다. 각 전체 반례·소스 대응·고정 hash는 [모델 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-lifetime-tla-agent-findings.md)에 있다. 주 담당자가 최종 소스·모델·반례 9개를 읽고 matrix/변이를 직접 재실행했다.
+
+재현 명령(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소; 실제 WSL 실행 명령은 검산 JSON):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataStageLifetime.matrix
+# SUMMARY 11 of 11 runs passed, 11 of 11 reach checks passed, 311 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataStageLifetime.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+CHECK: 최종 diff·호출부·실제 원문 보존·재시도 결과·오류 분류·예산 반환을 직접 검토했다. 권한·Count·공정 상태·sentinel·캐시/TTL·비밀 공개는 영향이 없으며 별도 security-review 도구 대신 영속성/오류 경로를 검토했다. helper/Lean 소스는 불변으로 이전 증명을 재사용했고 실제 Python 대조는 이번 회귀에 포함했다. ACT: **7.2는 아직 in-progress**다. [갱신한 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r2.json)의 읽은 payload 보관 수명, 등록되지 않은 읽기, 원본/고정 문자열, 최종 증거 읽기의 중첩 비용을 다음 대상으로 둔다. 전체 health·설치본·서버·백업·원격 쓰기는 실행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2 중 최초·갱신 metadata JSON 생성 전 예약을 검증했고 마지막 참조·읽기 payload 수명 등은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약과 갱신 지역 참조 정리를 검증했고 읽기 payload·원본 구성·증거 읽기 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

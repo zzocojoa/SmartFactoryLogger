@@ -1,7 +1,7 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 최종 코드 대조: **2026-10-29 재점검** · 브랜치: `codex/production-release-risk-validation-20261010`
-이번 수정 기준 HEAD는 **`0cb08d1353900c9fd6bad077024c07b9a851ae46`**다. 7.1은 완료됐고, 7.2 중 최초·갱신 metadata의 큰 JSON 문자열을 만들기 전에 작업 공간을 예약하는 경계까지 수정·검증했다. 문자열·읽어 온 payload의 마지막 참조까지 예약을 유지하는 수명 검증은 아직 남았다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료·진행 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 현재 소스·명령·결과는 [7.2 갱신 선예약 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-metadata-verification.json)을 따른다. 앞선 실패·거절 결과는 당시 스냅샷으로 보존한다.
+이번 수정 기준 HEAD는 **`85bfe692bd5c406a655c52f0ea9f43f6b78d3289`**다. 7.1은 완료됐고, 7.2 중 최초·갱신 JSON 선예약과 갱신 함수의 지역 문자열/bytes·보관하지 않는 update 참조를 예약 반환 전에 정리하는 경계를 수정·검증했다. 읽어 온 payload·원본 구성·최종 증거 읽기의 비용은 남았다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료·진행 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 현재 소스·명령·결과는 [7.2 갱신 정리 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-lifetime-verification.json)을 따른다. 앞선 실패·거절 결과는 당시 스냅샷으로 보존한다.
 
 **기존 실행계획에서 남은 것은 U04·U05·U06·U08·U09의 5개 묶음·24개 하위 단계다.** 현재 하위 작업 목록은 45개 중 완료 21개, 진행 1개, 대기 23개다. U07의 작업 4·5·6과 하위 단계 7.1은 `done`이며, 현재 7.2는 `in-progress`이다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 24개와 별도로 기록한다.
 
@@ -29,13 +29,13 @@
 
 **진행 중인 단계는 7.2**이며, 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
 
-**바로 다음 작업:** [갱신 함수의 finally](../../backend/FacilityData/repository.py#L1962)는 지역 문자열·update 참조의 정리 없이 예약을 반환하고, [등록된 metadata 읽기](../../backend/FacilityData/repository.py#L1809)는 반환한 payload가 호출자에서 살아 있는 동안에도 읽기 예약을 반환한다. 이 수명 차이를 실제 시험으로 재현하고, 마지막 사용까지 이어지는 소유권과 공유 참조 중복 계산을 검증해야 한다. 남은 경계의 실패를 이미 재현했다고 주장하지 않는다. 최초·갱신 aggregate JSON의 생성 전 예약은 검증됐지만, 그 전에 구성한 원본 payload·고정 문자열과 [최종 metadata 증거 읽기](../../backend/FacilityData/repository.py#L1749)의 비용까지 완료한 것은 아니다. [다음 수명 점검의 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r1.json)를 기준으로 이어간다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
+**바로 다음 작업:** [등록된 metadata 읽기](../../backend/FacilityData/repository.py#L1809)는 반환한 payload가 호출자에서 살아 있는 동안에도 읽기 예약을 반환한다. 호출자의 마지막 사용과 예외 경로까지 이어지는 소유권·공유 참조 중복 계산을 실제 시험으로 검증해야 한다. 남은 경계의 실패를 이미 재현했다고 주장하지 않는다. [갱신 함수의 지역 참조 정리](../../backend/FacilityData/repository.py#L1964)는 완료됐지만, 원본 payload·고정 문자열·등록되지 않은 읽기와 [최종 metadata 증거 읽기](../../backend/FacilityData/repository.py#L1749)의 중첩 비용은 남았다. [갱신한 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r2.json)를 기준으로 이어간다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
 
 ## U05 — 메모리 비용과 접수 전 지연
 
 | 단계 | 코드 근거와 남은 조치 | 완료 조건 |
 |---|---|---|
-| 7.2 | 갱신 문자열의 반환/예외 후 참조, [원문 읽기·JSON 변환](../../backend/FacilityData/repository.py#L1861)과 반환 payload의 보관 수명, 등록 기록 없는 읽기의 미확정 자원, 최종 증거 읽기, 최초 payload·고정 문자열 비용을 보완한다. 최초·갱신 aggregate JSON의 생성 전 예약은 검증 완료다. | 큰 metadata·반복 실패에서 읽기·직렬화·보관 내용의 중첩 수명과 실제 작업 공간을 설명하고 공유 참조를 중복 청구하지 않는다. 자원 소유권 보존이나 일부 경로의 사전 예약만으로 전체 메모리 비용을 완료 처리하지 않는다. |
+| 7.2 | [원문 읽기·JSON 변환](../../backend/FacilityData/repository.py#L1861)과 반환 payload의 보관 수명, 등록 기록 없는 읽기의 미확정 자원, 최종 증거 읽기, 최초 payload·고정 문자열 비용을 보완한다. 최초·갱신 aggregate 선예약과 갱신 함수의 지역 참조 정리는 검증 완료다. | 큰 metadata·반복 실패에서 읽기·직렬화·보관 내용의 중첩 수명과 실제 작업 공간을 설명하고 공유 참조를 중복 청구하지 않는다. 자원 소유권 보존이나 일부 경로의 사전 예약만으로 전체 메모리 비용을 완료 처리하지 않는다. |
 | 7.3 | [이력 키 사전](../../backend/FacilityData/spot_observation_fact.py#L256), spool 인덱스, Python 객체, 이전 세대 증거·등록부, 파일별 미해결 metadata 상태 비용을 계측한다. 초기 CSV 파싱·행 fingerprint의 작업 공간과 U02의 전체 파일 대조·게시 보호 구간 비용도 포함한다. 해시 버퍼 예약으로 이 비용까지 검증했다고 보지 않는다. | 입력 규모·peak·측정 한계를 기록하고 payload 예산과 프로세스 메모리를 구분한다. 과거 키에 근거 없는 고정 한도를 추가하지 않는다. |
 | 7.4 | [enqueue_detailed](../../backend/FacilityData/spot_observation_queue.py#L287)는 직렬화 뒤 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 지연을 접수 후 대기와 분리해 계측한다. | 계획의 0.5초/기본 3초 poll·1초 증거 flush 조건에서 수신 연속성과 원래 예정 시각을 대조한다. 실패·거절·계측 부족은 원래 ID에 연결한다. |
 
@@ -50,7 +50,7 @@
 - **8.5:** 접수와 종료의 경쟁, 이전 세대 잔량, 마감 manifest를 실제 파일과 연결한다. 미종료·미확정을 정상 완료로 올리지 않는다.
 - **8.6:** 추적 한도 초과 때 집계를 유지하고 상세 판정은 `INCOMPLETE`로 남긴다. legacy·비활성·증거 누락을 `PASS`로 채우지 않는다.
 
-**구분해야 할 현재 동작:** 설명 파일을 끈 v2 수집은 실제 저장·정상 종료가 가능하지만, 현재 엄격한 v2 검증기는 설명 파일이 없어 `INCOMPLETE`를 반환한다([실제 회귀 시험](../../backend/tests/test_csv_logger_service.py#L4891)). 이를 운영 중 쓰기 실패와 혼동하지 않도록 필수 출력 계약·증거 부족을 U04/U06에서 구분해야 한다. 비활성 설명 파일을 새로 필수로 만들거나 과거 자료를 소급 수정하는 작업이 아니다.
+**구분해야 할 현재 동작:** 설명 파일을 끈 v2 수집은 실제 저장·정상 종료가 가능하지만, 현재 엄격한 v2 검증기는 설명 파일이 없어 `INCOMPLETE`를 반환한다([실제 회귀 시험](../../backend/tests/test_csv_logger_service.py#L4995)). 이를 운영 중 쓰기 실패와 혼동하지 않도록 필수 출력 계약·증거 부족을 U04/U06에서 구분해야 한다. 비활성 설명 파일을 새로 필수로 만들거나 과거 자료를 소급 수정하는 작업이 아니다.
 
 **완료 조건:** 첫·중간·마지막 거절도 설명할 수 있고 생산→제외/접수/최종 거절→필수 출력→종료 근거가 대응한다. 원본 입력과 과거 실패 기록은 보존한다.
 
@@ -80,7 +80,7 @@
 
 **11.1의 알려진 시험 구성 오류:** [기존 poll 시험](../../backend/tests/test_temperature_followup_polling.py#L54)은 `facts.csv`, [실제 목적지 함수](../../backend/FacilityData/drivers/spot_api.py#L3082)가 쓰는 [파일명 상수](../../backend/FacilityData/spot_observation_fact.py#L46)는 `spot_observation_fact.csv`다. 실제 생성 owner의 종료/정리까지 맞춰 원본 시험을 다시 실행해야 한다. [기존 분리 검사](../../.tmp_data_quality_audit_20261028/failure-recheck.log)는 7개 실행에 failures=3/errors=3이며 시험 파일과 해당 목적지 결정 로직은 현재에도 유지된다. 이후 다른 이미지 처리 변경이 있으므로 spot_api.py 전체 바이트가 당시와 같다는 의미는 아니다. 파일명만 메모리에서 바꾼 진단 결과로 원본 시험 통과를 대신하지 않는다.
 
-**최종 검사에 남은 조건:** 이번 제품 변경의 관련 8개 모듈은 **698개·0 skip·561.487초·exit 0**, Ruff·Mypy(14개 소스) exit 0이다. 앞선 최초 생성의 696개 결과와 합산하거나 전체 health 통과로 표현하지 않는다. 현재 범위·명령·소스 hash는 [7.2 갱신 선예약 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-metadata-verification.json)에 둔다. 11.1의 별도 poll 시험 경로·owner 정리 오류, 남은 변경 후 전체 health·17개 명세 대응·새 설치본 검증은 여전히 필요하다.
+**최종 검사에 남은 조건:** 이번 제품 변경의 관련 8개 모듈은 **700개·0 skip·566.286초·exit 0**, Ruff·Mypy(14개 소스) exit 0이다. 앞선 696/698개 결과와 합산하거나 전체 health 통과로 표현하지 않는다. 현재 범위·명령·소스 hash는 [7.2 갱신 정리 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-lifetime-verification.json)에 둔다. 11.1의 별도 poll 시험 경로·owner 정리 오류, 남은 변경 후 전체 health·17개 명세 대응·새 설치본 검증은 여전히 필요하다.
 
 F01은 사용자 준비가 필요한 미완료에서 제외한다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)는 1,303,015바이트이며 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`가 시험의 기대값과 일치한다. 이 CSV는 [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1763)이 기존 기록 초기화를 기다리는 동안 새 온도 수신·공개·CSV 저장이 계속되는지 확인할 때 사용하는 원래 응답 자료다. 별도 장비나 새 현장 측정 자료를 뜻하지 않는다. 환경변수가 없으면 skip하므로, **최종 검사에 아래 환경변수를 포함하는 것이 개발 측 조치**다.
 
@@ -115,9 +115,9 @@ npm run health
 
 ## 점검 근거와 적용 범위
 
-[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 이후 6.2·6.3·7.1을 완료했고 현재는 7.2 진행 1개·대기 23개다. 현재 소스·검사는 [7.2 갱신 선예약 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-metadata-verification.json), 당시 완료 근거는 각 단계의 이전 검산을 따른다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
+[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 이후 6.2·6.3·7.1을 완료했고 현재는 7.2 진행 1개·대기 23개다. 현재 소스·검사는 [7.2 갱신 정리 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-staged-lifetime-verification.json), 당시 완료 근거는 각 단계의 이전 검산을 따른다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
 
-**검증 위험 평가:** 새 AGENTS.md에 따라 갱신 JSON의 예약·render·거절 분류·writer 직전 인계까지 작은 TLA+ 모델로 검사했다. 이 모델의 끝은 `finally` 이전이며 마지막 참조 정리를 증명하지 않는다. 들여쓰기 계산 helper와 Lean 소스는 hash가 같아 이전 증명을 재사용했고 실제 Python 대조 시험은 이번 회귀에도 포함했다. 앞선 6.2/6.3/7.1 모델의 근거는 당시 결과로 보존한다. 모델 통과만으로 실제 Python 구현 전체를 검증했다고 표현하지 않는다. 소스 대응·가정·범위·수치·명령은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 임의 MemoryError·무한 I/O 장애·전체 JSON 인코더·후속 복구·Python 객체/RSS는 이번 증명 범위 밖이다. 앞으로 U05의 남은 작업 공간·수명과 U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가한다.
+**검증 위험 평가:** 새 AGENTS.md에 따라 갱신 선예약 모델에 이어 지역 text/raw/update 참조 정리·복구 보관·예약 반환을 별도 TLA+ 모델로 검사했다. 단일 호출과 이미 종료된 이전 호출의 보관 자료가 대상이며, 임의 외부 별칭·읽은 payload·중첩 전체를 증명하지 않는다. 들여쓰기 계산 helper와 Lean 소스는 hash가 같아 이전 증명을 재사용했고 실제 Python 대조 시험은 이번 회귀에도 포함했다. 모델 통과만으로 실제 Python 구현 전체를 검증했다고 표현하지 않는다. 소스 대응·가정·범위·수치·명령은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 임의 MemoryError·무한 I/O 장애·전체 JSON 인코더·Python 객체/RSS는 이번 증명 범위 밖이다. 앞으로 U05의 남은 작업 공간·수명과 U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가한다.
 
 **지금 사용자가 준비할 자료나 수행할 조작은 없다.** F01 확보는 완료됐고, 남은 항목은 개발·시험·통합 작업이다. 향후 격리 VM 인증처럼 실제 사용자 입력이 필요한 단계는 구체적인 실행이 준비됐을 때만 안내한다.
 

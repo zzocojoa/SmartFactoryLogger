@@ -606,6 +606,110 @@ raise AssertionError('The actual retirement boundary was not reached')
             self.assertEqual({path: path.read_bytes() for path in preserved}, preserved)
             self.assertEqual(hashlib.sha256(csv_path.read_bytes()).hexdigest(), before["csv_sha256"])
 
+    def test_staged_sidecar_drops_text_before_releasing_failed_attempt(self) -> None:
+        self._assert_staged_sidecar_text_lifetime("open-denied")
+
+    def test_staged_sidecar_keeps_text_reserved_until_publication_or_recovery(self) -> None:
+        for outcome in ("published", "retained"):
+            with self.subTest(outcome=outcome):
+                self._assert_staged_sidecar_text_lifetime(outcome)
+
+    def _assert_staged_sidecar_text_lifetime(self, outcome: str) -> None:
+        import weakref
+        from backend.FacilityData.repository import _CSVSidecarUpdateRequest
+
+        class ObservedText(str):
+            __slots__ = ("__weakref__",)
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "stage-lifetime.csv"
+            csv_path.write_text("Time,Spot\n", encoding="utf-8")
+            with csv_path.open("r+", encoding="utf-8") as handle:
+                service._write_v2_sidecar(csv_path, csv_handle=handle)
+            metadata = csv_path.with_suffix(".metadata.json")
+            before = metadata.read_bytes()
+            request = _CSVSidecarUpdateRequest("suppress", "stage-lifetime")
+            payload, stamp, digest = service._read_csv_metadata_for_update(csv_path, request)
+            payload["lifetime_probe"] = "온도🙂\n" * 10000
+            original_dumps, original_open = json.dumps, Path.open
+            original_rename = MetadataFile.rename_to
+            original_reserve = service._reserve_csv_output
+            text_refs, live_at_release, attempts = [], [], []
+
+            def observe_render(value, *args, **kwargs):
+                text = original_dumps(value, *args, **kwargs)
+                if isinstance(value, dict) and "lifetime_probe" in value:
+                    # Same real serializer output; the subclass only permits
+                    # a weak reference that does not keep the text alive.
+                    text = ObservedText(text)
+                    text_refs.append(weakref.ref(text))
+                return text
+
+            @contextmanager
+            def observe_reservation(size):
+                with original_reserve(size):
+                    try:
+                        yield
+                    finally:
+                        live_at_release.append(any(ref() is not None for ref in text_refs))
+
+            def deny_stage_open(path, *args, **kwargs):
+                if outcome == "open-denied" and path == metadata.with_name(metadata.name + ".tmp"):
+                    attempts.append(path)
+                    raise PermissionError("staging-open-denied")
+                return original_open(path, *args, **kwargs)
+
+            def deny_publication(owned, destination):
+                if outcome == "retained" and owned.path == metadata.with_name(metadata.name + ".tmp"):
+                    attempts.append(owned.path)
+                    raise PermissionError("staging-publication-denied")
+                return original_rename(owned, destination)
+
+            with patch.object(json, "dumps", observe_render), \
+                    patch.object(service, "_reserve_csv_output", observe_reservation), \
+                    patch.object(Path, "open", deny_stage_open), \
+                    patch.object(MetadataFile, "rename_to", deny_publication):
+                with ExitStack() as expected:
+                    if outcome != "published":
+                        expected.enter_context(self.assertRaisesRegex(PermissionError, "staging-.*-denied"))
+                    with service._stage_csv_sidecar_update(csv_path, payload, stamp, digest, request=request) as update:
+                        self.assertTrue(text_refs[0]() is not None)
+                        self.assertGreater(service.get_runtime_state()["pending_payload_bytes"], 0)
+                        self.assertEqual(json.loads(update.content), payload)
+                        self.assertTrue(service._publish_csv_sidecar_update(metadata, update))
+            self.assertEqual(len(text_refs), 1)
+            self.assertEqual(len(attempts), int(outcome != "published"))
+            if outcome == "retained":
+                self.assertEqual(live_at_release, [], "Recovery text lost its reservation before retry")
+                self.assertTrue(text_refs[0]() is not None)
+                self.assertGreater(service.get_runtime_state()["pending_payload_bytes"], 0)
+                pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertFalse(pending["manual_recovery_required"])
+                self.assertEqual(metadata.read_bytes(), before)
+                recovery, = service._csv_sidecar_recovery.values()
+                recovery.next_retry_at = 0
+                # Execute the real owner retry synchronously. The fixture only
+                # opens its running gate; no background-loop claim is made.
+                with patch.object(service, "running", True):
+                    service._retry_csv_sidecar_once()
+            self.assertEqual(live_at_release, [False],
+                             "staged text remained live when its reservation was released")
+            self.assertIsNone(text_refs[0]())
+            if outcome == "open-denied":
+                self.assertEqual(metadata.read_bytes(), before)
+                pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertTrue(pending["manual_recovery_required"])
+            else:
+                self.assertEqual(json.loads(metadata.read_bytes()), payload)
+                self.assertEqual(service.get_runtime_state()["csv_sidecar_pending"], [])
+                self.assertEqual(service._csv_sidecar_recovery, {})
+            self.assertEqual(csv_path.read_text(encoding="utf-8"), "Time,Spot\n")
+            self.assertFalse(metadata.with_name(metadata.name + ".tmp").exists())
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(service.get_runtime_state()["csv_sidecar_write_failure_count"], int(outcome != "published"))
+
     def test_staged_sidecar_reserves_before_json_render(self) -> None:
         from backend.FacilityData.repository import CSVOutputBudgetExceeded, _CSVSidecarUpdateRequest
 

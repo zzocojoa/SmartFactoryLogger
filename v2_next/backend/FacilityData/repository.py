@@ -1893,6 +1893,8 @@ class CSVLoggerService:
         reservation = None
         update = None
         reserved = retained = False
+        content = ""
+        raw = b""
         with self._csv_sidecar_update_lock:
             with self._runtime_lock:
                 generation = self._csv_sidecar_generations.get(csv_path)
@@ -1960,6 +1962,10 @@ class CSVLoggerService:
                 if generation is not None and update is not None and update.created_identity is not None:
                     self._complete_csv_sidecar_recovery((generation, path), update)
             finally:
+                content = ""
+                raw = b""
+                if update is not None and not retained:
+                    update.content = ""
                 if reserved and not retained and reservation is not None:
                     reservation.__exit__(None, None, None)
 
