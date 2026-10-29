@@ -3712,6 +3712,135 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                             release.set()
                             await asyncio.gather(*retained.values(), return_exceptions=True)
 
+    async def test_lifespan_partial_spot_start_drains_real_owners(self):
+        from backend.FacilityData.shutdown_evidence import read_receipt
+
+        real_monitor_start = StoragePressureMonitor.start
+        real_stop = spot_api.stop_spot_poll_loop
+        for start_monitor, fail_stop in ((False, False), (True, False), (True, True)):
+            with self.subTest(start_monitor=start_monitor, fail_stop=fail_stop):
+                self.reset_spot_state()
+                async with self.storage_lifecycle_fixture() as (root, _url, requests):
+                    self.configure_image_capture(root)
+                    spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = True
+                    logger = CSVLoggerService()
+                    logger.fallback_log_dir = root
+                    logger.apply_config(log_path=root, auto_save=True, csv_v1_enabled=False, csv_v2_enabled=True)
+                    captured = {}
+                    image_bytes = _jpeg_bytes('partial-start')
+                    capture_at = time.time()
+                    capture_id = ('spotimg_' + datetime.fromtimestamp(capture_at, timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+                                  + '_' + hashlib.sha256(image_bytes).hexdigest()[:12])
+                    expected_snapshot = {
+                        'spot_service_instance_id': 'partial-start',
+                        'spot_poll_seq': 1,
+                        'spot_last_poll_completed_at': '2026-10-29T00:00:00Z',
+                        'spot_poll_status': 'success',
+                        'spot_raw_validity': 'valid_temperature',
+                        'spot_raw_value_text': '450.0',
+                    }
+
+                    async def fail_after_actual_stop():
+                        self.assertTrue(await real_stop())
+                        self.assertTrue(spot_api.get_spot_poll_shutdown_status()['complete'])
+                        raise OSError('stop failed after cleanup')
+
+                    def fail_monitor_start(monitor):
+                        owner = spot_api._spot_observation_queue
+                        image_thread = spot_api._spot_image_capture_thread
+                        self.assertTrue(owner.snapshot()['writer_alive'])
+                        self.assertIsNotNone(image_thread)
+                        self.assertTrue(image_thread.is_alive())
+                        self.assertTrue(logger.thread.is_alive())
+                        self.assertIsNotNone(spot_api._spot_diagnostic_journal)
+                        captured.update(owner=owner, image_thread=image_thread, csv_thread=logger.thread, monitor=monitor)
+                        captured['journal_thread'] = spot_api._spot_diagnostic_journal._writer_thread
+                        self.assertTrue(captured['journal_thread'].is_alive())
+                        if start_monitor:
+                            self.assertTrue(real_monitor_start(monitor))
+                            captured['monitor_thread'] = monitor._thread
+                            self.assertTrue(monitor._thread.is_alive())
+                            self.assertTrue(owner.enqueue_detailed(expected_snapshot).accepted)
+                            admission = spot_api._maybe_enqueue_spot_image_capture(
+                                image_bytes=image_bytes, captured_at=capture_at,
+                                image_url='http://synthetic.invalid/image.jpg', source='test',
+                                capture_id=capture_id)
+                            self.assertEqual(admission.status, 'ACCEPTED')
+                        raise OSError('partial SPOT startup failure')
+
+                    with ExitStack() as stack:
+                        stack.enter_context(patch.object(backend_app.config, 'APP_DATA_DIR', root / 'appdata'))
+                        stack.enter_context(patch.object(backend_app, '_lock_path', root / 'instance.lock'))
+                        stack.enter_context(patch.object(backend_app, 'logger_service', logger))
+                        # Unrelated services do not connect to devices or watch real
+                        # config. SPOT/CSV lifecycle, owned workers and receipts stay real.
+                        for service in (backend_app.config_sync_agent, backend_app.config_watch_service,
+                                        backend_app.plc_service, backend_app.comm_metrics_logger_service,
+                                        backend_app.memory_service):
+                            stack.enter_context(patch.object(service, 'start'))
+                            stack.enter_context(patch.object(service, 'stop', return_value=True))
+                        stack.enter_context(patch.object(StoragePressureMonitor, 'start', fail_monitor_start))
+                        if fail_stop:
+                            stack.enter_context(patch.object(spot_api, 'stop_spot_poll_loop', fail_after_actual_stop))
+                        try:
+                            with self.assertRaisesRegex(OSError, 'partial SPOT startup failure'):
+                                async with backend_app.lifespan(backend_app.app):
+                                    self.fail('partial startup unexpectedly succeeded')
+                            self.assertFalse(captured['owner'].snapshot()['writer_alive'],
+                                             'partial startup left a storage owner alive')
+                            fact_state = captured['owner'].snapshot()
+                            self.assertEqual(fact_state['accepted_count'], int(start_monitor))
+                            self.assertEqual(fact_state['completed_count'], int(start_monitor))
+                            self.assertEqual(fact_state['pending_write_count'], 0)
+                            self.assertEqual(fact_state['budget_pending_bytes'], 0)
+                            self.assertEqual(fact_state['write_failure_count'], 0)
+                            self.assertFalse(captured['image_thread'].is_alive())
+                            self.assertFalse(captured['csv_thread'].is_alive())
+                            self.assertFalse(captured['journal_thread'].is_alive())
+                            if start_monitor:
+                                self.assertFalse(captured['monitor_thread'].is_alive())
+                                with (root / 'spot_observation_fact.csv').open(encoding='utf-8-sig', newline='') as handle:
+                                    facts = list(csv.DictReader(handle))
+                                self.assertEqual(facts, [build_spot_observation_fact(expected_snapshot)])
+                                self.assertEqual(facts[0]['spot_observation_key'], 'partial-start:1')
+                                self.assertEqual(facts[0]['spot_temperature_raw'], '450.0')
+                                images = list((root / 'spot_images').rglob('*.jpg'))
+                                self.assertEqual(len(images), 1)
+                                self.assertEqual(images[0].read_bytes(), image_bytes)
+                                image_rows = self.read_spot_image_fact_rows(root)
+                                self.assertEqual(len(image_rows), 1)
+                                self.assertEqual(image_rows[0]['spot_image_capture_id'], capture_id)
+                                self.assertEqual(image_rows[0]['spot_image_sha256'], hashlib.sha256(image_bytes).hexdigest())
+                            self.assertIsNone(spot_api._storage_pressure_monitor)
+                            self.assertIsNone(spot_api._spot_diagnostic_journal)
+                            self.assertIsNone(spot_api._spot_journal_initialization_task)
+                            self.assertIsNone(spot_api._spot_poll_task)
+                            self.assertFalse((root / 'instance.lock').exists())
+                            self.assertEqual(requests, [])
+                            self.assertTrue(spot_api.get_spot_poll_shutdown_status()['complete'])
+                            self.assertTrue(spot_api.get_spot_image_capture_shutdown_status()['writes_drained'])
+                            state = backend_app._get_shutdown_evidence_status()['lifespan']
+                            self.assertTrue(state['receipt_verified'])
+                            self.assertFalse(state['writer_alive'])
+                            final = root / 'appdata' / 'shutdown_evidence' / (state['attempt_id'] + '.final.json')
+                            result = read_receipt(final)
+                            self.assertTrue(result['stages']['spot_start_attempted'])
+                            self.assertTrue(result['stages']['primary_error'])
+                            self.assertEqual(result['stage_exit_code'], 2)
+                            self.assertEqual(result['stages']['failed_stages'], ['spot_poll'] if fail_stop else [])
+                            self.assertTrue(result['image_capture']['writes_drained'])
+                            self.assertEqual(result['image_capture']['unfinished_tasks'], 0)
+                            self.assertEqual(result['image_capture']['written_count'], int(start_monitor))
+                            self.assertEqual(result['image_capture']['pending_payload_bytes'], 0)
+                            self.assertTrue(list((root / '.sfl_trace' / logger.logger_service_instance_id).glob('*.trace.jsonl')))
+                            trace = logger.get_runtime_state()['persistence_trace']
+                            self.assertEqual(trace['failure_count'], 0)
+                            self.assertEqual(trace['pending_records'], 0)
+                        finally:
+                            await real_stop()
+                            await asyncio.to_thread(spot_api.stop_spot_image_capture_for_shutdown, 3)
+                            await asyncio.to_thread(logger.stop, timeout_sec=3)
+
     async def test_monitor_stop_timeout_rejects_restart_without_rewriting_shutdown_evidence(self):
         async with self.storage_lifecycle_fixture() as (root, _url, _requests):
             logger = CSVLoggerService()

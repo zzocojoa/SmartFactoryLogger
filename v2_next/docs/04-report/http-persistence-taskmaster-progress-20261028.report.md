@@ -745,6 +745,30 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SpotProducerRestart
 
 실제 실행 경로·도구 버전·시간 예산·모델 hash·한계는 [6.2 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-verification.json)과 [검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-formal-findings.md)에 보존했다. Task Master 6.2는 done이며 부모 6은 in-progress다. 다음은 6.3이다. 강제 종료·서버 적용·전체 health·새 설치본·전체 목표 완료는 이번 결과에 포함하지 않는다.
 
+## 6.3 — 실제 owner의 부분 시작 실패 마감 검증 완료
+
+기준 HEAD `e42ba9decc27d8bee234d05a271631f8c05890ea`에서 실제 CSV·온도 fact·이미지·journal owner가 생성된 뒤 monitor 시작 지점에 오류를 주입했다. 첫 경계는 **1개·0.540초·exit 0**으로 통과했다. 추가한 이미지 입력의 ID 형식 오류로 두 조건이 실패한 실행(**1개·failures=2·1.566초·exit 1**)은 시험 준비 오류로 보존했다. 입력 ID를 관리 형식에 맞게 정정했으며 제품 RED로 표시하거나 제품 코드를 변경하지 않았다.
+
+최종 경계는 **1개 시험·3조건·1.567초·exit 0**이다. monitor 실제 시작 전, 시작 후, 시작 후 실제 stop이 마감된 다음 예외를 보고하는 경우를 확인했다. 종료 전 실제로 살아 있던 CSV·온도·이미지·journal·monitor 스레드는 마감 후 정지했고 instance lock이 제거됐다. 접수한 온도 fact는 `partial-start:1`·원문 `450.0` 한 행, 이미지는 한 JPEG와 대응 fact 한 행이며 원래 바이트·ID·hash가 일치했다. 접수/완료 수, 미저장 잔량·payload 예약·추적 잔량도 일치했다. 센서 요청은 0건이며 PLC·설정 감시 등 관련 없는 서비스는 시작/종료 경계에서 격리했다.
+
+원래 시작 OSError는 보존됐다. 실제 정리 후 stop이 예외를 낸 경우, poll 상태가 complete여도 `failed_stages`에 `spot_poll`이 남고 최종 기록은 `stage_exit_code=2`다. 추가 종료 예외가 없을 때도 시작 오류 때문에 code 2를 유지한다. 실제 lifespan·저장 owner·종료 파일은 대체하지 않았다.
+
+최종 관련 5개 모듈은 **458개·0 skip·200.850초·exit 0**, ruff exit 0·mypy 14개 소스 exit 0이다. F01을 포함했고 기존 시험 메서드 203개의 AST는 보존했으며 새 시험 1개만 추가했다. [6.3 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.3-partial-start-verification.json)에 각 실행의 명령·전체 로그·종료 코드·최종 소스 19개 hash와 시험 diff를 기록했다. 제품 수정은 없다.
+
+### 부분 시작·정리 순서의 제한된 모델 검사
+
+| 대상·소스 대응 | 속성·범위 | 실제 검사 결과 |
+|---|---|---|
+| [SpotPartialStartup](../../tla/SpotPartialStartup.tla), app lifespan·최종 poll/producer probe·SPOT 시작/정리 | 한 번의 시작, 자원 획득 6단계, 시작 실패 위치 0–6 또는 정상 시작, 종료 결과 4종. 정리 호출·원래 오류 보존·종료 예외 유지·남은 자원 실패 판정·lock 해제 호출 | [matrix](../../tla/SpotPartialStartup.matrix) 2/2·도달성 5/5·422상태 통과, [의도적 오류](../../tla/SpotPartialStartup.mutations) 7/7 탐지. 주 담당자의 최종 재실행 모두 exit 0 |
+
+주 담당자 검토에서 초안 모델의 journal 종료 조건이 실제 코드와 다른 점을 발견했다. 실제 코드는 stop 예외와 `tasks_settled`를 별도로 확인하므로 이를 모델에 반영했고 기존 불변식은 유지했다. 수정 전 모델 결과와 잘못된 mutation 호출(exit 2)은 보존하되 최종 근거로 사용하지 않는다. 원래 프로그램 결함을 발견한 것으로 표현하지 않는다.
+
+**가정과 한계:** 한 lifespan 호출과 각 helper가 반환하는 조건의 검사다. 독립적인 fact/image drain·journal close 성공을 가정하며, helper 자체의 추가 예외·정지, 중첩 control 종료, 반복 취소·BaseException, OS의 lock 삭제 성공, 무조건적인 앱 종료 시간은 포함하지 않는다. 이전 complete 상태가 실제 소유권과 모순되는 입력은 **model-only 가상 조건**이며 현재 코드에서의 도달성을 확인하지 않았다. 이 경우의 journal 안전성을 증명한 것도 아니다. 실제 세 시험은 monitor 소유 단계에 대응하며 다른 모델 단계의 실제 재현을 뜻하지 않는다. 의도적 오류 7개 역시 제품 결함이 아닌 model-only 변이다.
+
+재현은 앞 절의 같은 `tlc-matrix.sh`·`mutate.py` 명령에 `SpotPartialStartup.matrix`·`.mutations`를 사용한다. 기존 WSL 도구를 재사용했고, 명령별 60초·모델 작업 10분·검토 정정 5분의 범위를 정했다. [모델 검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.3-formal-findings.md)에 app.py 전체 읽기와 소스 대응·최종 hash·제외 범위를 남겼다. 형식 검증 결과를 Python 전체 증명이나 실제 서버 검증으로 확대하지 않는다.
+
+Task Master **6.3과 부모 6이 done**임을 재조회했다. U07의 등록 경계 검증을 마쳤고 다음은 **7.1 온도 fact 읽기 작업 공간 예약**이다. 전체 무결성·메모리 총비용·전체 health·설치본·통합과 별도 A01은 남는다. 서버·장비·운영 설정·백업·원격 쓰기는 수행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03 및 U07/4.1–4.3·5.1–5.3·6.1–6.2 완료. 다음은 6.3이며 하위 단계 완료 19개·진행 0개·대기 26개다. 남은 단계는 26개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 완료. 다음은 7.1이며 하위 단계 완료 20개·진행 0개·대기 25개다. 남은 단계는 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
