@@ -1,0 +1,24 @@
+spec InitialFactHashWorkspace.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned ReadReserved FixedBuffer OrderedHash NoFalseSuccess CleanDone ReleaseOnce FailurePending
+check PROPERTIES Progress
+reach Successful | exact
+reach Denied | denied
+reach Failed | read-error
+reach ReadAtFull | exact
+reach ShortRead | short
+reach PeerPresent | peer
+reach CloseFailed | close-error
+reach EmptySuccess | empty
+run exact | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=0
+run empty | Capacity=1 Base=0 Peer=0 Buffer=1 Items=0 Mode=0
+run one | Capacity=1 Base=0 Peer=0 Buffer=1 Items=1 Mode=0
+run short | Capacity=2 Base=0 Peer=0 Buffer=2 Items=5 Mode=0
+run denied | Capacity=1 Base=0 Peer=0 Buffer=2 Items=3 Mode=0
+run base-full | Capacity=2 Base=2 Peer=0 Buffer=2 Items=3 Mode=0
+run peer | Capacity=5 Base=1 Peer=2 Buffer=2 Items=3 Mode=0
+run peer-race | Capacity=2 Base=0 Peer=1 Buffer=2 Items=3 Mode=0
+run open-error | Capacity=3 Base=0 Peer=1 Buffer=2 Items=3 Mode=1
+run read-error | Capacity=3 Base=0 Peer=1 Buffer=2 Items=3 Mode=2
+run hash-error | Capacity=3 Base=0 Peer=1 Buffer=2 Items=3 Mode=3
+run close-error | Capacity=3 Base=0 Peer=1 Buffer=2 Items=3 Mode=4
+run hex-error | Capacity=3 Base=0 Peer=1 Buffer=2 Items=3 Mode=5

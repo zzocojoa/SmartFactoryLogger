@@ -1277,6 +1277,45 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/MetadataEvid
 CHECK: 제품 변경은 최종 증거 읽기와 그 두 호출부뿐이다. 보안·영속성 검토에서 권한·네트워크·비밀 공개·Count·공정 상태·sentinel·캐시/TTL 변경은 없고 파일 신원·크기/hash·불확실 닫기의 보존을 유지했다. 사용자 AGENTS.md·별도 audit 문서·보호 stash는 보존했다. ACT: **7.2는 in-progress**이며 다음은 [최초 원본 구성·고정/공유 문자열과 보조 함수 비용](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r6.json)이다. 아직 재현하지 않은 정적 검토 항목을 확정 결함으로 올리지 않는다. 전체 health·설치본·VM/서버·백업·원격 쓰기는 실행하지 않았다.
 
 
+## 7.2 진행 — 초기 공정 이력 해시의 통째 읽기 제거
+
+기준 HEAD `ddc903e5a5d57ad5aa6835644c993a1776c6f30c`에서 최초 sidecar는 [공정 이력 해시 도우미](../../backend/FacilityData/changeover_candidate_resolution_fact.py#L129)를 통해 파일 전체를 예약 없이 읽었다. 실제 130,012바이트 이력 파일 2개로 초기 metadata를 구성하는 RED에서 읽기 당시 `pending_payload_bytes=0`을 확인했다(**1개·0.128초·exit 1**, `fact hash read started without CSV workspace`). 이는 개발 시험에서 재현한 누락이며 서버에서 같은 사고가 발생했다는 판정이 아니다.
+
+두 manifest 호출에 기존 CSV 예약을 전달하고, 파일 해시는 **예약한 8KiB 버퍼 하나·unbuffered readinto·실제 읽은 길이만 hash**하는 방식으로 바꿨다. 전체 파일 크기에 비례하는 raw 사본과 매번 새 chunk 사본을 만들지 않는다. standalone 분석 도구에는 예약 콜백을 강제하지 않으며 동일 digest를 유지한다. [초기 payload 구성](../../backend/FacilityData/repository.py#L2181)을 기존 sidecar 예외 처리 안에 넣어 budget/open/read/hash/close 오류도 필수 metadata 미완료로 기록한다. 내용 구성식·이후 게시/복구/예외 처리 본문은 AST 대조에서 동일하며, 공정 판정 규칙은 바꾸지 않았다.
+
+### 실제 검사
+
+- GREEN: 원래 재현 시험 **1개·0.241초·exit 0**. 여유가 있으면 두 파일 행 수·hash가 일치하고, 64MiB 예산이 꽉 차면 hash 본문을 읽기 전에 거절하며 원본 CSV·fact와 기존 예약을 보존한다.
+- 집중 회귀 **16개·0.996초·exit 0**. open/read/hash/close-after 오류 때 memoryview 해제·예약0·metadata manual pending·정상 종료 거절을 확인했고, 새로 접수한 CSV 2행은 저장됐다. standalone 두 manifest는 파일 크기0/1/8191/8192/8193/24593과 최대7바이트씩의 짧은 읽기에서도 독립 SHA256과 일치했다. 이 추가 검사는 수정 후 회귀이며 새 RED로 세지 않는다.
+- 최종 관련 **6개 전체 모듈+10개 호출자 시험 365개·0 skip·428.876초·exit 0**. Ruff exit0, Mypy14개 소스 exit0. 기존 Starlette 사용중단 경고와 의도적으로 주입한 오류 로그는 보존했다. F01은 이번 선택 대상이 아니며 파일·hash는 재확인했다.
+
+[최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-source-hash-verification-r2.json)에 실제 명령·전체 로그·exit·소스 hash·AST 비교·보호 파일을 연결했다. 전체 회귀 실행기의 기록용 target 문자열에는 마지막에 추가한 fact 시험 모듈이 빠져 있었으므로, 원래 receipt를 보존하고 실제 실행 명령과365개 결과를 별도 정정 기록으로 결합했다. 시험을 다시 실행한 것으로 표현하지 않는다.
+
+### 위험 평가와 제한된 상태 검사
+
+공유 작업 예산의 예약/반환·부분 읽기·오류 정리를 위험 대상으로 선정했다. 기존 예약의 mutex를 재사용하며 신규 큐·wait·재시도 프로토콜은 추가하지 않았다. 하나의 고정 버퍼라 별도 복합 산술 정리는 필요하지 않았고 실제8192바이트 경계를 native에서 대조했다. Count·공정 상태·sentinel·캐시/TTL·접근 권한·비밀 공개 변경은 없다. 기존 형식 검증 도구의 READY를 확인하고 설치 없이 사용했다.
+
+| 모델 | 확인하는 동작 | 주 담당자 재실행 |
+|---|---|---|
+| [InitialFactHashWorkspace](../../tla/InitialFactHashWorkspace.tla) | 예약 전 읽기/할당 금지, 단일 버퍼·올바른 조각 순서, 살아 있는 view 동안 예약 유지, 한 번 반환·peer 비용 보존, 실패 때 성공 반환 금지·manual pending | [matrix](../../tla/InitialFactHashWorkspace.matrix) **13/13 설정·8/8 도달 검사·684상태**, [의도적 오류](../../tla/InitialFactHashWorkspace.mutations) **12/12 탐지**, 각각 exit0 |
+
+TLC는 작은 모델의 허용 순서를 전수 탐색한 것이며684는 실제 실행 횟수가 아니다. reader1·peer1, buffer정규화1/2, 입력0/1/3/5, 용량1/2/3/5에서 quota/open/read/update/close/hexdigest 오류를 검사했다. 파일이 유한·불변이고 readinto가 유효한 길이/EOF를 돌려주며 hash가 view를 보관하지 않는다고 가정한다. 유한 단계에 실행 기회가 주어진다는 weak fairness를 사용한다. close 상태는 파일 context 종료 시도를 뜻하며 OS 핸들 복구 성공의 증명이 아니다. 반복·복합 오류 전체, 외부 파일 변경, OOM/강제 중단, CSV parser·반환 hex/초기 문자열·hash 내부 객체·RSS·서비스 전체는 범위 밖이다.
+
+주 담당자가 모델과 **12개 반례의 모든 표시 상태 및 마지막 반복 상태**를 읽었다. 원래 무예약 읽기 속성 위반은 native에서 **reproduced**이며, 모델에 심은12개 반례의 정확한 상태는 모두 **model-only**다. #5/#6은 같은 종류의 예약 누락/통째 읽기를 표현하지만 원래 Python의 정확한 상태를 복원한 것은 아니다. [원문·소스 대응·범위](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-source-hash-tla-agent-findings.md), [전체 반례](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-source-hash-tla-agent-negative-all-r1.log)를 보존했다.
+
+초기 모델의 구문 오류와 정상 종단 stutter 누락은 model-only 표현 오류였다. 실패 로그를 보존하고 정상 종단의 자기 전이만 추가했으며 속성을 약화하지 않았다. 최종 EOF 정규화 후 주 담당자가 다시 검사했다. 대상 분석 예산12분에서 검사 자체는 끝났고 보조 담당자의 보고 저장은 약5초 초과했음을 기록한다. 각 checker 호출은60초 이내였다.
+
+재현 명령(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/InitialFactHashWorkspace.matrix
+# SUMMARY 13 of 13 runs passed, 8 of 8 reach checks passed, 684 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/InitialFactHashWorkspace.mutations
+# SUMMARY 12 of 12 mutations detected
+```
+
+CHECK: 제품 변경은 helper5개와 서비스3개 함수 범위로 한정됐고 초기 payload 표현식은 그대로다. 보안·영속성·예외 처리·원본 보존을 재검토했으며 사용자 AGENTS.md·별도 감사 문서·보호 stash는 보존했다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r7.json)의 설정 fingerprint·최초 새 문자열/공유 문자열·런타임 provenance 비용을 확인한다. 7.3 parser/index/객체/RSS와7.4접수 전 지연은 별도다. 전체 health·설치본·VM/서버·백업·원격 쓰기는 수행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 최초 원본 구성·고정/공유 문자열 및 보조 함수 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 최초 설정 fingerprint·새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

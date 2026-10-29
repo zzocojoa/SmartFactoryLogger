@@ -1552,11 +1552,13 @@ class CSVLoggerService:
     def _changeover_candidate_resolution_fact_manifest(self, log_path: Path) -> dict[str, Any]:
         return build_changeover_candidate_resolution_fact_manifest(
             fact_path=log_path / CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
+            payload_reservation=self._reserve_csv_output,
         )
 
     def _process_phase_event_fact_manifest(self, log_path: Path) -> dict[str, Any]:
         return build_process_phase_event_fact_manifest(
             fact_path=log_path / PROCESS_PHASE_EVENT_FACT_FILENAME,
+            payload_reservation=self._reserve_csv_output,
         )
 
     def _spot_observation_fact_manifest(self, log_path: Path) -> dict[str, Any]:
@@ -2205,342 +2207,342 @@ class CSVLoggerService:
                 self._register_existing_csv_sidecar(csv_path, csv_handle, active_contract, settings.generation)
             self._sidecar_paths_written.add(sidecar_key)
             return
-        runtime_git_commit = self._resolve_clean_git_commit()
-        payload = {
-            "schema_metadata": {
-                "schema_version": active_contract.schema_version,
-                "active_schema_version": active_contract.schema_version,
-                "active_column_hash": active_contract.column_hash,
-                "csv_v2_operational_fields_enabled": active_contract.operational_fields_enabled,
-                "csv_v2_temperature_hardening_enabled": active_contract.temperature_hardening_enabled,
-                "temperature_operational_rule_version": TEMPERATURE_OPERATIONAL_RULE_VERSION,
-                "temperature_quality_mapping_version": TEMPERATURE_QUALITY_MAPPING_VERSION,
-                "spot_row_freshness_rule_version": SPOT_ROW_FRESHNESS_RULE_VERSION,
-                "spot_row_freshness_policy": {
-                    "evaluation_time": "ingest_timestamp (row decision), not sampled_at or persisted_at",
-                    "clock": "same-process monotonic; UTC decision-minus-source only when domain absent",
-                    "foreign_domain": "unknown; no monotonic or wall fallback",
-                    "invalid_or_missing_clock": "unknown; never reuse snapshot ages",
-                    "cache_ttl": "finite nonnegative value age, clock ok, age <= configured TTL",
-                },
-                "process_phase_rule_version": PROCESS_PHASE_RULE_VERSION,
-                "plc_phase_source_policy": "same-process/domain monotonic source completion to integrated sample adoption; frozen age, no consumer-time or epoch fallback; usable=true, error=false, finite age within configured source grace; current Count/Speed/Press complete and finite (Count nonnegative integer, zero valid); otherwise freeze lifecycle and phase unknown; optional inputs and transport health are separate",
-                "posthoc_fact_manifests": [
-                    "changeover_candidate_resolution_fact_manifest",
-                    "process_phase_event_fact_manifest",
-                ],
-                "authoritative_fact_manifests": [
-                    "spot_observation_fact_manifest",
-                ],
-                "promotion_bundle_required_flags": {
-                    "CSV_V2_OPERATIONAL_FIELDS_ENABLED": True,
-                    "SPOT_OBSERVATION_FACT_ENABLED": True,
-                    "PROCESS_PHASE_EVENT_FACT_ENABLED": True,
-                },
-                "operator_metadata_version": OPERATOR_METADATA_VERSION,
-                "logger_service_instance_id": self.logger_service_instance_id,
-                "logger_service_started_at": self.logger_service_started_at,
-                "git_commit": validate_git_commit(runtime_git_commit),
-                "runtime_info": get_runtime_info(),
-                "v1_compatibility": True,
-                "v1_csv_enabled": settings.v1_enabled,
-                "v1_columns": V1_CSV_COLUMNS,
-                "v2_columns": list(active_contract.columns),
-                "header_policy": (
-                    "HEADERS.csv may rename v1 columns only when the column count and each "
-                    "position-specific label match the v1 contract aliases."
-                ),
-                "position_read_feature_flag": "EXTRUDER.position_read_enabled or POSITION_READ_ENABLED",
-                "v1_header_aliases": {
-                    column: sorted(aliases) for column, aliases in V1_CSV_HEADER_ALIASES.items()
-                },
-                "writer": "CSVLoggerService",
-                "created_at": datetime.now().astimezone().isoformat(),
-                "row_unique_key": ["logger_service_instance_id", "sample_seq"],
-                "spot_observation_key_scope": (
-                    "spot_service_instance_id and spot_poll_seq/spot_observation_seq are unique "
-                    "only in spot_observation_fact, not realtime CSV rows."
-                ),
-                "spot_image_linkage_policy": {
-                    "realtime_columns": [
-                        "spot_image_capture_id_nearest",
-                        "spot_image_path_nearest",
-                        "spot_image_link_status_nearest",
-                        "spot_image_link_age_ms_nearest",
-                    ],
-                    "realtime_semantics": "spot_image_*_nearest columns are best-effort live hints.",
-                    "authoritative_linkage": (
-                        "Authoritative linkage is post-hoc join via spot_image_fact.csv "
-                        "and spot_observation_key."
-                    ),
-                    "authoritative_fact_file": "spot_image_fact.csv",
-                    "authoritative_join_key": "spot_observation_key",
-                    "realtime_csv_completeness": "best_effort_not_guaranteed",
-                },
-                "compatibility_statement": (
-                    "Append-compatible for tolerant column-name consumers; strict backward "
-                    "compatibility is not guaranteed for exact-column-count consumers."
-                ),
-            },
-            "spot_temperature_shadow_metadata": self._spot_temperature_shadow_metadata(active_contract),
-            "spot_configuration_snapshot": self._spot_configuration_snapshot(runtime_git_commit),
-            "changeover_candidate_resolution_fact_manifest": (
-                self._changeover_candidate_resolution_fact_manifest(sidecar_path.parent)
-            ),
-            "process_phase_event_fact_manifest": self._process_phase_event_fact_manifest(sidecar_path.parent),
-            "sensor_metadata": [
-                {
-                    "column_name": "Product_No_operator",
-                    "field_name": "product_no",
-                    "physical_meaning": "Operator-entered numeric product number",
-                    "source_system": "Operator input",
-                    "device_id": "operator_console",
-                    "plc_address": "",
-                    "unit": "",
-                    "mapping_status": "operator_entered_required",
-                    "semantic_group": "operator_metadata",
-                    "required": True,
-                    "validation_rule": "1-40 digits only",
-                    "not_replacement_for": "%DW PLC address",
-                },
-                {
-                    "column_name": "Mold_No_operator",
-                    "field_name": "operator_mold_no",
-                    "physical_meaning": "Operator-entered mold number",
-                    "source_system": "Operator input",
-                    "device_id": "operator_console",
-                    "plc_address": "",
-                    "unit": "",
-                    "mapping_status": "operator_entered_required",
-                    "semantic_group": "operator_metadata",
-                    "required": True,
-                    "validation_rule": "1-32 digits only",
-                    "not_replacement_for": "DIE_ID",
-                    "note": "DIE_ID remains the derived cycle identifier from Count/Speed/state.",
-                },
-                {
-                    "column_name": "MainPress",
-                    "field_name": "Press",
-                    "source_system": "Extruder PLC",
-                    "device_id": "extruder",
-                    "plc_address": "D0023 via D0020[3]",
-                    "unit": "bar",
-                    "mapping_status": "verified_by_code_and_device_doc",
-                },
-                {
-                    "column_name": "Temperature",
-                    "field_name": "Spot",
-                    "source_system": "SPOT",
-                    "device_id": "spot",
-                    "plc_address": "",
-                    "unit": "degC",
-                    "mapping_status": "runtime_source",
-                },
-                {
-                    "column_name": "Speed",
-                    "field_name": "Speed",
-                    "source_system": "Extruder PLC",
-                    "device_id": "extruder",
-                    "plc_address": "B1502",
-                    "unit": "mm/s",
-                    "mapping_status": "verified_by_code_and_device_doc",
-                },
-                {
-                    "column_name": "BilletLength",
-                    "field_name": "BilletLength",
-                    "source_system": "Extruder PLC",
-                    "device_id": "extruder",
-                    "source_address": "D1911",
-                    "plc_address": "D1911 via D1900[11]",
-                    "unit": "mm",
-                    "mapping_status": "hmi_confirmed",
-                    "note": (
-                        "HMI field observation confirmed D1911 is BilletLength in mm. "
-                        "It records 0 during billet preheat/idle phases, then 600-690 mm while "
-                        "the billet is loaded, and returns to 0 after loading completes. "
-                        "B1880 Float32 LH matches the separate HMI Butt Length value, not this v1 column."
-                    ),
-                },
-                {
-                    "field_name": "ButtLength_HMI_B1880",
-                    "physical_meaning": "HMI 버트 길이",
-                    "type": "float",
-                    "unit": "mm",
-                    "source_system": "Extruder PLC",
-                    "device_id": "extruder",
-                    "source_address": "B1880",
-                    "data_type": "Float32",
-                    "word_order": "LH",
-                    "mapping_status": "hmi_confirmed_separate_field",
-                    "semantic_group": "butt_length",
-                    "not_replacement_for": "BilletLength",
-                    "related_v1_field": "BilletLength",
-                    "quality_rule": {
-                        "none": "missing",
-                        "plc_read_failure": "source_error",
-                        "empty_value": "source_missing",
-                        "less_than_or_equal_zero": "invalid_candidate",
-                        "range_10_to_200": "ok",
-                        "outside_range": "invalid_candidate",
-                    },
-                    "missing_rule": {
-                        "None": "missing",
-                        "PLC read failure": "source_error",
-                        "No value": "source_missing",
-                    },
-                    "notes": (
-                        "B1880 Float32 LH is HMI butt length and must not be treated as "
-                        "v1 BilletLength replacement."
-                    ),
-                },
-                {
-                    "column_name": "EndPos",
-                    "field_name": "EndPos",
-                    "source_system": "Extruder PLC",
-                    "device_id": "extruder",
-                    "plc_address": "D0421 via D0420[1]",
-                    "unit": "mm",
-                    "mapping_status": "hmi_confirmed_setting_value",
-                    "note": (
-                        "HMI field observation confirmed D0421 / 10.0 is the extrusion end "
-                        "position setting value, not the moving actual position. D0010 / 10.0 "
-                        "is the real-time main ram position, and D0012 / 10.0 is the real-time "
-                        "container position."
-                    ),
-                },
-                {
-                    "column_name": "MainRamPosition_D0010",
-                    "field_name": "MainRamPosition_D0010",
-                    "physical_meaning": "Main ram actual position",
-                    "source_system": "Extruder PLC",
-                    "device_id": "extruder",
-                    "source_address": "D0010",
-                    "plc_address": "D0010 / 10.0",
-                    "unit": "mm",
-                    "mapping_status": "hmi_confirmed_actual_position",
-                    "semantic_group": "position",
-                    "read_feature_flag": "POSITION_READ_ENABLED",
-                    "note": "HMI field observation confirmed this is the real-time main ram position.",
-                },
-                {
-                    "column_name": "ContainerPosition_D0012",
-                    "field_name": "ContainerPosition_D0012",
-                    "physical_meaning": "Container actual position",
-                    "source_system": "Extruder PLC",
-                    "device_id": "extruder",
-                    "source_address": "D0012",
-                    "plc_address": "D0012 / 10.0",
-                    "unit": "mm",
-                    "mapping_status": "hmi_confirmed_actual_position",
-                    "semantic_group": "position",
-                    "read_feature_flag": "POSITION_READ_ENABLED",
-                    "note": (
-                        "HMI field observation confirmed this is the real-time container position. "
-                        "It changes with billet loading and production motion."
-                    ),
-                },
-            ],
-            "derivation_metadata": {
-                "DIE_ID": {
-                    "derived": True,
-                    "derivation_version": DERIVATION_VERSION,
-                    "inputs": ["Count", "Speed", "Time", "state.json"],
-                    "logic_summary": "Local heuristic increments DIE_ID when Count decreases.",
-                },
-                "Billet_CycleID": {
-                    "derived": True,
-                    "derivation_version": DERIVATION_VERSION,
-                    "inputs": ["Count", "Speed", "state.json"],
-                    "logic_summary": "Local heuristic emits Count when Speed is above CYCLE_SPEED_THRESHOLD.",
-                },
-            },
-            "quality_rule_metadata": {
-                "quality_values": ["unknown", "ok", "idle", "missing", "stale", "invalid", "mapping_unverified"],
-                "mapping_status_values": [
-                    "runtime_source",
-                    "verified_by_code_and_device_doc",
-                    "hmi_confirmed",
-                    "hmi_confirmed_setting_value",
-                    "hmi_confirmed_actual_position",
-                    "hmi_confirmed_separate_field",
-                    "operator_entered_required",
-                    "mapping_unverified",
-                ],
-                "missing_reason_values": [
-                    "not_missing",
-                    "source_missing",
-                    "source_error",
-                    "stale_snapshot",
-                    "mapping_unverified",
-                    "invalid_value",
-                ],
-            },
-            "operator_metadata": {
-                "version": OPERATOR_METADATA_VERSION,
-                "source": "operator_input_api",
-                "required_fields": ["product_no", "operator_mold_no"],
-                "csv_columns": [
-                    "Product_No_operator",
-                    "Mold_No_operator",
-                    "operator_metadata_valid",
-                    "operator_metadata_missing_fields",
-                    "operator_metadata_updated_at",
-                ],
-                "missing_policy": (
-                    "The backend records invalid operator metadata state in v2 rows instead of "
-                    "dropping PLC telemetry. UI should gate work start until required fields are valid."
-                ),
-            },
-        }
-        runtime_manifests = (
-            (
-                "spot_observation_fact_manifest",
-                "spot_observation_fact_closeout",
-                lambda: self._spot_observation_fact_manifest(sidecar_path.parent),
-                "observation-persistence-pending-at-open",
-            ),
-            (
-                "spot_image_fact_manifest",
-                "spot_image_fact_closeout",
-                lambda: self._spot_image_fact_manifest(
-                    sidecar_path.parent,
-                    wait_for_manifest=not self._require_runtime_manifest_state,
-                ),
-                "image-persistence-pending-at-open",
-            ),
-        )
-        for manifest_key, closeout_key, build_manifest, pending_reason in runtime_manifests:
-            try:
-                payload[manifest_key] = build_manifest()
-            except FactPersistencePending:
-                payload[closeout_key] = {
-                    "finalized": False, "writes_drained": False,
-                    "reason": pending_reason,
-                }
-            except Exception as exc:
-                # A runtime fact writer can remain bound to the previous configured
-                # directory while the CSV logger has already selected its durable
-                # fallback or a newly configured LogPath. Preserve the realtime CSV
-                # in that situation, but make the incomplete fact closeout explicit
-                # and reject a clean shutdown until the manifests can be reconciled.
-                self._runtime_write_failure_observed = True
-                payload[closeout_key] = {
-                    "finalized": False,
-                    "writes_drained": False,
-                    "reason": "runtime-manifest-unavailable-at-open",
-                    "error_type": exc.__class__.__name__,
-                }
-                self.logger.warning(
-                    "CSV v2 logging will continue without %s: %s",
-                    manifest_key,
-                    exc,
-                )
         content = ""
         reservation = None
         reserved = retained = False
         csv_identity = None
         recovery = None
         try:
+            runtime_git_commit = self._resolve_clean_git_commit()
+            payload = {
+                "schema_metadata": {
+                    "schema_version": active_contract.schema_version,
+                    "active_schema_version": active_contract.schema_version,
+                    "active_column_hash": active_contract.column_hash,
+                    "csv_v2_operational_fields_enabled": active_contract.operational_fields_enabled,
+                    "csv_v2_temperature_hardening_enabled": active_contract.temperature_hardening_enabled,
+                    "temperature_operational_rule_version": TEMPERATURE_OPERATIONAL_RULE_VERSION,
+                    "temperature_quality_mapping_version": TEMPERATURE_QUALITY_MAPPING_VERSION,
+                    "spot_row_freshness_rule_version": SPOT_ROW_FRESHNESS_RULE_VERSION,
+                    "spot_row_freshness_policy": {
+                        "evaluation_time": "ingest_timestamp (row decision), not sampled_at or persisted_at",
+                        "clock": "same-process monotonic; UTC decision-minus-source only when domain absent",
+                        "foreign_domain": "unknown; no monotonic or wall fallback",
+                        "invalid_or_missing_clock": "unknown; never reuse snapshot ages",
+                        "cache_ttl": "finite nonnegative value age, clock ok, age <= configured TTL",
+                    },
+                    "process_phase_rule_version": PROCESS_PHASE_RULE_VERSION,
+                    "plc_phase_source_policy": "same-process/domain monotonic source completion to integrated sample adoption; frozen age, no consumer-time or epoch fallback; usable=true, error=false, finite age within configured source grace; current Count/Speed/Press complete and finite (Count nonnegative integer, zero valid); otherwise freeze lifecycle and phase unknown; optional inputs and transport health are separate",
+                    "posthoc_fact_manifests": [
+                        "changeover_candidate_resolution_fact_manifest",
+                        "process_phase_event_fact_manifest",
+                    ],
+                    "authoritative_fact_manifests": [
+                        "spot_observation_fact_manifest",
+                    ],
+                    "promotion_bundle_required_flags": {
+                        "CSV_V2_OPERATIONAL_FIELDS_ENABLED": True,
+                        "SPOT_OBSERVATION_FACT_ENABLED": True,
+                        "PROCESS_PHASE_EVENT_FACT_ENABLED": True,
+                    },
+                    "operator_metadata_version": OPERATOR_METADATA_VERSION,
+                    "logger_service_instance_id": self.logger_service_instance_id,
+                    "logger_service_started_at": self.logger_service_started_at,
+                    "git_commit": validate_git_commit(runtime_git_commit),
+                    "runtime_info": get_runtime_info(),
+                    "v1_compatibility": True,
+                    "v1_csv_enabled": settings.v1_enabled,
+                    "v1_columns": V1_CSV_COLUMNS,
+                    "v2_columns": list(active_contract.columns),
+                    "header_policy": (
+                        "HEADERS.csv may rename v1 columns only when the column count and each "
+                        "position-specific label match the v1 contract aliases."
+                    ),
+                    "position_read_feature_flag": "EXTRUDER.position_read_enabled or POSITION_READ_ENABLED",
+                    "v1_header_aliases": {
+                        column: sorted(aliases) for column, aliases in V1_CSV_HEADER_ALIASES.items()
+                    },
+                    "writer": "CSVLoggerService",
+                    "created_at": datetime.now().astimezone().isoformat(),
+                    "row_unique_key": ["logger_service_instance_id", "sample_seq"],
+                    "spot_observation_key_scope": (
+                        "spot_service_instance_id and spot_poll_seq/spot_observation_seq are unique "
+                        "only in spot_observation_fact, not realtime CSV rows."
+                    ),
+                    "spot_image_linkage_policy": {
+                        "realtime_columns": [
+                            "spot_image_capture_id_nearest",
+                            "spot_image_path_nearest",
+                            "spot_image_link_status_nearest",
+                            "spot_image_link_age_ms_nearest",
+                        ],
+                        "realtime_semantics": "spot_image_*_nearest columns are best-effort live hints.",
+                        "authoritative_linkage": (
+                            "Authoritative linkage is post-hoc join via spot_image_fact.csv "
+                            "and spot_observation_key."
+                        ),
+                        "authoritative_fact_file": "spot_image_fact.csv",
+                        "authoritative_join_key": "spot_observation_key",
+                        "realtime_csv_completeness": "best_effort_not_guaranteed",
+                    },
+                    "compatibility_statement": (
+                        "Append-compatible for tolerant column-name consumers; strict backward "
+                        "compatibility is not guaranteed for exact-column-count consumers."
+                    ),
+                },
+                "spot_temperature_shadow_metadata": self._spot_temperature_shadow_metadata(active_contract),
+                "spot_configuration_snapshot": self._spot_configuration_snapshot(runtime_git_commit),
+                "changeover_candidate_resolution_fact_manifest": (
+                    self._changeover_candidate_resolution_fact_manifest(sidecar_path.parent)
+                ),
+                "process_phase_event_fact_manifest": self._process_phase_event_fact_manifest(sidecar_path.parent),
+                "sensor_metadata": [
+                    {
+                        "column_name": "Product_No_operator",
+                        "field_name": "product_no",
+                        "physical_meaning": "Operator-entered numeric product number",
+                        "source_system": "Operator input",
+                        "device_id": "operator_console",
+                        "plc_address": "",
+                        "unit": "",
+                        "mapping_status": "operator_entered_required",
+                        "semantic_group": "operator_metadata",
+                        "required": True,
+                        "validation_rule": "1-40 digits only",
+                        "not_replacement_for": "%DW PLC address",
+                    },
+                    {
+                        "column_name": "Mold_No_operator",
+                        "field_name": "operator_mold_no",
+                        "physical_meaning": "Operator-entered mold number",
+                        "source_system": "Operator input",
+                        "device_id": "operator_console",
+                        "plc_address": "",
+                        "unit": "",
+                        "mapping_status": "operator_entered_required",
+                        "semantic_group": "operator_metadata",
+                        "required": True,
+                        "validation_rule": "1-32 digits only",
+                        "not_replacement_for": "DIE_ID",
+                        "note": "DIE_ID remains the derived cycle identifier from Count/Speed/state.",
+                    },
+                    {
+                        "column_name": "MainPress",
+                        "field_name": "Press",
+                        "source_system": "Extruder PLC",
+                        "device_id": "extruder",
+                        "plc_address": "D0023 via D0020[3]",
+                        "unit": "bar",
+                        "mapping_status": "verified_by_code_and_device_doc",
+                    },
+                    {
+                        "column_name": "Temperature",
+                        "field_name": "Spot",
+                        "source_system": "SPOT",
+                        "device_id": "spot",
+                        "plc_address": "",
+                        "unit": "degC",
+                        "mapping_status": "runtime_source",
+                    },
+                    {
+                        "column_name": "Speed",
+                        "field_name": "Speed",
+                        "source_system": "Extruder PLC",
+                        "device_id": "extruder",
+                        "plc_address": "B1502",
+                        "unit": "mm/s",
+                        "mapping_status": "verified_by_code_and_device_doc",
+                    },
+                    {
+                        "column_name": "BilletLength",
+                        "field_name": "BilletLength",
+                        "source_system": "Extruder PLC",
+                        "device_id": "extruder",
+                        "source_address": "D1911",
+                        "plc_address": "D1911 via D1900[11]",
+                        "unit": "mm",
+                        "mapping_status": "hmi_confirmed",
+                        "note": (
+                            "HMI field observation confirmed D1911 is BilletLength in mm. "
+                            "It records 0 during billet preheat/idle phases, then 600-690 mm while "
+                            "the billet is loaded, and returns to 0 after loading completes. "
+                            "B1880 Float32 LH matches the separate HMI Butt Length value, not this v1 column."
+                        ),
+                    },
+                    {
+                        "field_name": "ButtLength_HMI_B1880",
+                        "physical_meaning": "HMI 버트 길이",
+                        "type": "float",
+                        "unit": "mm",
+                        "source_system": "Extruder PLC",
+                        "device_id": "extruder",
+                        "source_address": "B1880",
+                        "data_type": "Float32",
+                        "word_order": "LH",
+                        "mapping_status": "hmi_confirmed_separate_field",
+                        "semantic_group": "butt_length",
+                        "not_replacement_for": "BilletLength",
+                        "related_v1_field": "BilletLength",
+                        "quality_rule": {
+                            "none": "missing",
+                            "plc_read_failure": "source_error",
+                            "empty_value": "source_missing",
+                            "less_than_or_equal_zero": "invalid_candidate",
+                            "range_10_to_200": "ok",
+                            "outside_range": "invalid_candidate",
+                        },
+                        "missing_rule": {
+                            "None": "missing",
+                            "PLC read failure": "source_error",
+                            "No value": "source_missing",
+                        },
+                        "notes": (
+                            "B1880 Float32 LH is HMI butt length and must not be treated as "
+                            "v1 BilletLength replacement."
+                        ),
+                    },
+                    {
+                        "column_name": "EndPos",
+                        "field_name": "EndPos",
+                        "source_system": "Extruder PLC",
+                        "device_id": "extruder",
+                        "plc_address": "D0421 via D0420[1]",
+                        "unit": "mm",
+                        "mapping_status": "hmi_confirmed_setting_value",
+                        "note": (
+                            "HMI field observation confirmed D0421 / 10.0 is the extrusion end "
+                            "position setting value, not the moving actual position. D0010 / 10.0 "
+                            "is the real-time main ram position, and D0012 / 10.0 is the real-time "
+                            "container position."
+                        ),
+                    },
+                    {
+                        "column_name": "MainRamPosition_D0010",
+                        "field_name": "MainRamPosition_D0010",
+                        "physical_meaning": "Main ram actual position",
+                        "source_system": "Extruder PLC",
+                        "device_id": "extruder",
+                        "source_address": "D0010",
+                        "plc_address": "D0010 / 10.0",
+                        "unit": "mm",
+                        "mapping_status": "hmi_confirmed_actual_position",
+                        "semantic_group": "position",
+                        "read_feature_flag": "POSITION_READ_ENABLED",
+                        "note": "HMI field observation confirmed this is the real-time main ram position.",
+                    },
+                    {
+                        "column_name": "ContainerPosition_D0012",
+                        "field_name": "ContainerPosition_D0012",
+                        "physical_meaning": "Container actual position",
+                        "source_system": "Extruder PLC",
+                        "device_id": "extruder",
+                        "source_address": "D0012",
+                        "plc_address": "D0012 / 10.0",
+                        "unit": "mm",
+                        "mapping_status": "hmi_confirmed_actual_position",
+                        "semantic_group": "position",
+                        "read_feature_flag": "POSITION_READ_ENABLED",
+                        "note": (
+                            "HMI field observation confirmed this is the real-time container position. "
+                            "It changes with billet loading and production motion."
+                        ),
+                    },
+                ],
+                "derivation_metadata": {
+                    "DIE_ID": {
+                        "derived": True,
+                        "derivation_version": DERIVATION_VERSION,
+                        "inputs": ["Count", "Speed", "Time", "state.json"],
+                        "logic_summary": "Local heuristic increments DIE_ID when Count decreases.",
+                    },
+                    "Billet_CycleID": {
+                        "derived": True,
+                        "derivation_version": DERIVATION_VERSION,
+                        "inputs": ["Count", "Speed", "state.json"],
+                        "logic_summary": "Local heuristic emits Count when Speed is above CYCLE_SPEED_THRESHOLD.",
+                    },
+                },
+                "quality_rule_metadata": {
+                    "quality_values": ["unknown", "ok", "idle", "missing", "stale", "invalid", "mapping_unverified"],
+                    "mapping_status_values": [
+                        "runtime_source",
+                        "verified_by_code_and_device_doc",
+                        "hmi_confirmed",
+                        "hmi_confirmed_setting_value",
+                        "hmi_confirmed_actual_position",
+                        "hmi_confirmed_separate_field",
+                        "operator_entered_required",
+                        "mapping_unverified",
+                    ],
+                    "missing_reason_values": [
+                        "not_missing",
+                        "source_missing",
+                        "source_error",
+                        "stale_snapshot",
+                        "mapping_unverified",
+                        "invalid_value",
+                    ],
+                },
+                "operator_metadata": {
+                    "version": OPERATOR_METADATA_VERSION,
+                    "source": "operator_input_api",
+                    "required_fields": ["product_no", "operator_mold_no"],
+                    "csv_columns": [
+                        "Product_No_operator",
+                        "Mold_No_operator",
+                        "operator_metadata_valid",
+                        "operator_metadata_missing_fields",
+                        "operator_metadata_updated_at",
+                    ],
+                    "missing_policy": (
+                        "The backend records invalid operator metadata state in v2 rows instead of "
+                        "dropping PLC telemetry. UI should gate work start until required fields are valid."
+                    ),
+                },
+            }
+            runtime_manifests = (
+                (
+                    "spot_observation_fact_manifest",
+                    "spot_observation_fact_closeout",
+                    lambda: self._spot_observation_fact_manifest(sidecar_path.parent),
+                    "observation-persistence-pending-at-open",
+                ),
+                (
+                    "spot_image_fact_manifest",
+                    "spot_image_fact_closeout",
+                    lambda: self._spot_image_fact_manifest(
+                        sidecar_path.parent,
+                        wait_for_manifest=not self._require_runtime_manifest_state,
+                    ),
+                    "image-persistence-pending-at-open",
+                ),
+            )
+            for manifest_key, closeout_key, build_manifest, pending_reason in runtime_manifests:
+                try:
+                    payload[manifest_key] = build_manifest()
+                except FactPersistencePending:
+                    payload[closeout_key] = {
+                        "finalized": False, "writes_drained": False,
+                        "reason": pending_reason,
+                    }
+                except Exception as exc:
+                    # A runtime fact writer can remain bound to the previous configured
+                    # directory while the CSV logger has already selected its durable
+                    # fallback or a newly configured LogPath. Preserve the realtime CSV
+                    # in that situation, but make the incomplete fact closeout explicit
+                    # and reject a clean shutdown until the manifests can be reconciled.
+                    self._runtime_write_failure_observed = True
+                    payload[closeout_key] = {
+                        "finalized": False,
+                        "writes_drained": False,
+                        "reason": "runtime-manifest-unavailable-at-open",
+                        "error_type": exc.__class__.__name__,
+                    }
+                    self.logger.warning(
+                        "CSV v2 logging will continue without %s: %s",
+                        manifest_key,
+                        exc,
+                    )
             try:
                 prepared, _, characters, width = prepare_json_payload(
                     payload, CSV_PENDING_PAYLOAD_BYTE_LIMIT, indent=2, allow_nan=True)

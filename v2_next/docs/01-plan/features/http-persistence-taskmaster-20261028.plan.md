@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-29 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2는 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 metadata 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 최초 원본 구성·고정/공유 문자열 및 보조 함수 비용은 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-29 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2는 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 metadata 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시는 예약한 작은 버퍼로 읽으며 실패 후 CSV 보존을 검증했다. 최초 설정 fingerprint·새/공유 문자열·provenance 보조 비용은 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

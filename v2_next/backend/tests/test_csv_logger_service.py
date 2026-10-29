@@ -70,6 +70,173 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_initial_fact_hash_errors_release_workspace_and_keep_csv(self) -> None:
+        from backend.FacilityData import changeover_candidate_resolution_fact as fact_module
+
+        for fault in ("open", "read", "hash", "close"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                fact_path = tmp_dir / "changeover_candidate_resolution_fact.csv"
+                original = b"kind,value\nobserved,42\n"
+                fact_path.write_bytes(original)
+                original_open, original_sha = Path.open, fact_module.sha256
+                views, readers, encountered = [], [], threading.Event()
+
+                def fail():
+                    encountered.set()
+                    raise OSError("injected source hash " + fault)
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        self.handle.close()
+                        if fault == "close":
+                            fail()
+
+                    def readinto(self, target):
+                        self_reserved = service.get_runtime_state()["pending_payload_bytes"]
+                        if self_reserved < len(target):
+                            raise AssertionError("hash buffer credit released before read")
+                        views.append(target)
+                        if fault == "read":
+                            fail()
+                        return self.handle.readinto(target)
+
+                class Hasher:
+                    def __init__(self):
+                        self.digest = original_sha()
+
+                    def update(self, chunk):
+                        if fault == "hash":
+                            views.append(chunk)
+                            fail()
+                        self.digest.update(chunk)
+
+                    def hexdigest(self):
+                        return self.digest.hexdigest()
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == fact_path and mode == "rb":
+                        self.assertEqual(kwargs.get("buffering"), 0)
+                        if fault == "open":
+                            fail()
+                        reader = Reader(original_open(path, mode, *args, **kwargs))
+                        readers.append(reader)
+                        return reader
+                    return original_open(path, mode, *args, **kwargs)
+
+                with patch.object(Path, "open", open_file), patch.object(fact_module, "sha256", Hasher):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                        self.assertTrue(encountered.wait(5), "Real source hash fault was not reached")
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:26.000", 31.0))["status"], "ACCEPTED")
+                    finally:
+                        self.assertFalse(service.stop(timeout_sec=5), "Missing metadata became clean closeout")
+                for view in views:
+                    with self.assertRaises(ValueError, msg="Hash view retained the byte buffer after failure"):
+                        len(view)
+                self.assertTrue(all(reader.handle.closed for reader in readers))
+                state = service.get_runtime_state()
+                self.assertEqual(state["pending_payload_bytes"], 0)
+                self.assertEqual(state["pending_event_count"], 0)
+                self.assertGreaterEqual(state["csv_sidecar_write_failure_count"], 1)
+                pending, = state["csv_sidecar_pending"]
+                self.assertTrue(pending["manual_recovery_required"])
+                self.assertEqual(pending["last_error"], "OSError")
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                with csv_path.open(encoding="utf-8-sig", newline="") as handle:
+                    self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(handle)], [30.0, 31.0])
+                self.assertEqual(fact_path.read_bytes(), original)
+                self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+                self.assertFalse(service._csv_sidecar_recovery)
+
+    def test_initial_fact_hash_uses_reserved_bounded_reads(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            source = b"Time,Spot\n"
+            facts = {}
+            for name in ("changeover_candidate_resolution_fact", "process_phase_event_fact"):
+                path = tmp_dir / (name + ".csv")
+                raw = b"kind,value\r\n" + b"observed,42\r\n" * 10000
+                path.write_bytes(raw)
+                facts[path] = (raw, hashlib.sha256(raw).hexdigest())
+            original_open, reads = Path.open, []
+
+            class Reader:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def __enter__(self):
+                    self.handle.__enter__()
+                    return self
+
+                def __exit__(self, *args):
+                    return self.handle.__exit__(*args)
+
+                def read(self, size=-1):
+                    reads.append((size, service.get_runtime_state()["pending_payload_bytes"]))
+                    return self.handle.read(size)
+
+                def readinto(self, target):
+                    reads.append((len(target), service.get_runtime_state()["pending_payload_bytes"]))
+                    return self.handle.readinto(target)
+
+            def open_file(path, mode="r", *args, **kwargs):
+                handle = original_open(path, mode, *args, **kwargs)
+                return Reader(handle) if path in facts and mode == "rb" else handle
+
+            # Normal construction must reserve its actual hash read, before
+            # the later aggregate metadata JSON reservation exists.
+            csv_path = tmp_dir / "bounded-fact.csv"
+            csv_path.write_bytes(source)
+            with patch.object(Path, "open", open_file):
+                service._write_v2_sidecar(csv_path)
+            self.assertTrue(reads)
+            for extent, reserved in reads:
+                self.assertGreater(reserved, 0, "fact hash read started without CSV workspace")
+                self.assertGreater(extent, 0)
+                self.assertLessEqual(extent, io.DEFAULT_BUFFER_SIZE)
+                self.assertLessEqual(extent, reserved)
+            payload = json.loads(csv_path.with_suffix(".metadata.json").read_bytes())
+            for path, (raw, digest) in facts.items():
+                manifest = payload[path.stem + "_manifest"]
+                self.assertEqual(manifest["row_count"], 10000)
+                self.assertEqual(manifest["sha256"], digest)
+                self.assertEqual(path.read_bytes(), raw)
+            self.assertEqual(csv_path.read_bytes(), source)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
+            denied = tmp_dir / "denied-fact.csv"
+            denied.write_bytes(source)
+            reads.clear()
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            with service._reserve_csv_output(limit), patch.object(Path, "open", open_file):
+                service._write_v2_sidecar(denied)
+                self.assertEqual(reads, [], "Denied hash workspace must not read file bytes")
+                state = service.get_runtime_state()
+                self.assertEqual(state["pending_payload_bytes"], limit)
+                pending, = state["csv_sidecar_pending"]
+                self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                self.assertTrue(pending["manual_recovery_required"])
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertFalse(denied.with_suffix(".metadata.json").exists())
+            self.assertEqual(denied.read_bytes(), source)
+            for path, (raw, _) in facts.items():
+                self.assertEqual(path.read_bytes(), raw)
+
     def test_metadata_commit_read_fits_owned_workspace(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)

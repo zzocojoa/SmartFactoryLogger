@@ -1,14 +1,17 @@
 import csv
 import hashlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from backend.FacilityData.changeover_candidate_resolution_fact import (
     CHANGEOVER_CANDIDATE_RESOLUTION_FACT_COLUMNS,
     CHANGEOVER_CANDIDATE_RESOLUTION_RULE_VERSION,
     CHANGEOVER_CANDIDATE_RESOLUTION_SCHEMA_VERSION,
     build_changeover_candidate_resolution_fact_manifest,
+    build_process_phase_event_fact_manifest,
     infer_changeover_candidate_resolution_facts,
     infer_process_phase_event_facts,
 )
@@ -39,6 +42,52 @@ def _row(
 
 
 class ChangeoverCandidateResolutionFactTests(unittest.TestCase):
+    def test_fact_manifest_hash_handles_short_reads_and_boundaries(self) -> None:
+        # Standalone tools have no CSV service or callback. Short OS reads
+        # must not hash stale bytes left in the reusable buffer.
+        for size in (0, 1, io.DEFAULT_BUFFER_SIZE - 1, io.DEFAULT_BUFFER_SIZE,
+                     io.DEFAULT_BUFFER_SIZE + 1, 3 * io.DEFAULT_BUFFER_SIZE + 17):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source = root / "source.csv"
+                raw = bytes(index % 251 for index in range(size))
+                source.write_bytes(raw)
+                original_open, windows = Path.open, []
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.handle.__exit__(*args)
+
+                    def readinto(self, target):
+                        windows.append(target)
+                        with target[:7] as short:
+                            return self.handle.readinto(short)
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    return Reader(handle) if path == source and mode == "rb" else handle
+
+                for build in (build_changeover_candidate_resolution_fact_manifest,
+                              build_process_phase_event_fact_manifest):
+                    with patch.object(Path, "open", open_file):
+                        manifest = build(fact_path=root / "absent.csv", source_csv_path=source)
+                    expected = hashlib.sha256(raw).hexdigest()
+                    self.assertEqual(manifest["row_count"], 0)
+                    self.assertIsNone(manifest["sha256"])
+                    self.assertEqual(manifest["source_csv_sha256"], expected)
+                    self.assertEqual(manifest["source_file_id"], "sha256:" + expected)
+                self.assertTrue(windows)
+                for window in windows:
+                    with self.assertRaises(ValueError):
+                        len(window)
+                self.assertEqual(source.read_bytes(), raw)
+
     def test_changeover_fact_manifest_records_stats_and_source_hash(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

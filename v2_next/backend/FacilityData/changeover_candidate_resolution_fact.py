@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import csv
+from contextlib import nullcontext
+import io
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, ContextManager, Mapping, Sequence
 
 
 CHANGEOVER_CANDIDATE_RESOLUTION_SCHEMA_VERSION = "1.0.0"
@@ -56,6 +58,7 @@ def build_changeover_candidate_resolution_fact_manifest(
     *,
     fact_path: Path,
     source_csv_path: Path | None = None,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
 ) -> dict[str, Any]:
     return _build_fact_manifest(
         fact_kind="changeover_candidate_resolution_fact",
@@ -64,6 +67,7 @@ def build_changeover_candidate_resolution_fact_manifest(
         schema_version=CHANGEOVER_CANDIDATE_RESOLUTION_SCHEMA_VERSION,
         rule_version=CHANGEOVER_CANDIDATE_RESOLUTION_RULE_VERSION,
         required_columns=CHANGEOVER_CANDIDATE_RESOLUTION_FACT_COLUMNS,
+        payload_reservation=payload_reservation,
     )
 
 
@@ -71,6 +75,7 @@ def build_process_phase_event_fact_manifest(
     *,
     fact_path: Path,
     source_csv_path: Path | None = None,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
 ) -> dict[str, Any]:
     return _build_fact_manifest(
         fact_kind="process_phase_event_fact",
@@ -79,6 +84,7 @@ def build_process_phase_event_fact_manifest(
         schema_version=PROCESS_PHASE_EVENT_SCHEMA_VERSION,
         rule_version=PROCESS_PHASE_EVENT_RULE_VERSION,
         required_columns=PROCESS_PHASE_EVENT_FACT_COLUMNS,
+        payload_reservation=payload_reservation,
     )
 
 
@@ -90,9 +96,10 @@ def _build_fact_manifest(
     schema_version: str,
     rule_version: str,
     required_columns: Sequence[str],
+    payload_reservation: Callable[[int], ContextManager[None]] | None,
 ) -> dict[str, Any]:
-    row_count, fact_sha256 = _fact_file_stats(fact_path)
-    source_csv_sha256 = _file_sha256(source_csv_path) if source_csv_path is not None else None
+    row_count, fact_sha256 = _fact_file_stats(fact_path, payload_reservation)
+    source_csv_sha256 = _file_sha256(source_csv_path, payload_reservation) if source_csv_path is not None else None
     return {
         "fact_kind": fact_kind,
         "schema_version": schema_version,
@@ -106,7 +113,9 @@ def _build_fact_manifest(
     }
 
 
-def _fact_file_stats(fact_path: Path) -> tuple[int, str | None]:
+def _fact_file_stats(
+    fact_path: Path, payload_reservation: Callable[[int], ContextManager[None]] | None,
+) -> tuple[int, str | None]:
     if not fact_path.exists() or fact_path.stat().st_size == 0:
         return 0, None
     row_count = 0
@@ -114,11 +123,22 @@ def _fact_file_stats(fact_path: Path) -> tuple[int, str | None]:
         reader = csv.reader(handle)
         next(reader, None)
         row_count = sum(1 for row in reader if row)
-    return row_count, _file_sha256(fact_path)
+    return row_count, _file_sha256(fact_path, payload_reservation)
 
 
-def _file_sha256(path: Path) -> str:
-    return sha256(path.read_bytes()).hexdigest()
+def _file_sha256(path: Path, payload_reservation: Callable[[int], ContextManager[None]] | None) -> str:
+    # One reusable buffer, also for short reads. No buffered reader or growing
+    # aggregate file copy overlaps it. The CSV caller owns the shared credit;
+    # standalone analysis tools keep the same digest without requiring a service.
+    reservation = payload_reservation(io.DEFAULT_BUFFER_SIZE) if payload_reservation else nullcontext()
+    with reservation:
+        digest = sha256()
+        with memoryview(bytearray(io.DEFAULT_BUFFER_SIZE)) as window:
+            with path.open("rb", buffering=0) as handle:
+                while count := handle.readinto(window):
+                    with window[:count] as chunk:
+                        digest.update(chunk)
+        return digest.hexdigest()
 
 _CANDIDATE_TO_CONFIRMED = {
     "setup_candidate": "setup",
