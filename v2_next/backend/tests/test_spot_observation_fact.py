@@ -21,12 +21,146 @@ from backend.FacilityData.spot_observation_fact import (
     build_spot_observation_key,
     derive_spot_diagnostic_evidence_codes,
     encode_spot_diagnostic_evidence_codes,
+    _file_sha256_digest,
 )
 from backend.FacilityData.spot_diagnostics import SPOT_DIAGNOSTIC_OUTPUT_FIELDS
 from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invariants
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_closeout_hash_reuses_one_reserved_buffer_and_preserves_bytes(self):
+        original_open = Path.open
+        for length in (0, 1, 4095, 4096, 4097, 16401):
+            with self.subTest(length=length), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fact.csv"
+                content = bytes(index % 251 for index in range(length))
+                path.write_bytes(content)
+                live = 0
+                views, buffer_ids, grants = [], [], []
+
+                @contextmanager
+                def reserve(size, reason):
+                    nonlocal live
+                    self.assertEqual((size, reason), (4096, "fact_summary_hash_byte_limit"))
+                    grants.append(size)
+                    live += size
+                    try:
+                        yield size
+                    finally:
+                        self.assertTrue(views)
+                        for view in views:
+                            with self.assertRaises(ValueError):
+                                _ = view.obj
+                        live -= size
+
+                class ShortReader:
+                    def __init__(self, stream):
+                        self.stream = stream
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.stream.__exit__(*args)
+
+                    def readinto(self, target):
+                        self_test.assertEqual(live, len(target))
+                        views.append(target)
+                        buffer_ids.append(id(target.obj))
+                        with target[:137] as short:
+                            return self.stream.readinto(short)
+
+                self_test = self
+
+                def observed_open(target, mode="r", *args, **kwargs):
+                    self.assertEqual((mode, kwargs.get("buffering"), live), ("rb", 0, 4096))
+                    return ShortReader(original_open(target, mode, *args, **kwargs))
+
+                with patch.object(Path, "open", observed_open):
+                    digest = _file_sha256_digest(path, payload_reservation=reserve)
+                self.assertEqual(digest.hexdigest(), hashlib.sha256(content).hexdigest())
+                self.assertEqual(len(set(buffer_ids)), 1)
+                self.assertEqual(grants, [4096])
+                self.assertEqual(live, 0)
+                self.assertEqual(path.read_bytes(), content)
+
+    def test_closeout_hash_errors_release_views_before_budget_even_with_retained_exception(self):
+        original_open, original_sha = Path.open, hashlib.sha256
+        for failure in ("open", "read", "hash", "close"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fact.csv"
+                path.write_bytes(b"preserve me" * 500)
+                original = path.read_bytes()
+                live = releases = 0
+                views = []
+
+                @contextmanager
+                def reserve(size, reason):
+                    nonlocal live, releases
+                    live += size
+                    try:
+                        yield
+                    finally:
+                        for view in views:
+                            with self.assertRaises(ValueError):
+                                _ = view.obj
+                        live -= size
+                        releases += 1
+
+                class Reader:
+                    def __init__(self, stream):
+                        self.stream = stream
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        self.stream.__exit__(*args)
+                        if failure == "close":
+                            raise OSError("injected close")
+
+                    def readinto(self, target):
+                        views.append(target)
+                        if failure == "read":
+                            raise OSError("injected read")
+                        return self.stream.readinto(target)
+
+                class Digest:
+                    def __init__(self):
+                        self.digest = original_sha()
+
+                    def update(self, chunk):
+                        views.append(chunk)
+                        if failure == "hash":
+                            raise OSError("injected hash")
+                        self.digest.update(chunk)
+
+                def observed_open(target, mode="r", *args, **kwargs):
+                    self.assertEqual(live, 4096)
+                    if failure == "open":
+                        raise OSError("injected open")
+                    return Reader(original_open(target, mode, *args, **kwargs))
+
+                retained = None
+                with patch.object(Path, "open", observed_open), patch.object(hashlib, "sha256", Digest):
+                    try:
+                        _file_sha256_digest(path, payload_reservation=reserve)
+                    except OSError as exc:
+                        retained = exc
+                self.assertIsNotNone(retained)
+                self.assertEqual(str(retained), "injected " + failure)
+                self.assertIsNotNone(retained.__traceback__)
+                self.assertEqual((live, releases), (0, 1))
+                frame = retained.__traceback__
+                while frame:
+                    if frame.tb_frame.f_code.co_name == "_file_sha256_digest":
+                        for value in frame.tb_frame.f_locals.values():
+                            if isinstance(value, memoryview):
+                                with self.assertRaises(ValueError):
+                                    _ = value.obj
+                    frame = frame.tb_next
+                self.assertEqual(path.read_bytes(), original)
+
     def test_post_append_hash_read_error_keeps_confirmed_row(self) -> None:
         live = 0
         failed = []

@@ -1343,6 +1343,7 @@ def summarize_spot_observation_fact(
     *,
     fact_path: Path,
     realtime_rows: Iterable[Mapping[str, Any]] | None = None,
+    payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None,
 ) -> dict[str, Any]:
     realtime_row_count = 0
     linked_rows = 0
@@ -1511,7 +1512,7 @@ def summarize_spot_observation_fact(
         "per_service_poll_ranges": per_service,
         "duplicate_observation_key_count": nonblank_key_count-distinct_observation_key_count,
         "invalid_poll_identity_count": invalid_identity_count,
-        "sha256": _file_sha256(fact_path),
+        "sha256": _file_sha256(fact_path, payload_reservation=payload_reservation),
         "link_coverage": {
             "realtime_rows_with_observation_key": realtime_row_count,
             "linked_rows": linked_rows,
@@ -1534,17 +1535,27 @@ def summarize_spot_observation_fact(
     }
 
 
-def _file_sha256(path: Path) -> str:
+def _file_sha256(path: Path, *,
+                 payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None) -> str:
     if not path.exists() or not path.is_file():
         return ""
-    return _file_sha256_digest(path).hexdigest()
+    return _file_sha256_digest(path, payload_reservation=payload_reservation).hexdigest()
 
 
-def _file_sha256_digest(path: Path) -> Any:
+def _file_sha256_digest(path: Path, *,
+                        payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None) -> Any:
     digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
+    reservation = (payload_reservation(FACT_DIGEST_BUFFER_BYTES, "fact_summary_hash_byte_limit")
+                   if payload_reservation is not None else nullcontext())
+    with reservation:
+        # One content buffer, including EOF reads. Unbuffered I/O avoids a
+        # hidden read buffer; released views cannot retain it in a traceback
+        # after the reservation is returned. Offline callers keep compatibility.
+        with memoryview(bytearray(FACT_DIGEST_BUFFER_BYTES)) as window:
+            with path.open("rb", buffering=0) as handle:
+                while count := handle.readinto(window):
+                    with window[:count] as chunk:
+                        digest.update(chunk)
     return digest
 
 

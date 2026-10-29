@@ -55,8 +55,8 @@ only exact
 mutation refund twice
 detects ReleaseOnce
 only exact
-- /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+1]
-+ /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+2]
+- /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+1,
++ /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+2,
 
 mutation discard manual pending failure
 detects FailurePending
@@ -67,5 +67,29 @@ only open-error
 mutation prevent cleanup advance
 detects Progress
 only exact
-- /\ h'=[h EXCEPT !.pc=IF h.error THEN "acquireRelease" ELSE "hex",
+- /\ h'=[h EXCEPT !.pc=IF h.error \/ Closeout THEN "acquireRelease" ELSE "hex",
 + /\ h'=[h EXCEPT !.pc="dropwindow",
+
+mutation closeout incorrectly enters initial hex phase
+detects CloseoutRoute
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc=IF h.error \/ Closeout THEN "acquireRelease" ELSE "hex",
++ /\ h'=[h EXCEPT !.pc=IF h.error THEN "acquireRelease" ELSE "hex",
+
+mutation closeout returns digest before refund
+detects CloseoutReturnAfterRefund
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE]
++ /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE, !.digest=TRUE]
+
+mutation closeout old oversized allocation
+detects FixedBuffer
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE]
++ /\ h'=[h EXCEPT !.pc="open", !.buffer=Items, !.window=TRUE]
+
+mutation closeout read without owned credit
+detects ReadReserved
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc="allocate", !.held=Buffer, !.leases=1]
++ /\ h'=[h EXCEPT !.pc="allocate", !.held=0, !.leases=1]

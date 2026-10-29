@@ -1,23 +1,44 @@
 -------------------- MODULE InitialFactHashWorkspace --------------------
 EXTENDS Naturals, Sequences
-CONSTANTS Capacity, Base, Peer, Buffer, Items, Mode
+CONSTANTS Capacity, Base, Peer, Buffer, Items, Mode, Closeout
 ASSUME /\ Capacity \in Nat /\ Base \in 0..Capacity /\ Peer \in Nat
        /\ Buffer \in {1,2} /\ Items \in 0..5 /\ Mode \in 0..5
-(* Source: changeover_candidate_resolution_fact.py _file_sha256, service
-   callbacks repository.py 1552-1562, _reserve_csv_output 959-976,
-   initial metadata try/catch 2215-2595. SHA256s are in agent findings.
-   Mode 0 success,1 open,2 read,3 update,4 close,5 hexdigest failure.
-   A fixed immutable input is represented by ordered indices 1..Items.
-   Short successful reads choose any positive count fitting buffer/remainder.
-   EOF only at end; hash update does not retain chunk views. One caller,
-   one finite peer admission, shared non-reentrant mutex, no condition/FIFO.
-   Abstract allocation succeeds; no OOM/BaseException/traceback retaining
-   exported views. File-context exit is attempted on ordinary errors, not
-   proof OS handle cleanup succeeds. Caller success means hash may enter
-   metadata payload, NOT whole metadata publication correctness. Parsing,
-   payload construction, hex string allocation, RSS and external writers
-   are excluded. Base is pre-existing charge, never released by this reader.
-   Progress requires weak fairness of finite reader and peer actions. *)
+       /\ Closeout \in BOOLEAN /\ (Closeout => Mode#5)
+(* Existing initial path: changeover_candidate_resolution_fact.py148-160;
+   repository.py1620-1635 callbacks,989-1005 CSV ledger,2256+ initial catch.
+   New Closeout=TRUE path: spot_observation_fact.py1342/1515 passes callback;
+   1538-1559 helper, constant4096 at53. Queue100-128 retired verification,
+   517-534 closed wrapper,488-515 exact shared reservation. API3854-3901
+   captures current root and supplies its callback per call; retired record
+   88-95 has no stored callback. Callback lifetime/routing verified by source
+   review, not proved by this one-reader lifecycle model.
+   Current source SHA256s: fact a85329f9eb108aa88514c6669668ae99ee4da2a3170c511f7fcd134c4815ea84;
+   queue 5c3e7c80867ee2b7bc46106ba440d65f0a825e37a557be9bdd423ce540edab30;
+   API cf880d2658d4105a0ff03dd107c136ff705288035f7f1cc12575963bfd78fc20.
+   Fact whole2014lines read afresh. Queue whole973line basis717357b5/hash73bfd9c4
+   and API5355line basise42ba9de/hashffd7ec12 reused with verified CRLF blobs,
+   complete diffs and current changed functions; not fresh whole-file reads.
+   Original13configs/12properties retained. Buffer1/2 normalizes fixed8192
+   initial or4096 closeout. New reason fact_summary_hash_byte_limit is exact;
+   adaptive fact_digest_byte_limit and callback=None are outside this model.
+   Mode0 success,1 open,2 read,3 update,4 close,5 initial-only hexdigest error.
+   Closeout skips Hex: views drop, credit refunded, digest object returned.
+   Its hexdigest in caller1538-1542 and returned text are outside the model.
+   Legacy field manual denotes initial manual pending or closeout propagated
+   error; it does NOT claim the closeout API sets a manual-recovery flag.
+   A fixed immutable input is represented by ordered indices1..Items.
+   Short reads choose any positive count fitting buffer/remainder, EOF only
+   at end. Hash update does not retain views. One reader, one finite peer,
+   existing charge Base, shared mutex; no nested acquisition, so queue RLock
+   and initial Lock have the same modeled exclusion. No condition/FIFO waits.
+   Allocation succeeds; no OOM/BaseException/foreign exported views. Released
+   standard memoryviews can remain in ordinary traceback frames without
+   retaining buffer bytes. Native handle close is attempted, not guaranteed;
+   file flag records context exit, not proof OS resource cleanup succeeds.
+   Parsing/SQLite/strings/hex allocation/RSS/external writers and digest
+   cryptographic correctness excluded. No historical-prefix/handoff/offline
+   or callback-free budget guarantee. Weakly fair finite reader/peer steps
+   and returning I/O imply completion, not successful admission or publication. *)
 VARIABLES h, peer, charged, lock
 vars == <<h,peer,charged,lock>>
 Input == [i \in 1..Items |-> i]
@@ -81,7 +102,7 @@ Close ==
  /\ UNCHANGED <<peer,charged,lock>>
 DropWindow ==
  /\ h.pc="dropwindow"
- /\ h'=[h EXCEPT !.pc=IF h.error THEN "acquireRelease" ELSE "hex",
+ /\ h'=[h EXCEPT !.pc=IF h.error \/ Closeout THEN "acquireRelease" ELSE "hex",
                   !.buffer=0, !.window=FALSE]
  /\ UNCHANGED <<peer,charged,lock>>
 Hex ==
@@ -95,7 +116,8 @@ AcquireRelease ==
 Release ==
  /\ h.pc="release" /\ lock=1 /\ lock'=0
  /\ charged'=charged-h.held
- /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+1]
+ /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+1,
+                  !.digest=IF Closeout THEN ~h.error ELSE @]
  /\ UNCHANGED peer
 Caller ==
  /\ h.pc="caller"
@@ -133,6 +155,8 @@ CleanDone == h.pc="done" => /\ h.buffer=0 /\ ~h.window /\ ~h.view /\ ~h.file /\ 
 ReleaseOnce == /\ h.releases<=h.leases /\ h.leases<=1
                /\ (h.pc="done" => h.releases=h.leases)
 FailurePending == (h.pc="done" /\ h.error) => (h.manual /\ ~h.eligible)
+CloseoutRoute == Closeout => h.pc#"hex"
+CloseoutReturnAfterRefund == (Closeout /\ h.digest) => h.releases=1 /\ h.held=0
 Progress == <>(h.pc="done" /\ peer.pc="done")
 Successful == h.pc="done" /\ h.eligible
 Denied == h.pc="done" /\ h.leases=0

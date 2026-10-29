@@ -32,6 +32,84 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_closeout_hash_reads_are_charged_to_current_root(self):
+        original_open = Path.open
+        for retired in (False, True):
+            with self.subTest(retired=retired), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+                paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+                for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                             "_spot_observation_fact_writer"):
+                    stack.enter_context(patch.object(spot_api, name, None))
+                stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(paths[0].parent)))
+                stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+                current = None
+                reads = []
+
+                class ObservedReader:
+                    def __init__(self, stream):
+                        self.stream = stream
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.stream.__exit__(*args)
+
+                    def read(self, size):
+                        reads.append((size, current.snapshot()["processing_payload_bytes"]))
+                        return self.stream.read(size)
+
+                    def readinto(self, target):
+                        reads.append((len(target), current.snapshot()["processing_payload_bytes"]))
+                        return self.stream.readinto(target)
+
+                def observed_open(path, mode="r", *args, **kwargs):
+                    stream = original_open(path, mode, *args, **kwargs)
+                    return ObservedReader(stream) if path in paths and mode == "rb" else stream
+
+                try:
+                    for seq, path in enumerate(paths if retired else paths[:1], 1):
+                        spot_api.config.LOG_PATH = str(path.parent)
+                        await spot_api._write_spot_observation_fact_async(observation(seq))
+                        current = spot_api._spot_observation_queue
+                        await asyncio.to_thread(current._queue.join)
+                    self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    current.retire_completed_owners()
+                    original = paths[0].read_bytes()
+                    with patch.object(Path, "open", observed_open):
+                        summary = spot_api.get_spot_observation_fact_manifest_summary(
+                            fact_path=paths[0], allow_offline_rebuild=False)
+                    self.assertEqual(summary["sha256"], hashlib.sha256(original).hexdigest())
+                    self.assertTrue(reads)
+                    self.assertLessEqual(max(size for size, _ in reads), 4096,
+                                         "closeout hash must use a bounded reusable window")
+                    self.assertTrue(all(charged >= size for size, charged in reads), reads)
+                    self.assertEqual(current.snapshot()["processing_payload_bytes"], 0)
+                    for free in (4095, 4096):
+                        reads.clear()
+                        with patch("backend.FacilityData.spot_observation_queue.FACT_PENDING_PAYLOAD_BYTE_LIMIT",
+                                   17 + free), current._reserve_writer_payload(17, "fixture_peer"):
+                            with patch.object(Path, "open", observed_open):
+                                if free == 4095:
+                                    with self.assertRaisesRegex(FactPayloadBudgetExceeded,
+                                                                "fact_summary_hash_byte_limit"):
+                                        spot_api.get_spot_observation_fact_manifest_summary(
+                                            fact_path=paths[0], allow_offline_rebuild=False)
+                                    self.assertEqual(reads, [], "denial must precede every hash read")
+                                else:
+                                    checked = spot_api.get_spot_observation_fact_manifest_summary(
+                                        fact_path=paths[0], allow_offline_rebuild=False)
+                                    self.assertEqual(checked["sha256"], summary["sha256"])
+                                    self.assertTrue(reads)
+                                    self.assertTrue(all(size == 4096 and charged == 4113
+                                                        for size, charged in reads), reads)
+                            self.assertEqual(current.snapshot()["processing_payload_bytes"], 17)
+                        self.assertEqual(current.snapshot()["budget_pending_bytes"], 0)
+                    self.assertEqual(paths[0].read_bytes(), original)
+                finally:
+                    if current is not None:
+                        await asyncio.to_thread(current.close, 3)
+
     async def test_runtime_owner_reserves_initial_hash_before_reading(self):
         original_open = Path.open
         entered, release = threading.Event(), threading.Event()

@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 종료된 온도 세대의 요약은 파일 검산 뒤 보존 중인 문자열을 공유하고 수정 가능한 컨테이너만 분리하도록 보완했다. 온도 검산 내부의 임시 내용·직접 writer 경로, 최초 오류 등록 비용과 offline 범위 대조는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 검산된 온도 반환 내용 재사용에 이어, 종료 manifest 해시 읽기의 4KiB 재사용 버퍼를 현재 큐 예산에 선예약하도록 보완했다. 온도 CSV scan의 임시 내용, 이전 파일 prefix·목적지 인계의 예약 연결, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

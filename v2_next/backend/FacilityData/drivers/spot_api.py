@@ -3868,7 +3868,10 @@ def get_spot_observation_fact_manifest_summary(
             if previous_owner is None:
                 raise RuntimeError("observation queue path does not match manifest path")
             selected_owner = previous_owner
-        summary = selected_owner.manifest_summary(realtime_rows=realtime_rows)
+        # Retired evidence must not retain a bound owner callback. Charge each
+        # synchronous verification to the captured current root for this call.
+        summary = selected_owner.manifest_summary(realtime_rows=realtime_rows,
+                                                 payload_reservation=root._reserve_writer_payload)
         if not before["accepting"]:
             # Final closeout covers all owned destinations, including those
             # absent from this CSV. Runtime summaries remain a single lookup.
@@ -3885,7 +3888,7 @@ def get_spot_observation_fact_manifest_summary(
                 if any(_observation_fact_path_matches(path, checked) for checked in checked_paths):
                     owner.verify_historical_prefix()
                 else:
-                    owner.manifest_summary()
+                    owner.manifest_summary(payload_reservation=root._reserve_writer_payload)
                     checked_paths.append(path)
         after = root.snapshot()
         if root is not _spot_observation_queue or before["accepted_count"] != after["accepted_count"]:

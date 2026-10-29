@@ -1847,6 +1847,37 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/TemperatureManifest
 
 ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-temperature-content-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 반환 내용을 공유해도 scan 중 임시 내용·해시 scratch까지 사라지지 않는다. 최초 오류 등록·직접 writer·offline 범위도 남는다. 이미지 offline scan의 운영 strict 차단은 소스와 이번 회귀에 포함된 `test_image_manifest_uses_runtime_stats_without_closeout_file_scan`, `test_image_closeout_rejects_unready_runtime_state_without_fact_scan`으로 대조했다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01은 보존했다. 서버·VM·설치·배포·전체 백업 작업은 없었다.
 
+## 7.2 추가 — 종료 온도 manifest의 해시 읽기 예약 (2026-10-30)
+
+PLAN: 기준 HEAD `717357b5dfef730f86446dd8d4ebeab255a38d22`. AGENTS.md 추가 규칙을 다시 확인하고, 종료 증거와 메모리 소유권을 다루므로 고위험으로 평가했다. [사전 범위·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-closeout-hash-plan-r1.md)에 단일 해시 수명 대상, agent/주 담당자 각10분·도구별60초를 정했다. 기존 TLC 도구 READY를 확인했다. 고정4096바이트와 기존 exact 예약을 연결한 변경으로 새 산술 규칙이나 Lean 증명을 주장하지 않는다.
+
+DO: 실제 API의 종료 current/retired 검산이 기존 [해시 helper](../../backend/FacilityData/spot_observation_fact.py#L1545)에서 1MiB read 요청을 사용함을 재현했다(RED 1시험·2조건 실패·exit1, `reproduced`). 예산 callback도 연결되지 않았음을 소스로 확인했다. 실제 반환량이나 RSS가 1MiB였다는 측정은 아니다. 고정4KiB를 할당·open 전에 예약하고, unbuffered readinto로 하나의 버퍼를 재사용한다. 모든 memoryview를 해제한 뒤 예약을 반환한다. [API](../../backend/FacilityData/drivers/spot_api.py#L3871)는 현재 root의 예약을 호출마다 전달하여 현재/이전 세대와 나머지 목적지 검산을 같은 장부에 연결한다. 이전 세대 기록에는 callback/queue 참조를 저장하지 않는다. 파일 identity 전후 검사와 전체 내용 비교는 유지한다.
+
+| 검사 | 결과·범위 |
+|---|---|
+| 실제 재현·경계 | 동일 RED 시험 GREEN exit0. 추가 경계3시험·0.277초·exit0. current/retired × 기존점유17 + 여유4095/4096에서 부족 시 hash read0, 정확한 한도에서 읽는 동안4113, 종료 뒤0을 확인했다. 파일 SHA와 원본 bytes는 동일했다. |
+| 버퍼·일반 오류 | 파일0/1/4095/4096/4097/16401바이트, 최대137바이트 short read에서 같은 버퍼1개·정확한 SHA를 확인했다. open/read/hash/close 오류4조건에서 예외 traceback을 보유해도 view가 해제된 뒤 예약을1회 반환하며 오류를 성공으로 바꾸지 않았다. 실제 OS의 모든 close 실패 정리를 보장하는 것은 아니다. |
+| 관련 회귀 | **581시험·0 skip·503.375초·exit0**. 온도 queue/fact 전체와 CSV·이미지·종료 관련 대상이며 queue 모듈의 실제 F01 시험도 실행했다. 기록된 제품/시험26파일의 실행 전후 hash 일치. 전체 health 검사는 아니다. |
+| [InitialFactHashWorkspace](../../tla/InitialFactHashWorkspace.tla) | 기존 초기 helper13설정/12속성을 유지하고 종료 helper9설정/2속성을 추가했다. 주 담당자 TLC **22/22설정·14/14도달·1103상태·exit0**, 의도적 오류 **16/16탐지·exit0**. |
+| 정적 검사 | 변경5파일 Ruff exit0, 프로젝트 Mypy14소스 exit0. |
+
+TLC는 명시한 작은 설정에서 모델 단계의 가능한 순서를 검사했다. 1103은 실제 실행 횟수가 아니다. Buffer1/2, Items0~5의 선택된22조건, 유한한 경쟁 예약1개와 고정 기존 점유를 다룬다. 실제4096/8192바이트를 작은 buffer로 추상화했으며 모든 정수 크기의 증명이 아니다. 원자적인 예약 장부, 성공하는 메모리 할당, 고정 입력, 순서를 보존하는 short read·EOF, 일반 정리 및 I/O가 결국 돌아온다는 가정이 있다. 실행 가능한 단계가 결국 실행된다고 가정하는 진행 속성은 응답 시간 제한을 보장하지 않는다. 종료 helper의 digest 반환은 예약 반환 뒤이며 hexdigest 문자열 생성은 별도이다. 기존 `manual` 모델 필드는 종료 경로에서는 전파된 오류를 뜻하며 실제 API의 manual-recovery 상태 설정을 뜻하지 않는다.
+
+주 담당자는 원문에서 축약한16개 반례의 단계를 읽고 소스에 대응했다. 잠금 소유자 오류·기존점유 무시·타인 예약 반환·조기 반환·예약 없이 읽기·과대 버퍼·순서 변경·오류 후 성공·view 잔존·이중 반환·오류 소실·무한 정리와 종료 경로의 잘못된 hex 단계·조기 반환을 탐지했다. 개별 의도적 추상 변이는 `model-only`다. 원래 과대 read 요청은 별도의 native RED로 `reproduced`이며, 변이15/16의 추상 전이 전체를 실제 코드에서 재현했다는 주장은 아니다. 모델의 실패 표시는 의도한 음성 시험이며 최초 제품 RED도 보존했다.
+
+범위 밖: CSV 파서·SQLite batch·임시 문자열, 반환 SHA 내용·Path/객체/RSS, 외부 파일 변경·해시 암호학·OOM/BaseException, 미종료 OS 핸들, API 전체 세대 전환이다. source와 native로 callback 전달을 확인했으며 모델이 이를 자동 검증하지는 않는다. `payload_reservation=None`인 목적지 인계·standalone/offline helper와 역사 prefix 검산은 예산 보완이 남는다. 4KiB로 작아졌다는 이유로 그 경로까지 완료로 표시하지 않는다. 기존 Starlette deprecation, 시험용 임시 Git CRLF 경고와 의도한 실패 주입 로그는 원문에 보존했다.
+
+재검사: [실제 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-closeout-hash-regression-r1.ps1)의 RunName을 새 이름으로 지정한다. 형식 검증은 준비된 `<skill-dir>`와 저장소 `<repo>`에서 실행한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/InitialFactHashWorkspace.matrix
+# SUMMARY 22 of 22 runs passed, 14 of 14 reach checks passed, 1103 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/InitialFactHashWorkspace.mutations
+# SUMMARY 16 of 16 mutations detected
+```
+
+ACT: [소스·명령·로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-closeout-hash-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 종료된 온도 세대의 요약은 파일 검산 뒤 보존 중인 문자열을 공유하고 수정 가능한 컨테이너만 분리하도록 보완했다. 온도 검산 내부의 임시 내용·직접 writer 경로, 최초 오류 등록 비용과 offline 범위 대조는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 검산된 온도 반환 내용 재사용에 이어, 종료 manifest 해시 읽기의 4KiB 재사용 버퍼를 현재 큐 예산에 선예약하도록 보완했다. 온도 CSV scan의 임시 내용, 이전 파일 prefix·목적지 인계의 예약 연결, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

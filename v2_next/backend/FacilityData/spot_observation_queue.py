@@ -19,7 +19,7 @@ import queue
 import stat
 import threading
 import time
-from typing import Any, Callable, Iterator, Literal, Mapping
+from typing import Any, Callable, ContextManager, Iterator, Literal, Mapping
 from uuid import uuid4
 
 from backend.FacilityData.persistence_payload import (
@@ -97,12 +97,16 @@ class _RetiredFactGeneration:
     def snapshot(self) -> dict[str, Any]:
         return copy.deepcopy(self.state)
 
-    def manifest_summary(self, *, realtime_rows=None) -> dict[str, Any]:
+    def manifest_summary(self, *, realtime_rows=None,
+                         payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None
+                         ) -> dict[str, Any]:
         if not self.state["writes_drained"]:
             raise FactPersistencePending("retired observation persistence is not confirmed")
-        return self._verified_file_summary(realtime_rows=realtime_rows)
+        return self._verified_file_summary(realtime_rows=realtime_rows, payload_reservation=payload_reservation)
 
-    def _verified_file_summary(self, *, realtime_rows=None) -> dict[str, Any]:
+    def _verified_file_summary(self, *, realtime_rows=None,
+                               payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None
+                               ) -> dict[str, Any]:
         if self.manifest is None or self.destination_path is None:
             raise FactPersistencePending("retired observation manifest is unavailable")
         if self.file_identity != _required_file_identity(self.destination_path.lstat()):
@@ -110,7 +114,7 @@ class _RetiredFactGeneration:
         # Closeout only. Reuse the disk-backed summary join rather than
         # restoring a writer or retaining the retired generation's key index.
         summary = summarize_spot_observation_fact(
-            fact_path=self.destination_path, realtime_rows=realtime_rows)
+            fact_path=self.destination_path, realtime_rows=realtime_rows, payload_reservation=payload_reservation)
         if (self.file_identity != _required_file_identity(self.destination_path.lstat())
                 or any(summary.get(key) != value for key, value in self.manifest.items()
                        if key != "link_coverage")):
@@ -510,7 +514,9 @@ class SpotObservationQueue:
                 if stage["depth"] == 0:
                     del self._processing_stages[sink_id]
 
-    def manifest_summary(self, *, realtime_rows=None) -> dict[str, Any]:
+    def manifest_summary(self, *, realtime_rows=None,
+                         payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None
+                         ) -> dict[str, Any]:
         before = self.snapshot()
         if not before["writes_drained"]:
             raise FactPersistencePending("observation persistence is not drained")
@@ -523,7 +529,9 @@ class SpotObservationQueue:
         if not before["writer_alive"]:
             summary = _RetiredFactGeneration(
                 self.configured_path, writer.output_path, before, summary, identity,
-            ).manifest_summary(realtime_rows=realtime_rows)
+            ).manifest_summary(realtime_rows=realtime_rows,
+                               payload_reservation=(payload_reservation if payload_reservation is not None
+                                                    else self._reserve_writer_payload))
         else:
             # Active runtime summaries use the worker-owned index. Only final
             # closeout rereads actual bytes against the captured generation.
