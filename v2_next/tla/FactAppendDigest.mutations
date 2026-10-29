@@ -1,0 +1,60 @@
+mutation allocate two buffer units against one-unit reservation
+detects TypeOK
+only single
+- !.buffer = 1]
++ !.buffer = 2]
+
+mutation original postappend budget exception bypasses registration
+detects ConfirmedRegistered
+only one
+- THEN [s EXCEPT !.pc = "register", !.other = occupied,
+-                                     !.hashValid = FALSE, !.everInvalid = TRUE]
++ THEN [s EXCEPT !.pc = "return", !.outcome = "escape", !.other = occupied]
+
+mutation skip ID deduplication
+detects NoDuplicateRows
+only three
+- !.pc = IF Key(s.i) \in s.seen THEN "return" ELSE "append",
++ !.pc = "append",
+
+mutation publish an invalid public manifest
+detects ManifestHonest
+only one
+- !.public = s.hashValid /\ ~failed /\ s.i = Calls]
++ !.public = TRUE]
+
+mutation repair invalid digest merely because budget returned
+detects StickyInvalid
+only three
+- THEN [s EXCEPT !.pc = "register", !.other = occupied]
++ THEN [s EXCEPT !.pc = "register", !.other = occupied, !.hashValid = TRUE]
+
+mutation append despite prewrite reservation refusal
+detects PrewriteSafe
+only zero
+- THEN [s EXCEPT !.pc = "return", !.outcome = "pre-denied",
++ THEN [s EXCEPT !.pc = "return", !.outcome = "pre-denied", !.disk = Append(s.disk, Key(s.i)),
+
+mutation leak CSV reservation when call returns
+detects ResourceSafety
+only single
+- !.csv = 0, !.fileHeld = FALSE, !.returned = TRUE,
++ !.csv = s.csv, !.fileHeld = FALSE, !.returned = TRUE,
+
+mutation suppress queue manifest failure
+detects QueueFailureHonest
+only one
+- !.queueFailed = failed,
++ !.queueFailed = FALSE,
+
+mutation call does not return
+detects Progress
+only single
+- !.pc = "idle", !.i = s.i + 1,
++ !.pc = "return", !.i = s.i,
+
+mutation stop cannot close empty writer
+detects Progress
+only empty
+- s' = [s EXCEPT !.pc = "closed"]
++ s' = [s EXCEPT !.pc = "idle"]

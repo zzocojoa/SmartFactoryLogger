@@ -27,6 +27,63 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_post_append_hash_budget_denial_keeps_confirmed_row(self) -> None:
+        live = 0
+        denied = []
+
+        @contextmanager
+        def reserve(size, reason):
+            nonlocal live
+            if reason == "fact_digest_byte_limit":
+                denied.append(size)
+                raise FactPayloadBudgetExceeded(reason)
+            live += size
+            try:
+                yield
+            finally:
+                live -= size
+
+        snapshot = {"spot_service_instance_id": "append-budget", "spot_poll_seq": 1,
+                    "spot_poll_status": "success", "spot_raw_value_text": "455.0",
+                    "spot_last_poll_completed_at": "2026-10-29T00:00:00Z"}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            writer = SpotObservationFactWriter(path)
+            self.assertIsNotNone(writer.write_fact(snapshot))
+            original = path.read_bytes()
+            writer.payload_reservation = reserve
+            second = {**snapshot, "spot_poll_seq": 2}
+            self.assertIsNotNone(writer.write_fact(second))
+            confirmed = path.read_bytes()
+            self.assertTrue(confirmed.startswith(original))
+            self.assertEqual(len(denied), 1)
+            self.assertGreater(denied[0], 0)
+            self.assertEqual(live, 0)
+            self.assertIsNone(writer.write_fact(second))
+            self.assertEqual(path.read_bytes(), confirmed)
+            self.assertIsNotNone(writer.write_fact({**snapshot, "spot_poll_seq": 3}))
+            self.assertEqual(live, 0)
+            self.assertEqual(writer.spool_pending_count(), 0)
+            with self.assertRaisesRegex(RuntimeError, "manifest state is unavailable"):
+                writer.manifest_summary()
+            # Removing pressure alone cannot silently restore an unverified digest.
+            writer.payload_reservation = None
+            self.assertIsNone(writer.write_fact(second))
+            with self.assertRaisesRegex(RuntimeError, "manifest state is unavailable"):
+                writer.manifest_summary()
+            content = path.read_bytes()
+            self.assertTrue(content.startswith(confirmed))
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual([row["spot_observation_key"] for row in rows],
+                             ["append-budget:1", "append-budget:2", "append-budget:3"])
+            self.assertTrue(all(row["spot_temperature_raw"] == "455.0" for row in rows))
+            reopened = SpotObservationFactWriter(path)
+            self.assertTrue(reopened.ensure_initialized())
+            self.assertIsNone(reopened.write_fact(second))
+            self.assertEqual(path.read_bytes(), content)
+            self.assertEqual(reopened.manifest_summary()["sha256"], hashlib.sha256(content).hexdigest())
+
     def test_manifest_hash_reads_reserve_bounded_scratch(self) -> None:
         original_open = Path.open
         reserved = 0

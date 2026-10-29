@@ -892,6 +892,41 @@ InitialFactBudgetRetry는 변경 없는 예외 분류 모델이다. 새 grant는
 
 CHECK: 실제 전체 변경 diff와 callback 소비부·원본 보존·배정/반환 경로를 검토했다. 별도 `/security-review` 도구는 제공되지 않았다. 수집 주기·저장 형식·권한·Count·공정 상태·sentinel·캐시/TTL은 변경하지 않았다. ACT: **append 뒤 여유 공간 0 또는 callback 거절에서 이미 저장한 행·ID/미확정 hash의 처리**를 다음 RED로 검증한다. 7.1은 in-progress이며 전체 health·새 설치본·서버·백업·원격 쓰기는 실행하지 않았다.
 
+## 7.1 진행 — 저장된 행과 해시 예약 거절의 분리
+
+기준 HEAD `fa6f2d214cfeb98ab8a06b96d04571eb7fed0e44`에서 실제 CSV append를 끝낸 뒤 해시 예약만 거절했다. 기존 `_extend_manifest_digest`는 OSError만 처리해 `FactPayloadBudgetExceeded`가 호출자까지 전달됐고, 이미 저장한 행의 ID 등록과 pending 정리가 실행되지 않았다. `test_post_append_hash_budget_denial_keeps_confirmed_row`는 예상한 예외로 **1개·0.027초·exit 1**이었다. 이는 실제 파일을 쓴 callback 거절 재현이며 현장 서버에서 이 장애를 관찰했다는 뜻은 아니다.
+
+제품 수정은 [append 후 해시 오류 처리](../../backend/FacilityData/spot_observation_fact.py#L1231)의 예외 종류 한 곳이다. 이미 쓰기·닫기·파일 신원/길이 확인이 끝난 행은 ID 등록을 마치고, 해시 상태는 unavailable로 유지한다. 압력이 풀려도 같은 writer의 해시를 자동 정상으로 바꾸지 않는다. 저장 전 작업 공간 거절이나 불확실한 close를 성공으로 처리하는 변경이 아니다.
+
+동일 시험은 **1개·0.024초·exit 0**이다. 실제 원본 prefix·ID 1/2/3의 단일 행, 동일 ID 재호출의 파일 불변, 다음 행 저장, spool 잔량 0, 현재 manifest 거절을 확인한다. 새 writer가 전체 원문을 읽어 검산하면 hash가 실제 파일과 일치하며 재호출도 파일을 바꾸지 않는다. 새 검증 성공으로 이전 실행의 미확정 결과를 다시 쓰지 않는다.
+
+`test_post_append_hash_denial_at_full_shared_budget`는 실제 owner의 CSV 작업 공간 예약 뒤 남은 공유 예산을 별도 시험 예약으로 채워 **16MiB 여유 0**을 만든다. 이는 다른 producer의 인코딩 동작 전체를 재현한 것이 아니라 그 점유 상태를 실제 예약 API로 고정한 경계다. 그 상태에서 hash readinto 0회·접수 3/완료 3·파일 ID 1/2/3만 존재·중복 접수 2의 재쓰기 0·예산/processing/spool 잔량 0을 확인했다. worker는 끝나지만 manifest 확인 실패 이력과 `writer_state_unavailable` 때문에 `writes_drained`·close는 false이고 public manifest도 거절된다. 저장 성공과 최종 검산 성공을 구분한다. 두 경계 시험 합계 **0.071초·exit 0**이다.
+
+최종 관련 5개 모듈은 **473개·0 skip·194.382초·exit 0**, ruff exit 0·mypy 14개 소스 exit 0이다. 기존 fact 시험 **64개**, queue 시험 **94개**의 AST는 그대로이며 각 파일에 새 시험 1개씩 추가했다. F01도 포함됐다. 이전 471개와 합산하지 않는다. [저장 후 해시 거절 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-postappend-budget-verification.json)에 RED/GREEN·전체 로그·명령·소스와 모델의 최종 식별자를 연결한다.
+
+### 저장 완료와 검증 미완료 사이의 위험 평가
+
+단일 writer라도 append → hash 예약 → ID 등록 → pending 해제 → 같은/새 ID 요청 → 최종 manifest 순서가 분리돼 있다. 이 순서에서 예외가 어느 단계에 전달되는지에 따라 이미 저장한 ID가 사라지거나 잘못된 정상 판정을 할 위험이 있다. 실제 두 시험의 순서 외에 저장 전 거절·저장 후 거절·해시 읽기 오류·동일 ID 재시도·다음 ID·종료 조합을 작은 FactAppendDigest 모델로 대조한다. 주 담당자가 최종 모델·행렬·변이·원래 예외의 6상태 반례와 실제 소스를 대조하고 두 명령을 다시 실행했다.
+
+| 모델과 소스 대응 | 속성·범위 | 주 담당자 최종 검사 |
+|---|---|---|
+| [FactAppendDigest](../../tla/FactAppendDigest.tla): fact write/finish/digest·queue refresh/완료/close | 확인된 행의 ID 등록·중복 억제, 저장 전 거절 시 파일 불변, 미확정 hash의 정상 게시 금지, 반환/종료 시 자원 정리 | [matrix](../../tla/FactAppendDigest.matrix) **7/7·도달성 8/8·1,084상태**, [변이](../../tla/FactAppendDigest.mutations) **10/10 탐지**, 두 명령 exit 0 |
+
+호출 수 0/1/3/5·ID 순서 1,1,2,1,1·정규화한 여유 공간 0/1/2의 작은 검사다. 이 공간 수는 실제 16MiB를 모든 바이트 크기로 검사했다는 뜻이 아니다. 단일 writer의 파일 쓰기·닫기·신원/길이는 이미 확인됐다고 가정하고, 작업과 정리가 반환하며 실행 가능한 worker가 실행 기회를 얻는다는 조건을 둔다. stop은 임의 시점에 올 수 있지만 실제 종료 시간 제한과 앱 전체 종료를 증명하지 않는다. no-op은 일반 잘못된 입력이 아니라, 직렬화·접수가 성공한 startup_pending의 빈 key 반환 경로에 한정한다.
+
+원래 예외를 복원한 변이는 `ConfirmedRegistered`에서 실패했다(expected exit 1). 실제 RED와 대응해 `reproduced`로 분류하되, **기존 pending append 검증이 있으므로 원래 코드에서 반드시 중복 행이 생긴다고 주장하지 않는다.** 다른 의도적 오류는 `model-only` 대조다. 불확실한 append·spool·파일 교체·재시작·복구 확인 읽기·전체 큐와 바이트/RSS 계산은 모델 범위 밖이다. 이후 모든 접수가 반드시 저장된다고 주장하지 않으며, 실제 큐가 중단되거나 수동 복구가 필요한 다른 경계도 포함하지 않는다.
+
+첫 모델은 최종 closed 상태의 stutter를 빠뜨려 deadlock을 보고했다. 모델 인코딩 오류를 고치고 원래 불변식을 유지했다. 변이 실행 중 두 번의 텍스트 매칭 오류도 로그에 보존했다. 최종 호출/stop 정체 변이는 deadlock만이 아니라 실제 시간 속성 위반으로 탐지한다. 기존 도구 READY/exit 0을 확인했고 설치는 없었다. 모델 준비·검사는 15분 내 종료됐으나 보고 정리까지 15분 24초로 예정 시간을 24초 넘겼다. 주 담당자 재검사는 별도로 각 명령 60초 제한에서 완료했다. 세부 소스 읽기·해시·가정·실패 이력은 [검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-postappend-formal-agent-findings.md)에 보존한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactAppendDigest.matrix
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactAppendDigest.mutations
+```
+
+기존 hash scratch·초기화 모델의 대상 helper와 초기 이력 읽기/큐 코드에는 이번 변경이 없다. 그 모델의 과거 결과는 그대로 보존하고 새 검사로 세지 않는다. 이번 새 모델도 Python 구현 전체의 증명이나 7.1 전체 완료 근거가 아니다.
+
+CHECK: 제품 diff는 예외 분류 한 곳이고 실제 파일의 prefix·ID·SHA256·예약 반환을 검토했다. 별도 `/security-review` 명령은 현재 도구 목록에 없었으며 직접 데이터 보존·오류 경로를 검토했다. Count·공정 상태·sentinel·캐시/TTL·권한·저장 형식·수집 주기는 변경하지 않았다. ACT: [verify_recovery_file_identity](../../backend/FacilityData/spot_observation_fact.py#L523)에서 호출하는 prefix/행 확인 읽기의 별도 예약·수명·반복 회복을 다음 경계로 남긴다. append 중 CSV 작업 공간과 주기적 접근 확인 경로를 구분해야 한다. 아직 그 경계의 실제 재현 전이므로 확정 결함으로 세지 않는다. **7.1과 전체 목표는 미완료**이며 전체 health·새 설치본·서버·백업·원격 쓰기는 실행하지 않았다.
+
 ## 현재 상태
 
 U01·U02·U03·U07 완료. 7.1 진행 중이며 하위 단계 완료 20개·진행 1개·대기 24개다. 남은 단계는 진행 중인 7.1을 포함해 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

@@ -1228,7 +1228,7 @@ class SpotObservationFactWriter:
             if self._output_size() != current_size:
                 self._manifest_state_ready = False
                 return
-        except OSError:
+        except (OSError, FactPayloadBudgetExceeded):
             # The CSV append already succeeded. Keep deduplication state current,
             # but fail manifest closeout closed instead of spooling a duplicate.
             self._manifest_state_ready = False

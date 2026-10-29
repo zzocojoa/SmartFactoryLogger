@@ -1966,6 +1966,94 @@ def observation(seq=1):
 
 
 class FactQueueTests(unittest.TestCase):
+    def test_post_append_hash_denial_at_full_shared_budget(self):
+        original_open = Path.open
+        armed = threading.Event()
+        captured, reads = [], []
+        limit = 16 * 1024**2
+
+        class FullBudgetReader:
+            def __init__(self, stream):
+                self.stream = stream
+                self.held = None
+
+            def __getattr__(self, name):
+                return getattr(self.stream, name)
+
+            def __enter__(self):
+                # Another owner's reservation may consume the remainder after
+                # the CSV workspace was admitted but before the hash requests it.
+                free = limit - owner.snapshot()["budget_pending_bytes"]
+                self.held = owner._reserve_writer_payload(free, "fixture_competing_owner")
+                self.held.__enter__()
+                captured.append(owner.snapshot())
+                return self
+
+            def __exit__(self, *args):
+                try:
+                    return self.stream.__exit__(*args)
+                finally:
+                    self.held.__exit__(*args)
+
+            def readinto(self, target):
+                reads.append(len(target))
+                return self.stream.readinto(target)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            writer = SpotObservationFactWriter(path)
+            self.assertIsNotNone(writer.write_fact(observation(1)))
+            original = path.read_bytes()
+
+            def open_with_pressure(target, mode="r", *args, **kwargs):
+                stream = original_open(target, mode, *args, **kwargs)
+                if target == path and mode == "rb" and armed.is_set() and not captured:
+                    return FullBudgetReader(stream)
+                return stream
+
+            with patch.object(Path, "open", open_with_pressure):
+                owner = SpotObservationQueue(lambda: writer)
+                try:
+                    deadline = time.perf_counter() + 3
+                    while owner.snapshot()["initialization_state"] != "ready":
+                        self.assertLess(time.perf_counter(), deadline)
+                        time.sleep(.01)
+                    armed.set()
+                    self.assertTrue(owner.enqueue(observation(2)))
+                    deadline = time.perf_counter() + 3
+                    while owner.snapshot()["completed_count"] != 1:
+                        self.assertLess(time.perf_counter(), deadline)
+                        time.sleep(.01)
+                    self.assertTrue(owner.enqueue(observation(2)))
+                    self.assertTrue(owner.enqueue(observation(3)))
+                    self.assertFalse(owner.close(5))
+                    state = owner.snapshot()
+                    self.assertEqual(len(captured), 1)
+                    self.assertEqual(captured[0]["budget_pending_bytes"], limit)
+                    self.assertGreater(captured[0]["processing_payload_bytes"], 0)
+                    self.assertEqual(reads, [])
+                    self.assertEqual(state["accepted_count"], 3)
+                    self.assertEqual(state["completed_count"], 3)
+                    self.assertEqual(state["pending_write_count"], 0)
+                    self.assertEqual(state["budget_pending_bytes"], 0)
+                    self.assertEqual(state["processing_payload_bytes"], 0)
+                    self.assertEqual(state["spool_pending_count"], 0)
+                    self.assertEqual(state["last_error_code"], "writer_state_unavailable")
+                    self.assertGreater(state["write_failure_count"], 0)
+                    self.assertFalse(state["writer_alive"])
+                    self.assertFalse(state["writes_drained"])
+                    with self.assertRaises(FactPersistencePending):
+                        owner.manifest_summary()
+                finally:
+                    owner.close(5)
+            content = path.read_bytes()
+            self.assertTrue(content.startswith(original))
+            self.assertEqual([row["spot_observation_key"] for row in self.read_rows(path)],
+                             ["synthetic-A:1", "synthetic-A:2", "synthetic-A:3"])
+            reopened = SpotObservationFactWriter(path)
+            self.assertEqual(reopened.manifest_summary()["sha256"], hashlib.sha256(content).hexdigest())
+            self.assertEqual(path.read_bytes(), content)
+
     def test_hash_reservation_capacity_boundaries_preserve_original(self):
         original_open = Path.open
         limit = 16 * 1024**2

@@ -1,0 +1,18 @@
+spec FactAppendDigest.tla
+check INVARIANTS TypeOK ConfirmedRegistered NoDuplicateRows ManifestHonest StickyInvalid PrewriteSafe ResourceSafety QueueFailureHonest
+check PROPERTIES Progress
+reach EmptyClosed | empty
+reach PreDenied | zero
+reach PostDenied | one
+reach ReadFailed | three
+reach SameIdNoAppend | three
+reach NewIdAfterInvalid | three
+reach StoppedDuringDigest | three
+reach NoopReturned | noop
+run empty | Calls=0 Capacity=2 Noop=FALSE
+run zero | Calls=3 Capacity=0 Noop=FALSE
+run one | Calls=3 Capacity=1 Noop=FALSE
+run single | Calls=1 Capacity=2 Noop=FALSE
+run three | Calls=3 Capacity=2 Noop=FALSE
+run five | Calls=5 Capacity=2 Noop=FALSE
+run noop | Calls=3 Capacity=0 Noop=TRUE
