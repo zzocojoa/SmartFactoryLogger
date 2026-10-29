@@ -1,0 +1,39 @@
+spec SettingsParserAdmission.tla
+check INVARIANTS TypeOK BudgetBound Conservation ParserAdmitted DeniedNoParser LiveOwned ReleaseOrder ReleaseOnce EndClean ResultContract
+check PROPERTIES Progress
+reach Successful | exact
+reach SourceRejected | source-denied
+reach ParserRejected | parser-denied
+reach NormRejected | parser-exact
+reach HashRejected | norm-exact
+reach PartialError | parse-error
+reach ParsedOwned | exact
+reach FourOwned | exact
+reach ErrorClean | hash-error
+reach ErrorClean | preflight-error
+reach ErrorClean | norm-error
+reach ErrorClean | size-error
+reach BlankClean | read-error
+reach BlankClean | decode-error
+reach BlankClean | parse-error
+reach BlankClean | no-path
+run exact | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=0
+run empty | Capacity=4 Base=0 ParserCost=1 Contents=0 Mode=0
+run three | Capacity=6 Base=0 ParserCost=3 Contents=3 Mode=0
+run five | Capacity=6 Base=0 ParserCost=3 Contents=5 Mode=0
+run source-denied | Capacity=0 Base=0 ParserCost=1 Contents=1 Mode=0
+run parser-denied | Capacity=1 Base=0 ParserCost=1 Contents=1 Mode=0
+run parser-exact | Capacity=2 Base=0 ParserCost=1 Contents=1 Mode=0
+run norm-exact | Capacity=3 Base=0 ParserCost=1 Contents=1 Mode=0
+run above | Capacity=5 Base=0 ParserCost=1 Contents=1 Mode=0
+run peer | Capacity=9 Base=3 ParserCost=3 Contents=3 Mode=0
+run peer-denied | Capacity=4 Base=3 ParserCost=1 Contents=1 Mode=0
+run read-error | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=1
+run decode-error | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=2
+run size-error | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=3
+run parse-error | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=4
+run norm-error | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=5
+run preflight-error | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=6
+run hash-error | Capacity=4 Base=0 ParserCost=1 Contents=1 Mode=7
+run no-path | Capacity=0 Base=0 ParserCost=1 Contents=0 Mode=8
+run stat-error | Capacity=0 Base=0 ParserCost=1 Contents=1 Mode=9

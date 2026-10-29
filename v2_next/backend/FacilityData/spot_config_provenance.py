@@ -83,8 +83,9 @@ def compute_settings_file_sha256(
 
     When budgeted, reserve the bounded read and decoded source text before
     opening the file. Canonical normalization has its own workspace and shares
-    repeated DEFAULT keys/values. Parser and object/decoder internals remain
-    separate from these source and normalization payloads.
+    repeated DEFAULT keys/values. Parser text, including malformed-input
+    diagnostics, has a separate conservative workspace. Python object and
+    decoder/allocator overhead remain outside these content reservations.
     """
     if path is None:
         return ""
@@ -132,6 +133,19 @@ def compute_settings_file_sha256(
             if text is None:
                 return ""
 
+            if payload_reservation is not None:
+                # CPython ConfigParser, interpolation disabled: up to twelve
+                # text-sized string/buffer contents at four bytes/character.
+                # Diagnostics can retain repr lines plus three message copies.
+                # repr expands a character by <=10; line framing adds quotes,
+                # punctuation and the decimal line number. This is capacity,
+                # not measured RSS; keep it until parser/frame cleanup finishes.
+                parser_lines = text.count("\n") + 1
+                diagnostic_chars = 128 + 10 * len(text) + (len(str(parser_lines)) + 14) * parser_lines
+                parser_workspace = 48 * len(text) + 16 * diagnostic_chars
+                if parser_workspace > payload_byte_limit:
+                    raise PayloadBudgetExceeded("settings_parser_byte_limit")
+                workspace.enter_context(payload_reservation(parser_workspace))
             parser = configparser.ConfigParser(interpolation=None)
             parser.optionxform = str
             try:

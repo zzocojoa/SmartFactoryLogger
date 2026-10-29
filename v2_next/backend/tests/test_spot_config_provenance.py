@@ -7,6 +7,7 @@ import gc
 import hashlib
 import inspect
 import json
+import re
 import sys
 from types import SimpleNamespace
 import tempfile
@@ -76,6 +77,135 @@ def attest(config: SimpleNamespace, fingerprint: str) -> SimpleNamespace:
 
 
 class SpotConfigProvenanceTests(unittest.TestCase):
+    def test_settings_parser_budget_limits_and_observed_contents(self) -> None:
+        cases = ["", "[DEFAULT]\nkey = value\n[SPOT]\nmodel = AL\n",
+                 "[SPOT]\nvalue = " + "x" * 100000 + "\n",
+                 "[SPOT]\nvalue = first\n" + ("  " + "內容😀" * 256 + "\n") * 24,
+                 "[SPOT]\n" + ("bad😀\U000e0001" * 12 + "\n") * 48,
+                 "missing😀\U000e0001" * 256 + "\n",
+                 "[SPOT]\n" + ("key😀\U000e0001" * 128 + " = value\n") * 2,
+                 ("[Section😀\U000e0001" + "s" * 1024 + "]\n") * 2,
+                 "[SPOT]\n" + "bad😀\U000e0001\n" * 48 + ("key😀\U000e0001" * 128 + " = value\n") * 2]
+        previous = sys.gettrace()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "parser-contents.ini"
+            for ini in cases:
+                with self.subTest(characters=len(ini)):
+                    path.write_text(ini, encoding="utf-8", newline="\n")
+                    expected = compute_settings_file_sha256(path)
+                    lines = ini.count("\n") + 1
+                    parser_budget = 48 * len(ini) + 16 * (
+                        128 + 10 * len(ini) + (len(str(lines)) + 14) * lines)
+                    held, observed = [], []
+
+                    @contextmanager
+                    def reserve(amount):
+                        if len(held) == 1:
+                            self.assertEqual(amount, parser_budget)
+                        held.append(amount)
+                        try:
+                            yield
+                        finally:
+                            held.pop()
+
+                    def trace_contents(frame, event, arg):
+                        if frame.f_code.co_filename != configparser.__file__ or len(held) < 2:
+                            return trace_contents
+                        owner = frame
+                        frames = []
+                        while owner and owner.f_code.co_name != "compute_settings_file_sha256":
+                            frames.append(owner)
+                            owner = owner.f_back
+                        if owner is None:
+                            return trace_contents
+                        seen = {id(owner.f_locals["text"])}
+
+                        def contents(value):
+                            identity = id(value)
+                            if identity in seen:
+                                return 0
+                            if isinstance(value, str):
+                                return decoded_string_bytes(value, seen)
+                            seen.add(identity)
+                            if isinstance(value, dict):
+                                return sum(contents(key) + contents(item) for key, item in value.items())
+                            if isinstance(value, (list, tuple, set)):
+                                return sum(contents(item) for item in value)
+                            if isinstance(value, configparser.ConfigParser):
+                                return contents(getattr(value, "_sections", None)) + contents(
+                                    getattr(value, "_defaults", None))
+                            if isinstance(value, configparser.Error):
+                                return contents(vars(value)) + contents(value.args)
+                            if isinstance(value, re.Match):
+                                return contents(value.string)
+                            return 0
+
+                        live = sum(contents(value) for item in frames for value in item.f_locals.values())
+                        stream = owner.f_locals.get("settings_source")
+                        if stream is not None and not stream.closed:
+                            live += 4 * len(ini)  # logical StringIO content; not allocator/RSS
+                        observed.append(live)
+                        self.assertLessEqual(live, held[1], "parser contents exceeded admitted capacity")
+                        return trace_contents
+
+                    try:
+                        sys.settrace(trace_contents)
+                        self.assertEqual(compute_settings_file_sha256(
+                            path, payload_reservation=reserve, payload_byte_limit=parser_budget), expected)
+                    finally:
+                        sys.settrace(previous)
+                    self.assertTrue(observed)
+                    self.assertEqual(held, [])
+                    with self.assertRaisesRegex(PayloadBudgetExceeded, "settings_parser_byte_limit"):
+                        compute_settings_file_sha256(
+                            path, payload_reservation=reserve, payload_byte_limit=parser_budget - 1)
+                    self.assertEqual(held, [])
+                    self.assertEqual(path.read_text(encoding="utf-8"), ini)
+
+    def test_settings_parser_admission_precedes_parsing(self) -> None:
+        ini = "[DEFAULT]\nshared = inherited\n[SPOT]\nmodel = 온도😀\n"
+        expected = hashlib.sha256(json.dumps(
+            {"spot": {"shared": "inherited", "model": "온도😀"}},
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "parser-budget.ini"
+            path.write_text(ini, encoding="utf-8", newline="\n")
+            original = path.read_bytes()
+            source_charge = 5 * (len(original) + 1)
+            held, parsed = [], []
+            capacity = source_charge
+
+            @contextmanager
+            def reserve(amount):
+                if sum(held) + amount > capacity:
+                    raise PayloadBudgetExceeded("aggregate workspace exhausted")
+                held.append(amount)
+                try:
+                    yield
+                finally:
+                    held.pop()
+
+            previous = sys.getprofile()
+
+            def observe_parser(frame, event, arg):
+                if event == "call" and frame.f_code is configparser.ConfigParser._read.__code__:
+                    parsed.append(sum(held))
+
+            try:
+                sys.setprofile(observe_parser)
+                with self.assertRaisesRegex(PayloadBudgetExceeded, "aggregate workspace exhausted"):
+                    compute_settings_file_sha256(path, payload_reservation=reserve)
+                self.assertEqual(parsed, [], "settings parser started before workspace admission")
+                self.assertEqual(held, [])
+                capacity = 64 * 1024 * 1024
+                self.assertEqual(compute_settings_file_sha256(path, payload_reservation=reserve), expected)
+                self.assertEqual(len(parsed), 1)
+                self.assertGreater(parsed[0], source_charge)
+                self.assertEqual(held, [])
+                self.assertEqual(path.read_bytes(), original)
+            finally:
+                sys.setprofile(previous)
+
     def test_settings_parser_contents_released_without_gc(self) -> None:
         ini = "[DEFAULT]\nshared = " + "내용😀" * 500 + "\n[SPOT]\nmodel = AL\n"
         expected = hashlib.sha256(json.dumps(
@@ -171,7 +301,7 @@ class SpotConfigProvenanceTests(unittest.TestCase):
 
                                 @contextmanager
                                 def reserve(amount):
-                                    if held and fault == "denied":
+                                    if len(held) == 2 and fault == "denied":
                                         raise PayloadBudgetExceeded("injected normalization denial")
                                     source_lease = not held
                                     held.append(amount)
@@ -276,7 +406,9 @@ class SpotConfigProvenanceTests(unittest.TestCase):
                     self.assertEqual(held, [])
             ini = "[SPOT]\nmodel = " + "ßﬃİ" * 40 + "\n"
             path.write_text(ini, encoding="utf-8")
-            with self.assertRaisesRegex(PayloadBudgetExceeded, "settings_normalization_byte_limit"):
+            # The earlier parser capacity now dominates this per-call limit;
+            # the ordinary-exits test still exercises aggregate normalization denial.
+            with self.assertRaisesRegex(PayloadBudgetExceeded, "settings_parser_byte_limit"):
                 compute_settings_file_sha256(path, payload_reservation=reserve, payload_byte_limit=28 * len(ini) - 1)
             self.assertEqual(held, [])
             # A saved ordinary hash failure must not retain detached canonical
@@ -457,7 +589,7 @@ class SpotConfigProvenanceTests(unittest.TestCase):
 
                     def hash_bytes(raw):
                         if fault == "hash":
-                            self.assertEqual(len(held), 3)
+                            self.assertEqual(len(held), 4)
                             raise OSError("injected downstream hash")
                         return original_sha(raw)
 

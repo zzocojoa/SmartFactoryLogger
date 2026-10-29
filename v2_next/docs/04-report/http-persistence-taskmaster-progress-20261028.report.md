@@ -1477,6 +1477,43 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SettingsParserLifet
 
 CHECK: 이 내용 정리 경계는 수정·회귀·한정 모델 검산을 마쳤다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r11.json)의 parser/StringIO 할당 전 예약, 최초 새/공유 문자열, 런타임 provenance 비용이 남았다. U01·U02·U03·U07 및7.1 완료, 하위 단계21완료/1진행/23대기와 별도 A01 상태는 바꾸지 않는다. 사용자 AGENTS.md·별도 감사 문서·보호 stash와 기존 운영 자료를 보존했다. 서버·VM·배포·백업·원격 쓰기는 실행하지 않았다.
 
+## 2026-10-30 — 7.2 설정 파서 내용의 생성 전 예약
+
+PLAN: 기준 HEAD `c6b871c0308f42f17031b81ce81d54244f152f3f`에서 파서 생성이 source 예약만으로 진행되는 경계를 고쳤다. [실행 전 위험·범위·시간 계획](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-parser-budget-plan-r1.md)에 따라 소유권/거절/반환 순서는 TLA+/TLC, 분리 가능한 예약 산식은 Lean으로 확인했다. 새 AGENTS.md의 위험 기반 형식 검증을 적용했으며 도구 READY를 확인했다. 모델당12분·checker당60초 한도, 설치·환경 변경 없음. 일반 TDD 사전 설명에는 행동을 적었지만 정확한 시험명/assert 문구가 빠진 절차 편차를 원래 계획 기록에 보존했다.
+
+DO: [compute_settings_file_sha256](../../backend/FacilityData/spot_config_provenance.py#L135)에서 파서·StringIO·진단 문자열 용량을 생성 전에 예약한다. 본문 문자 수 M, LF수+1=L, L의 십진 자리수 d에 대해 D=128+10M+(d+14)L, P=48M+16D다. source·정규화·JSON 예약과 독립적으로 중첩되며 파서/오류 프레임 정리까지 유지한다. P를 실제 RSS나 공유 참조별 정확한 사용량으로 표시하지 않는다. 일반 오류·해시 호환·원문 보존 계약을 유지했다.
+
+| 실제 검사 | 결과 |
+|---|---|
+| `test_settings_parser_admission_precedes_parsing` | 이전 구현은 source280바이트만 예약한 상태에서 `_read` 시작, RED exit1. 수정 후 입장 거절 시 파싱0회, 충분한 예산에서는 독립 canonical hash 일치, GREEN exit0. |
+| 설정 provenance 모듈 | 18개 exit0. 빈/DEFAULT·큰 ASCII/Unicode·여러 오류 줄·중복 옵션/섹션·부분 오류 뒤 중복 입력, P/P-1, 원문 불변과 예약 반환 검사. 최초8오류는 생성 중인 파서의 미생성 필드를 관찰한 시험 코드 오류이며 로그를 보존했다. |
+| CSV 실제 callback 압력 시험 | source만 들어갈 여유에서 parser 생성0회, CSV 원문 보존·metadata 복구 대기·기존 점유 유지/해제 확인, exit0. 이미 접수된 전체 큐 행 검증이라는 확대 해석은 하지 않는다. |
+| Lean→Python 대조 | 실제 본문19개 × P-1/P/P+1=57경계, 2^64 산술 전용1개, repr 전체 codepoint1,114,112개 검사, 2tests exit0. 최종 부모 Lean 출력과 입력 JSON20개 완전 일치. |
+| 최종 관련 회귀 | 7개 전체 모듈+10개 선택 호출자 시험, **388개·0 skip·433.077초·exit0**. |
+| 정적 검사 | Ruff exit0, 프로젝트 Mypy14소스 exit0. 추가 provenance 직접 Mypy는 기존 `optionxform=str` 오류2개·exit1 그대로이며 최종 영향 파일 점검에 남김. |
+
+첫388개 회귀는 `test_csv_evidence_retry_preserves_written_rows(v2=True)`에서 34,456 != 0으로 실패했다. 별도 계측에서 CSV source0·decoded{}·pending event0 상태와 `_check_csv_sidecar_if_due`의 정상 예약34,456바이트가 겹친 동일 실패를 재현했다(3회 중2회). 종료 후3회 모두 전체 잔량0이었다. 최초 진입 시점 관찰은 통과했고 반환 직전 지연을 둔 두 번째 관찰이 경쟁을 드러냈으며 두 기록 모두 보존했다. 시험은 실행 중 행 소유 source/decoded 예약과 종료 후 전체 잔량0을 따로 확인하도록 고쳤다. 같은 지연 계측3회 통과(13.626초), 원본 CSV·증거 ID/행 hash·과거 실패 유지 검사는 삭제하지 않았다. 제품의 예약 반환 코드는 이 시험 수정 때문에 바꾸지 않았다.
+
+| 형식 검증 | 최종 파일로 주 담당자가 직접 재실행한 결과 |
+|---|---|
+| [SettingsParserAdmission](../../tla/SettingsParserAdmission.tla) | **20/20설정·16/16도달·347상태**; [음성 대조](../../tla/SettingsParserAdmission.mutations)13/13탐지, 둘 다 exit0. source→parser→정규화→JSON의 생성 전 입장·일반 오류 정리·역순 반환·다른 소유자 점유 보존. |
+| [SettingsParserBudget](../../lean/Model/SettingsParserBudget.lean) | 명시된 정상/진단 내용량 가정에서 상한·독립 예약·정확한 거절 경계 정리6개. 대상54선언, 전체 Lean 프로젝트275선언·미완성 증명/추가 공리0·exit0. [음성 대조](../../lean/Model/SettingsParserBudget.mutations)12/12탐지·exit0. 35개크기 조합의 끝점560건은 중복 포함 열거 수이며 고유 상태 수가 아님. |
+
+TLA는 단일 동기 호출과 고정된 외부 점유량, 내용 경계0/1/3/5, 정상·거절·일반 오류/조기 반환을 정규화된 토큰으로 검사했다. mutex 내부 check/add/subtract만 원자 행동으로 추상화했고 동적 다른 호출자 경합은 증명하지 않는다. 정상 stock cleanup과 유한 작업·약한 공정성을 가정한다. [13개 전체 반례의 필드 변경](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-parser-budget-negative-deltas-r1.txt)을 검토하고 상태별21개 record필드와 charged 변경을 검산했다. 변이 자체는 모두 `model-only`; 실제 원래 admission RED와 CSV 시험 경쟁은 별도 `reproduced`다.
+
+Lean은 Python 무제한 비음수 정수를 Nat로 대응한다. 정상 내용≤48M, repr≤10M+2L, message≤D, 진단 내용≤4(repr+3message)를 **가정**한다. 이 가정의 산술 함의는 증명했지만 CPython/C 파서 구현을 증명한 것은 아니다. 실제 Python 줄 경계의 frame/파서/예외 문자열 및 논리적 StringIO 내용 계측은 통과했으나 C 식 평가 중 임시 할당·객체·컨테이너·regex/codec/할당기·RSS는 포함하지 않는다. 일반 예외 외 BaseException/OOM, 임의 외부 별칭/예외 인수 보유, 전체 서비스 정확성은 범위 밖이다. Lean 미사용 매개변수 경고1개와 이전 모델의 deprecation 경고를 보존했다.
+
+재현 명령은 증거 폴더의 `executed-settings-parser-budget-regression-r2.ps1`, `executed-settings-parser-budget-static-r2.ps1` 및 아래와 같다. 모든 최종 로그·exit·실행 전후 소스 hash·이전 실패·보호 상태는 [7.2 파서 예약 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-parser-budget-verification-r1.json)에 결합했다.
+
+```bash
+timeout 60s bash /home/user/.local/share/agent-formal-verify/run tlc-matrix <repo>/tla/SettingsParserAdmission.matrix
+timeout 60s bash /home/user/.local/share/agent-formal-verify/run mutate <repo>/tla/SettingsParserAdmission.mutations
+timeout 60s bash /home/user/.local/share/agent-formal-verify/run lean-check <repo>/lean
+timeout 60s bash /home/user/.local/share/agent-formal-verify/run mutate <repo>/lean/Model/SettingsParserBudget.mutations
+```
+
+CHECK: 이 생성 전 예약 단위의 코드·native 회귀·한정 모델 검산 완료. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r12.json)의 최초 새/공유 문자열·런타임 provenance 비용, 별도7.3 객체/RSS와7.4 접수 전 지연이 남았다. 하위21완료/1진행/23대기, 별도A01 상태 불변. AST상 제품 변경은 compute_settings_file_sha256 하나이며 큐/잠금·영속 파일·Count·공정 상태·sentinel 정책·TTL·권한/네트워크 변경 없음. F01은 이번 선택 시험 대상이 아니며 보유 hash를 재확인했다. 사용자 AGENTS.md·감사 문서·보호 stash·기존 운영 자료를 보존했다. 전체 health·설치본·서버/VM·배포·백업·원격 쓰기는 수행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 할당 전 예약·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

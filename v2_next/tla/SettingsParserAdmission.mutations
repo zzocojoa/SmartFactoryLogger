@@ -1,0 +1,77 @@
+mutation create parser twice
+detects TypeOK
+only exact
+- /\ c'=[c EXCEPT !.parser=TRUE,!.created=@+1,!.pc="open"]
++ /\ c'=[c EXCEPT !.parser=TRUE,!.created=@+2,!.pc="open"]
+
+mutation omit shared capacity check
+detects BudgetBound
+only parser-denied
+- /\ IF charged+Request[c.stage]<=Capacity
++ /\ IF Request[c.stage]<=Capacity
+
+mutation refund external owner credit
+detects Conservation
+only peer
+- /\ charged'=charged-c.held[c.stage]
++ /\ charged'=charged-c.held[c.stage]-Base
+
+mutation old parser creation before parser admission
+detects ParserAdmitted
+only exact
+- /\ c'=[c EXCEPT !.pc="reserve",!.stage=2]
++ /\ c'=[c EXCEPT !.pc="create",!.stage=2]
+
+mutation continue parsing after denied admission
+detects DeniedNoParser
+only parser-denied
+- /\ c'=[c EXCEPT !.pc="frames",!.denied=c.stage,!.outcome="error"]
++ /\ c'=[c EXCEPT !.pc=IF c.stage=2 THEN "create" ELSE "frames",!.denied=c.stage,!.outcome="error"]
+
+mutation return parser credit while stores live
+detects LiveOwned
+only exact
+- /\ c'=[c EXCEPT !.stores=0,!.parser=FALSE,!.pc="release",!.stage=3]
++ /\ c'=[c EXCEPT !.parser=FALSE,!.pc="release",!.stage=3]
+
+mutation retain parser credit beyond source return
+detects ReleaseOrder
+only exact
+- /\ c'=[c EXCEPT !.held[c.stage]=0,!.releases[c.stage]=@+c.leases[c.stage],
++ /\ c'=[c EXCEPT !.held[c.stage]=IF c.stage=2 THEN @ ELSE 0,!.releases[c.stage]=@+c.leases[c.stage],
+
+mutation count credit refund twice
+detects ReleaseOnce
+only exact
+- /\ c'=[c EXCEPT !.held[c.stage]=0,!.releases[c.stage]=@+c.leases[c.stage],
++ /\ c'=[c EXCEPT !.held[c.stage]=0,!.releases[c.stage]=@+2*c.leases[c.stage],
+
+mutation retain stream contents through terminal
+detects EndClean
+only exact
+- /\ c'=[c EXCEPT !.stream=FALSE,!.pc=IF Mode=4 THEN "frames" ELSE "reserve",
++ /\ c'=[c EXCEPT !.pc=IF Mode=4 THEN "frames" ELSE "reserve",
+
+mutation swallow budget error as blank
+detects ResultContract
+only parser-denied
+- !.result=IF c.stage=1 THEN c.outcome ELSE c.result]
++ !.result=IF c.stage=1 THEN "blank" ELSE c.result]
+
+mutation cleanup loops forever
+detects Progress
+only exact
+- /\ c'=[c EXCEPT !.diagnostic=FALSE,!.pc="locals"]
++ /\ c'=[c EXCEPT !.diagnostic=FALSE,!.pc="dropException"]
+
+mutation retain diagnostic on parse error
+detects LiveOwned
+only parse-error
+- /\ c'=[c EXCEPT !.diagnostic=FALSE,!.pc="locals"]
++ /\ c'=[c EXCEPT !.pc="locals"]
+
+mutation retain parser traceback after parse failure
+detects LiveOwned
+only parse-error
+- /\ c'=[c EXCEPT !.parserFrame=FALSE,!.normFrame=FALSE,!.pc="dropException"]
++ /\ c'=[c EXCEPT !.normFrame=FALSE,!.pc="dropException"]

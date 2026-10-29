@@ -70,6 +70,60 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_settings_parser_pressure_preserves_csv_and_pending_metadata(self) -> None:
+        import configparser
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            settings_path = tmp_dir / "parser-pressure.ini"
+            original = b"[SPOT]\nmodel = bounded\n"
+            settings_path.write_bytes(original)
+            csv_path = tmp_dir / "parser-pressure.csv"
+            csv_bytes = b"Time,Spot\n2026-10-30T01:00:00,300\n"
+            csv_path.write_bytes(csv_bytes)
+            original_open, reads, parses = Path.open, [], []
+
+            def observe_open(path, mode="r", *args, **kwargs):
+                if path == settings_path and mode == "rb":
+                    reads.append(service.get_runtime_state()["pending_payload_bytes"])
+                return original_open(path, mode, *args, **kwargs)
+
+            def observe_parse(frame, event, arg):
+                if event == "call" and frame.f_code is configparser.ConfigParser._read.__code__:
+                    caller = frame.f_back
+                    while caller and caller.f_code.co_name != "compute_settings_file_sha256":
+                        caller = caller.f_back
+                    if caller is not None:
+                        parses.append(True)
+
+            previous = sys.getprofile()
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            pressure = limit - 5 * (len(original) + 1)
+            try:
+                sys.setprofile(observe_parse)
+                with patch.object(config, "CONFIG_PATH", settings_path), \
+                        service._reserve_csv_output(pressure), patch.object(Path, "open", observe_open):
+                    service._write_v2_sidecar(csv_path)
+                    self.assertEqual(reads, [limit])
+                    self.assertEqual(parses, [])
+                    pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                    self.assertTrue(pending["manual_recovery_required"])
+                    self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], pressure)
+                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+                with patch.object(config, "CONFIG_PATH", settings_path):
+                    snapshot = service._spot_configuration_snapshot("a" * 40)
+                self.assertEqual(snapshot["settings_file_sha256"],
+                                 hashlib.sha256(b'{"spot":{"model":"bounded"}}').hexdigest())
+                self.assertEqual(parses, [True])
+                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                self.assertEqual(settings_path.read_bytes(), original)
+            finally:
+                sys.setprofile(previous)
+
     def test_settings_source_growth_keeps_admitted_csv_rows(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
@@ -6344,13 +6398,19 @@ raise AssertionError('The actual retirement boundary was not reached')
                             time.sleep(.01)
                         self.assertEqual(after["pending_event_count"], 0, "recovered evidence did not release CSV events")
                         self.assertEqual(after["csv_data_written_evidence_pending_count"], 0)
-                        self.assertEqual(after["pending_payload_bytes"], after["csv_probe_workspace_bytes"],
-                                         "released events still own payload reservations")
+                        self.assertEqual(after["pending_source_payload_bytes"], 0)
+                        with service._runtime_lock:
+                            self.assertEqual(service._pending_decoded_payloads, {},
+                                             "released events still own decoded payload reservations")
                         self.assertGreaterEqual(after["persistence_trace"]["failure_count"], 1)
                     finally:
                         allow_publish.set()
                         closed = service.stop(timeout_sec=5)
                 self.assertFalse(closed, "evidence recovery erased the historical write failure")
+                # Live sidecar checks also use the aggregate budget. Check its
+                # complete release only after the worker has stopped.
+                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0,
+                                 "stopped worker still owns payload reservations")
                 self.assertEqual({path: path.read_bytes() for path in before_bytes}, before_bytes)
                 records = [json.loads(line) for path in tmp_dir.rglob("*.trace.jsonl")
                            for line in path.read_text(encoding="utf-8").splitlines()[1:]]
