@@ -10,7 +10,7 @@ import time
 import tracemalloc
 import unittest
 import weakref
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -21,7 +21,9 @@ from backend.FacilityData.drivers import spot_api
 from backend.FacilityData.spot_observation_fact import (
     FactPayloadBudgetExceeded, SpotObservationFactWriter, build_spot_observation_fact,
 )
-from backend.FacilityData.spot_observation_queue import SpotObservationQueue, FactPersistencePending
+from backend.FacilityData.spot_observation_queue import (
+    SpotObservationQueue, FactPersistencePending, _RetiredFactGeneration,
+)
 from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.persistence_pressure import StoragePressureController
 from backend.FacilityData.repository import CSVLoggerService
@@ -32,6 +34,194 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_queue_prefix_verification_uses_own_budget_without_callback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            owner = SpotObservationQueue(lambda: SpotObservationFactWriter(path), destination_path=path)
+            try:
+                self.assertTrue(owner.enqueue(observation(1)))
+                await asyncio.to_thread(owner._queue.join)
+                self.assertTrue(await asyncio.to_thread(owner.close, 3))
+                original = path.read_bytes()
+                size = min(8192, len(original))
+                with patch.object(owner, "_reserve_writer_payload", wraps=owner._reserve_writer_payload) as reserve:
+                    owner.verify_historical_prefix()
+                    reserve.assert_called_once_with(size, "fact_prefix_hash_byte_limit")
+                with patch("backend.FacilityData.spot_observation_queue.FACT_PENDING_PAYLOAD_BYTE_LIMIT", size - 1):
+                    with self.assertRaisesRegex(FactPayloadBudgetExceeded, "fact_prefix_hash_byte_limit"):
+                        owner.verify_historical_prefix()
+                self.assertEqual(owner.snapshot()["budget_pending_bytes"], 0)
+                self.assertEqual(path.read_bytes(), original)
+            finally:
+                await asyncio.to_thread(owner.close, 3)
+
+    def test_historical_prefix_window_reservation_boundaries(self):
+        original_open = Path.open
+        for length in (0, 1, 8191, 8192, 8193):
+            scratch = min(8192, length)
+            for free in ((0,) if scratch == 0 else (scratch - 1, scratch)):
+                with self.subTest(length=length, free=free), tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "fact.csv"
+                    prefix = bytes(index % 251 for index in range(length))
+                    path.write_bytes(prefix)
+                    info = path.stat()
+                    generation = _RetiredFactGeneration(
+                        path, path, {"writes_drained": True, "accepting": False, "writer_alive": False},
+                        {"sha256": hashlib.sha256(prefix).hexdigest()},
+                        (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns))
+                    with path.open("ab") as stream:
+                        stream.write(b"new generation bytes beyond the captured prefix")
+                    original = path.read_bytes()
+                    live, consumed, opens, releases = 17, 0, 0, 0
+                    views, buffers = [], []
+
+                    @contextmanager
+                    def reserve(size, reason):
+                        nonlocal live, releases
+                        self.assertEqual((size, reason), (scratch, "fact_prefix_hash_byte_limit"))
+                        if live + size > 17 + free:
+                            raise FactPayloadBudgetExceeded(reason)
+                        live += size
+                        try:
+                            yield size
+                        finally:
+                            for view in views:
+                                with self.assertRaises(ValueError):
+                                    _ = view.obj
+                            live -= size
+                            releases += 1
+
+                    class Reader:
+                        def __init__(self, stream):
+                            self.stream = stream
+
+                        def __getattr__(self, name):
+                            return getattr(self.stream, name)
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            return self.stream.__exit__(*args)
+
+                        def readinto(self, target):
+                            nonlocal consumed
+                            self_test.assertEqual(live, 17 + scratch)
+                            self_test.assertLessEqual(len(target), min(scratch, length - consumed))
+                            views.append(target)
+                            buffers.append(id(target.obj))
+                            with target[:137] as short:
+                                count = self.stream.readinto(short)
+                            consumed += count
+                            return count
+
+                    self_test = self
+
+                    def observed_open(target, mode="r", *args, **kwargs):
+                        nonlocal opens
+                        self.assertEqual((mode, kwargs.get("buffering"), live), ("rb", 0, 17 + scratch))
+                        opens += 1
+                        return Reader(original_open(target, mode, *args, **kwargs))
+
+                    with patch.object(Path, "open", observed_open):
+                        if free < scratch:
+                            with self.assertRaisesRegex(FactPayloadBudgetExceeded, "fact_prefix_hash_byte_limit"):
+                                generation.verify_historical_prefix(payload_reservation=reserve)
+                            self.assertEqual((opens, consumed, releases), (0, 0, 0))
+                        else:
+                            generation.verify_historical_prefix(payload_reservation=reserve)
+                            self.assertEqual((opens, consumed, releases), (1, length, 1))
+                            self.assertEqual(len(set(buffers)), int(length > 0))
+                    self.assertEqual(live, 17)
+                    self.assertEqual(path.read_bytes(), original)
+
+    def test_historical_prefix_errors_release_views_before_credit(self):
+        original_open, original_sha = Path.open, hashlib.sha256
+        for failure in ("open", "read", "truncated", "hash", "close"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fact.csv"
+                content = b"old original prefix" * 500
+                path.write_bytes(content)
+                info = path.stat()
+                generation = _RetiredFactGeneration(
+                    path, path, {"writes_drained": True, "accepting": False, "writer_alive": False},
+                    {"sha256": original_sha(content).hexdigest()},
+                    (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns))
+                live = releases = 0
+                views = []
+
+                @contextmanager
+                def reserve(size, reason):
+                    nonlocal live, releases
+                    live += size
+                    try:
+                        yield size
+                    finally:
+                        for view in views:
+                            with self.assertRaises(ValueError):
+                                _ = view.obj
+                        live -= size
+                        releases += 1
+
+                class Reader:
+                    def __init__(self, stream):
+                        self.stream = stream
+
+                    def __getattr__(self, name):
+                        return getattr(self.stream, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        self.stream.__exit__(*args)
+                        if failure == "close":
+                            raise OSError("injected close")
+
+                    def readinto(self, target):
+                        views.append(target)
+                        if failure == "read":
+                            raise OSError("injected read")
+                        return 0 if failure == "truncated" else self.stream.readinto(target)
+
+                class Digest:
+                    def __init__(self):
+                        self.digest = original_sha()
+
+                    def update(self, chunk):
+                        views.append(chunk)
+                        if failure == "hash":
+                            raise OSError("injected hash")
+                        self.digest.update(chunk)
+
+                    def hexdigest(self):
+                        return self.digest.hexdigest()
+
+                def observed_open(target, mode="r", *args, **kwargs):
+                    self.assertEqual(live, 8192)
+                    if failure == "open":
+                        raise OSError("injected open")
+                    return Reader(original_open(target, mode, *args, **kwargs))
+
+                retained = None
+                with patch.object(Path, "open", observed_open), patch.object(hashlib, "sha256", Digest):
+                    try:
+                        generation.verify_historical_prefix(payload_reservation=reserve)
+                    except (OSError, RuntimeError) as exc:
+                        retained = exc
+                self.assertIsNotNone(retained)
+                self.assertIsNotNone(retained.__traceback__)
+                self.assertEqual((live, releases), (0, 1))
+                frame = retained.__traceback__
+                while frame:
+                    if frame.tb_frame.f_code.co_name == "verify_historical_prefix":
+                        for value in frame.tb_frame.f_locals.values():
+                            if isinstance(value, memoryview):
+                                with self.assertRaises(ValueError):
+                                    _ = value.obj
+                    frame = frame.tb_next
+                self.assertEqual(path.read_bytes(), content)
+
     async def test_closeout_hash_reads_are_charged_to_current_root(self):
         original_open = Path.open
         for retired in (False, True):
@@ -496,6 +686,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.to_thread(owner.close, 3)
 
     async def test_final_manifest_preserves_history_across_destination_reuse(self):
+        original_open = Path.open
         for changed_during_handoff in (False, True):
             with self.subTest(changed_during_handoff=changed_during_handoff), tempfile.TemporaryDirectory() as tmp:
                 paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
@@ -533,8 +724,32 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     with paths[0].open(encoding="utf-8-sig", newline="") as stream:
                         self.assertEqual([row["spot_observation_key"] for row in csv.DictReader(stream)],
                                          ["synthetic-A:1", "synthetic-A:3"])
+                    reads = []
+
+                    class ObservedReader:
+                        def __init__(self, stream):
+                            self.stream = stream
+
+                        def __getattr__(self, name):
+                            return getattr(self.stream, name)
+
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *args):
+                            return self.stream.__exit__(*args)
+
+                        def readinto(self, target):
+                            reads.append((len(target), current.snapshot()["processing_payload_bytes"]))
+                            return self.stream.readinto(target)
+
+                    def observed_open(path, mode="r", *args, **kwargs):
+                        stream = original_open(path, mode, *args, **kwargs)
+                        return ObservedReader(stream) if path in paths and mode == "rb" else stream
+
                     with patch.object(spot_api, "_spot_observation_queue", current), \
-                         patch.object(spot_api, "_spot_observation_queue_path", paths[0]):
+                         patch.object(spot_api, "_spot_observation_queue_path", paths[0]), \
+                         patch.object(Path, "open", observed_open):
                         if changed_during_handoff:
                             self.assertFalse(final_bytes[paths[0]].startswith(original_prefix))
                             with self.assertRaisesRegex(RuntimeError, "historical.*(bytes|prefix|manifest)"):
@@ -545,6 +760,9 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                             summary = spot_api.get_spot_observation_fact_manifest_summary(
                                 fact_path=paths[1], allow_offline_rebuild=False)
                             self.assertEqual(summary["sha256"], hashlib.sha256(final_bytes[paths[1]]).hexdigest())
+                    self.assertTrue(reads)
+                    self.assertTrue(all(charged >= size for size, charged in reads), reads)
+                    self.assertEqual(current.snapshot()["budget_pending_bytes"], 0)
                     self.assertEqual({path: path.read_bytes() for path in paths}, final_bytes)
                 finally:
                     if current is not None:

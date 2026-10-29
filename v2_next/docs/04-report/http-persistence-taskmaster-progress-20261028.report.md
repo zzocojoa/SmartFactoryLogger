@@ -1878,6 +1878,37 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/InitialFactHashWork
 
 ACT: [소스·명령·로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-closeout-hash-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
+## 7.2 추가 — 이전 온도 파일 구간의 읽기 예약 (2026-10-30)
+
+PLAN: 기준 HEAD `3fe3926972cfc613bef5bab790324b35c4577648`. 자원 소유권·종료 증거를 고위험으로 평가하고 [사전 범위·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-history-prefix-plan-r1.md)에 모델 대상과 agent/주 담당자 각10분, 도구별60초를 정했다. 준비된 TLC의 READY를 확인했다. 기존 adaptive/borrowed writer digest와 달리, 이번은 exact 예약과 파일 식별 검사 순서가 결합된 이전 구간 검산이다. 새 산술 규칙이나 Lean 증명을 주장하지 않는다.
+
+DO: 실제 A→B→A 목적지 재사용 시험에서 [이전 구간 검산](../../backend/FacilityData/spot_observation_queue.py#L130)의 2,024바이트 읽기가 예약0으로 수행됨을 재현했다(RED1시험·2조건 실패·exit1, `reproduced`). 기존 `min(8192, 원래 파일 크기)` 버퍼를 할당·open 전에 예약하고, target/chunk도 명시적으로 해제한 뒤 예약을 반환한다. [API](../../backend/FacilityData/drivers/spot_api.py#L3889)는 현재 root의 callback을 호출마다 전달한다. queue wrapper는 callback이 없으면 자기 예산을 사용한다. retired 기록에는 bound callback을 저장하지 않는다. 이전 파일 식별자·크기, open 전후·읽기 뒤·마지막 path 검사와 캡처한 원래 SHA 비교를 유지한다. 나중에 붙은 데이터는 이전 구간 해시에 포함하지 않는다.
+
+| 검사 | 결과·범위 |
+|---|---|
+| 실제 재현 | 동일 RED 시험 GREEN·0.487초·exit0. A→B→A에서 정상 원본과 같은 파일 식별값으로 바뀐 내용의 거절을 유지하고, 모든 읽기가 현재 root에 예약됨과 종료 뒤0을 확인했다. |
+| 경계·일반 오류 | 별도3시험·0.628초·exit0. 원래 길이0/1/8191/8192/8193, 최대137바이트 short read, 기존 점유17 + 정확한 여유/1바이트 부족을 확인했다. 부족하면 open0·read0, 길이0은 추가 여유0에서도 성공한다. 원래 길이만 해시하고 나중에 추가한 bytes를 포함한 파일은 그대로 보존한다. open/read/truncated/hash/close의5조건에서 예외 traceback을 보유해도 view 해제 뒤 예약1회 반환을 확인했다. |
+| 관련 회귀 | **584시험·0 skip·496.679초·exit0**. 추가 queue 직접 호출의 자기 예산·거절 시험도 포함한다. 실제 F01이 포함된 온도 queue/fact 전체와 CSV·이미지·종료 관련 대상이다. 기록된26제품/시험 파일의 실행 전후 hash 일치. 전체 health는 아니다. |
+| [HistoricalFactPrefixScratch](../../tla/HistoricalFactPrefixScratch.tla) | 주 담당자 TLC **19/19설정·10/10도달·1255상태·exit0**, 의도적 오류 **13/13탐지·exit0**. |
+| 정적 검사 | 변경3파일 Ruff exit0, 프로젝트 Mypy14소스 exit0. |
+
+TLC는 고정8192바이트를 Buffer1/2로 추상화하고 원래 길이0/1/3/5, 기존 점유와 유한한 경쟁 예약1개, 선택된11오류 단계의19설정을 검사했다. 1255는 탐색 상태 수이며 실제 프로그램 실행 횟수가 아니다. 잠금 장부의 각 갱신은 원자적이고 실패하지 않으며, 할당 성공·고정 입력·정상적인 short read/EOF·일반 예외 정리·I/O가 결국 돌아옴을 가정한다. 실행 가능한 단계가 결국 실행된다는 진행 가정은 벽시계 시간 보장이 아니다. 모델은 파일 식별 검사의 관찰된 통과/거절을 다루며 모든 파일 변조 탐지나 SHA 암호학을 증명하지 않는다. 같은 식별값으로 감춘 변경·마지막 path stat 뒤 변경은 보장하지 않는다. 실제 핸들 close 성공 보장·OOM/BaseException·외부 별칭·Path/객체/RSS·API 전체 owner 전환은 범위 밖이다. current root 전달은 source/native로 별도 확인했다.
+
+주 담당자는13개 원문 반례에서 단계별 변화를 읽고 소스에 대응했다. 잠금 소유자 오류·경쟁 점유 무시·타인 예약 반환·살아있는 view의 조기 반환·예약 누락·이전 구간을 넘는 요청·순서 오류·SHA 불일치의 성공 처리·미닫힌 파일·이중 반환·오류 삼킴·식별 검사 이전 할당·정리 정지를 탐지했다. 의도적 추상 변이는 `model-only`다. 원래 예약 누락은 별도 native RED로 `reproduced`됐으며 변이의 구체적 스케줄 모두가 실제 Python에서 재현됐다는 뜻은 아니다. 정리 정지 변이는 진행 속성 검사 중 deadlock으로 탐지됐다. 원래 RED, 모델 음성 실패, 경고와 의도한 오류 주입 로그를 보존했다. 음성5는 aggregate charge도 생략하도록 보완하여 원래 예약 누락에 맞췄고 최종13변이를 다시 검사했다. r1 상태 변화 파서가 negative03의 뒤쪽 PASS 문구를 scalar에 포함해 r2에서 경계를 수정했다. 모든 원문과 r1은 보존했고 검사 속성을 약화하지 않았다.
+
+남은 범위: 이 수정은 이전 구간의 raw 읽기 버퍼다. 최종 SHA hex 등 임시 문자열, CSV/parser/SQLite 내용, callback이 없는 목적지 인계·standalone/offline 경로, 최초 오류 등록은7.2에 남는다. 이번 빈 구간 성공이나 원본 보존을 전체 메모리 비용·전체 출시 검증으로 확대하지 않는다.
+
+재검사: [실제 회귀 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-history-prefix-regression-r1.ps1)의 RunName을 새 이름으로 지정한다. 형식 검증은 준비된 `<skill-dir>`와 `<repo>`에서 실행한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/HistoricalFactPrefixScratch.matrix
+# SUMMARY 19 of 19 runs passed, 10 of 10 reach checks passed, 1255 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/HistoricalFactPrefixScratch.mutations
+# SUMMARY 13 of 13 mutations detected
+```
+
+ACT: [소스·로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-history-prefix-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 검산된 온도 반환 내용 재사용에 이어, 종료 manifest 해시 읽기의 4KiB 재사용 버퍼를 현재 큐 예산에 선예약하도록 보완했다. 온도 CSV scan의 임시 내용, 이전 파일 prefix·목적지 인계의 예약 연결, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 종료 manifest의 4KiB 해시 버퍼에 이어, 이전 파일의 원래 구간만 읽는 버퍼도 현재 큐 예산에 선예약하도록 보완했다. 온도 scan·SHA hex 등 임시 내용, 목적지 인계의 예약 연결, 직접 writer 경로, 최초 오류 등록과 offline 범위는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

@@ -1,0 +1,32 @@
+spec HistoricalFactPrefixScratch.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned AdmissionBeforeUse PrefixExtent OrderedHash NoFalseVerify CleanDone ReleaseOnce ErrorReported GateOrder
+check PROPERTIES Progress
+reach Successful | exact
+reach EmptyFull | empty-full
+reach Denied | denied
+reach PeerOverlap | peer
+reach ShortRead | short
+reach FirstMismatch | fault3
+reach LastMismatch | fault7
+reach FinalMismatch | fault9
+reach Truncated | fault6
+reach Failed | fault4
+run exact | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=0
+run empty-full | Capacity=2 Base=2 Peer=0 Buffer=2 Items=0 Mode=0
+run one | Capacity=1 Base=0 Peer=0 Buffer=2 Items=1 Mode=0
+run short | Capacity=2 Base=0 Peer=0 Buffer=2 Items=5 Mode=0
+run denied | Capacity=1 Base=0 Peer=0 Buffer=2 Items=3 Mode=0
+run peer | Capacity=4 Base=0 Peer=2 Buffer=2 Items=3 Mode=0
+run peer-race | Capacity=2 Base=0 Peer=1 Buffer=2 Items=3 Mode=0
+run single | Capacity=1 Base=0 Peer=0 Buffer=1 Items=5 Mode=0
+run fault1 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=1
+run fault2 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=2
+run fault3 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=3
+run fault4 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=4
+run fault5 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=5
+run fault6 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=6
+run fault7 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=7
+run fault8 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=8
+run fault9 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=9
+run fault10 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=10
+run fault11 | Capacity=2 Base=0 Peer=0 Buffer=2 Items=3 Mode=11
