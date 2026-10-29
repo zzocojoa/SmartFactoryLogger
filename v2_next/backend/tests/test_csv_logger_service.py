@@ -70,6 +70,81 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_metadata_commit_read_fits_owned_workspace(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            original_commit, original_open = service._record_csv_metadata_commit, Path.open
+            original_reserve = service._reserve_csv_output
+            reading = threading.local()
+            reads = []
+
+            class Reader:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def __enter__(self):
+                    self.handle.__enter__()
+                    return self
+
+                def __exit__(self, *args):
+                    return self.handle.__exit__(*args)
+
+                def read(self, size=-1):
+                    reads.append((size, service.get_runtime_state()["pending_payload_bytes"],
+                                  reading.expected, reading.text_bytes, reading.stage_bytes))
+                    return self.handle.read(size)
+
+            def open_file(path, mode="r", *args, **kwargs):
+                handle = original_open(path, mode, *args, **kwargs)
+                if getattr(reading, "active", False) and path.name.endswith(".metadata.json") and mode == "rb":
+                    return Reader(handle)
+                return handle
+
+            def record_commit(csv_path, metadata_path, owner):
+                highest = 0 if owner.content.isascii() else ord(max(owner.content))
+                width = 4 if highest > 0xFFFF else 2 if highest > 0xFF else 1
+                reading.expected = owner.expected_bytes
+                reading.text_bytes = len(owner.content) * width
+                reading.stage_bytes = len(owner.content) * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
+                reading.active = True
+                try:
+                    return original_commit(csv_path, metadata_path, owner)
+                finally:
+                    reading.active = False
+
+            def reserve_output(size, **kwargs):
+                self.assertFalse(getattr(reading, "active", False),
+                                 "Evidence read must reuse, not charge again for, its staged workspace")
+                return original_reserve(size, **kwargs)
+
+            with patch.object(service, "_record_csv_metadata_commit", record_commit), \
+                    patch.object(service, "_reserve_csv_output", reserve_output), \
+                    patch.object(Path, "open", open_file):
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                finally:
+                    self.assertTrue(service.stop(timeout_sec=5))
+            self.assertTrue(reads, "Real closeout must read the final metadata")
+            for requested, reserved, expected, text_bytes, stage_bytes in reads:
+                self.assertGreater(requested, 0)
+                self.assertLessEqual(requested + io.DEFAULT_BUFFER_SIZE, reserved,
+                                     "metadata evidence requests more read workspace than reserved")
+                self.assertEqual(requested, expected + 1)
+                self.assertLessEqual(text_bytes + requested + io.DEFAULT_BUFFER_SIZE, stage_bytes)
+                self.assertLessEqual(stage_bytes, reserved)
+            paths = sorted(tmp_dir.rglob("*.trace.jsonl"))
+            result = validate_csv_persistence_trace(paths, data_roots=[tmp_dir])
+            self.assertEqual(result["issues"], [])
+            self.assertEqual(result["csv_integrity_status"], "VERIFIED")
+            self.assertEqual(result["checked_csv_rows"], 1)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
     def test_unregistered_reader_keeps_credit_for_uncertain_close(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             producer = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
@@ -131,6 +206,127 @@ class CSVLoggerServiceTests(unittest.TestCase):
             finally:
                 for reader in readers:
                     reader.handle.close()
+
+    def test_metadata_commit_failures_preserve_owned_evidence_and_retry(self) -> None:
+        for fault in ("read", "boundary", "replace", "content", "short", "oversize", "close_before", "close_after"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                original_commit = service._record_csv_metadata_commit
+                original_boundary, original_open = service._append_csv_file_boundary, Path.open
+                reading = threading.local()
+                blocked, recovered = threading.Event(), threading.Event()
+                blocked.set()
+                handles, attempts, snapshots = [], [], []
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def read(self, size=-1):
+                        if fault == "read" and blocked.is_set():
+                            raise OSError("injected final evidence read failure")
+                        return self.handle.read(size)
+
+                    def close(self):
+                        if fault.startswith("close") and blocked.is_set():
+                            if fault == "close_after":
+                                self.handle.close()
+                            raise OSError("injected final evidence close failure")
+                        self.handle.close()
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    if getattr(reading, "active", False) and path.name.endswith(".metadata.json") and mode == "rb":
+                        wrapped = Reader(handle)
+                        handles.append(wrapped)
+                        return wrapped
+                    return handle
+
+                def append_boundary(record):
+                    if record.get("kind") == "csv_metadata_commit" and fault == "boundary" and blocked.is_set():
+                        raise OSError("injected final evidence trace failure")
+                    return original_boundary(record)
+
+                def record_commit(csv_path, metadata_path, owner):
+                    if not attempts:
+                        before = metadata_path.read_bytes()
+                        if fault == "replace":
+                            metadata_path.rename(metadata_path.with_suffix(".preserved"))
+                            metadata_path.write_bytes(before)
+                        elif fault == "content":
+                            metadata_path.write_bytes(b"[" + before[1:])
+                        elif fault == "short":
+                            metadata_path.write_bytes(before[:-1])
+                        elif fault == "oversize":
+                            metadata_path.write_bytes(before + b"x" * (1024 * 1024))
+                        snapshots.append((csv_path.read_bytes(), metadata_path.read_bytes()))
+                    attempts.append(time.monotonic())
+                    reading.active = True
+                    try:
+                        original_commit(csv_path, metadata_path, owner)
+                        recovered.set()
+                    finally:
+                        reading.active = False
+
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 5
+                    while service.get_runtime_state()["pending_event_count"] and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    self.assertEqual(service.get_runtime_state()["pending_event_count"], 0)
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log_v2_*.csv")
+                    metadata_path = csv_path.with_suffix(".metadata.json")
+                    with patch.object(service, "_record_csv_metadata_commit", record_commit), \
+                            patch.object(service, "_append_csv_file_boundary", append_boundary), \
+                            patch.object(Path, "open", open_file):
+                        self.assertIsNone(service.refresh_spot_observation_fact_manifest_for_csv(csv_path))
+                        self.assertEqual(len(attempts), 1)
+                        state = service.get_runtime_state()
+                        pending, = state["csv_sidecar_pending"]
+                        retryable = fault in ("read", "boundary")
+                        self.assertEqual(pending["manual_recovery_required"], not retryable)
+                        self.assertGreater(pending["recovery_payload_bytes"], 0)
+                        self.assertGreaterEqual(state["pending_payload_bytes"], pending["recovery_payload_bytes"])
+                        owner, = service._csv_sidecar_recovery.values()
+                        if fault == "close_before":
+                            self.assertIs(owner.unclosed_handle, handles[-1])
+                            self.assertFalse(owner.unclosed_handle.closed)
+                        else:
+                            self.assertIsNone(owner.unclosed_handle)
+                        if retryable:
+                            blocked.clear()
+                            self.assertTrue(recovered.wait(5), "Evidence retry did not run without new arrivals")
+                            self.assertGreaterEqual(len(attempts), 2)
+                        self.assertEqual(metadata_path.read_bytes(), snapshots[0][1],
+                                         "Evidence verification/retry must not rewrite its source")
+                        self.assertFalse(service.stop(timeout_sec=5), "Past evidence failure must remain recorded")
+                        self.assertEqual(csv_path.read_bytes(), snapshots[0][0])
+                        state = service.get_runtime_state()
+                        if retryable:
+                            self.assertFalse(state["csv_sidecar_pending"])
+                            self.assertEqual(state["pending_payload_bytes"], 0)
+                            # This test requested closeout while the CSV handle
+                            # was still active. Stop must not reuse that retired
+                            # row range as a second verified closeout.
+                            final = json.loads(metadata_path.read_bytes())
+                            self.assertFalse(final["spot_observation_fact_closeout"]["finalized"])
+                        else:
+                            self.assertEqual(metadata_path.read_bytes(), snapshots[0][1])
+                            self.assertTrue(state["csv_sidecar_pending"][0]["manual_recovery_required"])
+                            self.assertGreater(state["pending_payload_bytes"], 0)
+                            self.assertEqual(len(attempts), 1)
+                            with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                                service.start()
+                finally:
+                    service.stop(timeout_sec=5)
+                    for handle in handles:
+                        handle.handle.close()
 
     def test_unregistered_metadata_budget_denial_preserves_source_and_retries(self) -> None:
         from backend.FacilityData.repository import CSV_PENDING_PAYLOAD_BYTE_LIMIT
@@ -3262,7 +3458,11 @@ raise AssertionError('The actual retirement boundary was not reached')
                     actual = None
                     while time.monotonic() < deadline:
                         try:
-                            actual = json.loads(metadata_before.read_bytes())
+                            # A plain Windows read denies the publisher's DELETE
+                            # access. Do not let the observing test create a new
+                            # sharing failure and extend the retry backoff.
+                            with service._csv_sidecar_update_lock:
+                                actual = json.loads(metadata_before.read_bytes())
                         except (OSError, ValueError):
                             pass
                         if actual == expected:

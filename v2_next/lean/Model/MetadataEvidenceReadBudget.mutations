@@ -1,0 +1,31 @@
+mutation reduce eight bytes per character to four
+-   x.characters * (x.width + 8) + 2 * x.buffer
++   x.characters * (x.width + 4) + 2 * x.buffer
+
+mutation omit all readback credit
+-   x.characters * (x.width + 8) + 2 * x.buffer
++   x.characters * x.width + 2 * x.buffer
+
+mutation omit retained text credit
+-   x.characters * (x.width + 8) + 2 * x.buffer
++   x.characters * 8 + 2 * x.buffer
+
+mutation omit buffered I/O credit
+-   x.characters * (x.width + 8) + 2 * x.buffer
++   x.characters * (x.width + 8)
+
+mutation omit one-byte growth probe
+-   encoded + 1
++   encoded
+
+mutation restore fixed one MiB read
+-   encoded + 1
++   1048576 + 1
+
+mutation permit zero characters in the hypotheses
+-   1 ≤ x.characters ∧ x.encoded ≤ 4 * x.characters
++   0 ≤ x.characters ∧ x.encoded ≤ 4 * x.characters
+
+mutation coverage omits the maximum UTF-8 extent
+-       (List.range (4 * characters + 2)).flatMap fun encoded =>
++       (List.range (4 * characters)).flatMap fun encoded =>

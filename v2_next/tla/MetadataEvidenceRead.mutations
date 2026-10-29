@@ -1,0 +1,65 @@
+mutation invalid mutex owner
+detects TypeOK
+only exact
+- /\ lock'=1 /\ c'=[c EXCEPT !.pc="release"]
++ /\ lock'=3 /\ c'=[c EXCEPT !.pc="release"]
+
+mutation ignore remaining aggregate capacity
+detects BudgetBound
+only peer-denied
+- /\ IF charged+Peer<=Capacity
++ /\ IF Peer<=Capacity
+
+mutation erase peer credit at release
+detects Conservation
+only peer
+- /\ charged'=charged-c.held
++ /\ charged'=charged-c.held-peer.held
+
+mutation restore fixed trace-limit read request
+detects ReadBound
+only exact
+- /\ c'=[c EXCEPT !.request=Expected+1, !.raw=Expected+1,
++ /\ c'=[c EXCEPT !.request=Limit+1, !.raw=Limit+1,
+
+mutation obtain second lease counter
+detects OriginalLease
+only exact
+- /\ c'=[c EXCEPT !.request=Expected+1, !.raw=Expected+1,
++ /\ c'=[c EXCEPT !.leases=2, !.request=Expected+1, !.raw=Expected+1,
+
+mutation return original owner with live content
+detects LiveOwned
+only exact
+- /\ c'=[c EXCEPT !.pc="acquire", !.content=FALSE]
++ /\ c'=[c EXCEPT !.pc="acquire", !.held=0]
+
+mutation append evidence after hash mismatch
+detects EvidenceSafe
+only hash
+- /\ c'=[c EXCEPT !.pc="clear", !.error=(Mode=5), !.uncertain=(Mode=5)]
++ /\ c'=[c EXCEPT !.pc="clear", !.error=(Mode=5), !.uncertain=(Mode=5), !.evidence=TRUE]
+
+mutation forget retained owner registration
+detects RetainedOwned
+only close-before
+- /\ c'=[c EXCEPT !.pc="retained", !.registered=TRUE]
++ /\ c'=[c EXCEPT !.pc="retained", !.registered=FALSE]
+
+mutation omit raw cleanup
+detects CleanDone
+only exact
+- /\ c'=[c EXCEPT !.pc="close", !.raw=0]
++ /\ c'=[c EXCEPT !.pc="close"]
+
+mutation double release counter
+detects ReleaseOnce
+only exact
+- /\ c'=[c EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.success=TRUE]
++ /\ c'=[c EXCEPT !.pc="done", !.held=0, !.releases=@+2, !.success=TRUE]
+
+mutation fail to advance cleanup
+detects Progress
+only exact
+- /\ c'=[c EXCEPT !.pc="acquire", !.content=FALSE]
++ /\ c'=c

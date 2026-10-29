@@ -1742,29 +1742,29 @@ class CSVLoggerService:
                         self._suppress_spot_observation_fact_manifest_for_csv(
                             csv_path, reason="observation-persistence-pending", previous_update=update)
                         return None
-                    self._record_csv_metadata_commit(csv_path, metadata_path)
+                    self._record_csv_metadata_commit(csv_path, metadata_path, update)
             except (OSError, RuntimeError) as exc:
                 self.logger.warning("Failed to write refreshed CSV v2 observation fact manifest: %s", exc)
                 return None
             return metadata_path
 
-    def _record_csv_metadata_commit(self, csv_path: Path, metadata_path: Path) -> None:
+    def _record_csv_metadata_commit(
+        self, csv_path: Path, metadata_path: Path, recovery: _CSVSidecarRecovery,
+    ) -> None:
         if self._persistence_trace is None:
             return  # Compatibility/offline refresh has no producer trace.
-        with metadata_path.open("rb") as handle:
-            before = os.fstat(handle.fileno())
-            raw = handle.read(TRACE_SEGMENT_BYTE_LIMIT + 1)
-            after = os.fstat(handle.fileno())
-        signature = lambda info: (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
-        if (len(raw) > TRACE_SEGMENT_BYTE_LIMIT or signature(before) != signature(after)
-                or signature(after) != signature(metadata_path.stat())):
-            raise OSError("CSV metadata changed or exceeded its evidence read limit")
-        csv_info = csv_path.stat()
+        if recovery.expected_bytes > TRACE_SEGMENT_BYTE_LIMIT:
+            raise _CSVRecordUncertain("metadata_update_exceeds_readback_limit")
+        # The stage already owns text plus its bounded readback workspace.
+        # Reuse that extent and owner, including uncertain-close retention;
+        # a fixed 1MiB read could allocate more than a small stage reserved.
+        self._verify_csv_sidecar_recovery_file(metadata_path, recovery, recovery.created_identity)
         self._append_csv_file_boundary({
             "kind": "csv_metadata_commit", "contract_version": "CSV_METADATA_COMMIT_V1",
-            "file_path": str(csv_path.absolute()), "file_device": csv_info.st_dev, "file_id": csv_info.st_ino,
-            "metadata_path": str(metadata_path.absolute()), "metadata_bytes": len(raw),
-            "metadata_sha256": hashlib.sha256(raw).hexdigest(),
+            "file_path": str(csv_path.absolute()), "file_device": recovery.csv_identity[0],
+            "file_id": recovery.csv_identity[1],
+            "metadata_path": str(metadata_path.absolute()), "metadata_bytes": recovery.expected_bytes,
+            "metadata_sha256": recovery.expected_sha256,
         })
 
     def _suppress_spot_observation_fact_manifest_for_csv(
@@ -2762,7 +2762,7 @@ class CSVLoggerService:
                 self._write_owned_csv_sidecar(path, recovery, mode="x")
             self._verify_csv_sidecar_recovery_file(path, recovery, recovery.created_identity)
             if recovery.closeout_summary is not None:
-                self._record_csv_metadata_commit(recovery.csv_path, path)
+                self._record_csv_metadata_commit(recovery.csv_path, path, recovery)
         except Exception as exc:
             self._record_csv_sidecar_write_failure(recovery.csv_path, exc, generation=generation, recovering=True)
             with self._runtime_lock:

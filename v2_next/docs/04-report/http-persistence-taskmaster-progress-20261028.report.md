@@ -1230,6 +1230,53 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataOfflineRead
 
 CHECK: 제품 변경은 초기화와 미등록 읽기 분기만이며 등록 분기 AST는 그대로다. 최종 코드·테스트·보존 파일·오류 분류·예산·잠금 순서를 확인했다. 영속성/오류 경로의 보안 검토에서 권한·네트워크·비밀 공개·Count·공정 상태·sentinel·캐시/TTL 변화는 없다. 사용자 수정 AGENTS.md·별도 audit 문서·보호 stash는 보존했다. ACT: **7.2는 in-progress**이며 다음은 [최초 문자열 구성·최종 증거 읽기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r5.json)다. 전체 health·설치본·VM/서버·백업·원격 쓰기는 하지 않았다.
 
+## 7.2 진행 — 최종 metadata 증거 읽기를 기존 예약에 연결
+
+기준 HEAD `00e43c84df9393fecabda2a791fe62a5614c50b3`의 [최종 증거 읽기](../../backend/FacilityData/repository.py#L1751)는 작은 metadata에도 고정 1MiB+1바이트를 요청했다. 실제 CSV 한 행을 수집·정상 종료하는 시험에서 읽기 요청과 버퍼 합이 **1,056,769 > 기존 예약 525,381바이트**로 실패했다. RED 1개·0.198초·exit 1, 수정 후 GREEN 1개·0.411초·exit 0이다. 이는 실제 함수의 읽기 요청 범위 재현이며 RSS 실측이나 현장 사고 판정은 아니다.
+
+이미 보유한 stage/retry owner를 전달해 [기존 검증 함수](../../backend/FacilityData/repository.py#L2776)의 `expected_bytes + 1` 읽기를 재사용한다. 원래 예약을 중복 청구하지 않고, 크기·hash·열기 전후 파일 신원·CSV 신원·닫기 완료를 확인한 뒤 그 owner의 검증된 크기/hash로 증거를 추가한다. 닫기 불확실 상태는 같은 owner와 예약으로 보존한다. 기존 1MiB 입력 한도·64MiB 합산 예산과 trace admission의 의미는 변경하지 않았다.
+
+### 실제 시험과 실패 기록
+
+최종 집중 검사 **6개·26.388초·exit 0**, 관련 **5개 전체 모듈+10개 호출자 시험 349개·0 skip·439.385초·exit 0**이다. 실제 파일 교체·내용 변경·짧은/초과 파일·읽기 오류·close-before/after·증거 추가 실패를 검사했다. 일시 오류는 새 유입 없이 복구하고, 신원이나 닫기 상태가 불확실하면 원본·예약·수동 복구 상태와 과거 실패를 유지한다. Ruff exit 0, Mypy 14개 소스 exit 0이다. F01은 이번 선택 대상이 아니며 기존 확보 파일과 hash는 보존됐다. [검산 JSON](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-evidence-read-verification-r2.json)에 실제 명령·전체 로그·exit·최종 소스·AST 변경 범위를 연결했다.
+
+실패한 중간 결과도 보존했다.
+
+- 추가 경계 시험 r1은 활성 CSV에서 수동 마감을 요청한 뒤 stop까지 이전 metadata가 불변일 것으로 잘못 기대한 2개 하위 사례가 실패했다. 제품을 바꾸지 않고, verify/retry 동안 원본 불변과 stop 후 기존 `finalized=false` 억제 동작을 구분했다.
+- 첫 전체 회귀 r1은 `test_sidecar_update_recovers_last_intent_without_arrivals` 1개가 실패했다. 단독 3회와 같은 349개 순서의 진단 실행은 제품·시험 변경 없이 통과했으며 진단 실행은 429.154초였다. **첫 실패 원인은 당시 세부 오류가 없어 확정하지 않았다.**
+- 별도의 실제 Windows 재현에서 시험의 일반 파일 읽기가 보호 게시자의 DELETE 접근을 공유 위반(32)으로 거절하게 만들고, 읽기가 닫히면 같은 게시자가 성공함을 확인했다. 해당 시험의 관찰 읽기만 기존 update lock으로 직렬화했다. 비교 내용·6초 제한·새 유입/상태 조회 없이 복구한다는 조건은 유지했다. 최초 실패가 이 간섭 때문이었다는 단정과 구분한다. 변경 후 집중 검사와 최종 349개 회귀가 통과했다.
+
+### 위험 평가·상태 모델·산술 증명
+
+AGENTS.md의 추가 규칙에 따라 최종 파일 읽기·닫기·증거 추가·예약 반환의 순서와 재시도 owner 보유를 고위험 경계로 평가했다. 실제 시험에 더해 실패 순서 조합과 예약 산식을 각각 확인했다. 기존 TLC/Lean READY 도구를 재사용했으며 설치는 없었다. 대상별 준비·검사·보고는 15분 이내, 각 명령은 60초 한도였다. 주 담당자가 모델과 모든 반례를 읽고 아래 검사를 직접 재실행했다.
+
+| 대상 | 검사한 속성 | 결과와 의미 |
+|---|---|---|
+| [MetadataEvidenceRead](../../tla/MetadataEvidenceRead.tla) | 기존 owner 예약 안에서 읽기, 실패 시 보유, 검증·닫기 후 증거 추가, 정리 뒤 한 번 반환, 경쟁 owner 비용 보존 | [matrix](../../tla/MetadataEvidenceRead.matrix) 18/18 조건·8/8 도달 검사·559상태, [변이](../../tla/MetadataEvidenceRead.mutations) 11/11 탐지, exit 0. TLC가 작은 모델에서 허용된 순서를 탐색한 결과다. |
+| [MetadataEvidenceReadBudget](../../lean/Model/MetadataEvidenceReadBudget.lean) | C≥1·E≤4C이면 보관 문자열 C×W + 읽기 E+1 + 버퍼 B가 기존 C×(W+8)+2B 이하이며 읽기는 정확히 E+1 | 4개 정리, 새 모델 38개 선언; 주 담당자의 전체 Lean 프로젝트 검사 83개 선언·미완성 증명/추가 공리 0, exit 0. 일반 Nat 산술 가정 아래의 증명이다. [변이](../../lean/Model/MetadataEvidenceReadBudget.mutations) 8/8 탐지, exit 0. |
+
+TLC는 등록된 게시 stage 또는 앞선 첫 검증을 마친 retry owner 1개와 경쟁 예약 1개를 다룬다. 정상·경로 교체·open/read 실패·열린 신원/크기/hash/stat 불일치·close-before/after·닫기 후 교체·증거 추가 실패를 정규화 입력 0/1/4/5, 용량 3–8에서 검사했다. 0 및 입력 한도 초과는 방어 입력이며 정상 stage가 실제 생성하는 상태라고 주장하지 않는다. 유한 작업에 실행 기회가 주어지고 update lock이 다른 갱신을 배제한다고 가정한다. 전체 retry 반복·수동 복구·마지막 확인 뒤 외부 교체·OOM/강제 종료는 범위 밖이다. 증거 추가는 trace 접수이며 durable flush를 뜻하지 않는다.
+
+전체 음성 대조 11개·115개 표시 상태를 읽었다. 고정 최대 읽기를 복원한 #4는 실제 RED와 같은 위반에 대응(`reproduced`)하며, 나머지 심은 오류는 `model-only`다. 실제 Python에 새로운 결함 11개를 발견했다는 뜻이 아니다. [상태별 원문 대응·전체 반례](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-evidence-read-tla-agent-findings.md), [모든 상태 변화](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-evidence-read-all-traces-delta.json)를 보존했다. 모델의 초기 문법 오류 두 번은 속성 약화 없이 고쳤고 실패 로그도 유지했다.
+
+Lean은 Python의 비음수 임의 크기 정수에 대응한다. 정확한 문자 수 C, 저장 폭 W, UTF-8 길이 E와 해당 예약의 수명을 가정한다. 6,000개 입력의 유한 탐색 중 허용 5,670개에 반례가 없었고, 모든 Nat W/B에서 정리를 증명했다. 주 담당자가 실제 소스 AST 예약식·읽기식과 **16개 벡터+금지 입력 1개**, 실제 preflight/UTF-8 **28개 사례**를 대조해 전부 일치했다([native 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-evidence-read-differential-r1.json)). 2^64 이상 벡터는 산술 평가이며 실제 대용량 할당을 실행한 것이 아니다. B=0·W=9 등의 일반화 입력도 현장 도달성 주장과 구분한다. [증명 가정과 명령](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-evidence-read-lean-agent-findings.md)에 상세 범위를 둔다. 두 모델 모두 최초 원본 구성·전체 JSON/hash 할당·객체/index·GC/RSS·프로그램 전체의 정확성을 증명하지 않는다.
+
+재현 명령(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataEvidenceRead.matrix
+# SUMMARY 18 of 18 runs passed, 8 of 8 reach checks passed, 559 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataEvidenceRead.mutations
+# SUMMARY 11 of 11 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 83 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/MetadataEvidenceReadBudget.mutations
+# SUMMARY 8 of 8 mutations detected
+```
+
+CHECK: 제품 변경은 최종 증거 읽기와 그 두 호출부뿐이다. 보안·영속성 검토에서 권한·네트워크·비밀 공개·Count·공정 상태·sentinel·캐시/TTL 변경은 없고 파일 신원·크기/hash·불확실 닫기의 보존을 유지했다. 사용자 AGENTS.md·별도 audit 문서·보호 stash는 보존했다. ACT: **7.2는 in-progress**이며 다음은 [최초 원본 구성·고정/공유 문자열과 보조 함수 비용](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r6.json)이다. 아직 재현하지 않은 정적 검토 항목을 확정 결함으로 올리지 않는다. 전체 health·설치본·VM/서버·백업·원격 쓰기는 실행하지 않았다.
+
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약을 검증했다. 최초 원본 구성·증거 읽기의 중첩 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 최초 원본 구성·고정/공유 문자열 및 보조 함수 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
