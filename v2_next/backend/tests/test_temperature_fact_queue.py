@@ -26,6 +26,7 @@ from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.persistence_pressure import StoragePressureController
 from backend.FacilityData.repository import CSVLoggerService
 from backend.FacilityData.metadata_publication import MetadataFile
+from backend.FacilityData.persistence_payload import decoded_string_bytes
 from backend.FacilityData.schemas import FactoryData
 from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
@@ -551,6 +552,54 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(spot_api.spot_observation_fact_writes_drained())
             finally:
                 if current is not None:
+                    await asyncio.to_thread(current.close, 3)
+
+    async def test_verified_manifest_reuses_captured_content_with_detached_containers(self):
+        for state, service in ((state, service) for state in ("active", "closed", "retired")
+                               for service in ("synthetic-A", "service-온도😀-" * 1000)):
+            with self.subTest(state=state, service_length=len(service)), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "A.csv"
+                current = SpotObservationQueue(lambda: SpotObservationFactWriter(path), destination_path=path)
+                try:
+                    self.assertTrue(current.enqueue({**observation(1), "spot_service_instance_id": service}))
+                    await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                    captured = current._summary
+                    original = path.read_bytes()
+                    if state != "active":
+                        self.assertTrue(await asyncio.to_thread(current.close, 3))
+                    if state == "retired":
+                        other = Path(tmp) / "B.csv"
+                        current = SpotObservationQueue(lambda: SpotObservationFactWriter(other),
+                                                       previous_owner=current, destination_path=other)
+                        self.assertTrue(current.enqueue(observation(2)))
+                        await asyncio.wait_for(asyncio.to_thread(current._queue.join), 5)
+                        self.assertTrue(await asyncio.to_thread(current.close, 3))
+                        current.retire_completed_owners()
+                    generation = next(owner for owner in current.owners() if owner.destination_path == path)
+                    summary = generation.manifest_summary(realtime_rows=[
+                        {"spot_observation_key": f"{service}:1"},
+                        {"spot_observation_key": f"{service}:999"}])
+                    self.assertEqual(summary["link_coverage"], {
+                        "realtime_rows_with_observation_key": 2, "linked_rows": 1,
+                        "missing_fact_key_rows": 1, "coverage_pct": 50.0})
+                    self.assertEqual(summary["sha256"], hashlib.sha256(original).hexdigest())
+                    seen = set()
+                    decoded_string_bytes(captured, seen)
+                    returned_content = {key: summary[key] for key in captured if key != "link_coverage"}
+                    self.assertEqual(decoded_string_bytes(returned_content, seen), 0,
+                                     "verified contents must share immutable captured strings")
+                    self.assertIsNot(summary["header"], captured["header"])
+                    self.assertIsNot(summary["per_service_poll_ranges"], captured["per_service_poll_ranges"])
+                    summary["header"].clear()
+                    summary["per_service_poll_ranges"][service]["first_poll_seq"] = -1
+                    summary["link_coverage"]["linked_rows"] = -1
+                    again = generation.manifest_summary(realtime_rows=[{"spot_observation_key": f"{service}:1"}])
+                    self.assertEqual(again["header"], captured["header"])
+                    self.assertEqual(again["per_service_poll_ranges"][service]["first_poll_seq"], 1)
+                    self.assertEqual(again["link_coverage"]["linked_rows"], 1)
+                    self.assertEqual(again["link_coverage"]["coverage_pct"], 100.0)
+                    self.assertEqual(path.read_bytes(), original)
+                finally:
                     await asyncio.to_thread(current.close, 3)
 
     async def test_closed_generation_manifest_rechecks_actual_bytes(self):

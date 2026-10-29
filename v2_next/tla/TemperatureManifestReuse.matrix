@@ -1,0 +1,35 @@
+spec TemperatureManifestReuse.tla
+check INVARIANTS TypeOK FirstGate ReuseValidated ReturnVerified BorrowedContents FreshFields CaptureImmutable NoReturnOnError
+check PROPERTIES Progress
+reach Success | retired-ok
+reach Success | closed-ok
+reach Success | active-ok
+reach FirstRejected | first-change
+reach ContentRejected | content-before-scan
+reach SecondRejected | second-change
+reach OuterRejected | closed-outer-change
+reach LastCheckGap | retired-late-change
+reach LastCheckGap | closed-last-gap
+reach InvisibleContentGap | hidden-content-gap
+reach FreshReturn | retired-ok
+reach CallerIsolated | retired-ok
+reach GateRejected | missing
+reach GateRejected | undrained
+run retired-ok | Kind="retired" ChangeAt=0 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run closed-ok | Kind="closed" ChangeAt=0 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run active-ok | Kind="active" ChangeAt=0 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run empty-links | Kind="retired" ChangeAt=0 ChangeKind="identity" Fault="none" Rows=0 Extra=0 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run first-change | Kind="retired" ChangeAt=1 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run content-before-scan | Kind="retired" ChangeAt=2 ChangeKind="content" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run second-change | Kind="retired" ChangeAt=3 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run closed-outer-change | Kind="closed" ChangeAt=5 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run retired-late-change | Kind="retired" ChangeAt=4 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run closed-last-gap | Kind="closed" ChangeAt=6 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run hidden-content-gap | Kind="retired" ChangeAt=3 ChangeKind="content" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run missing | Kind="retired" ChangeAt=0 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=FALSE Drained=TRUE GenerationChanged=FALSE
+run undrained | Kind="retired" ChangeAt=0 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=FALSE GenerationChanged=FALSE
+run closed-generation | Kind="closed" ChangeAt=0 ChangeKind="identity" Fault="none" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=TRUE
+run first-error | Kind="retired" ChangeAt=0 ChangeKind="identity" Fault="first" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run scan-error | Kind="retired" ChangeAt=0 ChangeKind="identity" Fault="scan" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run second-error | Kind="retired" ChangeAt=0 ChangeKind="identity" Fault="second" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE
+run outer-error | Kind="closed" ChangeAt=0 ChangeKind="identity" Fault="outer" Rows=1 Extra=1 Available=TRUE Drained=TRUE GenerationChanged=FALSE

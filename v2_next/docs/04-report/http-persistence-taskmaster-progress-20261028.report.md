@@ -1817,6 +1817,36 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/ImageManifes
 
 ACT: [소스·명령·전체 로그·종료 코드 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-image-content-verification-r2.json)에 연결했다. **7.2는 in-progress**이며 온도 manifest·최초 오류 등록·이미지 offline 범위 점검이 남는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash를 보존했다. 서버/VM·설치·배포·전체 백업·원격 쓰기는 없었다. 전체 health·새 설치본 검증은 U08에 남는다.
 
+## 7.2 추가 — 검산된 온도 manifest의 내용 재사용 (2026-10-30)
+
+PLAN: 기준 HEAD `d18191e0630ac382fab07497968c9f98bb922815`. 다시 읽은 사용자 AGENTS.md에는 **Risk-Based Formal Verification** 43줄이 추가돼 있었다. 변경 전 위험 평가, 도구 준비 확인, 한정 모델·음성 대조, 원시 실패 보존과 미검증 구분을 적용했다. 해당 사용자 파일은 변경·커밋하지 않았다. 종료 증거의 검사 순서와 반환값 소유권을 고위험 대상으로 정하고 [범위·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-temperature-content-plan-r1.md)을 기록했다. 산술 변경이 없어 Lean 대상은 추가하지 않았다.
+
+DO: 실제 writer/queue의 active·closed·retired를 비교했다. active는 기존 문자열을 공유했지만 closed/retired는 [재검산 반환](../../backend/FacilityData/spot_observation_queue.py#L104)에서 같은 문자열 내용 **1,256바이트**를 새로 반환했다(RED 1시험의 2조건 실패·exit1, `reproduced`). 파일 identity 전후 확인과 캡처한 manifest 전체 값 비교를 유지하고, **통과한 뒤에만** 비-link 필드의 컨테이너를 deepcopy하여 기존 immutable 문자열을 공유한다. 이번 호출의 `link_coverage`와 추가 scan 필드는 유지한다. 원래 파일을 바꾸거나 검산을 생략하지 않는다. 이것은 반환 내용 중복 보완이며 실제 CSV 손상이나 RSS 한도 초과를 재현했다는 뜻은 아니다.
+
+| 검사 대상 | 실제 결과 |
+|---|---|
+| 실제 재현·반환 계약 | 같은 RED 시험 GREEN exit0. 최종 시험은 active/closed/retired × ASCII·12,000자 한글/이모지 service ID의 6조건으로 확장했다. 검증된 비-link 내용의 추가 문자열 0바이트, 새 CSV 연결률 50%→100%, caller의 header·중첩 poll 범위·연결률 수정 후 기존 증거 보존과 원본 bytes 보존을 확인했다. |
+| 관련 회귀 | 온도 queue/fact 전체와 기존 CSV·종료·이미지 관련 대상 **578시험·0 skip·504.513초·exit0**. F01 시험이 포함된 queue 모듈을 실제 실행했다. 26개 기록된 제품/시험 소스의 실행 전후 hash 일치. 전체 health 통과는 아니다. |
+| [TemperatureManifestReuse](../../tla/TemperatureManifestReuse.tla) | 첫 identity 확인 전 scan 금지, 두 identity/내용 검사 뒤 재사용, 최신 연결률·추가 필드 보존, 반환 컨테이너 수정의 증거 격리, 오류와 반환 구분. TLC **18/18 설정·14/14 도달 조건·183상태**, exit0. 의도적 오류 **11/11 탐지**, exit0. |
+| 정적 검사 | 변경 2파일 Ruff exit0, 프로젝트 Mypy **14소스 exit0**. |
+
+TLC는 선택한 작은 조건에서 모델 단계를 탐색한 것이며 183은 실제 실행 횟수가 아니다. 단일 동기 caller, 안정된 캡처 문자열, 표준 deepcopy 성공과 실행 가능한 단계가 결국 실행됨을 가정한다. active/closed/retired, 파일 identity/내용 0·1, 연결률/추가 필드 0·1, 여섯 변경 시점·선택된 I/O 실패를 18설정으로 검사했다. 모든 상수 조합을 검사한 것은 아니다. 실제 parser·SQLite·해시의 원자성, 검사 후 외부 파일 변경 방지, API 전체 owner/root 전환, OOM·예외가 붙잡은 내용, 객체/RSS·디스크 내구성은 보장하지 않는다. 마지막 stat 뒤 변경이나 동일 identity의 늦은 내용 변경이 검사에서 벗어날 수 있는 상태도 도달 확인하여 한계를 명시했다.
+
+주 담당자는 11개 실제 반례 로그의 단계 변화를 읽고 소스에 대응했다. 잘못된 문자열 출처, 첫/둘째 identity·내용·outer 확인 생략, 새 scan 문자열 반환, 현재 link 덮어쓰기, 추가 필드 소실, mutable 별칭, 실패 후 성공 반환, 무한 정지의 음성 대조다. 이 변이들은 `model-only`; 원래 새 문자열 반환 문제는 별도로 native `reproduced`다. 실제 반환 컨테이너 분리는 native 시험으로 확인했다.
+
+실패도 보존한다. agent 초안은 IF 괄호 오류로 2/18·도달2/14·exit1이라 NOT VERIFIED였으며 10분에서 종료했다. 주 담당자가 [추가 통합 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-temperature-content-root-review-r1.md) 안에서 괄호를 수정하고 첫 검사 속성을 강화한 뒤 직접 최종 검사했다. 음성 trace 수집 후 보조 파서가 마지막 `Stuttering` 표기를 거절해 exit1이었다. 11개 원로그는 이미 저장돼 있어 재실행하지 않고 파서만 보완해 모두 대조했다. 제품 코드와 합격 조건을 약화하지 않았다. 기존 Starlette 경고와 시험에서 의도한 실패 로그도 원문 보존했다.
+
+재검사: [실제 native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-temperature-content-regression-r1.ps1)의 RunName을 새 이름으로 지정한다. 격리 APPDATA/config, 정확한 대상과 F01 경로가 포함돼 있다. 형식 검증은 준비된 `<skill-dir>`·`<repo>`에서 실행한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/TemperatureManifestReuse.matrix
+# SUMMARY 18 of 18 runs passed, 14 of 14 reach checks passed, 183 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/TemperatureManifestReuse.mutations
+# SUMMARY 11 of 11 mutations detected
+```
+
+ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-temperature-content-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 반환 내용을 공유해도 scan 중 임시 내용·해시 scratch까지 사라지지 않는다. 최초 오류 등록·직접 writer·offline 범위도 남는다. 이미지 offline scan의 운영 strict 차단은 소스와 이번 회귀에 포함된 `test_image_manifest_uses_runtime_stats_without_closeout_file_scan`, `test_image_closeout_rejects_unready_runtime_state_without_fact_scan`으로 대조했다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01은 보존했다. 서버·VM·설치·배포·전체 백업 작업은 없었다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 이미지 runtime manifest의 새 경로·해시 내용도 생성 전 예약하고 초기 sidecar와 최종 출력의 호출자 사용·일반 오류 정리까지 유지하도록 수정했다. 관련 회귀 417개(F01 포함)·0 skip·exit0, 변경 3파일 Ruff exit0을 확인했다. 같은 제품 소스의 프로젝트 Mypy 14소스 exit0과 한정 수명 모델·용량 증명도 확인했다. 온도 manifest의 공유/새 내용, 최초 오류 등록, 이미지 offline 재구성 범위는 7.2에 남는다. Path 탐색·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 종료된 온도 세대의 요약은 파일 검산 뒤 보존 중인 문자열을 공유하고 수정 가능한 컨테이너만 분리하도록 보완했다. 온도 검산 내부의 임시 내용·직접 writer 경로, 최초 오류 등록 비용과 offline 범위 대조는 7.2에 남는다. Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

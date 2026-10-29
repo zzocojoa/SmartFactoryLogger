@@ -115,6 +115,12 @@ class _RetiredFactGeneration:
                 or any(summary.get(key) != value for key, value in self.manifest.items()
                        if key != "link_coverage")):
             raise RuntimeError("retired observation fact does not match its captured manifest")
+        # Reuse verified immutable contents after the rescan. Detach mutable
+        # containers so caller edits cannot alter the retained evidence. Link
+        # coverage belongs to this call's realtime rows, not the captured set.
+        for key, value in self.manifest.items():
+            if key != "link_coverage":
+                summary[key] = copy.deepcopy(value)
         return summary
 
     def verify_historical_prefix(self) -> None:
