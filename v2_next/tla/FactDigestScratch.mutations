@@ -1,0 +1,41 @@
+mutation one-allocation counter exceeds its bound
+detects TypeOK
+only short
+-                      !.allocations = @ + 1, !.pc = "target"]
++                      !.allocations = @ + 2, !.pc = "target"]
+
+mutation return reservation before destroying root buffer
+detects MemoryCovered
+only short
+-                /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0, !.pc = "release"]
++                /\ r' = [r EXCEPT !.pc = "release"]
+
+mutation omit existing aggregate budget check
+detects AggregateBudget
+only denied
+-     /\ IF charged + Scratch <= Budget
++     /\ IF Scratch <= Budget + 1
+
+mutation denied reservation still allocates
+detects DeniedNoAllocation
+only denied
+-                  /\ r' = [r EXCEPT !.pc = IF r.error = "denied" THEN "done" ELSE "allocate"]
++                  /\ r' = [r EXCEPT !.pc = "allocate"]
+
+mutation advance by requested rather than returned bytes
+detects ReadAccounting
+only short
+-            /\ r' = [r EXCEPT !.consumed = @ + r.count, !.remaining = @ - r.count,
++            /\ r' = [r EXCEPT !.consumed = @ + r.request, !.remaining = @ - r.count,
+
+mutation retain target subview after cleanup
+detects NoLeaks
+only short
+-                 /\ r' = [r EXCEPT !.chunk = FALSE, !.target = FALSE, !.pc = "cleanupRoot"]
++                 /\ r' = [r EXCEPT !.chunk = FALSE, !.pc = "cleanupRoot"]
+
+mutation cleanup never returns its reservation
+detects ReaderReturns
+only short
+- Release == /\ r.pc = "releaseLocked" /\ lock = "reader"
++ Release == /\ FALSE /\ r.pc = "releaseLocked" /\ lock = "reader"

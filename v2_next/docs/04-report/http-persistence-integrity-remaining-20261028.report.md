@@ -1,9 +1,9 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 최종 코드 대조: **2026-10-29 재점검** · 브랜치: `codex/production-release-risk-validation-20261010`
-6.3 검증의 기준 HEAD는 **`e42ba9decc27d8bee234d05a271631f8c05890ea`**다. 부분 시작 오류의 실제 저장 owner·종료 기록과 제한된 모델 검사를 완료했다. 이 단계에서는 제품 수정 없이 시험 1개를 추가했다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 최종 소스·명령·결과는 [6.3 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.3-partial-start-verification.json), 잔여 목록·링크는 [6.3 문서 점검](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.3-partial-start-doc-check.json)에 남긴다. [r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)과 6.1·6.2 점검은 당시 스냅샷으로 보존한다.
+7.1 첫 읽기 경계의 기준 HEAD는 **`4826e87b505a356d95f161977e2d89c91f1aacbd`**다. 초기·추가 해시 읽기를 예약된 최대 4KiB 버퍼 하나로 바꾸고 실제 파일·ID·hash를 대조했다. 실제 owner의 생성자 연결과 예산 부족 복구는 남아 있으므로 7.1은 완료가 아니다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료·진행 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 현재 소스·명령·결과는 [7.1 읽기 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-fact-hash-scratch-verification.json)을 따른다. r10과 6.1–6.3 검산은 당시 스냅샷으로 보존한다.
 
-**기존 실행계획에서 남은 것은 U04·U05·U06·U08·U09의 5개 묶음·25개 하위 단계다.** 현재 하위 작업 목록은 45개 중 완료 20개, 진행 0개, 대기 25개다. U07의 작업 4·5·6은 모두 `done`이며, 다음 하위 단계 7.1은 아직 `pending`이다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 25개와 별도로 기록한다.
+**기존 실행계획에서 남은 것은 U04·U05·U06·U08·U09의 5개 묶음·25개 하위 단계다.** 현재 하위 작업 목록은 45개 중 완료 20개, 진행 1개, 대기 24개다. U07의 작업 4·5·6은 모두 `done`이며, 현재 하위 단계 7.1은 `in-progress`이다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 25개와 별도로 기록한다.
 
 이 문서는 구현 부족, 검증 부족, 최종 검사·통합을 구분한다. **25개 모두가 확인된 결함이라는 뜻은 아니다.** 아래 판정은 개발 브랜치 기준이며, 같은 문제가 운영 서버에서 발생했다는 판정이 아니다. 완료 이력과 예전 실패 로그는 별도 수행 기록에 보존한다.
 
@@ -27,15 +27,15 @@
 | 5 | U09 / 3개: 12.1–12.3 | 검증된 변경의 master 통합·원격 반영 | 통합 |
 | 별도 | A01 / 기존 25개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
 
-**다음 순서는 7.1**이며, 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
+**진행 중인 단계는 7.1**이며, 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
 
-**바로 다음 작업:** 7.1에서 온도 fact 초기화·추가 해시 읽기의 최대 1MiB 임시 사본을 실제 중첩 수명에 맞게 예산에 반영한다. 한도 경계 시험을 먼저 만들고 기존 ID·원문·정상 수집을 보존한다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
+**바로 다음 작업:** 7.1의 실제 queue 생성자에는 예산 callback이 아직 뒤늦게 연결된다. 최초 읽기 이전에 연결하고, 초기 읽기의 예산 거절을 손상에 따른 수동 복구와 구분하며, append 후 해시 예산 거절이 기존 행/ID를 잃거나 중복 쓰지 않는지 검증한다. 한도 경계·반복 복구·정상 수집을 확인한 뒤에만 7.1을 완료한다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
 
 ## U05 — 메모리 비용과 접수 전 지연
 
 | 단계 | 코드 근거와 남은 조치 | 완료 조건 |
 |---|---|---|
-| 7.1 | [온도 fact 초기 읽기](../../backend/FacilityData/spot_observation_fact.py#L1091)·[추가 해시 읽기](../../backend/FacilityData/spot_observation_fact.py#L1185)의 최대 1MiB 읽기 사본을 중첩 수명에 맞게 예산에 반영한다. | 초기화·복구·크기 경계에서 초과 할당/설명 없는 거절 없이 기존 ID와 원문을 보존한다. |
+| 7.1 | [읽기 helper](../../backend/FacilityData/spot_observation_fact.py#L1183)의 4KiB 재사용·예약 경계는 구현했다. [queue 생성자/예약 연결](../../backend/FacilityData/spot_observation_queue.py#L838)의 최초 읽기와 초기/append 예산 부족 처리를 연결·검증해야 한다. | 초기화·복구·크기 경계에서 초과 할당/설명 없는 거절 없이 기존 ID와 원문을 보존한다. |
 | 7.2 | [최초 metadata JSON 생성](../../backend/FacilityData/repository.py#L2505)·[갱신 JSON 생성](../../backend/FacilityData/repository.py#L1904)은 예약 전에 수행된다. [원문 읽기·JSON 변환](../../backend/FacilityData/repository.py#L1861), 반환 payload, 등록 기록 없는 읽기의 미확정 자원 수명도 비용에 포함한다. | 큰 metadata·반복 실패에서 읽기·직렬화·보관 내용의 중첩 수명과 실제 작업 공간을 설명하고 공유 참조를 중복 청구하지 않는다. 자원 소유권 보존이나 등록 읽기의 사전 예약만으로 전체 메모리 비용을 완료 처리하지 않는다. |
 | 7.3 | [이력 키 사전](../../backend/FacilityData/spot_observation_fact.py#L254), spool 인덱스, Python 객체, 이전 세대 증거·등록부, 파일별 미해결 metadata 상태 비용을 계측한다. U02의 전체 파일 대조·게시 보호 구간 비용도 포함한다. | 입력 규모·peak·측정 한계를 기록하고 payload 예산과 프로세스 메모리를 구분한다. 과거 키에 근거 없는 고정 한도를 추가하지 않는다. |
 | 7.4 | [enqueue_detailed](../../backend/FacilityData/spot_observation_queue.py#L287)는 직렬화 뒤 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 지연을 접수 후 대기와 분리해 계측한다. | 계획의 0.5초/기본 3초 poll·1초 증거 flush 조건에서 수신 연속성과 원래 예정 시각을 대조한다. 실패·거절·계측 부족은 원래 ID에 연결한다. |
@@ -81,7 +81,7 @@
 
 **11.1의 알려진 시험 구성 오류:** [기존 poll 시험](../../backend/tests/test_temperature_followup_polling.py#L54)은 `facts.csv`, [실제 목적지 함수](../../backend/FacilityData/drivers/spot_api.py#L3082)가 쓰는 [파일명 상수](../../backend/FacilityData/spot_observation_fact.py#L46)는 `spot_observation_fact.csv`다. 실제 생성 owner의 종료/정리까지 맞춰 원본 시험을 다시 실행해야 한다. [기존 분리 검사](../../.tmp_data_quality_audit_20261028/failure-recheck.log)는 7개 실행에 failures=3/errors=3이며 시험 파일과 해당 목적지 결정 로직은 현재에도 유지된다. 이후 다른 이미지 처리 변경이 있으므로 spot_api.py 전체 바이트가 당시와 같다는 의미는 아니다. 파일명만 메모리에서 바꾼 진단 결과로 원본 시험 통과를 대신하지 않는다.
 
-**최종 검사에 남은 조건:** [6.3 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.3-partial-start-verification.json)의 최종 관련 5개 모듈은 **458개·0 skip·200.850초·exit 0**이며 ruff·mypy(14개 소스)도 exit 0이다. 기존 시험 메서드 203개는 유지했고 실제 부분 시작 시험 1개를 추가했다. 이 단계의 제품 코드는 이전 커밋과 동일하다. 이는 11.1의 별도 poll 시험 경로·owner 정리 오류를 수정했다는 뜻이 아니다. 남은 변경이 끝난 최종 소스의 전체 health·17개 명세 대응·새 설치본 검증은 별도로 필요하다.
+**최종 검사에 남은 조건:** 현재 7.1 읽기 변경의 관련 3개 모듈은 **219개·0 skip·99.844초·exit 0**, ruff·mypy(14개 소스)는 exit 0이다. 6.3의 458개 결과는 이전 소스의 근거이며 이번 실행과 합산하거나 현재 전체 검사로 표현하지 않는다. 현재 확인 범위와 소스 hash는 [7.1 읽기 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-fact-hash-scratch-verification.json)에 둔다. 11.1의 별도 poll 시험 경로·owner 정리 오류, 남은 변경 후 전체 health·17개 명세 대응·새 설치본 검증은 여전히 필요하다.
 
 F01은 사용자 준비가 필요한 미완료에서 제외한다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)는 1,303,015바이트이며 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`가 시험의 기대값과 일치한다. 이 CSV는 [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1678)이 기존 기록 초기화를 기다리는 동안 새 온도 수신·공개·CSV 저장이 계속되는지 확인할 때 사용하는 원래 응답 자료다. 별도 장비나 새 현장 측정 자료를 뜻하지 않는다. 환경변수가 없으면 skip하므로, **최종 검사에 아래 환경변수를 포함하는 것이 개발 측 조치**다.
 
@@ -96,7 +96,7 @@ npm run health
 
 ## U09 — master 통합·원격 반영
 
-6.3 문서 점검 시 로컬 master는 `eb9af6f1398d588733f3f1884411e2612496d267`, 작업 브랜치 기준 HEAD는 `e42ba9decc27d8bee234d05a271631f8c05890ea`다. `git merge-base --is-ancestor HEAD master`는 exit 1로, 이 기준 HEAD가 로컬 master에 포함되지 않았음을 확인했다. 로컬에 저장된 원격 추적 ref는 실제 원격의 현재 상태를 보장하지 않는다. 실제 원격의 마지막 조회 기록은 [문서 점검 r6](../../.taskmaster/reports/remaining-code-audit-20261029-r6.json)이며, 이번에는 원격을 새로 조회하거나 쓰지 않았다. 통합 단계에서 다시 확인해야 하며, 로컬 수정·커밋을 원격 반영 완료로 세지 않는다.
+7.1 첫 읽기 경계 점검 시 로컬 master는 `eb9af6f1398d588733f3f1884411e2612496d267`, 작업 브랜치 기준 HEAD는 `4826e87b505a356d95f161977e2d89c91f1aacbd`다. `git merge-base --is-ancestor HEAD master`는 exit 1로, 이 기준 HEAD가 로컬 master에 포함되지 않았음을 확인했다. 로컬에 저장된 원격 추적 ref는 실제 원격의 현재 상태를 보장하지 않는다. 실제 원격의 마지막 조회 기록은 [문서 점검 r6](../../.taskmaster/reports/remaining-code-audit-20261029-r6.json)이며, 이번에는 원격을 새로 조회하거나 쓰지 않았다. 통합 단계에서 다시 확인해야 하며, 로컬 수정·커밋을 원격 반영 완료로 세지 않는다.
 
 - **12.1:** U01–U08 완료 근거·diff·산출물 신원을 검토하고 소유 작업의 미커밋 변경을 정리한다. 다른 작업의 미추적 문서를 일괄 commit하지 않는다.
 - **12.2:** master에 통합하고 영향 검사를 수행한다. 충돌 해결로 코드가 바뀌면 해당 검사·빌드 근거도 갱신한다.
@@ -116,9 +116,9 @@ npm run health
 
 ## 점검 근거와 적용 범위
 
-[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 6.2 완료 시 26개, 6.3 완료 후 현재 25개가 남았다. 현재는 [6.3 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.3-partial-start-verification.json)의 최종 소스 19개와 [6.3 문서 점검](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.3-partial-start-doc-check.json)의 잔여 ID·문서 링크·보존 hash를 따른다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
+[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 6.3 완료 후 남은 25개 중 7.1을 진행 중이며 대기는 24개다. 현재 소스·검사는 [7.1 읽기 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-fact-hash-scratch-verification.json), 당시 완료 근거는 6.3 및 이전 검산을 따른다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
 
-**검증 위험 평가:** 새 AGENTS.md의 Risk-Based Formal Verification에 따라 6.2의 잔여 task 재시작과 6.3의 부분 시작·정리·오류 판정을 실제 회귀와 별도의 작은 모델로 검사했다. 6.3은 422개 상태·도달성 5개 통과 및 의도적 오류 7개 탐지다. 가정·소스 대응·명령·제외 범위는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 앞으로 U05의 메모리 예약·중첩 수명, U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가한다. 이미 통과한 모델을 이 미완료 경계나 구현 전체의 증명으로 확대하지 않는다.
+**검증 위험 평가:** 새 AGENTS.md의 Risk-Based Formal Verification에 따라 6.2의 잔여 task 재시작과 6.3의 부분 시작·정리·오류 판정을 실제 회귀와 별도의 작은 모델로 검사했다. 6.3은 422개 상태·도달성 5개 통과 및 의도적 오류 7개 탐지다. 가정·소스 대응·명령·제외 범위는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 7.1은 callback 연결 후의 읽기 예약·해제만 별도 모델로 확인했다(1,927개 상태·도달성 6개·의도적 오류 7개). 생성자 연결·예산 거절 이후 처리는 미완료다. 앞으로 U05의 남은 메모리 수명, U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가한다. 이미 통과한 모델을 이 미완료 경계나 구현 전체의 증명으로 확대하지 않는다.
 
 **지금 사용자가 준비할 자료나 수행할 조작은 없다.** F01 확보는 완료됐고, 남은 항목은 개발·시험·통합 작업이다. 향후 격리 VM 인증처럼 실제 사용자 입력이 필요한 단계는 구체적인 실행이 준비됐을 때만 안내한다.
 

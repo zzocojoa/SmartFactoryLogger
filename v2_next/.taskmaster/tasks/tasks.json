@@ -340,7 +340,7 @@
         "description": "읽기/metadata 사본 예산을 보완하고 별도 객체·이력 비용과 접수 전 지연을 측정한다. payload 상한을 RSS 상한으로 표현하지 않는다.",
         "details": "spot_observation_fact.py 초기/digest/_seen_keys/spool, repository.py sidecar/admission, spot_observation_queue.py, spot_api.py; RV01/RV02/RV09/RR-T01/RR-T03.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "1MiB scratch·sidecar 겹치는 사본·반복 복구·이력 증가·직렬화/잠금 지연을 계측한다. 한도 초과는 같은 ID로 설명하고 신규 온도는 지속된다. 임의의 새 RSS 합격 수치는 금지.",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [
           "2",
           "3",
@@ -354,10 +354,11 @@
             "title": "온도 fact 읽기 scratch 예약 보완",
             "description": "초기/digest 읽기의 1MiB버퍼가 기존 payload예약과 어떻게 중첩되는지 측정하고 필요한 예약을 연결한다.",
             "details": "코드/근거: spot_observation_fact.py _load_manifest_state_from_output/_extend_manifest_digest.\n검증·완료 조건: 한도경계에서 초과할당/미설명거절0, 초기화/복구·기존 ID보존.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [],
             "parentTaskId": 7,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T06:34:00.569Z"
           },
           {
             "id": 2,
@@ -395,7 +396,8 @@
             "parentTaskId": 7,
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-10-29T06:34:00.569Z"
       },
       {
         "id": "8",
@@ -721,7 +723,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T06:23:47.146Z",
+      "lastModified": "2026-10-29T06:34:00.570Z",
       "taskCount": 12,
       "completedCount": 6,
       "tags": [

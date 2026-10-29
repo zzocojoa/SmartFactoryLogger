@@ -1,4 +1,5 @@
 import csv
+import hashlib
 import json
 import os
 import tempfile
@@ -26,6 +27,83 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_manifest_hash_reads_reserve_bounded_scratch(self) -> None:
+        original_open = Path.open
+        reserved = 0
+        reads = []
+        reservations = []
+
+        @contextmanager
+        def reserve(size, reason):
+            nonlocal reserved
+            if reason == "fact_digest_byte_limit":
+                self.assertLessEqual(size, 4096)
+                reserved += size
+                reservations.append(size)
+            try:
+                yield
+            finally:
+                if reason == "fact_digest_byte_limit":
+                    reserved -= size
+
+        class ObservedReader:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __getattr__(self, name):
+                return getattr(self.stream, name)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return self.stream.__exit__(*args)
+
+            def read(self, size=-1):
+                reads.append((size, reserved))
+                return self.stream.read(size)
+
+            def readinto(self, target):
+                reads.append((len(target), reserved))
+                return self.stream.readinto(target)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            snapshot = {"spot_service_instance_id": "scratch", "spot_poll_seq": 1,
+                        "spot_poll_status": "success", "spot_raw_value_text": "455.0",
+                        "spot_last_poll_completed_at": "2026-10-29T00:00:00Z",
+                        "instrument_info": "x" * 65536}
+            seed = SpotObservationFactWriter(path)
+            for seq in range(1, 21):
+                self.assertIsNotNone(seed.write_fact({**snapshot, "spot_poll_seq": seq}))
+            original = path.read_bytes()
+            self.assertGreater(len(original), 1024**2)
+
+            def observed_open(target, mode="r", *args, **kwargs):
+                stream = original_open(target, mode, *args, **kwargs)
+                return ObservedReader(stream) if target == path and mode == "rb" else stream
+
+            with patch.object(Path, "open", observed_open):
+                writer = SpotObservationFactWriter(path, payload_reservation=reserve)
+                self.assertTrue(writer.ensure_initialized())
+                initial_reads = len(reads)
+                self.assertIsNone(writer.write_fact(snapshot))
+                self.assertIsNotNone(writer.write_fact({**snapshot, "spot_poll_seq": 21}))
+            self.assertGreater(initial_reads, 1)
+            self.assertGreater(len(reads), initial_reads)
+            for size, live in reads:
+                self.assertGreaterEqual(live, size, "hash read exceeded its live scratch reservation")
+            self.assertTrue(reservations)
+            self.assertEqual(reserved, 0)
+            content = path.read_bytes()
+            self.assertTrue(content.startswith(original))
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual([row["spot_observation_key"] for row in rows],
+                             [f"scratch:{seq}" for seq in range(1, 22)])
+            self.assertTrue(all(row["spot_temperature_raw"] == "455.0" for row in rows))
+            self.assertEqual(writer.manifest_summary()["sha256"], hashlib.sha256(content).hexdigest())
+
     def diagnostics_metadata(
         self,
         poll_seq: int,

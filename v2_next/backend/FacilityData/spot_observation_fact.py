@@ -50,6 +50,7 @@ FACT_SPOOL_RECOVERY_ROW_LIMIT = 20
 FACT_SPOOL_RECOVERY_BYTE_LIMIT = 1024**2
 FACT_SPOOL_PENDING_BYTE_LIMIT = 64 * 1024**2
 FACT_SPOOL_SEGMENT_BYTE_LIMIT = 4 * 1024**2
+FACT_DIGEST_BUFFER_BYTES = 4096
 
 
 class FactPayloadBudgetExceeded(RuntimeError):
@@ -1106,11 +1107,8 @@ class SpotObservationFactWriter:
             expected_size = identity[2]
             self._manifest_state_ready = False
             hash_started = time.monotonic()
-            last_byte = b""
-            with self._initial_fact_reader("rb") as handle:
-                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                    self._manifest_digest.update(chunk)
-                    last_byte = chunk[-1:]
+            with self._initial_fact_reader("rb", buffering=0) as handle:
+                last_byte = self._read_manifest_digest(handle, expected_size)
             self.existing_fact_hash_ms = (time.monotonic() - hash_started) * 1000.0
             index_started = time.monotonic()
             with self._initial_fact_reader("r", encoding="utf-8-sig", newline="") as handle:
@@ -1118,7 +1116,7 @@ class SpotObservationFactWriter:
                 if list(reader.fieldnames or []) != SPOT_OBSERVATION_FACT_COLUMNS:
                     self._manifest_state_ready = False
                     return
-                if last_byte != b"\n":
+                if last_byte != ord("\n"):
                     raise RuntimeError("observation fact final record is unterminated")
                 for row in reader:
                     if None in row or any(value is None for value in row.values()):
@@ -1182,6 +1180,26 @@ class SpotObservationFactWriter:
         except FileNotFoundError:
             return 0
 
+    def _read_manifest_digest(self, handle: Any, size: int) -> int | None:
+        scratch = min(FACT_DIGEST_BUFFER_BYTES, size)
+        reservation = (self.payload_reservation(scratch, "fact_digest_byte_limit")
+                       if self.payload_reservation is not None else nullcontext())
+        last_byte = None
+        # Unbuffered callers own one reusable byte buffer. Release every view,
+        # including on read/hash errors, before returning the shared reservation.
+        with reservation, memoryview(bytearray(scratch)) as window:
+            remaining = size
+            while remaining:
+                with window[:min(scratch, remaining)] as target:
+                    count = handle.readinto(target)
+                    if not count:
+                        raise OSError("SPOT observation fact digest read was truncated")
+                    with target[:count] as chunk:
+                        self._manifest_digest.update(chunk)
+                        last_byte = chunk[-1]
+                    remaining -= count
+        return last_byte
+
     def _extend_manifest_digest(self, previous_size: int) -> None:
         if not self._manifest_state_ready:
             return
@@ -1190,15 +1208,9 @@ class SpotObservationFactWriter:
             if previous_size != self._manifest_tracked_size or current_size < previous_size:
                 self._manifest_state_ready = False
                 return
-            with self.output_path.open("rb") as handle:
+            with self.output_path.open("rb", buffering=0) as handle:
                 handle.seek(previous_size)
-                remaining = current_size - previous_size
-                while remaining > 0:
-                    chunk = handle.read(min(1024 * 1024, remaining))
-                    if not chunk:
-                        raise OSError("SPOT observation fact digest read was truncated")
-                    self._manifest_digest.update(chunk)
-                    remaining -= len(chunk)
+                self._read_manifest_digest(handle, current_size - previous_size)
             if self._output_size() != current_size:
                 self._manifest_state_ready = False
                 return

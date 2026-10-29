@@ -769,6 +769,35 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SpotProducerRestart
 
 Task Master **6.3과 부모 6이 done**임을 재조회했다. U07의 등록 경계 검증을 마쳤고 다음은 **7.1 온도 fact 읽기 작업 공간 예약**이다. 전체 무결성·메모리 총비용·전체 health·설치본·통합과 별도 A01은 남는다. 서버·장비·운영 설정·백업·원격 쓰기는 수행하지 않았다.
 
+## 7.1 진행 — 초기·추가 해시 읽기 버퍼 예약
+
+기준 HEAD `4826e87b505a356d95f161977e2d89c91f1aacbd`에서 실제 1MiB 초과 CSV를 읽는 경계를 확인했다. 새 `test_manifest_hash_reads_reserve_bounded_scratch`의 RED는 **예약 0바이트로 1,048,576바이트 읽기를 요청**해 `hash read exceeded its live scratch reservation`으로 실패했다(**1개·0.311초·exit 1**). 이는 callback을 제공한 기존 코드에서 재현한 결과이며 운영 서버의 메모리 장애를 재현했다는 뜻은 아니다.
+
+초기 hash와 추가 hash에 같은 `_read_manifest_digest`를 연결했다. 파일의 고정 범위를 `readinto`와 예약된 최대 **4KiB 버퍼 하나**로 읽고, 부분 view·전체 view를 정리한 뒤 예약을 반환한다. 파일은 unbuffered로 열어 별도 읽기 버퍼를 만들지 않으며, 마지막 바이트는 정수로만 보관한다. 데이터 크기/행 제한·수집 주기·스키마를 바꾸지 않았다. 이 크기는 임시 hash 작업 공간이며 전체 CSV 인덱스·Python 객체·RSS 상한이 아니다.
+
+같은 시험의 GREEN은 **1개·0.300초·exit 0**이다. 기존 CSV 앞부분·21개 원래 ID·온도 원문 `455.0`·전체 파일 SHA256을 확인했고 예약 잔량은 0이다. 기존 시험 메서드 **62개 AST 불변**, 새 시험 1개 추가다. 관련 fact/queue/shutdown 모듈 **219개·0 skip·99.844초·exit 0**, ruff exit 0·mypy 14개 소스 exit 0을 확인했다. F01도 포함했다. 이전 6.3의 458개와 중복 집계하지 않는다. 명령·소스 hash·전체 로그·보존 검사는 [7.1 읽기 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-fact-hash-scratch-verification.json)에 둔다.
+
+### 읽기 예약·반환 순서의 위험 평가
+
+| 대상 | 검사 범위와 제외 | 근거 |
+|---|---|---|
+| [FactDigestScratch](../../tla/FactDigestScratch.tla) | callback이 연결된 hash 호출 1개·공유 락을 쓰는 경쟁 접수 1개·기존 예약 유지. 예약 전 할당 금지, 합산 한도, short read의 진행, view/버퍼 해제 후 예약 반환. 생성자 연결·상위 예외 처리·파일 신원·전체 RSS는 제외 | [matrix](../../tla/FactDigestScratch.matrix), [의도적 오류](../../tla/FactDigestScratch.mutations), [실행·가정 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-formal-findings.md) |
+
+주 담당자의 최종 재실행은 **matrix 6/6·도달성 6/6·1,927개 상태 통과, 의도적 오류 7/7 탐지**, 두 명령 모두 exit 0이다. 할당 횟수 변이는 실제 두 번째 버퍼를 생성하지 않고 카운터 범위를 깨는 검사임을 명칭과 기록에서 바로잡았다.
+
+TLA+/TLC는 작은 상태 공간의 실행 순서를 검사하는 도구다. 입력/예산 0–5의 대표 구성 6개이며 모든 정수 크기의 Python 구현을 증명하지 않는다. 새 복잡한 산술 함수는 없고 `min`, 덧셈·뺄셈은 범위와 함께 모델에 포함했다. I/O가 반환하고 hash가 view를 보관하지 않으며 callback 잠금 내부의 bookkeeping이 charge 뒤 실패하지 않는다는 가정을 둔다. 의도적 오류는 모델 복사본의 음성 검사이며 실제 새 제품 결함으로 세지 않는다. 기존 WSL TLC setup은 READY/exit 0이고 도구 설치는 없었다. 모델 시간 예산은 10분, 각 검사 명령은 60초다.
+
+재현 명령:
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactDigestScratch.matrix
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactDigestScratch.mutations
+```
+
+**7.1은 아직 in-progress다.** 실제 queue의 `factory()`는 `payload_reservation` 연결보다 먼저 실행하므로 최초 hash가 아직 합산 예산에 연결되지 않는다. 초기 읽기 예산 거절은 `RuntimeError` 분기에 들어가 수동 복구로 취급될 수 있다. append 후 거절 시에는 이미 기록한 행·ID·미확정 hash 상태를 분리해 검증해야 한다. 다음 RED는 이 예산 거절·복구 경계부터 진행한다. 작아진 버퍼와 부분 시험 통과로 이 남은 조건을 완료 처리하지 않는다.
+
+CHECK: 변경은 읽기 helper와 기존 시험 파일에 한정했고 원본 내용·ID·저장 형식 및 권한 경계는 보존한다. 전용 `/security-review` 도구는 없으며 직접 diff/소유권 경로를 검토했다. 전체 health·새 설치본·서버 적용은 미실행이다. ACT: constructor의 최초 I/O가 owner callback보다 앞서는 순서를 다음 회귀에서 고정하며, 순수 helper 검사만으로 실제 owner 예산 연결을 완료했다고 보고하지 않는다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 완료. 다음은 7.1이며 하위 단계 완료 20개·진행 0개·대기 25개다. 남은 단계는 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 완료. 7.1 진행 중이며 하위 단계 완료 20개·진행 1개·대기 24개다. 남은 단계는 진행 중인 7.1을 포함해 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
