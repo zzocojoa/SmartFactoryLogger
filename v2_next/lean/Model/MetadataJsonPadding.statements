@@ -1,0 +1,287 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.MetadataJsonPadding",
+  "declarations": [
+    {
+      "name": "MetadataJsonPadding.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : MetadataJsonPadding.Input → Sort u} → (t : MetadataJsonPadding.Input) → ((indent : Option Nat) → (depth count : Nat) → motive { indent := indent, depth := depth, count := count }) → motive t",
+      "typeHash": "9715d9f0a1cbfdbecb65d899d468914026728c7007aae663ad50460745f7f04c",
+      "valueHash": "59f7ef537e2b3564bf868787f4bdf976e6aabdbdeba7f30ecee4c8bc23155596"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.count",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat",
+      "typeHash": "b4cd2958557f383b64f62c33123d4fb101d6d44af7f0c3cea6093041c2b834a0",
+      "valueHash": "a941c01d856d1c24aa63770edefedb12ba23f6bbb89b02eb47cfe46435d122a8"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.ctorIdx",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat",
+      "typeHash": "a8f56da0af4701722cdc10473837df640b44bddfcf3b5031ecb8b3d899c959a0",
+      "valueHash": "be17427263a9107456c9140b82919977187ac6b0df21191d34bac91712f7ac88"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.depth",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat",
+      "typeHash": "b4cd2958557f383b64f62c33123d4fb101d6d44af7f0c3cea6093041c2b834a0",
+      "valueHash": "b53ad36baf7861996c9fbb92cb75f421322ef65bdc1e144c92209eba3e9e1419"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.indent",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Option Nat",
+      "typeHash": "0f23292a77c8f428681ccf2efff585bf7e67d9002c8c77dfaeb919d64411e253",
+      "valueHash": "0b4f49d9b3dbb48634b5b8048fcb954a8a04f4b449b458187bca4f7d3c8c03d1"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.mk",
+      "kind": "constructor",
+      "type": "Option Nat → Nat → Nat → MetadataJsonPadding.Input",
+      "typeHash": "c2a14f90016bf9b950783e70b018347c6262f1e3eec5620bddce197dde667379",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {indent : Option Nat} {depth count : Nat} {indent_1 : Option Nat} {depth_1 count_1 : Nat}, { indent := indent, depth := depth, count := count } = { indent := indent_1, depth := depth_1, count := count_1 } → indent = indent_1 ∧ depth = depth_1 ∧ count = count_1",
+      "typeHash": "baf7096bf7c3ee53fbf78032834a8c77803c9be07cfc609c09103c225ca5cd13",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (indent : Option Nat) (depth count : Nat) (indent_1 : Option Nat) (depth_1 count_1 : Nat), ({ indent := indent, depth := depth, count := count } = { indent := indent_1, depth := depth_1, count := count_1 }) = (indent = indent_1 ∧ depth = depth_1 ∧ count = count_1)",
+      "typeHash": "8d1d42ff76425b02413832da4d5b3cdbaaad71c537a5488fd01be86e91d29863",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {indent : Option Nat} → {depth count : Nat} → {indent' : Option Nat} → {depth' count' : Nat} → { indent := indent, depth := depth, count := count } = { indent := indent', depth := depth', count := count' } → (indent = indent' → depth = depth' → count = count' → P) → P",
+      "typeHash": "285993918411d250fa015d18e05321ec77243a5711632e33e383f81640e3e3db",
+      "valueHash": "99c5277ec02a4f9f6b3556c2a09ae23b3b150036076b1dd615d62f11e767f5c5"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (indent : Option Nat) (depth count : Nat), sizeOf { indent := indent, depth := depth, count := count } = 1 + sizeOf indent + sizeOf depth + sizeOf count",
+      "typeHash": "4741b673ccbff65d52f8902951c9ffc23c0f64dafc9700ae0f085b2b56fd2d8c",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : MetadataJsonPadding.Input} → t = t' → MetadataJsonPadding.Input.noConfusionType P t t'",
+      "typeHash": "f3cc3c5ebee4488808fa1092e0d95492ea49e94e8edf1f0ae7d7d5d833fcf520",
+      "valueHash": "c0752e89d438f972f155378c2e9ed00ea758c44d0e37f60cd3711b3c949647bb"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → MetadataJsonPadding.Input → MetadataJsonPadding.Input → Sort u",
+      "typeHash": "9e8ce3ada2dce5419651b5508c104f5199120ab74b9fe65970af2fc12618a854",
+      "valueHash": "5cc0d4d080a8be11dd1433694370a0010b44512dbc648cdd3f9bd580eb6a1cf9"
+    },
+    {
+      "name": "MetadataJsonPadding.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : MetadataJsonPadding.Input → Sort u} → ((indent : Option Nat) → (depth count : Nat) → motive { indent := indent, depth := depth, count := count }) → (t : MetadataJsonPadding.Input) → motive t",
+      "typeHash": "ccfd441e0489d3b36ae0d0f90e0a8a7ba7feeddcadbb8a23714491b6fb5b0329",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : MetadataJsonPadding.Input → Sort u} → (t : MetadataJsonPadding.Input) → ((indent : Option Nat) → (depth count : Nat) → motive { indent := indent, depth := depth, count := count }) → motive t",
+      "typeHash": "9715d9f0a1cbfdbecb65d899d468914026728c7007aae663ad50460745f7f04c",
+      "valueHash": "674d929ba974b73aa002ee7a507d496d28d61bb5654d53feed95b224caa1166c"
+    },
+    {
+      "name": "MetadataJsonPadding.Invariant",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Prop",
+      "typeHash": "51ea1956b5f08406d29823eb7947a1673eba7522e77e29ec3c33fcd9320d6a5d",
+      "valueHash": "915721276ebafe34f28533990c18047d9b683fc6a8211438eb2e303ab1537dc5"
+    },
+    {
+      "name": "MetadataJsonPadding.actualExtra",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat",
+      "typeHash": "0f37f679594117acc6fb2d0a1e0246927ee46d329b1cd5477094c923beb4ebc5",
+      "valueHash": "4f3753789d71082e153111a0086c949ce5e3d4f166425c22e040fed7efb97377"
+    },
+    {
+      "name": "MetadataJsonPadding.addedWhitespace",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat",
+      "typeHash": "0f37f679594117acc6fb2d0a1e0246927ee46d329b1cd5477094c923beb4ebc5",
+      "valueHash": "19c299311f9ed906b5c45d36e2b8a2a9a31a96dcfe8e5d2473dd9e66ecdc6ea7"
+    },
+    {
+      "name": "MetadataJsonPadding.badCountPairs",
+      "kind": "definition",
+      "type": "Nat → List MetadataJsonPadding.Input",
+      "typeHash": "0e5a823fc8a0096287938c870d6c84a035e859568d2e7cf04524ed2939431f6f",
+      "valueHash": "4b9cd49fa8501acfd722b3aef95ddb7745672113df1bc35a22317bf7f2cd9ebb"
+    },
+    {
+      "name": "MetadataJsonPadding.badPairs",
+      "kind": "definition",
+      "type": "Nat → List (MetadataJsonPadding.Input × Nat × Nat)",
+      "typeHash": "5e5f6fc4a145d934d8db576516b04c973beb621e5e5deb4147fcf78e148924e6",
+      "valueHash": "b515d85b8f17dc9ec1afb89324b0ff526e40e3ba326cc1b1f9d34da2b852763e"
+    },
+    {
+      "name": "MetadataJsonPadding.boundedInputs",
+      "kind": "definition",
+      "type": "Nat → List MetadataJsonPadding.Input",
+      "typeHash": "0e5a823fc8a0096287938c870d6c84a035e859568d2e7cf04524ed2939431f6f",
+      "valueHash": "c40258733030d6f43962acfc0040c5696502e2558cd933b09a577f7e6dc55dd2"
+    },
+    {
+      "name": "MetadataJsonPadding.counts_exact",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataJsonPadding.Input) (bytes characters : Nat), MetadataJsonPadding.updateCounts x bytes characters = (bytes + MetadataJsonPadding.actualExtra x, characters + MetadataJsonPadding.actualExtra x)",
+      "typeHash": "5d7bb0999713a3b36dcea385a1457acb209ed1e922c8a8237738c45b69b27742",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.emitVector",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → IO Unit",
+      "typeHash": "76a4e3c40e0c4ed210cafb8932d35ae30c033e366ff8531259946a171169e0c6",
+      "valueHash": "c0a8cc5dcc1962b84f17451ec47dbb81b58c840174832179f659516f71c79e22"
+    },
+    {
+      "name": "MetadataJsonPadding.empty_padding",
+      "kind": "theorem",
+      "type": "∀ (indent : Option Nat) (depth : Nat), MetadataJsonPadding.prepare_json_payload { indent := indent, depth := depth, count := 0 } = 0",
+      "typeHash": "1df38e06df654b8d65a3750df28e73592eb951fc2862b2f44fe84e1ab565f018",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq MetadataJsonPadding.Input",
+      "typeHash": "36733334bd80d64bec4b49d67f63c84aca2999b6363081566cebf822b3caf82a",
+      "valueHash": "eeb11df98d686eb02eb986915db177ec5eed57b712808b1a494d88afdee39b6b"
+    },
+    {
+      "name": "MetadataJsonPadding.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : MetadataJsonPadding.Input) → Decidable (x = x_1)",
+      "typeHash": "36a5e0e90cab7e49bf92d510b10cf79e3c9f1d1a0f04949c4285ec4123ae0c87",
+      "valueHash": "6ad098be64e84a65221b67294777675174db7dce864efb520dcf5d55b1f21afd"
+    },
+    {
+      "name": "MetadataJsonPadding.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : MetadataJsonPadding.Input → MetadataJsonPadding.Input → Sort u_1) → (x x_1 : MetadataJsonPadding.Input) → ((a : Option Nat) → (a_1 a_2 : Nat) → (b : Option Nat) → (b_1 b_2 : Nat) → motive { indent := a, depth := a_1, count := a_2 } { indent := b, depth := b_1, count := b_2 }) → motive x x_1",
+      "typeHash": "f447e5c6041c162e48bc44e54b48733f0092febdc332ef5813d844e5d237f18a",
+      "valueHash": "1fc8df8646df098a3811d60fc78d6fa616ee3b0d01c5bca94a0757c86300f84f"
+    },
+    {
+      "name": "MetadataJsonPadding.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(x : MetadataJsonPadding.Input) → Decidable (MetadataJsonPadding.Invariant x)",
+      "typeHash": "85d8af4f3e30f7bc054a3c1e5e73e54eb87f54e7be1d2532f61cea4193658f1c",
+      "valueHash": "b50d2ff07f34be6703eed2d4e883da9a8f2bd06a295c78f527bcbe83be298eb8"
+    },
+    {
+      "name": "MetadataJsonPadding.instReprInput",
+      "kind": "definition",
+      "type": "Repr MetadataJsonPadding.Input",
+      "typeHash": "3642d8a42ddaf99be1ce748b902aaeaaf740d36e0500dead85392d441d091616",
+      "valueHash": "0dbb5a861b0ad802607cd5f6af82722d199f4bb139e01c494a15056a9f4e8a25"
+    },
+    {
+      "name": "MetadataJsonPadding.instReprInput.repr",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat → Format",
+      "typeHash": "69138e166b91c0b08cdba9ea4769c16b00a33372e07c34e0c2904d7d981b2ba7",
+      "valueHash": "927671e55594a6c905d917190b1a781d470d1165dd3568f355fad0ef5fbb4743"
+    },
+    {
+      "name": "MetadataJsonPadding.no_indent_padding",
+      "kind": "theorem",
+      "type": "∀ (depth count : Nat), MetadataJsonPadding.prepare_json_payload { indent := none, depth := depth, count := count } = 0",
+      "typeHash": "615531e062fe096109868b0ab590baf281649b08987b7b25dc1d749f5be40097",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.no_underestimate",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataJsonPadding.Input) (bytes characters : Nat), bytes + MetadataJsonPadding.actualExtra x ≤ (MetadataJsonPadding.updateCounts x bytes characters).fst ∧ characters + MetadataJsonPadding.actualExtra x ≤ (MetadataJsonPadding.updateCounts x bytes characters).snd",
+      "typeHash": "cc0b516b79830b4385e1b0bc174237c623b887fe01dca46b91d48aaa4406db24",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.padding_balance",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataJsonPadding.Input), MetadataJsonPadding.Invariant x",
+      "typeHash": "04f775219a2cdfebfcb75e012a65eb832121ecffd0b8dde84190ca3f418f03dc",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.padding_exact",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataJsonPadding.Input), MetadataJsonPadding.prepare_json_payload x = MetadataJsonPadding.actualExtra x",
+      "typeHash": "37f143cc6ff842907755eab11ac1c2046c63fa5c2340dff9dd54847135311dda",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.padding_nonnegative",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataJsonPadding.Input), 0 ≤ ↑(MetadataJsonPadding.prepare_json_payload x)",
+      "typeHash": "89fb7dcae70f9bd98d0c126075e56d17ca4fcfe6563ffee27bab2cc54cb6b734",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataJsonPadding.prepare_json_payload",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat",
+      "typeHash": "0f37f679594117acc6fb2d0a1e0246927ee46d329b1cd5477094c923beb4ebc5",
+      "valueHash": "9f833ed666aa6f7399c7393e04f642cbadb8b8dbda24a4451936e1ffd597f6c6"
+    },
+    {
+      "name": "MetadataJsonPadding.prepare_json_payload.match_1",
+      "kind": "definition",
+      "type": "(motive : Option Nat → Sort u_1) → (x : Option Nat) → (Unit → motive none) → ((indent : Nat) → motive (some indent)) → motive x",
+      "typeHash": "fa45cf645a7682779c467c4b2ef57dfac229675d9b8287efc5789a5deb47c888",
+      "valueHash": "42724311c33e396949bcc6d9671c2c5b051b01876febeac10497d8fbf5f871b9"
+    },
+    {
+      "name": "MetadataJsonPadding.removedSeparatorSpaces",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat",
+      "typeHash": "0f37f679594117acc6fb2d0a1e0246927ee46d329b1cd5477094c923beb4ebc5",
+      "valueHash": "9d3861064404799ef1af7193aefdb5dd90cf4c6f041390483b899a7eba5f8591"
+    },
+    {
+      "name": "MetadataJsonPadding.updateCounts",
+      "kind": "definition",
+      "type": "MetadataJsonPadding.Input → Nat → Nat → Nat × Nat",
+      "typeHash": "268ed1b84918af72493a53c97bf05bfdb83b0928d3059a9ef64b094dd304421e",
+      "valueHash": "b12f849b06101f67962c26119f8a3d24e4d7b61e029835f1d5eae4c29b1dcd43"
+    },
+    {
+      "name": "MetadataJsonPadding.vectors",
+      "kind": "definition",
+      "type": "List MetadataJsonPadding.Input",
+      "typeHash": "4c9360c5e480cf9089173757ce35d4a60965478c671745e20348823887c686aa",
+      "valueHash": "aa13e14ba2ca20d10fd6c5983046ce62450410c659531cbb6ef29ab2e5d0c130"
+    }
+  ]
+}

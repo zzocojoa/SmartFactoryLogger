@@ -1007,6 +1007,52 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactAppendDigest.mu
 
 CHECK: 최종 제품/시험 diff·호출부·실제 원문/ID/hash·자원 수명을 직접 검토했다. 권한·Count·공정 상태·sentinel·캐시/TTL은 영향이 없고, 별도 security-review 도구 대신 영속성/오류/공개 경로를 직접 검토했다. 7.1의 초기화·증분 hash·idle/append 복구 읽기 예약 조건을 완료했다. 초기 CSV 파싱·Python 객체/이력 인덱스·마감 전체 파일 요약 비용은 계획의 7.3 별도 계측 대상이다. ACT: 미완료 목록에서 7.1을 내리고 7.2의 metadata 직렬화 전 예약과 반환 payload 수명을 다음 RED 대상으로 대조한다. 전체 health·설치본·서버·백업·원격 쓰기는 이번 단위에서 실행하지 않았다.
 
+## 7.2 진행 — 최초 metadata JSON 생성 전에 작업 공간 예약
+
+기준 HEAD `1665a9b3e6b44b09c8006cab9ead3b2906571303`에서 최초 CSV metadata는 큰 JSON 문자열을 생성한 뒤 공간을 예약했다. `test_initial_sidecar_reserves_before_json_render`는 실제 공유 예산 64MiB를 모두 점유한 상태에서도 aggregate JSON render가 한 번 호출됨을 확인했다. RED **1개·0.098초·exit 1**의 실패 문구는 `metadata JSON rendered before workspace was reserved`다. 실제 임시 파일과 예약 API의 재현이며 운영 서버 장애를 관찰했다는 뜻은 아니다.
+
+[prepare_json_payload](../../backend/FacilityData/persistence_payload.py#L94)에 들여쓰기 크기 사전 계산을 추가하고, [최초 metadata](../../backend/FacilityData/repository.py#L2505)는 이 결과로 기존 CSV 작업 공간을 확보한 뒤 aggregate JSON을 생성한다. 공유 한도 64MiB와 기존 text/write/readback/I/O 여유 산식은 유지했다. 원본 immutable 문자열을 복제하지 않고 컨테이너만 분리한다. 기존 호출의 `allow_nan=False`는 유지하며 이 경로만 이전 `json.dumps`의 NaN 허용 동작을 명시적으로 보존한다. 저장 형식·수집 주기·실패 이력·복구 소유권은 변경하지 않았다.
+
+동일 시험 GREEN **1개·0.261초·exit 0**에서 예산 거절 시 aggregate render 0회, 원본 CSV 불변·실패/수동 복구 기록 보존을 확인했다. 공간이 생긴 다음 다른 파일의 정상 생성·예약 반환도 확인해 no-op이 통과하지 못하게 했다. 기존 초기 metadata 예산 부족 시험은 render 후 예산을 채우던 주입 시점이 새 동작에 맞지 않아, metadata 존재 확인 시점에 실제 남은 공유 예산을 점유하도록 바꿨다. 원래 admission·설정 세대·종료 차단·원문 보존 검사는 유지하고 `Budget denial must precede JSON rendering`을 추가했다. 이전 시험과 실패 로그는 보존한다.
+
+관련 8개 모듈 회귀는 **696개·0 skip·565.534초·exit 0**, F01 포함이다. 이후 Lean 대조 시험 한 개만 추가했고, 추가/영향 시험 **4개·3.081초·exit 0**을 실행했다. 새 시험을 제외한 파일 바이트가 696개 실행 때의 hash와 정확히 같고 나머지 제품·시험 소스도 불변임을 검산했다. 두 실행을 합쳐 700개 독립 시험 또는 최종 파일로 한 번에 실행한 전체 QA라고 부르지 않는다. 최종 Ruff exit 0·Mypy 14개 소스 exit 0이다. 로그의 의도적 실패 주입 메시지는 unittest 실패가 아니며 기존 Starlette deprecation warning은 남아 있다.
+
+[최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-initial-metadata-verification.json)에 실제 명령·전체 로그·exit·소스 hash·보호 파일/자료·Task Master 상태를 연결했다. 초기 RED/GREEN 기록은 repository와 시험 파일을 포함하지만 helper hash는 포함하지 않는다. 이후 경계·회귀·최종 대조 기록에는 helper도 포함한다. 이 차이를 숨기거나 초기 실행이 최종 소스를 검사했다고 표현하지 않는다.
+
+### 위험 평가와 형식 검증
+
+추가된 `Risk-Based Formal Verification`에 따라 예약 순서·동시 입장·writer/recovery로 넘기는 소유권은 고위험 상태 전이, 들여쓰기 크기는 별도 산술 대상으로 정했다. 기존 PDCA의 실제 RED/GREEN과 함께 `formal-verify` 스킬을 적용했다. 기존 설치 도구의 READY/exit 0을 확인했으며 새 설치는 없었다. 모델별 준비·검사·기록은 15분 이내(TLA 13분 4초, Lean 13분 8초), 주 담당자 재검사는 명령별 60초 한도였다. 각 모델은 별도 파일에서 작성했고 최종 소스 대조·재실행·통합은 주 담당자가 수행했다.
+
+| 대상 | 확인한 내용과 증거의 의미 | 주 담당자 결과 |
+|---|---|---|
+| [MetadataRenderReservation](../../tla/MetadataRenderReservation.tla) | 최초 aggregate JSON은 예약 후 생성되고, 거절 시 생성하지 않으며, 정리/인계가 기존·다른 owner의 비용을 잃지 않는지 작은 상태의 모든 허용 순서를 탐색 | [matrix](../../tla/MetadataRenderReservation.matrix) **10/10·도달성 10/10·104상태**, [의도적 오류](../../tla/MetadataRenderReservation.mutations) **9/9 탐지**, 각각 exit 0 |
+| [MetadataJsonPadding](../../lean/Model/MetadataJsonPadding.lean) | 각 자식/닫는 줄의 공백과 기존 구분 공백의 차이가 계산식과 같음을 가정된 JSON layout에서 모든 비음수 정수에 증명 | 전체 Lean 프로젝트 **45개 선언·미완성 증명(sorry) 0·추가 공리 0**, 7개 정리·392개 유한 입력·[의도적 오류](../../lean/Model/MetadataJsonPadding.mutations) **9/9 탐지**, 각각 exit 0 |
+
+104는 실제 실행 횟수가 아니라 모델 상태 수다. 의도적으로 오류를 사본에 넣은 검사는 검증기가 해당 오류를 탐지할 수 있는지 확인한다. TLA의 옛 render-first 순서를 복원한 2상태 반례는 실제 64MiB RED와 연결해 **reproduced**다. 나머지 변이는 **model-only 검사**로, 현재 제품에서 추가 결함을 발견했다는 의미가 아니다. 모든 반례의 소스 대응은 [TLA 검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-initial-metadata-tla-agent-findings.md)에 있다.
+
+TLA는 synchronous 초기 호출 1개·예산을 공유하는 경쟁자 1개, 정규화 용량 0–5와 정상/사전 계산 오류/render 오류/신원 오류/복구 보관을 다룬다. 실제 잠금은 `threading.Lock`이고 check+charge/release를 원자적 단계로 본다. I/O와 예외 정리가 반환하고 실행 가능한 owner에게 실행 기회가 주어진다고 가정한다. writer의 파일 안전성·후속 복구 완료·무한 I/O 장애·프로세스 강제 종료·임의 MemoryError·전체 메모리와 RSS는 증명하지 않는다. 사전 계산의 scalar JSON 호출과 큰 aggregate render는 구분한다.
+
+Lean은 비음수 indent/depth/count와 자식 내용 크기가 정확하다는 가정이다. 공백/줄바꿈은 각각 1문자·1 UTF-8 바이트이고 Python int와 Lean Nat는 고정 폭 정수의 overflow가 없다. `depth` 비음수는 기본 0·재귀 +1인 내부 호출 계약이며 임의 음수 입력을 검증했다고 주장하지 않는다. 전체 JSON 인코더·escaping·scalar·Unicode 폭·예산 집행은 정리의 범위 밖이다. 이 한계를 보완해 빈 값·중첩 구조·제어문자·한글·이모지 등 **52개 조합**을 실제 `json.dumps` 출력과 대조했다. 별도로 Lean이 출력한 **41개 벡터를 배열·객체에 적용한 82개 비교**가 실제 함수와 일치했다. 매우 큰 indent/depth는 수치만 계산해 수 TB 문자열을 생성하지 않는다.
+
+Lean 초기 출력부의 타입 추론 오류 2회는 모델 구성 실패로 보존했고, 수정 뒤 고정한 정의·정리로 검사를 통과했다. 속성을 약화하거나 실패 사례를 제거하지 않았다. `if_neg` deprecation 경고는 남아 있으나 미완성 증명은 아니다. [Lean 검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-initial-metadata-lean-agent-findings.md)에 실패 이력·가정·최종 hash를 보존한다.
+
+재검사 명령(`<skill-dir>`는 설치된 formal-verify 스킬, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataRenderReservation.matrix
+# SUMMARY 10 of 10 runs passed, 10 of 10 reach checks passed, 104 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataRenderReservation.mutations
+# SUMMARY 9 of 9 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 45 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/MetadataJsonPadding.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+CHECK: 최종 diff·호출부·기존 실패/복구 기록·원본 CSV 보존·예약 반환을 직접 확인했다. 별도 security-review 도구 대신 영속성·오류/공개 경로를 검토했고 권한·비밀 공개·Count·공정 상태·sentinel·캐시/TTL에 영향은 없다. 사용자 수정 AGENTS.md, 별도 audit 문서와 보호 stash는 보존했다. 전체 health·설치본·서버·백업·원격 쓰기는 실행하지 않았다.
+
+ACT: **7.2는 아직 미완료다.** 갱신 staging의 render 전 예약, 반환 metadata payload가 호출자에 살아 있는 기간, 등록되지 않은 읽기/불확실 자원, 원본 payload·고정 문자열과 공유 참조 비용을 다음 단위로 남긴다. 이번 aggregate 선예약만으로 해당 비용이나 7.3의 객체/RSS까지 완료 처리하지 않는다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 코드 대조를 시작했으며 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2 중 최초 metadata JSON 생성 전 예약을 검증했고 갱신·읽기 payload 수명은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

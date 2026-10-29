@@ -53,6 +53,7 @@ docs/data/Factory_Integrated_Log_v2_*.csv
 docs/data/Factory_Integrated_Log_v2_*.metadata.json
 
 # Local QA / Codex artifacts
+lean/.lake/
 # Generated evidence may contain cookies, profiles, account ACLs and server data.
 # Checked-in synthetic fixtures belong under scripts/, not these output trees.
 /.tmp/

@@ -4382,6 +4382,111 @@ raise AssertionError('The actual retirement boundary was not reached')
 
     VALID_GIT_COMMIT = "1234567890abcdef1234567890abcdef12345678"
 
+    def test_pretty_json_preflight_matches_rendered_sizes(self) -> None:
+        from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, prepare_json_payload
+
+        shared = "온도🙂\n\t\\\"" * 500
+        values = [None, True, 0, -1234, 1.25, float("nan"), float("inf"),
+                  "", [], {}, {False: None, 12: True},
+                  {"left": shared, "right": shared},
+                  {"nested": [{"ascii": "x", "accent": "é"}, [], {"wide": shared}],
+                   "controls": "".join(chr(code) for code in range(32))}]
+        for indent in (None, 0, 2, 4):
+            for index, value in enumerate(values):
+                with self.subTest(indent=indent, case=index):
+                    prepared, size, characters, width = prepare_json_payload(
+                        value, 64 * 1024**2, indent=indent, allow_nan=True)
+                    rendered = json.dumps(prepared, ensure_ascii=False, indent=indent)
+                    self.assertEqual(rendered, json.dumps(value, ensure_ascii=False, indent=indent))
+                    self.assertEqual(size, len(rendered.encode("utf-8")))
+                    self.assertEqual(characters, len(rendered))
+                    self.assertIn(width, (1, 2, 4))
+                    limit = size + characters * width
+                    self.assertEqual(prepare_json_payload(
+                        value, limit, indent=indent, allow_nan=True)[1:], (size, characters, width))
+                    with self.assertRaises(PayloadBudgetExceeded):
+                        prepare_json_payload(value, limit - 1, indent=indent, allow_nan=True)
+                    if isinstance(value, dict) and "left" in value:
+                        self.assertIs(prepared["left"], shared)
+                        self.assertIs(prepared["right"], shared)
+                        self.assertIsNot(prepared, value)
+        with self.assertRaises(ValueError):
+            prepare_json_payload(float("nan"), 1024)
+        with self.assertRaises(ValueError):
+            prepare_json_payload({}, 1024, indent=-1)
+
+    def test_pretty_json_preflight_matches_lean_vectors(self) -> None:
+        from backend.FacilityData.persistence_payload import prepare_json_payload
+
+        # Fixed outputs of lean/Model/MetadataJsonPadding.lean's emitVector.
+        # Python int and Lean Nat are unbounded; huge padding is counted only.
+        vectors = [
+            (0, 0, 0, 0), (0, 0, 1, 2), (0, 0, 3, 2),
+            (0, 1, 0, 0), (0, 1, 1, 2), (0, 1, 3, 2),
+            (0, 3, 0, 0), (0, 3, 1, 2), (0, 3, 3, 2),
+            (2, 0, 0, 0), (2, 0, 1, 4), (2, 0, 3, 8),
+            (2, 1, 0, 0), (2, 1, 1, 8), (2, 1, 3, 16),
+            (2, 3, 0, 0), (2, 3, 1, 16), (2, 3, 3, 32),
+            (4, 0, 0, 0), (4, 0, 1, 6), (4, 0, 3, 14),
+            (4, 1, 0, 0), (4, 1, 1, 14), (4, 1, 3, 30),
+            (4, 3, 0, 0), (4, 3, 1, 30), (4, 3, 3, 62),
+            (None, 0, 0, 0), (None, 0, 1, 0), (None, 0, 3, 0),
+            (None, 1, 0, 0), (None, 1, 1, 0), (None, 1, 3, 0),
+            (None, 3, 0, 0), (None, 3, 1, 0), (None, 3, 3, 0),
+            (8, 1000, 1000, 8016002), (4096, 0, 1, 4098),
+            (4096, 3, 5, 94210), (1048576, 1048576, 3, 4398049656834),
+            (2, 0, 4096, 8194),
+        ]
+        for indent, depth, count, padding in vectors:
+            for value in (list(range(count)), {f"k{i}": i for i in range(count)}):
+                with self.subTest(indent=indent, depth=depth, count=count, kind=type(value).__name__):
+                    baseline = json.dumps(value, ensure_ascii=False)
+                    _, size, characters, _ = prepare_json_payload(
+                        value, 2**64, indent=indent, _depth=depth)
+                    self.assertEqual((size, characters),
+                                     (len(baseline.encode("utf-8")) + padding, len(baseline) + padding),
+                                     "Lean padding vector mismatch")
+
+    def test_initial_sidecar_reserves_before_json_render(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "budget.csv"
+            csv_path.write_text("Time,Spot\n", encoding="utf-8")
+            original_csv = csv_path.read_bytes()
+            original_dumps, rendered = json.dumps, []
+
+            def observe_render(value, *args, **kwargs):
+                if isinstance(value, dict) and "schema_metadata" in value:
+                    rendered.append(service.get_runtime_state()["pending_payload_bytes"])
+                return original_dumps(value, *args, **kwargs)
+
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            with service._reserve_csv_output(limit), patch.object(json, "dumps", observe_render):
+                service._write_v2_sidecar(csv_path)
+                self.assertEqual(rendered, [], "metadata JSON rendered before workspace was reserved")
+                state = service.get_runtime_state()
+                pending, = state["csv_sidecar_pending"]
+                self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                self.assertTrue(pending["manual_recovery_required"])
+                self.assertEqual(state["pending_payload_bytes"], limit)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+            self.assertEqual(csv_path.read_bytes(), original_csv)
+
+            available = tmp_dir / "available.csv"
+            available.write_bytes(original_csv)
+            with patch.object(json, "dumps", observe_render):
+                service._write_v2_sidecar(available)
+            self.assertEqual(len(rendered), 1)
+            self.assertGreater(rendered[0], 0)
+            metadata = json.loads(available.with_suffix(".metadata.json").read_bytes())
+            self.assertEqual(metadata["schema_metadata"]["logger_service_instance_id"],
+                             service.logger_service_instance_id)
+            self.assertEqual(available.read_bytes(), original_csv)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(service.get_runtime_state()["csv_sidecar_write_failure_count"], 1)
+
     def test_initial_sidecar_budget_failure_preserves_admission_and_blocks_completion(self) -> None:
         for change_generation in (False, True):
             with self.subTest(change_generation=change_generation), self.create_temp_dir() as tmp_dir:
@@ -4389,21 +4494,29 @@ raise AssertionError('The actual retirement boundary was not reached')
                 service.apply_config(csv_v2_sidecar_enabled=True)
                 failed, resume, idle_checked = threading.Event(), threading.Event(), threading.Event()
                 original_dumps, original_warning = json.dumps, service.logger.warning
+                original_exists = Path.exists
                 original_retry = service._retry_csv_sidecar_if_due
                 attempts, pressure = [], []
                 reservations = ExitStack()
+                pressure_applied = threading.Event()
 
                 def render_metadata(value, *args, **kwargs):
                     content = original_dumps(value, *args, **kwargs)
-                    if isinstance(value, dict) and "schema_metadata" in value and not attempts:
-                        # Reserve and allocate actual competing bytes after the
-                        # original payload was formed, before its reservation.
+                    if isinstance(value, dict) and "schema_metadata" in value:
+                        attempts.append(content)
+                    return content
+
+                def metadata_exists(path):
+                    if (path.parent == tmp_dir and path.name.endswith(".metadata.json")
+                            and not pressure_applied.is_set()):
+                        # Fill the actual shared budget before JSON preflight.
+                        # Rendering is now protected by the reservation itself.
                         state = service.get_runtime_state()
                         held = state["pending_payload_byte_limit"] - state["pending_payload_bytes"]
                         reservations.enter_context(service._reserve_csv_output(held))
                         pressure.append(bytearray(held))
-                        attempts.append(content)
-                    return content
+                        pressure_applied.set()
+                    return original_exists(path)
 
                 def record_warning(message, *args, **kwargs):
                     original_warning(message, *args, **kwargs)
@@ -4417,6 +4530,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                         idle_checked.set()
 
                 with patch.object(json, "dumps", render_metadata), \
+                        patch.object(Path, "exists", metadata_exists), \
                         patch.object(service.logger, "warning", record_warning), \
                         patch.object(service, "_retry_csv_sidecar_if_due", retry_sidecar):
                     service.start()
@@ -4424,6 +4538,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                         admission = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
                         self.assertEqual(admission["status"], "ACCEPTED")
                         self.assertTrue(failed.wait(8), "The real initial sidecar reservation did not fail")
+                        self.assertTrue(pressure_applied.is_set())
                         blocked = service.get_runtime_state()
                         pending, = blocked["csv_sidecar_pending"]
                         generation = pending["config_generation"]
@@ -4457,7 +4572,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                         self.assertTrue(state["csv_sidecar_pending"][0]["manual_recovery_required"])
                         self.assertEqual(state["csv_sidecar_pending"][0]["enabled"], not change_generation)
                         self.assertFalse(metadata.exists(), "Memory recovery fabricated original metadata")
-                        self.assertEqual(len(attempts), 1)
+                        self.assertEqual(attempts, [], "Budget denial must precede JSON rendering")
                         self.assertFalse(service.stop(timeout_sec=5), "Missing required metadata became clean shutdown")
                     finally:
                         pressure.clear()

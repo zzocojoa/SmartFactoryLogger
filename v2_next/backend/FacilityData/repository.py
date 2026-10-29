@@ -2502,13 +2502,18 @@ class CSVLoggerService:
         csv_identity = None
         recovery = None
         try:
-            content = json.dumps(payload, ensure_ascii=False, indent=2)
+            try:
+                prepared, _, characters, width = prepare_json_payload(
+                    payload, CSV_PENDING_PAYLOAD_BYTE_LIMIT, indent=2, allow_nan=True)
+            except PayloadBudgetExceeded as exc:
+                raise CSVOutputBudgetExceeded("csv_output_byte_limit") from exc
             # Retained text, UTF-8 write/readback copies and buffered I/O share
             # the CSV budget. Payload construction is tracked separately in U05.
-            reserved_bytes = decoded_string_bytes(content) + 8 * len(content) + 2 * io.DEFAULT_BUFFER_SIZE
+            reserved_bytes = characters * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
             reservation = self._reserve_csv_output(reserved_bytes)
             reservation.__enter__()
             reserved = True
+            content = json.dumps(prepared, ensure_ascii=False, indent=2)
             if csv_handle is not None:
                 csv_identity = self._sidecar_file_identity(os.fstat(csv_handle.fileno()))
                 if self._sidecar_file_identity(csv_path.lstat()) != csv_identity:

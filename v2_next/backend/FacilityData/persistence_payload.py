@@ -91,15 +91,21 @@ def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
     return 0
 
 
-def prepare_json_payload(value: Any, limit: int, parents: set[int] | None = None) -> tuple[Any, int, int, int]:
+def prepare_json_payload(
+    value: Any, limit: int, parents: set[int] | None = None, *,
+    indent: int | None = None, allow_nan: bool = False, _depth: int = 0,
+) -> tuple[Any, int, int, int]:
     """Detach containers and size UTF-8 bytes plus Python text character storage.
 
     Immutable source strings are shared, not copied. Container/object overhead
     is separate from the serialized-payload budget. Match json.dumps defaults
-    with ensure_ascii=False and allow_nan=False.
+    with ensure_ascii=False. Optional nonnegative indentation includes every
+    nested line's padding without rendering the aggregate JSON string.
     """
     if limit < 0:
         raise PayloadBudgetExceeded
+    if indent is not None and (not isinstance(indent, int) or indent < 0):
+        raise ValueError("JSON preflight indent must be a nonnegative integer")
     result: Any
     char_width = 1
     if isinstance(value, str):
@@ -124,7 +130,7 @@ def prepare_json_payload(value: Any, limit: int, parents: set[int] | None = None
         characters = len(value) + escapes
         result = value
     elif value is None or isinstance(value, (bool, int, float)):
-        size = len(json.dumps(value, allow_nan=False))
+        size = len(json.dumps(value, allow_nan=allow_nan))
         characters = size
         result = value
     elif isinstance(value, (dict, list, tuple)):
@@ -140,13 +146,15 @@ def prepare_json_payload(value: Any, limit: int, parents: set[int] | None = None
                 for index, (key, item) in enumerate(value.items()):
                     if not (key is None or isinstance(key, (str, bool, int, float))):
                         raise TypeError("Unsupported JSON object key")
-                    key_text = key if isinstance(key, str) else json.dumps(key, allow_nan=False)
-                    _, key_size, key_chars, key_width = prepare_json_payload(key_text, limit, parents)
+                    key_text = key if isinstance(key, str) else json.dumps(key, allow_nan=allow_nan)
+                    _, key_size, key_chars, key_width = prepare_json_payload(
+                        key_text, limit, parents, indent=indent, allow_nan=allow_nan, _depth=_depth + 1)
                     separator = 2 + (2 if index else 0)
                     size += key_size + separator
                     characters += key_chars + separator
                     char_width = max(char_width, key_width)
-                    detached, item_size, item_chars, item_width = prepare_json_payload(item, limit, parents)
+                    detached, item_size, item_chars, item_width = prepare_json_payload(
+                        item, limit, parents, indent=indent, allow_nan=allow_nan, _depth=_depth + 1)
                     result[key] = detached
                     size += item_size
                     characters += item_chars
@@ -158,7 +166,8 @@ def prepare_json_payload(value: Any, limit: int, parents: set[int] | None = None
                 for index, item in enumerate(value):
                     size += 2 if index else 0
                     characters += 2 if index else 0
-                    detached, item_size, item_chars, item_width = prepare_json_payload(item, limit, parents)
+                    detached, item_size, item_chars, item_width = prepare_json_payload(
+                        item, limit, parents, indent=indent, allow_nan=allow_nan, _depth=_depth + 1)
                     result.append(detached)
                     size += item_size
                     characters += item_chars
@@ -167,6 +176,12 @@ def prepare_json_payload(value: Any, limit: int, parents: set[int] | None = None
                         raise PayloadBudgetExceeded
         finally:
             parents.remove(identity)
+        if indent is not None and value:
+            # Compared with ', ' separators: n+1 newlines replace n-1 spaces,
+            # with n child indents and one closing indent at the current depth.
+            padding = 2 + indent * _depth + indent * (_depth + 1) * len(value)
+            size += padding
+            characters += padding
     else:
         raise TypeError("Unsupported JSON value")
     if size + characters * char_width > limit:

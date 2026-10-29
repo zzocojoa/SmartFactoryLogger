@@ -1,0 +1,44 @@
+# Arithmetic changes preserve compilation; both bounded guard and proofs must detect.
+mutation missing two newline surplus
+-     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
++     else 1 + indent * x.depth + indent * (x.depth + 1) * x.count
+
+mutation omit closing indentation
+-     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
++     else 2 + indent * (x.depth + 1) * x.count
+
+mutation child indentation uses parent depth
+-     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
++     else 2 + indent * x.depth + indent * x.depth * x.count
+
+mutation child count loses one
+-     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
++     else 2 + indent * x.depth + indent * (x.depth + 1) * (x.count - 1)
+
+mutation empty containers also receive padding
+-     if x.count = 0 then 0
+-     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
++     if False then 0
++     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
+
+mutation disabled indentation still adds newlines
+-   | none => 0
+-   | some indent =>
+-     if x.count = 0 then 0
+-     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
++   | none => 2
++   | some indent =>
++     if x.count = 0 then 0
++     else 2 + indent * x.depth + indent * (x.depth + 1) * x.count
+
+mutation size count forgets padding
+-   (bytes + prepare_json_payload x, characters + prepare_json_payload x)
++   (bytes, characters + prepare_json_payload x)
+
+mutation character count forgets padding
+-   (bytes + prepare_json_payload x, characters + prepare_json_payload x)
++   (bytes + prepare_json_payload x, characters)
+
+mutation coverage loses all empty-container inputs
+-       (List.range (bound + 1)).map fun count => ⟨indent, depth, count⟩
++       ((List.range (bound + 1)).filter (fun n => n != 0)).map fun count => ⟨indent, depth, count⟩
