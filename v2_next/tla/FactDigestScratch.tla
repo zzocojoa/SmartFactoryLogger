@@ -1,11 +1,12 @@
 -------------------------- MODULE FactDigestScratch --------------------------
 EXTENDS Naturals, Sequences
 (* Bound callback path ONLY. fact.py = backend/FacilityData/spot_observation_fact.py:
-   _read_manifest_digest 1185-1203, callers 1110-1111 and 1213-1215, chunk constant53.
+   _read_manifest_digest 1192-1210, callers 1117-1118 and 1220-1222, chunk constant53.
    queue.py = backend/FacilityData/spot_observation_queue.py: shared RLock185,
    reserve/check/charge 478-490, finally release493-499, competing admission294-344.
-   Constructors fact.py315-317 can run BEFORE callback assignment queue.py838-840:
-   that unbound path and caller treatment of budget denial ARE NOT VERIFIED.
+   Runtime factory spot_api.py288 defers initial I/O; queue.py839-844 binds its
+   callback before ensure. Eager standalone/unbound writers and caller treatment
+   of budget denial are outside THIS helper model; see QueueFactInitialization.
    One reader, one bounded competing admission/release, Base pre-existing bytes
    (including enclosing output/recovery reservations) never disappear implicitly.
    Each lock check/update is atomic; unlocked allocation/read/hash/cleanup phases

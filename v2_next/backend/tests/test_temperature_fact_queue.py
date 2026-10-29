@@ -29,6 +29,89 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_runtime_owner_reserves_initial_hash_before_reading(self):
+        original_open = Path.open
+        entered, release = threading.Event(), threading.Event()
+        requests = []
+
+        class PausedReader:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __getattr__(self, name):
+                return getattr(self.stream, name)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return self.stream.__exit__(*args)
+
+            def readinto(self, target):
+                requests.append(len(target))
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError("fixture did not release initial hash read")
+                if len(requests) == 1:
+                    raise PermissionError("synthetic first-read failure after budget reservation")
+                return self.stream.readinto(target)
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            path = Path(tmp) / "spot_observation_fact.csv"
+            self.assertIsNotNone(SpotObservationFactWriter(path).write_fact(observation(1)))
+            original = path.read_bytes()
+
+            def paused_open(target, mode="r", *args, **kwargs):
+                stream = original_open(target, mode, *args, **kwargs)
+                return PausedReader(stream) if target == path and mode == "rb" else stream
+
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path",
+                         "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            stack.enter_context(patch.object(Path, "open", paused_open))
+            owner = spot_api._get_spot_observation_queue()
+            try:
+                self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                state = owner.snapshot()
+                self.assertEqual(state["processing_payload_bytes"], requests[0],
+                                 "initial hash read must be charged to its real owner")
+                self.assertEqual(state["pending_payload_bytes"], requests[0])
+                self.assertTrue(owner.enqueue(observation(1)))
+                self.assertTrue(owner.enqueue(observation(2)))
+                release.set()
+                deadline = time.perf_counter() + 4
+                while owner.snapshot()["initialization_state"] != "ready":
+                    self.assertLess(time.perf_counter(), deadline,
+                                    "budget-bound first read did not recover on the same owner")
+                    await asyncio.sleep(.01)
+                # A recovered initialization error remains part of closeout.
+                self.assertFalse(await asyncio.to_thread(owner.close, 5))
+                state = owner.snapshot()
+                self.assertFalse(state["writer_alive"])
+                self.assertEqual(state["processing_payload_bytes"], 0)
+                self.assertEqual(state["pending_payload_bytes"], 0)
+                self.assertEqual(state["completed_count"], 2)
+                self.assertEqual(state["pending_write_count"], 0)
+                self.assertEqual(state["spool_pending_count"], 0)
+                self.assertEqual(state["write_failure_count"], 1)
+                self.assertEqual(state["initialization_failure_count"], 1)
+                self.assertFalse(state["writes_drained"])
+                self.assertGreaterEqual(len(requests), 3)
+            finally:
+                release.set()
+                await asyncio.to_thread(owner.close, 5)
+            content = path.read_bytes()
+            self.assertTrue(content.startswith(original))
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual([row["spot_observation_key"] for row in rows],
+                             ["synthetic-A:1", "synthetic-A:2"])
+            self.assertEqual(owner._writer.manifest_summary()["sha256"], hashlib.sha256(content).hexdigest())
+            with self.assertRaises(FactPersistencePending):
+                owner.manifest_summary()
+
     async def test_deferred_sidecar_failure_keeps_original_generation(self):
         for failure_stage in ("suppression", "finalization", None):
             with self.subTest(failure_stage=failure_stage), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:

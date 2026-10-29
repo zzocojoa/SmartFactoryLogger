@@ -15,7 +15,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from contextlib import ExitStack, contextmanager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 import io
 from pathlib import Path
 from typing import Any, Callable, ContextManager, Iterator, NoReturn, Optional
@@ -252,6 +252,7 @@ class SpotObservationFactWriter:
     existing_fact_hash_ms: float = 0.0
     existing_fact_index_ms: float = 0.0
     payload_reservation: Callable[[int, str], ContextManager[None]] | None = field(default=None, repr=False)
+    defer_initial_read: InitVar[bool] = field(default=False, kw_only=True)
     _seen_keys: dict[str, bytes] = field(default_factory=dict)
     _seen_poll_sequences: set[int] = field(default_factory=set, init=False, repr=False)
     _polls_by_service: dict[str, set[int]] = field(default_factory=dict, init=False, repr=False)
@@ -301,6 +302,7 @@ class SpotObservationFactWriter:
     _active_spool_segment: Path | None = field(default=None, init=False, repr=False)
     _uncertain_spool_path: Path | None = field(default=None, init=False, repr=False)
     _spool_cleanup_owner: MetadataFile | None = field(default=None, init=False, repr=False)
+    _initial_read_pending: bool = field(default=False, init=False, repr=False)
     _initial_read_retryable: bool = field(default=False, init=False, repr=False)
     _initial_read_identity_known: bool = field(default=False, init=False, repr=False)
     _initial_read_identity: tuple[int, int, int, int] | None = field(default=None, init=False, repr=False)
@@ -312,15 +314,19 @@ class SpotObservationFactWriter:
     def initialization_retryable(self) -> bool:
         return self._initial_read_retryable and not self.initialization_manual_recovery
 
-    def __post_init__(self) -> None:
-        if self.load_existing_keys:
+    def __post_init__(self, defer_initial_read: bool) -> None:
+        self._initial_read_pending = self.load_existing_keys and defer_initial_read
+        if self._initial_read_pending:
+            # Runtime owners attach their shared budget before ensure_initialized.
+            self._manifest_state_ready = False
+        elif self.load_existing_keys:
             self._load_manifest_state_from_output()
 
     def ensure_initialized(self) -> bool:
         """Create a current-schema header even when no observation has been emitted yet."""
         if self.initialization_manual_recovery:
             return False
-        if self._initial_read_retryable:
+        if self._initial_read_pending or self._initial_read_retryable:
             self._load_manifest_state_from_output()
             if self._initial_read_retryable or self.initialization_manual_recovery:
                 return False
@@ -537,7 +543,7 @@ class SpotObservationFactWriter:
         self._pending_append = None
 
     def _prepare_output_file_for_append(self) -> bool:
-        if self._initial_read_retryable or self.initialization_manual_recovery:
+        if self._initial_read_pending or self._initial_read_retryable or self.initialization_manual_recovery:
             raise RuntimeError("observation fact initial history is unverified")
         if not self.output_path.exists() or self.output_path.stat().st_size == 0:
             return True
@@ -571,7 +577,7 @@ class SpotObservationFactWriter:
 
     def _flush_spool(self) -> None:
         with self._spool_state_lock:
-            if self.initialization_manual_recovery or self._initial_read_retryable:
+            if self._initial_read_pending or self.initialization_manual_recovery or self._initial_read_retryable:
                 raise RuntimeError("observation fact initial history is unverified")
             if self._append_manual_recovery:
                 raise RuntimeError("observation fact append requires manual recovery")
@@ -1092,6 +1098,7 @@ class SpotObservationFactWriter:
     def _load_manifest_state_from_output(self) -> None:
         if self.initialization_manual_recovery:
             return
+        self._initial_read_pending = False
         try:
             identity = self._initial_fact_identity()
             if self._initial_read_identity_known and identity != self._initial_read_identity:

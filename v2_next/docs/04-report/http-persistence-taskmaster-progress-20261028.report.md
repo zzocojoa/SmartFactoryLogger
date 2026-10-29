@@ -823,6 +823,37 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/InitialFactBudgetRe
 
 CHECK: 제품 수정은 초기 읽기 예외 분류 한 곳이다. 직접 diff·원본 보존·예외 우선순위를 검토했고, 전용 `/security-review` 도구는 제공되지 않았다. 전체 health·새 설치본·서버·운영 설정·백업·원격 쓰기는 수행하지 않았다. ACT: **실제 큐 생성 전에 예산 연결**, 접수 대기 자료와 예산을 공유할 때의 초기화 재시도/종료, append 이후 예산 거절의 행/ID·미확정 hash 검증을 다음 단위로 남긴다. **7.1 상태는 in-progress이며 전체 목표도 미완료**다.
 
+## 7.1 진행 — 실제 큐의 최초 읽기 전 예산 연결
+
+기준 HEAD `cd1120a6e30a84a24af104d0eb05e66f55ca12ab`에서 실제 운영 factory를 호출하고 최초 파일 읽기를 잠시 멈췄다. 2,024바이트를 읽는 동안 실제 owner의 예약은 0이었으며 새 시험은 `initial hash read must be charged to its real owner`로 실패했다. 최초 RED는 **1개·0.036초·exit 1**, 첫 읽기의 닫힌 PermissionError와 같은 owner의 재시도를 추가한 RED는 **1개·0.023초·exit 1**이다. 실제 장비·서버 장애를 재현한 것은 아니다.
+
+운영 factory는 writer의 최초 이력 읽기를 연기하고, queue가 공유 예산 callback을 연결한 뒤 `ensure_initialized`에서 읽도록 수정했다. 연기된 상태에서는 append·spool 복구·정상 manifest를 허용하지 않는다. 첫 ensure에서 발생한 재시도 가능 오류도 기존 backoff로 연결했다. standalone 기본 생성 동작과 `load_existing_keys=False`는 유지한다. 기존 호환성/오프라인 helper 전체를 이 검증에 포함했다는 뜻은 아니다.
+
+초기 GREEN 시도는 새 시험이 과거 초기화 오류가 있는데도 `close=True`를 기대해 실패했다(**1개·1.072초·exit 1**). 실제 snapshot 계약과 기존 재시도 시험을 확인한 뒤 **새 시험의 기대만** 정정했다. 오류 이력을 지우거나 기존 통과 기준을 완화하지 않았다. 최종 경계는 **1개·1.055초·exit 0**이다. 실제 예약과 반환, 같은 owner의 재시도, 기존 ID 중복 억제·새 ID 저장, 원본 prefix·전체 hash, worker 종료·미저장/예약 잔량 0을 확인한다. 초기 오류 1건은 보존돼 close/writes_drained는 false이며 public manifest는 `FactPersistencePending`이다.
+
+최종 관련 fact/queue/shutdown/spot_api/CSV 시작의 5개 모듈은 **469개·0 skip·189.318초·exit 0**이다. ruff exit 0·mypy 14개 소스 exit 0, F01 포함을 확인했다. 기존 queue 시험 **91개 AST 불변**, 새 시험 1개다. 이전 모듈 실행 수와 합산하지 않는다. [실제 큐 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-owner-initial-budget-verification.json)에 RED 두 건·기대 정정·최종 GREEN/회귀·소스 19개 hash·전체 로그·명령을 보존한다.
+
+### 최초 예약·접수·재시도·종료 순서의 위험 평가
+
+| 대상·소스 대응 | 확인한 속성 | 주 담당자의 최종 재실행 |
+|---|---|---|
+| [QueueFactInitialization](../../tla/QueueFactInitialization.tla), spot_api factory·fact pending/ensure·queue callback/초기화/접수/종료 | 읽기 전 callback·예약, 합산 한도·정확한 반환, 거절 시 무할당, 접수 자료 소유권 보존, 초기화 전 처리 금지, 오류 이력의 clean 판정 차단, 조건부 stop 종료 | [matrix](../../tla/QueueFactInitialization.matrix) **6/6·도달성 8/8·1,814상태**, [의도적 오류](../../tla/QueueFactInitialization.mutations) **10/10 탐지**, 두 명령 exit 0 |
+
+한 owner/worker·producer 하나·접수 최대 2건·추가 재시도 0–2회의 대표 6구성이다. 예산은 scratch보다 작음/같음/큼과 대기 자료 점유를 포함한다. 재시도 상한은 모델 탐색 경계이며 제품의 재시도 제한이 아니다. I/O·정리가 반환하고 활성 worker/잠금 보유 producer가 실행 기회를 얻는다는 가정을 둔다. 첫 ensure는 stop 뒤에도 실행될 수 있고, 재시도 직전 검사와 read 사이에도 stop이 올 수 있다. 모든 stop 뒤 I/O가 없다고 주장하지 않는다.
+
+**영구 대기 자료 압력에서 반드시 READY가 되는 속성은 검증하지 않았다.** 모델은 첫 예약 전 접수와, 첫 읽기 오류 뒤 예약 반환부터 accepting=False 게시 사이의 추가 접수로 다음 예약이 막히는 순서를 모두 도달 확인했다. 이 경계의 실제 재현·복구 정책은 `unresolved`로 남긴다. stop 시 접수 자료·예약을 유지하고 scratch를 반환하는 조건과 정상 판정 거절만 확인했다. 원래 callback 누락은 실제 시험의 `reproduced`, 다른 의도적 오류는 `model-only`다.
+
+초기 모델은 종료 후 새 거절을 clean 상태에 반영하지 않아 실패했다. 실제 snapshot의 거절 집계에 맞춰 모델을 수정했고 불변식은 유지했다. 실패 로그를 보존하며 제품 오류로 세지 않는다. 원본은 유효한 비어 있지 않은 현재 스키마로 가정한다. 누락/빈 파일 header 쓰기·parser/hash·파일 신원·실제 시간 제한·모든 정수 크기·RSS·다중 owner·append 이후 예산 처리의 증명은 제외한다. 상세 소스 읽기 범위·가정·hash·실패 분류는 [검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-owner-budget-formal-agent-findings.md)에 둔다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/QueueFactInitialization.matrix
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/QueueFactInitialization.mutations
+```
+
+기존 WSL 도구 준비는 READY/exit 0이고 새 설치는 없었다. 모델 준비·검사 예산 15분 안에 약 13분 2초를 사용했으며 각 명령 제한은 60초다. 주 담당자가 모델·실제 변경 경로·전체 최종 출력과 exit를 직접 대조했다. 기존 FactDigestScratch·InitialFactBudgetRetry는 소스 대응/범위 주석만 갱신했고 전이·속성은 이전 바이트와 같다. 이를 새 실행으로 세지 않고 이전 검사 근거를 재사용한다.
+
+CHECK: 변경은 runtime 최초 읽기 순서와 해당 오류 재시도 연결이다. 직접 diff·원본/ID 보존·오류 이력·자원 반환·입력 경계를 검토했다. 전용 `/security-review` 도구는 제공되지 않았다. Count·공정 상태·sentinel·캐시/TTL·권한·저장 형식·수집 주기는 변경하지 않았다. ACT: **대기 자료가 공유 예산을 점유하는 초기화 경계**, **append 뒤 해시 예약 거절의 이미 저장한 행/ID·미확정 상태**를 다음 시험으로 남긴다. 7.1과 전체 목표는 미완료이며 전체 health·새 설치본·서버·백업·원격 쓰기는 수행하지 않았다.
+
 ## 현재 상태
 
 U01·U02·U03·U07 완료. 7.1 진행 중이며 하위 단계 완료 20개·진행 1개·대기 24개다. 남은 단계는 진행 중인 7.1을 포함해 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

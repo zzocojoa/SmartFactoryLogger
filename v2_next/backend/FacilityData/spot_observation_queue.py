@@ -778,7 +778,8 @@ class SpotObservationQueue:
 
     def _initialize_writer(self, writer: SpotObservationFactWriter) -> bool:
         if not writer.initialization_retryable:
-            return writer.ensure_initialized()
+            if writer.ensure_initialized():
+                return True
         # Only confirmed, closed read failures are retried here. Creation,
         # header writes and spool mutations retain their separate failure path.
         delay = 1.0

@@ -1,0 +1,59 @@
+mutation retry count escapes finite exploration bound
+detects TypeOK
+only below-scratch
+-           /\ r' = [r EXCEPT !.attempt = @ + 1, !.outcome = "none", !.pc = "reserve"]
++           /\ r' = [r EXCEPT !.attempt = @ + 2, !.outcome = "none", !.pc = "reserve"]
+
+mutation factory performs eager uncharged initial hash before callback binding
+detects ReadCovered
+only exact-scratch
+- Factory == /\ r.pc = "factory" /\ r' = [r EXCEPT !.pc = "bind"]
++ Factory == /\ r.pc = "factory" /\ r' = [r EXCEPT !.buffer = Scratch, !.pc = "read"]
+
+mutation scratch reservation ignores admitted pending bytes
+detects AggregateBudget
+only pressure
+-           /\ IF r.bytes + Scratch <= Limit
++           /\ IF Scratch <= Limit
+
+mutation hash release returns too little budget
+detects Accounting
+only exact-scratch
+-           /\ r' = [r EXCEPT !.bytes = @ - r.reservation, !.reservation = 0,
++           /\ r' = [r EXCEPT !.bytes = @, !.reservation = 0,
+
+mutation denied scratch allocates anyway
+detects DeniedNoAllocation
+only below-scratch
+-              ELSE r' = [r EXCEPT !.outcome = "denied", !.failures = @ + 1,
++              ELSE r' = [r EXCEPT !.buffer = Scratch, !.outcome = "denied", !.failures = @ + 1,
+
+mutation failed initialization drops accepted queue entries
+detects AcceptedRetained
+only pressure
+-                            !.lock = "none", !.pc = "done"]
++                            !.queue = <<>>, !.lock = "none", !.pc = "done"]
+
+mutation pending deferred writer is published ready before validation
+detects InitializationGuard
+only roomy
+- Bind == /\ r.pc = "bind" /\ r' = [r EXCEPT !.bound = TRUE, !.pc = "attempt"]
++ Bind == /\ r.pc = "bind" /\ r' = [r EXCEPT !.state = "ready", !.bound = TRUE, !.pc = "attempt"]
+
+mutation recovered initial error is reported clean
+detects CleanHonest
+only read-error
+-                      !.clean = r.failures = 0 /\ r.rejected = {}]
++                      !.clean = r.rejected = {}]
+
+mutation scratch buffer survives resource release and stopped worker
+detects StoppedScratchReleased
+only exact-scratch
+- Free == /\ r.pc = "free" /\ r' = [r EXCEPT !.buffer = 0, !.pc = "release"]
++ Free == /\ r.pc = "free" /\ r' = [r EXCEPT !.pc = "release"]
+
+mutation retry stop path parks forever
+detects StopTerminates
+only below-scratch
+- BoundedStop == /\ r.pc = "boundedWait" /\ r.stop
++ BoundedStop == /\ FALSE /\ r.pc = "boundedWait" /\ r.stop

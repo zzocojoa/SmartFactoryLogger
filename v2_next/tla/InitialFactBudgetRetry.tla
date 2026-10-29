@@ -3,10 +3,11 @@ EXTENDS Naturals, TLC
 
 (* Callback-bound initialization of an existing, nonempty, current-schema CSV.
    Source: backend/FacilityData/spot_observation_fact.py
-   __post_init__/ensure_initialized 315-347; identity/reader 1066-1090;
-   _load_manifest_state_from_output 1092-1139; digest 1185-1203;
-   reset 1226-1242. Full source 1-1968 read; SHA256
-   96019e6ab99f2668484e1b1826957d8314cbae292766b4b9b5a756fc9f2b2ee3.
+   __post_init__/ensure_initialized 317-353; identity/reader 1072-1096;
+   _load_manifest_state_from_output 1098-1146; digest 1192-1210;
+   reset 1233-1249. Original full-file review: cd1120a6 parent/source evidence.
+   This models an entered attempt after clearing initial_read_pending, not the
+   deferred factory/binding lifecycle (see QueueFactInitialization).
 
    One caller; no concurrent initializers. Retry is an explicit caller action,
    never assumed fair. Internal steps are weakly fair: enabled work eventually
@@ -27,7 +28,7 @@ EXTENDS Naturals, TLC
    code clears identity_known then, and this model does not restart ready writers.
    hashOK/parseOK are finite completion flags, not cryptographic/CSV proofs.
    writerWrites counts only initialization writes, not external file changes.
-   Excludes queue constructor callback binding (still missing), queue pressure,
+   Excludes queue constructor callback binding, queue pressure,
    post-append denial, byte accounting, unbounded retries and whole application.
 *)
 CONSTANTS RetryLimit, Denials, Change, CloseFault, Malformed

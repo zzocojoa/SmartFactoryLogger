@@ -285,7 +285,7 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
                 global _spot_observation_fact_writer
                 writer = initial_writer
                 if writer is None:
-                    writer = SpotObservationFactWriter(expected_path)
+                    writer = SpotObservationFactWriter(expected_path, defer_initial_read=True)
                 if not _observation_fact_path_matches(writer.output_path, expected_path):
                     raise RuntimeError("observation writer belongs to a different path")
                 with _spot_observation_fact_writer_lock:
