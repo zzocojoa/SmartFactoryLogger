@@ -3,7 +3,7 @@ import csv
 import hashlib
 import io
 import json
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import os
 from pathlib import Path
 import queue
@@ -605,6 +605,163 @@ raise AssertionError('The actual retirement boundary was not reached')
             self.assertFalse(metadata.exists())
             self.assertEqual({path: path.read_bytes() for path in preserved}, preserved)
             self.assertEqual(hashlib.sha256(csv_path.read_bytes()).hexdigest(), before["csv_sha256"])
+
+    def test_sidecar_staging_budget_recovers_without_new_arrivals(self) -> None:
+        for operation in ("refresh", "suppress"):
+            for with_staged, retry_read in ((False, False), (True, False), (True, True)):
+                with self.subTest(operation=operation, with_staged=with_staged, retry_read=retry_read):
+                    self._assert_sidecar_staging_budget_recovery(
+                        operation=operation, with_staged=with_staged, retry_read=retry_read)
+
+    def _assert_sidecar_staging_budget_recovery(self, *, operation: str, with_staged: bool, retry_read: bool) -> None:
+        from backend.FacilityData.drivers import spot_api
+        from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
+
+        with self.create_temp_dir() as tmp_dir, ExitStack() as scenario:
+            fact_path = tmp_dir / "spot_observation_fact.csv"
+            writer = SpotObservationFactWriter(fact_path)
+            self.assertTrue(writer.ensure_initialized())
+            scenario.enter_context(patch.object(config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            scenario.enter_context(patch.object(spot_api, "_spot_observation_fact_writer", writer))
+            scenario.enter_context(patch.object(spot_api, "_spot_observation_queue", None))
+            service = CSVLoggerService()
+            service.fallback_log_dir = tmp_dir
+            service.apply_config(log_path=tmp_dir, auto_save=True, csv_v1_enabled=False,
+                                 csv_v2_enabled=True, csv_v2_sidecar_enabled=True)
+
+            def wait_for(predicate, message):
+                deadline = time.monotonic() + 6
+                while time.monotonic() < deadline:
+                    state = service.get_runtime_state()
+                    if predicate(state):
+                        return state
+                    time.sleep(.01)
+                self.fail(message)
+
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                initial = wait_for(lambda state: state["pending_event_count"] == 0
+                                   and state["pending_payload_bytes"] == 0, "CSV row did not finish")
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                original_csv, original_metadata = csv_path.read_bytes(), metadata.read_bytes()
+                original_fact = fact_path.read_bytes()
+                original_open, caller = Path.open, threading.get_ident()
+                reads, owner_read = [], threading.Event()
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    if path == metadata and mode == "rb":
+                        reads.append(threading.get_ident())
+                        if threading.get_ident() != caller:
+                            owner_read.set()
+                    return original_open(path, mode, *args, **kwargs)
+
+                # A competing consumer fills the real budget after the source
+                # read, immediately before the staged replacement reserves it.
+                original_dumps = json.dumps
+                original_rename = MetadataFile.rename_to
+                blocked = threading.Event()
+                published_reasons = []
+                staged = metadata.with_name(metadata.name + ".tmp")
+                expected_reason = "staging-budget-recovery"
+
+                def request(reason):
+                    if operation == "refresh":
+                        return service.refresh_spot_observation_fact_manifest_for_csv(csv_path, closeout_reason=reason)
+                    return service._suppress_spot_observation_fact_manifest_for_csv(
+                        csv_path, reason=reason, writes_drained=True)
+
+                def payload_reason(payload):
+                    return payload.get("csv_closeout", {}).get(
+                        "closeout_reason", payload.get("spot_observation_fact_closeout", {}).get("reason"))
+
+                def rename_metadata(source, destination):
+                    if source.path == staged and destination == metadata:
+                        if blocked.is_set():
+                            raise PermissionError("injected previous publication failure")
+                        source.stream.seek(0)
+                        published_reasons.append(payload_reason(json.loads(source.stream.read())))
+                    return original_rename(source, destination)
+
+                with patch.object(Path, "open", open_file), patch.object(MetadataFile, "rename_to", rename_metadata):
+                    with service._csv_sidecar_update_lock, ExitStack() as reservations:
+                        staged_bytes = None
+                        if with_staged:
+                            blocked.set()
+                            self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                                csv_path, reason="older-update", writes_drained=False))
+                            blocked.clear()
+                            self.assertFalse(service.get_runtime_state()["csv_sidecar_pending"][0][
+                                "manual_recovery_required"])
+                            staged_bytes = staged.read_bytes()
+                            reads.clear()
+                        held = initial["pending_payload_byte_limit"] - service.get_runtime_state()["pending_payload_bytes"]
+                        pressure = []
+
+                        def serialize(value, *args, **kwargs):
+                            content = original_dumps(value, *args, **kwargs)
+                            if isinstance(value, dict) and payload_reason(value) == "staging-budget-recovery":
+                                reservations.enter_context(service._reserve_csv_output(held))
+                                pressure.append(bytearray(held))
+                            return content
+
+                        try:
+                            with patch.object(json, "dumps", serialize):
+                                self.assertIsNone(request("staging-budget-recovery"))
+                            self.assertEqual(reads, [caller], "Source read did not reach the staging boundary")
+                            failed = service.get_runtime_state()
+                            pending, = failed["csv_sidecar_pending"]
+                            self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                            self.assertFalse(pending["manual_recovery_required"])
+                            self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                            self.assertEqual(failed["pending_payload_bytes"], initial["pending_payload_byte_limit"])
+                            self.assertEqual(metadata.read_bytes(), original_metadata)
+                            if with_staged:
+                                self.assertEqual(staged.read_bytes(), staged_bytes)
+                            else:
+                                self.assertFalse(staged.exists())
+                            self.assertEqual(StoragePressureController().evaluate(
+                                service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                            ).current_storage_availability, "blocked")
+                            if retry_read:
+                                expected_reason = "newest-after-staging-budget"
+                                self.assertIsNone(request(expected_reason))
+                                self.assertFalse(service.get_runtime_state()["csv_sidecar_pending"][0][
+                                    "manual_recovery_required"])
+                        finally:
+                            pressure.clear()
+                    self.assertTrue(owner_read.wait(6), "The owner did not retry without new arrivals")
+                    recovered = wait_for(lambda state: not state["csv_sidecar_pending"]
+                                         and state["pending_payload_bytes"] == 0,
+                                         "Staging budget failure did not recover")
+                    with service._csv_sidecar_update_lock:
+                        published = json.loads(metadata.read_bytes())
+                        if operation == "refresh":
+                            closeout = published["csv_closeout"]
+                            self.assertTrue(closeout["finalized"])
+                            self.assertEqual(closeout["closeout_reason"], expected_reason)
+                            self.assertEqual(closeout["final_persisted_sample_seq"], 1)
+                            self.assertEqual(closeout["logger_service_instance_id"], service.logger_service_instance_id)
+                            self.assertEqual(published["spot_observation_fact_manifest"]["sha256"],
+                                             hashlib.sha256(original_fact).hexdigest())
+                            self.assertNotIn("spot_observation_fact_closeout", published)
+                        else:
+                            self.assertEqual(published["spot_observation_fact_closeout"], {
+                                "finalized": False, "writes_drained": True, "reason": expected_reason,
+                            })
+                            self.assertNotIn("csv_closeout", published)
+                            self.assertNotIn("spot_observation_fact_manifest", published)
+                        self.assertEqual(csv_path.read_bytes(), original_csv)
+                        self.assertEqual(fact_path.read_bytes(), original_fact)
+                    self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
+                                            failed["csv_sidecar_write_failure_count"])
+                    self.assertEqual(published_reasons, [expected_reason])
+                self.assertFalse(service.stop(timeout_sec=5), "Recovery erased the failure history")
+            finally:
+                if service.running:
+                    service.stop(timeout_sec=5)
 
     def test_sidecar_mixed_updates_recover_latest_request_after_budget_pressure(self) -> None:
         from backend.FacilityData.drivers import spot_api

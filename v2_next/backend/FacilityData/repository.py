@@ -1734,6 +1734,7 @@ class CSVLoggerService:
         }
         try:
             with self._stage_csv_sidecar_update(csv_path, payload, metadata_stamp, metadata_hash,
+                                                request=_CSVSidecarUpdateRequest("refresh", closeout_reason),
                                                 closeout_summary=runtime_summary) as update:
                 if not self._publish_csv_sidecar_update(metadata_path, update):
                     self._suppress_spot_observation_fact_manifest_for_csv(
@@ -1794,6 +1795,7 @@ class CSVLoggerService:
         try:
             with self._stage_csv_sidecar_update(
                 csv_path, payload, metadata_stamp, metadata_hash, previous_update=previous_update,
+                request=_CSVSidecarUpdateRequest("suppress", reason, writes_drained),
             ) as update:
                 self._publish_csv_sidecar_update(metadata_path, update)
         except (OSError, RuntimeError) as exc:
@@ -1833,7 +1835,9 @@ class CSVLoggerService:
                     raise _CSVRecordUncertain("metadata_update_source_identity_changed")
                 return payload, stamp, digest
             except Exception as exc:
-                self._record_csv_sidecar_write_failure(csv_path, exc, generation=generation)
+                # The receipt queues this intent before releasing the update
+                # lock; its older staged payload must wait for that newer work.
+                self._record_csv_sidecar_write_failure(csv_path, exc, generation=generation, recovering=True)
                 with self._runtime_lock:
                     state = self._csv_sidecar_pending[(generation, path)]
                     state["manual_recovery_required"] |= (
@@ -1882,7 +1886,7 @@ class CSVLoggerService:
     @contextmanager
     def _stage_csv_sidecar_update(
         self, csv_path: Path, payload: dict[str, Any], source_stamp: tuple[int, int, int, int], source_hash: str,
-        *, closeout_summary: Optional[dict[str, Any]] = None,
+        *, request: _CSVSidecarUpdateRequest, closeout_summary: Optional[dict[str, Any]] = None,
         previous_update: Optional[_CSVSidecarRecovery] = None,
     ) -> Iterator[_CSVSidecarRecovery]:
         path = csv_path.with_suffix(".metadata.json")
@@ -1925,13 +1929,23 @@ class CSVLoggerService:
                     previous = None
                     with self._runtime_lock:
                         state = self._csv_sidecar_pending[key]
+                        receipt = self._csv_sidecar_receipts.get(key)
+                        retry_budget = (isinstance(exc, CSVOutputBudgetExceeded) and not reserved
+                                        and receipt is not None
+                                        and not state["manual_recovery_required"])
                         if (update is not None and (update.staged_stamp is not None or update.unclosed_handle is not None)
                                 and not state["manual_recovery_required"]):
                             previous = self._csv_sidecar_recovery.get(key)
                             self._csv_sidecar_recovery[key] = update
                             state["recovery_payload_bytes"] = size
                             retained = True
-                        if not retained or isinstance(exc, _CSVRecordUncertain):
+                        if retry_budget:
+                            # This attempt staged no bytes. Keep any older owned
+                            # stage until the newer small intent can replace it.
+                            assert receipt is not None
+                            receipt.update_request = request
+                            receipt.next_check_at = time.monotonic() + receipt.retry_delay
+                        elif not retained or isinstance(exc, _CSVRecordUncertain):
                             state["manual_recovery_required"] = True
                     if previous is not None:
                         previous.content = ""
@@ -2627,7 +2641,7 @@ class CSVLoggerService:
                     del self._csv_sidecar_receipts[key]
             due = [(key, item) for key, item in self._csv_sidecar_receipts.items()
                    if item.next_check_at <= time.monotonic()
-                   and key not in self._csv_sidecar_recovery
+                   and (key not in self._csv_sidecar_recovery or item.update_request is not None)
                    and not self._csv_sidecar_pending.get(key, {}).get("manual_recovery_required", False)]
             if not due:
                 return
@@ -2685,6 +2699,8 @@ class CSVLoggerService:
                 return
             due = [(key, item) for key, item in self._csv_sidecar_recovery.items()
                    if item.next_retry_at <= time.monotonic()
+                   and not (self._csv_sidecar_receipts.get(key) is not None
+                            and self._csv_sidecar_receipts[key].update_request is not None)
                    and not self._csv_sidecar_pending[key]["manual_recovery_required"]]
             if not due:
                 return
