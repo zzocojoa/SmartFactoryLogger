@@ -1,0 +1,329 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.FactManifestCapacity",
+  "declarations": [
+    {
+      "name": "FactManifestCapacity.Admissible",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Prop",
+      "typeHash": "0a09827501d520ba54286747307e3b819c75611dafe144470fb2f204122ba080",
+      "valueHash": "ee5496e3aca660a98882463cf42b0707ec3ce35932d8cd1adc9b16cb3c056ee8"
+    },
+    {
+      "name": "FactManifestCapacity.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : FactManifestCapacity.Input → Sort u} → (t : FactManifestCapacity.Input) → ((parts : List Nat) → (rendered width factDigest sourceDigest sourceId : Nat) → (hasSource : Bool) → motive { parts := parts, rendered := rendered, width := width, factDigest := factDigest, sourceDigest := sourceDigest, sourceId := sourceId, hasSource := hasSource }) → motive t",
+      "typeHash": "0bf28c63d475b8cf8266a2188084b241c19aec1b66f57469f8e3564700ed82fb",
+      "valueHash": "cab84275ef345f255f523cdcd080847f7703734944ea954abd91f2b01ddec110"
+    },
+    {
+      "name": "FactManifestCapacity.Input.ctorIdx",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat",
+      "typeHash": "b9905af28d3daa1e3c23fecfe15619fd162e834e56c30c6ce9f8c3b2217b8dc6",
+      "valueHash": "93b12d47524740f30671833bc6d45cad68909598cbd0e1a80463d52924293367"
+    },
+    {
+      "name": "FactManifestCapacity.Input.factDigest",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat",
+      "typeHash": "a191ef9ce7a526b6ec5071c712eebc52721a2a3a6d477c08689ad7eff192e896",
+      "valueHash": "0e9482605ba021f58cbc6cc40a16bc5ab79c5588ad7324780c1516b5432e97ef"
+    },
+    {
+      "name": "FactManifestCapacity.Input.hasSource",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Bool",
+      "typeHash": "a0a3c77ad38fa849ff18dfbc07ea1ec0019e5e1b4f2162b709d977bdbfa0d82f",
+      "valueHash": "5990fbda473a43bc80a19b15de3fd6050441c9d868cfddc1b3568db426392b36"
+    },
+    {
+      "name": "FactManifestCapacity.Input.mk",
+      "kind": "constructor",
+      "type": "List Nat → Nat → Nat → Nat → Nat → Nat → Bool → FactManifestCapacity.Input",
+      "typeHash": "8aba1a0f6bd7e6833575c3cdb86a9f5e3ff9c7aff3430ae936a566909b0a0e54",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {parts : List Nat} {rendered width factDigest sourceDigest sourceId : Nat} {hasSource : Bool} {parts_1 : List Nat} {rendered_1 width_1 factDigest_1 sourceDigest_1 sourceId_1 : Nat} {hasSource_1 : Bool}, { parts := parts, rendered := rendered, width := width, factDigest := factDigest, sourceDigest := sourceDigest, sourceId := sourceId, hasSource := hasSource } = { parts := parts_1, rendered := rendered_1, width := width_1, factDigest := factDigest_1, sourceDigest := sourceDigest_1, sourceId := sourceId_1, hasSource := hasSource_1 } → parts = parts_1 ∧ rendered = rendered_1 ∧ width = width_1 ∧ factDigest = factDigest_1 ∧ sourceDigest = sourceDigest_1 ∧ sourceId = sourceId_1 ∧ hasSource = hasSource_1",
+      "typeHash": "8b7a56a8dcbddf8bb26b99be9f637ee1ff45eaca134f3824f56ece81648d5775",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat) (rendered width factDigest sourceDigest sourceId : Nat) (hasSource : Bool) (parts_1 : List Nat) (rendered_1 width_1 factDigest_1 sourceDigest_1 sourceId_1 : Nat) (hasSource_1 : Bool), ({ parts := parts, rendered := rendered, width := width, factDigest := factDigest, sourceDigest := sourceDigest, sourceId := sourceId, hasSource := hasSource } = { parts := parts_1, rendered := rendered_1, width := width_1, factDigest := factDigest_1, sourceDigest := sourceDigest_1, sourceId := sourceId_1, hasSource := hasSource_1 }) = (parts = parts_1 ∧ rendered = rendered_1 ∧ width = width_1 ∧ factDigest = factDigest_1 ∧ sourceDigest = sourceDigest_1 ∧ sourceId = sourceId_1 ∧ hasSource = hasSource_1)",
+      "typeHash": "610ee71de9a449db273432885551f1782bbd0bc8c1e27bb91a2860709e3c2e99",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {parts : List Nat} → {rendered width factDigest sourceDigest sourceId : Nat} → {hasSource : Bool} → {parts' : List Nat} → {rendered' width' factDigest' sourceDigest' sourceId' : Nat} → {hasSource' : Bool} → { parts := parts, rendered := rendered, width := width, factDigest := factDigest, sourceDigest := sourceDigest, sourceId := sourceId, hasSource := hasSource } = { parts := parts', rendered := rendered', width := width', factDigest := factDigest', sourceDigest := sourceDigest', sourceId := sourceId', hasSource := hasSource' } → (parts = parts' → rendered = rendered' → width = width' → factDigest = factDigest' → sourceDigest = sourceDigest' → sourceId = sourceId' → hasSource = hasSource' → P) → P",
+      "typeHash": "43a3700c1febc83de5ba90b577e3bc4e3b16663f5898d3efe1454f2aeda93c8a",
+      "valueHash": "c4c0031c5ec5ae7210bab3c0183fcb9db425b4b981a1859829018ac0b0eaa1cd"
+    },
+    {
+      "name": "FactManifestCapacity.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat) (rendered width factDigest sourceDigest sourceId : Nat) (hasSource : Bool), sizeOf { parts := parts, rendered := rendered, width := width, factDigest := factDigest, sourceDigest := sourceDigest, sourceId := sourceId, hasSource := hasSource } = 1 + sizeOf parts + sizeOf rendered + sizeOf width + sizeOf factDigest + sizeOf sourceDigest + sizeOf sourceId + sizeOf hasSource",
+      "typeHash": "33be45c446d27ad102c1e56dadd84a79c8948b78d349034dde0fbd39b5ffad6c",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : FactManifestCapacity.Input} → t = t' → FactManifestCapacity.Input.noConfusionType P t t'",
+      "typeHash": "51ca121f6fb4470c763dd375e234eaaef7ead099b6908d86af2af5a370ca6c2b",
+      "valueHash": "dc91f7bd7dfb709de5dbb91b9300cbdca0eb6f8445b7de126af321081925e290"
+    },
+    {
+      "name": "FactManifestCapacity.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → FactManifestCapacity.Input → FactManifestCapacity.Input → Sort u",
+      "typeHash": "3a1383af85a43d6c7b1a7730eef1ff0518f58bf6d4630249adfcb54c51c8843a",
+      "valueHash": "ed5d9d41f69ce6b40c83534b5fa191719a7d45dfe90e9fb526c09c19c46a9ea0"
+    },
+    {
+      "name": "FactManifestCapacity.Input.parts",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → List Nat",
+      "typeHash": "e0d424449acbdf114414e4ce1f09954c2d0b26a27853245f2a49baccf670ab5c",
+      "valueHash": "1be02740830c0fddb89c6787cd71dac829d8e3cb1ddd32ab30616ee8851b0c90"
+    },
+    {
+      "name": "FactManifestCapacity.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : FactManifestCapacity.Input → Sort u} → ((parts : List Nat) → (rendered width factDigest sourceDigest sourceId : Nat) → (hasSource : Bool) → motive { parts := parts, rendered := rendered, width := width, factDigest := factDigest, sourceDigest := sourceDigest, sourceId := sourceId, hasSource := hasSource }) → (t : FactManifestCapacity.Input) → motive t",
+      "typeHash": "ed844b50e47ae1e86923f37cde55ff88e8bf9a7872252e0066a03e9ffb132d89",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : FactManifestCapacity.Input → Sort u} → (t : FactManifestCapacity.Input) → ((parts : List Nat) → (rendered width factDigest sourceDigest sourceId : Nat) → (hasSource : Bool) → motive { parts := parts, rendered := rendered, width := width, factDigest := factDigest, sourceDigest := sourceDigest, sourceId := sourceId, hasSource := hasSource }) → motive t",
+      "typeHash": "0bf28c63d475b8cf8266a2188084b241c19aec1b66f57469f8e3564700ed82fb",
+      "valueHash": "1a6f30cb9e95c9d185a7edff485c9587c2d6513be1fc7590918ba9eb4834e2a1"
+    },
+    {
+      "name": "FactManifestCapacity.Input.rendered",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat",
+      "typeHash": "a191ef9ce7a526b6ec5071c712eebc52721a2a3a6d477c08689ad7eff192e896",
+      "valueHash": "9f87e629fb97973d9264ccdd3a379563c8aac70eadc72e7e5c751b286260e721"
+    },
+    {
+      "name": "FactManifestCapacity.Input.sourceDigest",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat",
+      "typeHash": "a191ef9ce7a526b6ec5071c712eebc52721a2a3a6d477c08689ad7eff192e896",
+      "valueHash": "7fa674bec1e144e5f44c7dac100187a9db427abdfca8a883ce2449f6cbe3a50a"
+    },
+    {
+      "name": "FactManifestCapacity.Input.sourceId",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat",
+      "typeHash": "a191ef9ce7a526b6ec5071c712eebc52721a2a3a6d477c08689ad7eff192e896",
+      "valueHash": "4fce83e491c061591c4d092211d03140245addd1f486f8cf29ff6f74e367bb81"
+    },
+    {
+      "name": "FactManifestCapacity.Input.width",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat",
+      "typeHash": "a191ef9ce7a526b6ec5071c712eebc52721a2a3a6d477c08689ad7eff192e896",
+      "valueHash": "edfb7873b3c237c3427dc7e04d8abc84bb8c20d666f74ac0c2ad496f37183591"
+    },
+    {
+      "name": "FactManifestCapacity.badCapacity",
+      "kind": "definition",
+      "type": "List FactManifestCapacity.Input",
+      "typeHash": "7c9df7bd83b7652dadb990e36bda5d8aa0d2838f43d9dc64e295f14078e8eff2",
+      "valueHash": "f004a22963256ce8ea48bfe00f0c53869b2ce79a985f2c12c19bd66b773bac41"
+    },
+    {
+      "name": "FactManifestCapacity.badDelta",
+      "kind": "definition",
+      "type": "List FactManifestCapacity.Input",
+      "typeHash": "7c9df7bd83b7652dadb990e36bda5d8aa0d2838f43d9dc64e295f14078e8eff2",
+      "valueHash": "2b890ebb1aefa70d0f68dfad01b1f8dd64485ef598afe5e4f4d86086c010aca5"
+    },
+    {
+      "name": "FactManifestCapacity.badLarger",
+      "kind": "definition",
+      "type": "List (FactManifestCapacity.Input × Nat)",
+      "typeHash": "0a226b63a6682c8204ab519b0f880d12fc319faf334fd7d413886277b67a6d60",
+      "valueHash": "a1cae3f6fe36ecbd2639a97d3bf4097cf421aa94680ec3d3f8058c667fee14cc"
+    },
+    {
+      "name": "FactManifestCapacity.badParts",
+      "kind": "definition",
+      "type": "List FactManifestCapacity.Input",
+      "typeHash": "7c9df7bd83b7652dadb990e36bda5d8aa0d2838f43d9dc64e295f14078e8eff2",
+      "valueHash": "d4031037a9cfe78ffbb220269dd79f1bbd5743c0662244c27962b70813090dc0"
+    },
+    {
+      "name": "FactManifestCapacity.badPath",
+      "kind": "definition",
+      "type": "List FactManifestCapacity.Input",
+      "typeHash": "7c9df7bd83b7652dadb990e36bda5d8aa0d2838f43d9dc64e295f14078e8eff2",
+      "valueHash": "1fae07f61e74fab636278faae64ccac84372feb7e73bcd532539df15ec62c6ce"
+    },
+    {
+      "name": "FactManifestCapacity.boundedInputs",
+      "kind": "definition",
+      "type": "List FactManifestCapacity.Input",
+      "typeHash": "7c9df7bd83b7652dadb990e36bda5d8aa0d2838f43d9dc64e295f14078e8eff2",
+      "valueHash": "d9929fad31f426fbc7434a818d2faf2ea423c96cb9aa68bbcd74005aa45a8b21"
+    },
+    {
+      "name": "FactManifestCapacity.boundedInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat → Sort u_1) → (x : Nat × Nat) → ((digest id : Nat) → motive (digest, id)) → motive x",
+      "typeHash": "beec3f37c9a9f1590d1094d4b7ef0380026b6dfc68f833c5731e492c0970dfdc",
+      "valueHash": "fe6a1765a5b2f0aee1fe96d5aee93d4b2d534697865b55e8e90146c9cb786c9a"
+    },
+    {
+      "name": "FactManifestCapacity.contents_covered",
+      "kind": "theorem",
+      "type": "∀ (x : FactManifestCapacity.Input), FactManifestCapacity.Admissible x → FactManifestCapacity.required x ≤ FactManifestCapacity._manifest_content_capacity x.parts x.hasSource",
+      "typeHash": "1381dbd9b95e6a37db21107a3e4247243e48e02bb064adc1eb2feb47953cf388",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.emitVector",
+      "kind": "definition",
+      "type": "List Nat → Bool → IO Unit",
+      "typeHash": "68a6d6069e591786985ac4ea49584ecf965903334a5155a7986112b7bc53a7ce",
+      "valueHash": "77b1900cd18e82f29b72d9f0d03444d1ed843b50437d49d27fe07ee5a5335d25"
+    },
+    {
+      "name": "FactManifestCapacity.empty_capacity",
+      "kind": "theorem",
+      "type": "FactManifestCapacity._manifest_content_capacity [] false = 68 ∧ FactManifestCapacity._manifest_content_capacity [] true = 203",
+      "typeHash": "035268957be414369c993bf287b527fa91305312991237601e18fb096dbc3dfe",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.instDecidableAdmissible",
+      "kind": "definition",
+      "type": "(x : FactManifestCapacity.Input) → Decidable (FactManifestCapacity.Admissible x)",
+      "typeHash": "e16c8d39dd297575dba0b88b5bcd03e233350a1623bb783bf5864d982f0a3487",
+      "valueHash": "b8107555db144b1df1f683b3044a6ee3ddcf5aac0fb4dbe13a8a7652bbd40e7c"
+    },
+    {
+      "name": "FactManifestCapacity.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq FactManifestCapacity.Input",
+      "typeHash": "9a4243fc9a42768654cb4078ed0e23cf5d416fc10b2198f7fda659d4cd9b9674",
+      "valueHash": "008eba65b2452c27847c7252d2a7be7c43159739aa03c8d6950a918c445564c4"
+    },
+    {
+      "name": "FactManifestCapacity.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : FactManifestCapacity.Input) → Decidable (x = x_1)",
+      "typeHash": "74265ee81bd0af8fc5c0953a83c1dfe2193aa0e79976615eb44bfeb33cded36c",
+      "valueHash": "c08813a8109ebcbbbc66ca57cbeec2c25a285bf17ce0946ea816540b66641f9e"
+    },
+    {
+      "name": "FactManifestCapacity.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : FactManifestCapacity.Input → FactManifestCapacity.Input → Sort u_1) → (x x_1 : FactManifestCapacity.Input) → ((a : List Nat) → (a_1 a_2 a_3 a_4 a_5 : Nat) → (a_6 : Bool) → (b : List Nat) → (b_1 b_2 b_3 b_4 b_5 : Nat) → (b_6 : Bool) → motive { parts := a, rendered := a_1, width := a_2, factDigest := a_3, sourceDigest := a_4, sourceId := a_5, hasSource := a_6 } { parts := b, rendered := b_1, width := b_2, factDigest := b_3, sourceDigest := b_4, sourceId := b_5, hasSource := b_6 }) → motive x x_1",
+      "typeHash": "5b97d99a93e7d4291325795fd434ddd6006f0f58e6f672eb1d9b1476802b526c",
+      "valueHash": "ef8392b29d8594148acd5493fdd1d54411067e2481b64e81fde35ff81a7ec84b"
+    },
+    {
+      "name": "FactManifestCapacity.instReprInput",
+      "kind": "definition",
+      "type": "Repr FactManifestCapacity.Input",
+      "typeHash": "232d9693f4b933e3cd4cdc22676d7ec30ff02470ff8976bb317046b38b4997d0",
+      "valueHash": "8c3063186cffe34168a24e4e6ba51c6ebd439ed629f8eac7314e23f62ac0e322"
+    },
+    {
+      "name": "FactManifestCapacity.instReprInput.repr",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat → Format",
+      "typeHash": "5a7186ab3cb8091993b62b60b09b231b9b21457e89225b4965f35c7b46129c89",
+      "valueHash": "0494d8933c931671b0473415333754db9833bfdb880b6acbbd96d389ed53f511"
+    },
+    {
+      "name": "FactManifestCapacity.jsonNat",
+      "kind": "definition",
+      "type": "String → Nat → String",
+      "typeHash": "bc7504dfff91d0343e7419f31b9e0d624cf8ac1eceec1eed0ef0438e206bdb0b",
+      "valueHash": "d3c64dc5c562f1f64f78027f929b17ef825afff453dc735a51d570ea09314c30"
+    },
+    {
+      "name": "FactManifestCapacity.larger_reservation",
+      "kind": "theorem",
+      "type": "∀ (x : FactManifestCapacity.Input) (reserved : Nat), FactManifestCapacity.Admissible x → FactManifestCapacity._manifest_content_capacity x.parts x.hasSource ≤ reserved → FactManifestCapacity.required x ≤ reserved",
+      "typeHash": "16011f1d13089c087aba229864d0fc23dde0b2395afa6c05c8d5ac3121678b1d",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.partTotal",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "902d1eebfb2e59fe98d33ae8666efdf1688369c0e8d7d5132e409a57a842da1d",
+      "valueHash": "1c6ea2569a0b4ffec190d54d189a5b91592fa29a99414663b925e8a37a6c1637"
+    },
+    {
+      "name": "FactManifestCapacity.parts_accounting",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat), FactManifestCapacity.partTotal parts = parts.sum + parts.length",
+      "typeHash": "1ad9450e82c1ec8f76f5d1283a35452cceecb840a80876e34bcc55cbd6cb66e9",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.pathBound",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "902d1eebfb2e59fe98d33ae8666efdf1688369c0e8d7d5132e409a57a842da1d",
+      "valueHash": "0dfcb3b2d83ce9912c51a6a43202b2a948f7a27050bb2c2a92cf8694e2bbfaab"
+    },
+    {
+      "name": "FactManifestCapacity.pathReservation",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "902d1eebfb2e59fe98d33ae8666efdf1688369c0e8d7d5132e409a57a842da1d",
+      "valueHash": "930c4d310690c68ff943bcd5ee5dfbcc2958026a74cb4a98d4fc44cf47686027"
+    },
+    {
+      "name": "FactManifestCapacity.path_covered",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat) (rendered width : Nat), rendered ≤ FactManifestCapacity.pathBound parts → width ≤ 4 → rendered * width ≤ FactManifestCapacity.pathReservation parts",
+      "typeHash": "941ea95c3a23a663720ce0bcae07938057b25cbb7ab5cf3294d0484ee95814bd",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.required",
+      "kind": "definition",
+      "type": "FactManifestCapacity.Input → Nat",
+      "typeHash": "e34afd5b2879f3be46bfafa5b79c1a6695b297e865e34fd5e0e890bd6435677a",
+      "valueHash": "bd2e3b98d5beab95adbb2fe69ca762245488ae86c472a571065718e6020c1d94"
+    },
+    {
+      "name": "FactManifestCapacity.source_delta",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat), FactManifestCapacity._manifest_content_capacity parts true = FactManifestCapacity._manifest_content_capacity parts false + 135",
+      "typeHash": "273329d286e322a4ccf9d68366951b4cee58d51e1cf1593108e31423f50a0dca",
+      "valueHash": null
+    },
+    {
+      "name": "FactManifestCapacity.vectorParts",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "8d36f0fc809001d52843f59f951d49afefe82ba345c46f29b62032cbbe36c61a"
+    }
+  ]
+}

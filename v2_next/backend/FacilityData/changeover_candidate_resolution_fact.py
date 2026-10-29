@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import csv
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 import io
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any, Callable, ContextManager, Mapping, Sequence
 
 
@@ -59,6 +59,7 @@ def build_changeover_candidate_resolution_fact_manifest(
     fact_path: Path,
     source_csv_path: Path | None = None,
     payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    content_resources: ExitStack | None = None,
 ) -> dict[str, Any]:
     return _build_fact_manifest(
         fact_kind="changeover_candidate_resolution_fact",
@@ -68,6 +69,7 @@ def build_changeover_candidate_resolution_fact_manifest(
         rule_version=CHANGEOVER_CANDIDATE_RESOLUTION_RULE_VERSION,
         required_columns=CHANGEOVER_CANDIDATE_RESOLUTION_FACT_COLUMNS,
         payload_reservation=payload_reservation,
+        content_resources=content_resources,
     )
 
 
@@ -76,6 +78,7 @@ def build_process_phase_event_fact_manifest(
     fact_path: Path,
     source_csv_path: Path | None = None,
     payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    content_resources: ExitStack | None = None,
 ) -> dict[str, Any]:
     return _build_fact_manifest(
         fact_kind="process_phase_event_fact",
@@ -85,7 +88,17 @@ def build_process_phase_event_fact_manifest(
         rule_version=PROCESS_PHASE_EVENT_RULE_VERSION,
         required_columns=PROCESS_PHASE_EVENT_FACT_COLUMNS,
         payload_reservation=payload_reservation,
+        content_resources=content_resources,
     )
+
+
+def _manifest_content_capacity(fact_path: PurePath, *, has_source: bool) -> int:
+    # A standard pathlib rendering joins already-normalized parts with at most
+    # one separator each; the empty relative path renders as '.'. Reserve four
+    # bytes per code point before rendering, plus distinct SHA256 results and
+    # the optional 'sha256:' source ID. Constants/column strings are borrowed.
+    path_characters = max(1, sum(len(part) + 1 for part in fact_path.parts))
+    return 4 * path_characters + 64 + (64 + 71 if has_source else 0)
 
 
 def _build_fact_manifest(
@@ -97,7 +110,13 @@ def _build_fact_manifest(
     rule_version: str,
     required_columns: Sequence[str],
     payload_reservation: Callable[[int], ContextManager[None]] | None,
+    content_resources: ExitStack | None,
 ) -> dict[str, Any]:
+    if content_resources is not None:
+        if payload_reservation is None:
+            raise ValueError("manifest_content_reservation_required")
+        content_resources.enter_context(payload_reservation(
+            _manifest_content_capacity(fact_path, has_source=source_csv_path is not None)))
     row_count, fact_sha256 = _fact_file_stats(fact_path, payload_reservation)
     source_csv_sha256 = _file_sha256(source_csv_path, payload_reservation) if source_csv_path is not None else None
     return {

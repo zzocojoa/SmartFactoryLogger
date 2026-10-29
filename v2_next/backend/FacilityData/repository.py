@@ -1558,16 +1558,22 @@ class CSVLoggerService:
             return False
         return True
 
-    def _changeover_candidate_resolution_fact_manifest(self, log_path: Path) -> dict[str, Any]:
+    def _changeover_candidate_resolution_fact_manifest(
+        self, log_path: Path, *, content_resources: Optional[ExitStack] = None,
+    ) -> dict[str, Any]:
         return build_changeover_candidate_resolution_fact_manifest(
             fact_path=log_path / CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
             payload_reservation=self._reserve_csv_output,
+            content_resources=content_resources,
         )
 
-    def _process_phase_event_fact_manifest(self, log_path: Path) -> dict[str, Any]:
+    def _process_phase_event_fact_manifest(
+        self, log_path: Path, *, content_resources: Optional[ExitStack] = None,
+    ) -> dict[str, Any]:
         return build_process_phase_event_fact_manifest(
             fact_path=log_path / PROCESS_PHASE_EVENT_FACT_FILENAME,
             payload_reservation=self._reserve_csv_output,
+            content_resources=content_resources,
         )
 
     def _spot_observation_fact_manifest(self, log_path: Path) -> dict[str, Any]:
@@ -2311,9 +2317,11 @@ class CSVLoggerService:
                 "spot_configuration_snapshot": self._spot_configuration_snapshot(
                     runtime_git_commit, content_resources=provenance_resources),
                 "changeover_candidate_resolution_fact_manifest": (
-                    self._changeover_candidate_resolution_fact_manifest(sidecar_path.parent)
+                    self._changeover_candidate_resolution_fact_manifest(
+                        sidecar_path.parent, content_resources=provenance_resources)
                 ),
-                "process_phase_event_fact_manifest": self._process_phase_event_fact_manifest(sidecar_path.parent),
+                "process_phase_event_fact_manifest": self._process_phase_event_fact_manifest(
+                    sidecar_path.parent, content_resources=provenance_resources),
                 "sensor_metadata": [
                     {
                         "column_name": "Product_No_operator",

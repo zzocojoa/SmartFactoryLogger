@@ -3,7 +3,7 @@ import hashlib
 import io
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from unittest.mock import patch
 
 from backend.FacilityData.changeover_candidate_resolution_fact import (
@@ -42,6 +42,27 @@ def _row(
 
 
 class ChangeoverCandidateResolutionFactTests(unittest.TestCase):
+    def test_manifest_capacity_bounds_native_path_rendering(self) -> None:
+        from backend.FacilityData.changeover_candidate_resolution_fact import _manifest_content_capacity
+        from backend.FacilityData.persistence_payload import decoded_string_bytes
+
+        paths = [PurePosixPath(value) for value in ("", ".", "/", "//", "a", "abc", "a/abc",
+                 "aa/abc", "aaaa/abc/abcde", "/온도/🙂.csv", "a" * 260, "a" * 4096)]
+        paths += [PureWindowsPath(value) for value in ("", "C:", "C:/", "C:abc", "C:/온도/🙂.csv",
+                  "//server/share/dir/file.csv", "//?/C:/dir/file.csv", "a/../abc")]
+        for path in paths:
+            for has_source in (False, True):
+                with self.subTest(path=repr(path), source=has_source):
+                    characters = max(1, sum(len(part) + 1 for part in path.parts))
+                    rendered = str(path)
+                    self.assertLessEqual(len(rendered), characters)
+                    contents = [rendered, "a" * 64]
+                    if has_source:
+                        contents.extend(["b" * 64, "sha256:" + "b" * 64])
+                    capacity = _manifest_content_capacity(path, has_source=has_source)
+                    self.assertGreaterEqual(capacity, decoded_string_bytes(contents))
+                    self.assertEqual(capacity, 4 * characters + 64 + (135 if has_source else 0))
+
     def test_fact_manifest_hash_handles_short_reads_and_boundaries(self) -> None:
         # Standalone tools have no CSV service or callback. Short OS reads
         # must not hash stale bytes left in the reusable buffer.

@@ -70,6 +70,168 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_fact_manifest_read_error_cleans_frames_before_content_refund(self) -> None:
+        from backend.FacilityData import changeover_candidate_resolution_fact as facts
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "manifest-read-error.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            paths = [tmp_dir / name for name in (facts.CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
+                                                facts.PROCESS_PHASE_EVENT_FACT_FILENAME)]
+            for path in paths:
+                path.write_bytes(b"sample_seq\n1\n")
+            capacities = [facts._manifest_content_capacity(path, has_source=False) for path in paths]
+            original_reserve, original_open = service._reserve_csv_output, Path.open
+            frames, refunds = [], []
+
+            @contextmanager
+            def reserve(size):
+                with original_reserve(size):
+                    try:
+                        yield
+                    finally:
+                        if size in capacities:
+                            caller = sys._getframe(1)
+                            while caller and caller.f_code.co_name != "_write_v2_sidecar":
+                                caller = caller.f_back
+                            self.assertIsNotNone(caller)
+                            self.assertIsNone(caller.f_locals["payload"])
+                            self.assertIsNone(caller.f_locals["prepared"])
+                            self.assertTrue(all(not frame.f_locals for frame in frames))
+                            refunds.append(size)
+
+            def fail_second_read(path, *args, **kwargs):
+                if path == paths[1]:
+                    frames.append(sys._getframe())
+                    raise OSError("injected second fact read failure")
+                return original_open(path, *args, **kwargs)
+
+            with patch.object(config, "CONFIG_PATH", None), patch.object(service, "_reserve_csv_output", reserve), \
+                    patch.object(Path, "open", fail_second_read), \
+                    patch.object(backend_version.sys, "frozen", True, create=True), \
+                    patch.object(backend_version, "__file__", str(tmp_dir / "version.py")):
+                service._write_v2_sidecar(csv_path)
+            self.assertEqual(len(frames), 1)
+            self.assertEqual(sorted(refunds), sorted(capacities))
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+            pending = service.get_runtime_state()["csv_sidecar_pending"]
+            self.assertEqual(len(pending), 1)
+            self.assertTrue(pending[0]["manual_recovery_required"])
+            self.assertEqual(service._csv_sidecar_write_failure_count, 1)
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+            for path in paths:
+                self.assertEqual(path.read_bytes(), b"sample_seq\n1\n")
+
+    def test_fact_manifest_content_admission_and_boundaries(self) -> None:
+        from backend.FacilityData import changeover_candidate_resolution_fact as facts
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True)
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            raw = b"sample_seq\n1\n2\n"
+            source = tmp_dir / "source.csv"
+            source.write_bytes(raw)
+            for build in (facts.build_changeover_candidate_resolution_fact_manifest,
+                          facts.build_process_phase_event_fact_manifest):
+                for state in ("missing", "empty", "populated"):
+                    fact = tmp_dir / f"{state}.csv"
+                    if state != "missing":
+                        fact.write_bytes(raw if state == "populated" else b"")
+                    for has_source in (False, True):
+                        with self.subTest(builder=build.__name__, state=state, source=has_source):
+                            capacity = facts._manifest_content_capacity(fact, has_source=has_source)
+                            kwargs = {"fact_path": fact, "source_csv_path": source if has_source else None,
+                                      "payload_reservation": service._reserve_csv_output}
+                            calls, original_stat = [], Path.stat
+
+                            def observe_stat(path, *args, **kw):
+                                calls.append(path)
+                                return original_stat(path, *args, **kw)
+
+                            with service._reserve_csv_output(limit - capacity + 1), ExitStack() as resources:
+                                with patch.object(Path, "stat", observe_stat), self.assertRaises(CSVOutputBudgetExceeded):
+                                    build(**kwargs, content_resources=resources)
+                                self.assertEqual(calls, [], "manifest I/O started before content admission")
+                            scratch = io.DEFAULT_BUFFER_SIZE if state == "populated" or has_source else 0
+                            pressure = limit - capacity - scratch
+                            with service._reserve_csv_output(pressure), ExitStack() as resources:
+                                manifest = build(**kwargs, content_resources=resources)
+                                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], pressure + capacity)
+                                self.assertEqual(manifest["fact_path"], str(fact))
+                                self.assertEqual(manifest["row_count"], 2 if state == "populated" else 0)
+                                digest = hashlib.sha256(raw).hexdigest()
+                                self.assertEqual(manifest["sha256"], digest if state == "populated" else None)
+                                self.assertEqual(manifest["source_csv_sha256"], digest if has_source else None)
+                                self.assertEqual(manifest["source_file_id"], "sha256:" + digest if has_source else None)
+                                columns = (facts.CHANGEOVER_CANDIDATE_RESOLUTION_FACT_COLUMNS
+                                           if build is facts.build_changeover_candidate_resolution_fact_manifest
+                                           else facts.PROCESS_PHASE_EVENT_FACT_COLUMNS)
+                                self.assertTrue(all(a is b for a, b in zip(manifest["required_columns"], columns)))
+                                self.assertEqual(len(manifest["required_columns"]), len(columns))
+                                manifest = None
+                            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                            self.assertEqual(source.read_bytes(), raw)
+                            if state != "missing":
+                                self.assertEqual(fact.read_bytes(), raw if state == "populated" else b"")
+                            with ExitStack() as resources, self.assertRaisesRegex(ValueError, "reservation_required"):
+                                build(fact_path=fact, content_resources=resources)
+
+    def test_fact_manifest_content_remains_reserved_through_sidecar_serialization(self) -> None:
+        from backend.FacilityData import changeover_candidate_resolution_fact as facts
+        from backend.FacilityData.persistence_payload import decoded_string_bytes, prepare_json_payload
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "manifest-content.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            raw = b"sample_seq\n1\n2\n"
+            for name in (facts.CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
+                         facts.PROCESS_PHASE_EVENT_FACT_FILENAME):
+                (tmp_dir / name).write_bytes(raw)
+            entered, returned, rendered = [], [], []
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+
+            def observe(frame, event, arg):
+                if frame.f_code is facts._build_fact_manifest.__code__:
+                    if event == "call":
+                        entered.append(service.get_runtime_state()["pending_payload_bytes"])
+                    elif event == "return" and isinstance(arg, dict):
+                        owned = decoded_string_bytes([arg["fact_path"], arg["sha256"]])
+                        returned.append((service.get_runtime_state()["pending_payload_bytes"] - entered[-1], owned))
+                elif event == "call" and frame.f_code is json.dumps.__code__:
+                    value = frame.f_locals.get("obj")
+                    if isinstance(value, dict) and "schema_metadata" in value:
+                        _, _, chars, width = prepare_json_payload(value, limit, indent=2, allow_nan=True)
+                        output_credit = chars * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
+                        rendered.append(service.get_runtime_state()["pending_payload_bytes"] - output_credit)
+
+            previous = sys.getprofile()
+            try:
+                with patch.object(config, "CONFIG_PATH", None), \
+                        patch.object(backend_version.sys, "frozen", True, create=True), \
+                        patch.object(backend_version, "__file__", str(tmp_dir / "version.py")):
+                    sys.setprofile(observe)
+                    service._write_v2_sidecar(csv_path)
+            finally:
+                sys.setprofile(previous)
+            self.assertEqual(len(returned), 2)
+            for credit, owned in returned:
+                self.assertGreaterEqual(credit, owned, "returned fact manifest content has no retained reservation")
+            self.assertEqual(len(rendered), 1)
+            self.assertGreaterEqual(rendered[0], sum(credit for credit, _ in returned))
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            metadata = json.loads(csv_path.with_suffix(".metadata.json").read_bytes())
+            for key in ("changeover_candidate_resolution_fact_manifest", "process_phase_event_fact_manifest"):
+                self.assertEqual(metadata[key]["row_count"], 2)
+                self.assertEqual(metadata[key]["sha256"], hashlib.sha256(raw).hexdigest())
+                self.assertEqual(Path(metadata[key]["fact_path"]).read_bytes(), raw)
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+
     def test_sidecar_failure_identity_is_scoped_to_generation_and_path(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True)
@@ -150,6 +312,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
 
     def test_snapshot_content_repeated_serialization_failure_cleans_before_refund(self) -> None:
         from backend.FacilityData import spot_config_provenance as provenance
+        from backend.FacilityData import changeover_candidate_resolution_fact as facts
 
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
@@ -160,6 +323,9 @@ class CSVLoggerServiceTests(unittest.TestCase):
             frames, refunded = [], []
             with patch.object(config, "CONFIG_PATH", None):
                 capacity = provenance._snapshot_content_capacity(config, "not_supported", None, None)[1]
+                capacities = [capacity] + [facts._manifest_content_capacity(tmp_dir / name, has_source=False)
+                    for name in (facts.CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
+                                 facts.PROCESS_PHASE_EVENT_FACT_FILENAME)]
 
                 @contextmanager
                 def reserve(size):
@@ -167,7 +333,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         try:
                             yield
                         finally:
-                            if size == capacity:
+                            if size in capacities:
                                 caller = sys._getframe(1)
                                 while caller and caller.f_code.co_name != "_write_v2_sidecar":
                                     caller = caller.f_back
@@ -193,7 +359,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
                         self.assertEqual(attempt.read_bytes(), b"Time,Spot\n")
                         self.assertFalse(attempt.with_suffix(".metadata.json").exists())
-                self.assertEqual(refunded, [capacity] * 3)
+                self.assertEqual(sorted(refunded), sorted(capacities * 3))
                 pending = service.get_runtime_state()["csv_sidecar_pending"]
                 self.assertEqual(len(pending), 3)
                 self.assertTrue(all(item["failure_count"] == 1 and item["manual_recovery_required"] for item in pending))
@@ -672,10 +838,18 @@ class CSVLoggerServiceTests(unittest.TestCase):
             workspace = 13 * (len(original) + 1) + 512
             self.assertEqual(reads, [workspace + 40])
             self.assertEqual(parses, [workspace + 40])
+            from backend.FacilityData.changeover_candidate_resolution_fact import (
+                CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
+                PROCESS_PHASE_EVENT_FACT_FILENAME,
+                _manifest_content_capacity,
+            )
             from backend.FacilityData.spot_config_provenance import _snapshot_content_capacity
             snapshot_credit = _snapshot_content_capacity(config, "not_supported", None, None)[1]
-            self.assertEqual(renders, [40 + snapshot_credit],
-                             "returned commit or snapshot lost its reservation before metadata serialization")
+            manifest_credit = sum(_manifest_content_capacity(tmp_dir / name, has_source=False)
+                                  for name in (CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
+                                               PROCESS_PHASE_EVENT_FACT_FILENAME))
+            self.assertEqual(renders, [40 + snapshot_credit + manifest_credit],
+                             "returned content lost its reservation before metadata serialization")
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
             self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")

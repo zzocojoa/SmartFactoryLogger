@@ -1662,6 +1662,44 @@ DO: [오류 등록](../../backend/FacilityData/repository.py#L2630)의 `dict.set
 
 ACT: 확인된 한 행동의 수정·회귀를 마쳤다. 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존했다. 서버/VM·설치·배포·전체 백업·원격 쓰기는 없었고 전체 health·F01 시험·빌드는 이번 단위의 검사 범위가 아니다. 하위21완료·1진행·23대기와 별도A01은 유지한다.
 
+## 7.2 추가 — 공정 이력 manifest 반환 내용의 예약 수명 (2026-10-30)
+
+PLAN: 기준 HEAD `bba3330c120ddd7a6aa16832923c77e133f5d065`. AGENTS.md의 추가된 Risk-Based Formal Verification을 다시 읽었다. 이번 변경은 helper가 반환한 내용과 호출자의 직렬화·실패 정리 사이에 예약 소유권을 연결하므로 고위험으로 평가했다. CSV 경로 전환·Count·TTL·커서·저장 형식은 바꾸지 않는다. [실행 전 범위·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-fact-content-plan-r1.md)에 수명/산술 두 대상을 분리하고, 기존 WSL의 TLC·Lean 준비 성공을 확인했다. 각 검사 60초 제한, 모델 준비·검사 예산은 각각 15분/12분이다. 두 담당자는 자기 모델 파일만 작성했고 주 담당자가 최종 바이트를 재검사했다.
+
+DO: [공통 manifest 생성](../../backend/FacilityData/changeover_candidate_resolution_fact.py#L104)은 8KiB 해시 작업 공간을 반환한 후에도 새 경로·digest 문자열을 호출자에게 돌려준다. [초기 sidecar 호출부](../../backend/FacilityData/repository.py#L2319)에서는 이 내용이 직렬화까지 살아 있지만 예약이 없었다. `test_fact_manifest_content_remains_reserved_through_sidecar_serialization`이 실제 두 fact 파일과 CSV service를 사용해 **반환 내용 205바이트 대 예약0**으로 실패했다(RED exit1, `reproduced`). [용량 산식](../../backend/FacilityData/changeover_candidate_resolution_fact.py#L95)을 계산해 파일 접근·문자열 생성 전에 예약하고, 기존 caller ExitStack에 연결해 root·일반 오류 프레임을 지운 뒤 반환한다. 파일 내용·해시·행 수·필수 column 문자열의 공유 참조는 유지한다. 같은 시험 GREEN exit0.
+
+CHECK: 두 builder×missing/empty/populated×optional source 12조건에서 내용 한도 1바이트 부족 시 파일 접근 전 거절, 정확한 내용+별도 8KiB 작업 공간 한도에서 성공, helper 반환 뒤 예약 보유, 최종 예약0을 확인했다. 실제 Windows/POSIX 경로20종×source유무 40조건, Unicode·비BMP·UNC·확장 경로·4096자 경계도 대조했다. 두 번째 파일 읽기 오류와 반복 직렬화 오류에서 원본 CSV/fact를 보존하고 수동 복구 상태·오류 프레임 정리 후 예약 반환을 확인했다. 집중18시험과 별도 helper 오류1시험 모두 exit0. 최종 r2는 CSV 서비스·runtime·종료·이미지 시작·fact·provenance의 전체7모듈과 선택된10시험을 합쳐 **406시험·0 skip·424.741초·exit0**이다. 실행 전후 대상 소스 hash가 일치한다. 확보된 F01은 해당 실행의 replay 시험에서 사용했다.
+
+| 대상 | 검사한 속성과 결과 |
+|---|---|
+| [FactManifestLifetime](../../tla/FactManifestLifetime.tla) | 파일 접근 전 예약, 반환 내용·해시 작업 공간·직렬화 결과의 독립 보유, 일반 오류 참조 정리 후 정확한 반환. TLC **20/20 조건·21/21 도달성·388상태**, exit0. [의도적 오류](../../tla/FactManifestLifetime.mutations) **13/13 탐지**, exit0. |
+| [FactManifestCapacity](../../lean/Model/FactManifestCapacity.lean) | 표준 경로 문자 수·문자 폭·digest 길이 가정 아래 산식이 반환 내용보다 작지 않음. 정리6개, 전체 Lean 프로젝트 **384선언 검사·미완성 증명/추가 공리 없음**, exit0. [의도적 오류](../../lean/Model/FactManifestCapacity.mutations) **9/9 탐지**, exit0. 실제 Python 산식과 native 경로 벡터 **16/16 일치**. |
+
+TLC의 388은 작은 모델의 상태 수이며 실제 프로그램 실행 횟수가 아니다. manifest 1/2개, hash 호출 0/1/2회, 단일 동기 caller·고정 peer 점유량·원자 장부·정규화된 내용/작업 공간/출력 각1단위, 일반 정리의 유한 완료와 실행 가능한 단계가 결국 실행된다는 약한 공정성을 가정한다. `Begin`에서 fact Path 문자열 캐시가 살아 있다고 보수적으로 처리하고, 앞선 manifest 임시 참조는 실제 오류 unwind보다 오래 살아 있는 것으로 과대근사했다. 입력 source Path 내부 캐시·parser/컨테이너·동적 peer 경쟁·외부 alias·OOM/BaseException·정리 실패·전체 복구 진행은 제외했다.
+
+Lean은 명시한 가정 아래 모든 비음수 정수 입력의 산식을 증명했다. Python의 임의 정밀도 정수를 Nat으로 대응하며 `rendered length ≤ max(1,sum(part length+1))`, 코드포인트 폭≤4, fact/source SHA 각각≤64, source ID≤71을 전제로 한다. bounded 탐색1008입력 중 가정을 만족한448입력에서 위반0이며, 이는 보편 증명과 별개다. 2^64 길이 벡터2개는 산술 전용으로 실제 문자열을 할당하지 않았다. pathlib 구현·Unicode/해시 구현·객체/allocator·RSS 자체의 증명은 아니다. 고정 column/schema 문자열은 공유하며 list 컨테이너 비용은 7.3에 남는다.
+
+주 담당자는 [13개 반례의 전체 상태 변화](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-fact-content-negative-deltas-root-r1.txt)를 읽고 코드 사건과 대조했다. 예약 없는 접근(05)이 나타내는 결함 종류는 native RED에서 `reproduced`; 추상 전이 자체는 native 실행 로그가 아니다. 나머지는 `model-only`이며, 특히06은 소유권 토큰만 제거하는 음성 검사로 실제 장부 차감 재현을 주장하지 않는다. 반환 합계·다른 소유자 점유·공유 문자열·scratch·직렬화 복구·source 해시·중복 반환·오류 성공 오판·끝나지 않는 정리의 의도적 오류를 검사한다. Admit/Begin은 공통 helper118–121과 repository967–983, Hash/Return은 helper121–160, Consume/Serialize/Write는 repository2319–2324·2572–2614, Frames/RootsClear/Release는2618–2636에 대응한다.
+
+첫 회귀 r1은405시험 중 기존 provenance 기대값1건 실패(exit1): 실제2148 대 기대924. 새 manifest 두 건의 예약1224가 누락된 기대값이었다. 정확한 합계 assertion에 두 예약을 포함했으며 기존 읽기/파싱 거절·원본 보존·예약0 검사는 유지했다. 집중 재검사1개 exit0 후 최종 r2를 실행했다. r1 도중 별도 helper 오류 시험을 추가하여 그 실행의 시험 파일 전후 hash가 다르므로, r1은 최종 파일의 통과 근거로 쓰지 않는다. 초기 모델 CRLF 경로 해석·잘못된 mutation 인수 실패도 보존했다. 모델 속성이나 운영 합격 기준은 약화하지 않았다.
+
+Ruff 최종 변경4파일 exit0. 프로젝트 Mypy14소스 exit0 결과는 같은 제품 파일 hash에서 재사용한다. 기존 설정 모듈 단독 타입 오류2건은11.2에 남으며 이번에 재실행하지 않았다. 원로그·소스/모델 hash·명령·보호 자료 대조는 [이번 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-fact-content-verification-r1.json)에 결합한다. 실제 회귀 명령은 [실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-fact-content-regression-r2.ps1)를 따른다. 재실행 시 증거 RunName을 새 이름으로 지정한다.
+
+모델 재검사(`<skill-dir>`는 준비된 formal-verify 설치 위치, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactManifestLifetime.matrix
+# SUMMARY 20 of 20 runs passed, 21 of 21 reach checks passed, 388 distinct states in total
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 384 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactManifestLifetime.mutations
+# SUMMARY 13 of 13 mutations detected
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/FactManifestCapacity.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+ACT: 이 반환 내용 단위의 검산을 마쳤지만 **7.2 in-progress 유지**. runtime_info·created_at·런타임 manifest의 생성 내용·최초 오류 등록 비용과 기본 호출 범위가 남는다. 사용자 AGENTS.md·별도 감사 문서·stash를 보존하며 서버/VM·설치·배포·전체 백업·원격 쓰기는 수행하지 않는다. 현재 개발 브랜치 수정은 운영본 변경이 아니다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2 진행 중이다. 같은 metadata 실패의 반복 기록에서 이미 보유한 식별 해시를 재사용하도록 수정했다. 관련 회귀 357개·0 skip·exit0, Ruff 변경2파일·프로젝트 Mypy14소스 exit0을 확인했다. 동일 잠금 안의 순수 재계산 제거로 상태 전이·자원 소유권을 바꾸지 않아 새 형식 모델은 생략했다. 최초 metadata의 다른 경로·시각·manifest 및 최초 오류 등록 내용의 비용과 기본 호출의 예산 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 하위21완료·1진행·23대기이며 진행 중7.2를 포함한24개가 남았다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+U01·U02·U03·U07 및 7.1 완료, 7.2 진행 중이다. 최초 sidecar의 공정 이력 fact manifest 2종에서 반환 경로·해시 내용의 예약 누락을 실제 코드로 재현해, 생성 전 예약하고 호출자의 사용·오류 참조 정리까지 보유하도록 수정했다. 관련 회귀406시험·0 skip·exit0, Ruff 변경4파일·프로젝트 Mypy14소스 exit0과 한정 형식 검증을 확인했다. 최초 metadata의 실행 정보·시각, 런타임 manifest의 새 내용·공유 참조, 최초 오류 등록 내용과 기본 호출 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 하위21완료·1진행·23대기이며 진행 중7.2를 포함한24개가 남았다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
