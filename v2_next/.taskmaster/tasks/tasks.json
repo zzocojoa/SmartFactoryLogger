@@ -155,13 +155,13 @@
             "title": "유입 없는 sidecar 검사와 복구 연결",
             "description": "실제 파일에 결합된 owner 검사로 누락/변경/일시 실패를 확인하고 독립적으로 복구 상태를 갱신한다.",
             "details": "코드/근거: repository.py 목적지 probe·설정 세대, 기존 monitor 연결.\n검증·완료 조건: 새 기록/UI 없이 blocked→회복 갱신, 잘못된 파일/세대의 probe성공 차용0, 과거실패 보존.\n실행: 한 행동씩 RED→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록한다. 검증만 필요한 항목은 결과를 확인한 뒤 실패할 때만 코드를 수정한다.",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 3,
             "parentId": "undefined",
-            "updatedAt": "2026-10-28T13:16:52.204Z"
+            "updatedAt": "2026-10-29T02:28:13.210Z"
           },
           {
             "id": 3,
@@ -176,7 +176,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-28T13:16:52.204Z"
+        "updatedAt": "2026-10-29T02:28:13.210Z"
       },
       {
         "id": "4",
@@ -708,7 +708,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-28T13:16:52.205Z",
+      "lastModified": "2026-10-29T02:28:13.211Z",
       "taskCount": 12,
       "completedCount": 2,
       "tags": [

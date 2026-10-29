@@ -4382,6 +4382,229 @@ raise AssertionError('The actual retirement boundary was not reached')
 
     VALID_GIT_COMMIT = "1234567890abcdef1234567890abcdef12345678"
 
+    def test_initial_sidecar_budget_failure_preserves_admission_and_blocks_completion(self) -> None:
+        for change_generation in (False, True):
+            with self.subTest(change_generation=change_generation), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                failed, resume, idle_checked = threading.Event(), threading.Event(), threading.Event()
+                original_dumps, original_warning = json.dumps, service.logger.warning
+                original_retry = service._retry_csv_sidecar_if_due
+                attempts, pressure = [], []
+                reservations = ExitStack()
+
+                def render_metadata(value, *args, **kwargs):
+                    content = original_dumps(value, *args, **kwargs)
+                    if isinstance(value, dict) and "schema_metadata" in value and not attempts:
+                        # Reserve and allocate actual competing bytes after the
+                        # original payload was formed, before its reservation.
+                        state = service.get_runtime_state()
+                        held = state["pending_payload_byte_limit"] - state["pending_payload_bytes"]
+                        reservations.enter_context(service._reserve_csv_output(held))
+                        pressure.append(bytearray(held))
+                        attempts.append(content)
+                    return content
+
+                def record_warning(message, *args, **kwargs):
+                    original_warning(message, *args, **kwargs)
+                    if message == "Failed to write CSV v2 sidecar metadata: %s":
+                        failed.set()
+                        resume.wait(8)
+
+                def retry_sidecar():
+                    original_retry()
+                    if resume.is_set():
+                        idle_checked.set()
+
+                with patch.object(json, "dumps", render_metadata), \
+                        patch.object(service.logger, "warning", record_warning), \
+                        patch.object(service, "_retry_csv_sidecar_if_due", retry_sidecar):
+                    service.start()
+                    try:
+                        admission = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
+                        self.assertEqual(admission["status"], "ACCEPTED")
+                        self.assertTrue(failed.wait(8), "The real initial sidecar reservation did not fail")
+                        blocked = service.get_runtime_state()
+                        pending, = blocked["csv_sidecar_pending"]
+                        generation = pending["config_generation"]
+                        self.assertEqual(generation, blocked["csv_config_generation"])
+                        self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                        self.assertTrue(pending["manual_recovery_required"])
+                        self.assertEqual(blocked["pending_payload_bytes"], blocked["pending_payload_byte_limit"])
+                        self.assertFalse(service._csv_sidecar_recovery,
+                                         "An unreserved initial payload must not be retained for retry")
+                        self.assertEqual(StoragePressureController().evaluate(
+                            service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                        ).current_storage_availability, "blocked")
+                        csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                        metadata = csv_path.with_suffix(".metadata.json")
+                        self.assertFalse(metadata.exists())
+                        pressure.clear()
+                        reservations.close()
+                        if change_generation:
+                            service.apply_config(log_path=tmp_dir / "later-config", csv_v2_sidecar_enabled=False)
+                        resume.set()
+                        self.assertTrue(idle_checked.wait(6), "The owner did not resume its real idle check")
+                        deadline = time.monotonic() + 6
+                        while time.monotonic() < deadline:
+                            state = service.get_runtime_state()
+                            if state["pending_event_count"] == 0 and state["pending_payload_bytes"] == 0:
+                                break
+                            time.sleep(.01)
+                        self.assertEqual(state["pending_event_count"], 0, "Original admitted CSV row did not finish")
+                        self.assertEqual(state["pending_payload_bytes"], 0)
+                        self.assertEqual(state["csv_sidecar_pending"][0]["config_generation"], generation)
+                        self.assertTrue(state["csv_sidecar_pending"][0]["manual_recovery_required"])
+                        self.assertEqual(state["csv_sidecar_pending"][0]["enabled"], not change_generation)
+                        self.assertFalse(metadata.exists(), "Memory recovery fabricated original metadata")
+                        self.assertEqual(len(attempts), 1)
+                        self.assertFalse(service.stop(timeout_sec=5), "Missing required metadata became clean shutdown")
+                    finally:
+                        pressure.clear()
+                        reservations.close()
+                        resume.set()
+                        if service.running:
+                            service.stop(timeout_sec=5)
+                self.assertIsNone(service.thread)
+                self.assertFalse(metadata.exists())
+                self.assertFalse(list((tmp_dir / "later-config").glob("*.metadata.json")))
+                original_csv = csv_path.read_bytes()
+                with csv_path.open(encoding="utf-8-sig", newline="") as handle:
+                    self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(handle)], [30.0])
+                paths = sorted(tmp_dir.rglob("*.trace.jsonl"))
+                records = [json.loads(line) for path in paths
+                           for line in path.read_text(encoding="utf-8").splitlines()[1:]]
+                admitted, = [record for record in records if record["kind"] == "csv_admission"]
+                written, = [record for record in records if record["kind"] == "csv_row_data"]
+                for record in (admitted, written):
+                    self.assertEqual(record["producer_seq"], admission["producer_seq"])
+                    self.assertEqual(record["source_payload_hash"], admission["source_payload_hash"])
+                    self.assertEqual(record["config_generation"], generation)
+                summary, = [record for record in records if record["kind"] == "admission_summary"]
+                self.assertFalse(summary["runtime_closeout"]["data_closeout_succeeded"])
+                self.assertTrue(summary["runtime_closeout"]["runtime_write_failure_observed"])
+                result = validate_csv_persistence_trace(paths, data_roots=[tmp_dir])
+                self.assertIn("csv_metadata_missing", result["issues"])
+                self.assertEqual(result["metadata_bytes_status"], "INCOMPLETE")
+                self.assertEqual(result["csv_integrity_status"], "INCOMPLETE")
+                self.assertEqual(result["runtime_closeout_status"], "INCOMPLETE")
+                with self.assertRaisesRegex(RuntimeError, "CSV metadata remains unresolved"):
+                    service.start()
+                self.assertEqual(csv_path.read_bytes(), original_csv)
+                self.assertGreaterEqual(service.get_runtime_state()["csv_sidecar_write_failure_count"],
+                                        blocked["csv_sidecar_write_failure_count"])
+
+    def test_sidecar_retry_cap_and_stop_preserve_original_failure(self) -> None:
+        from backend.FacilityData.persistence_trace import PersistenceTraceWriter
+
+        for operation in ("initial", "periodic", "update"):
+            with self.subTest(operation=operation), self.create_temp_dir() as tmp_dir:
+                clock = [100.0]
+                blocked, checked = threading.Event(), threading.Event()
+                attempts = []
+                original_open = Path.open
+
+                def open_metadata(path, mode="r", *args, **kwargs):
+                    if (blocked.is_set() and path.parent == tmp_dir and path.name.endswith(".metadata.json")
+                            and mode == ("x" if operation == "initial" else "rb")):
+                        attempts.append((clock[0], threading.get_ident()))
+                        raise PermissionError("injected persistent sidecar access denial")
+                    return original_open(path, mode, *args, **kwargs)
+
+                # The real trace writer's default clock was bound at import;
+                # give both owners the same controlled scheduling clock.
+                with patch("backend.FacilityData.repository.time.monotonic", side_effect=lambda: clock[0]), \
+                        patch("backend.FacilityData.repository.PersistenceTraceWriter", side_effect=lambda *a, **kw:
+                              PersistenceTraceWriter(*a, clock=lambda: clock[0], **kw)), \
+                        patch.object(Path, "open", open_metadata):
+                    service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                    service.apply_config(csv_v2_sidecar_enabled=True)
+                    retry = service._retry_csv_sidecar_if_due
+
+                    def observe_retry():
+                        with service._csv_sidecar_update_lock:
+                            retry()
+                            checked.set()
+
+                    def wait_for(predicate, message):
+                        deadline = time.perf_counter() + 5
+                        while time.perf_counter() < deadline:
+                            with service._csv_sidecar_update_lock:
+                                if predicate():
+                                    return
+                            time.sleep(.01)
+                        self.fail(message)
+
+                    if operation == "initial":
+                        blocked.set()
+                    with patch.object(service, "_retry_csv_sidecar_if_due", observe_retry):
+                        service.start()
+                        try:
+                            admitted = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
+                            self.assertEqual(admitted["status"], "ACCEPTED")
+                            wait_for(lambda: bool(service._csv_sidecar_recovery if operation == "initial"
+                                                  else service._csv_sidecar_receipts), "Initial metadata was not handled")
+                            csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                            metadata = csv_path.with_suffix(".metadata.json")
+                            if operation != "initial":
+                                clock[0] = 101.0
+                                wait_for(lambda: service.get_runtime_state()["last_write_at"] is not None,
+                                         "Initial CSV bytes did not flush")
+                                # The next owner flush also reconciles the real
+                                # trace receipt emitted by the data flush.
+                                clock[0] = 102.0
+                                wait_for(lambda: service.get_runtime_state()["pending_event_count"] == 0,
+                                         "Initial CSV row did not flush")
+                                with service._csv_sidecar_update_lock:
+                                    blocked.set()
+                                    if operation == "update":
+                                        self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                                            csv_path, reason="retry-cap-update", writes_drained=False))
+                            with service._csv_sidecar_update_lock:
+                                owners = (service._csv_sidecar_recovery if operation == "initial"
+                                          else service._csv_sidecar_receipts)
+                                key, = owners
+                                bound = owners[key]
+                            for expected_delay in (2.0, 4.0, 8.0, 16.0, 30.0, 30.0):
+                                with service._csv_sidecar_update_lock:
+                                    due = (bound.next_retry_at if operation == "initial" else bound.next_check_at)
+                                    before = list(attempts)
+                                    clock[0] = due - .01
+                                    checked.clear()
+                                self.assertTrue(checked.wait(3), "CSV owner did not check the early deadline")
+                                self.assertEqual(attempts, before, "Retry ran before its own deadline")
+                                clock[0] = due
+                                wait_for(lambda: bound.retry_delay == expected_delay
+                                         and (bound.next_retry_at if operation == "initial" else bound.next_check_at)
+                                         == due + expected_delay, "Retry delay did not advance or cap at 30 seconds")
+                                self.assertEqual(len(attempts), len(before) + 1)
+                                self.assertEqual(attempts[-1], (due, service.thread.ident))
+                                pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                                self.assertEqual(pending["config_generation"], key[0])
+                                self.assertFalse(pending["manual_recovery_required"])
+                            before_stop = service.get_runtime_state()
+                            self.assertEqual(before_stop["pending_event_count"], 0)
+                            csv_bytes = csv_path.read_bytes()
+                            self.assertFalse(service.stop(timeout_sec=5))
+                            stopped_attempts = list(attempts)
+                            clock[0] += 1000
+                            service._retry_csv_sidecar_if_due()
+                            self.assertEqual(attempts, stopped_attempts, "Stopped owner continued sidecar retries")
+                            self.assertIsNone(service.thread)
+                            state = service.get_runtime_state()
+                            self.assertTrue(state["csv_sidecar_pending"])
+                            self.assertGreaterEqual(state["csv_sidecar_write_failure_count"],
+                                                    before_stop["csv_sidecar_write_failure_count"])
+                            self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                            with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                                service.start()
+                            if operation == "initial":
+                                self.assertFalse(metadata.exists())
+                                self.assertGreater(state["pending_payload_bytes"], 0,
+                                                   "Unresolved initial bytes lost their reservation")
+                        finally:
+                            service.stop(timeout_sec=5)
+
     @contextmanager
     def create_temp_dir(self) -> Path:
         if not _TEMP_ROOT_READY:
