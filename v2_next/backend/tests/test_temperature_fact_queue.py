@@ -23,6 +23,7 @@ from backend.FacilityData.spot_observation_queue import SpotObservationQueue, Fa
 from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.persistence_pressure import StoragePressureController
 from backend.FacilityData.repository import CSVLoggerService
+from backend.FacilityData.metadata_publication import MetadataFile
 from backend.FacilityData.schemas import FactoryData
 from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
@@ -43,16 +44,17 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                                     csv_v2_operational_fields_enabled=True, csv_v2_temperature_hardening_enabled=True)
                 stage = ["suppression"]
                 denied = []
-                original_replace = os.replace
+                original_rename = MetadataFile.rename_to
 
-                def replace_file(source, destination, *args, **kwargs):
+                def rename_file(source, destination):
                     path = Path(destination)
-                    if path.parent == directories[0] and path.name.endswith(".metadata.json") and stage[0] == failure_stage:
+                    if (source.path.name.endswith(".metadata.json.tmp") and path.parent == directories[0]
+                            and path.name.endswith(".metadata.json") and stage[0] == failure_stage):
                         denied.append(path)
                         raise PermissionError("injected deferred metadata write failure")
-                    return original_replace(source, destination, *args, **kwargs)
+                    return original_rename(source, destination)
 
-                stack.enter_context(patch.object(os, "replace", replace_file))
+                stack.enter_context(patch.object(MetadataFile, "rename_to", rename_file))
                 current = None
                 try:
                     for seq, directory in enumerate(directories, 1):

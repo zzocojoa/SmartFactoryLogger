@@ -22,6 +22,7 @@ python_version = "3.12"
 files = [
   "backend/FacilityData/freshness.py",
   "backend/FacilityData/repository.py",
+  "backend/FacilityData/metadata_publication.py",
   "backend/FacilityData/spot_observation_queue.py",
     "backend/FacilityData/persistence_payload.py",
   "backend/FacilityData/persistence_trace.py",

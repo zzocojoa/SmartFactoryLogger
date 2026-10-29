@@ -22,6 +22,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from backend.FacilityData.persistence_validation import validate_csv_persistence_trace
 from backend.FacilityData.persistence_pressure import StoragePressureController
+from backend.FacilityData.metadata_publication import MetadataFile
 
 _TEST_ROOT = Path(__file__).resolve().parents[2]
 _TEST_APPDATA_ROOT = _TEST_ROOT / ".tmp_test_appdata"
@@ -69,6 +70,224 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_final_publication_does_not_overwrite_a_foreign_destination(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                deadline = time.monotonic() + 5
+                while True:
+                    initial = service.get_runtime_state()
+                    if initial["pending_event_count"] == 0 and initial["pending_payload_bytes"] == 0:
+                        break
+                    if time.monotonic() >= deadline:
+                        self.fail("CSV row did not finish")
+                    time.sleep(.01)
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                original_csv, original_metadata = csv_path.read_bytes(), metadata.read_bytes()
+                foreign = b'{"external_owner":"preserve this file at its original path"}'
+                original_rename = MetadataFile.rename_to
+                injected = False
+
+                def rename_file(source, destination):
+                    nonlocal injected
+                    if source.path.name.endswith(".metadata.json.tmp") and destination == metadata and not injected:
+                        injected = True
+                        self.assertFalse(metadata.exists(), "Original metadata was not preserved before publication")
+                        metadata.write_bytes(foreign)
+                    return original_rename(source, destination)
+
+                with patch.object(MetadataFile, "rename_to", rename_file):
+                    result = service._suppress_spot_observation_fact_manifest_for_csv(csv_path)
+                    self.assertTrue(injected, "The actual final replacement was not exercised")
+                    self.assertEqual(metadata.read_bytes(), foreign,
+                                     "Final publication overwrote a foreign destination after its last check")
+                    self.assertIsNone(result)
+                    pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                    self.assertTrue(pending["manual_recovery_required"])
+                    self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
+                    self.assertFalse(service.stop(timeout_sec=5))
+                    self.assertEqual(metadata.read_bytes(), foreign)
+                    saved, = tmp_dir.glob("*.metadata.json.previous-*")
+                    self.assertEqual(saved.read_bytes(), original_metadata)
+                    self.assertTrue(metadata.with_name(metadata.name + ".tmp").is_file())
+                    self.assertEqual(csv_path.read_bytes(), original_csv)
+            finally:
+                if service.running:
+                    service.stop(timeout_sec=5)
+
+    def test_sidecar_publication_protects_owned_names_until_commit(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                deadline = time.monotonic() + 5
+                while service.get_runtime_state()["pending_event_count"]:
+                    if time.monotonic() >= deadline:
+                        self.fail("CSV row did not finish")
+                    time.sleep(.01)
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                staged = metadata.with_name(metadata.name + ".tmp")
+                original_csv = csv_path.read_bytes()
+                replacement = tmp_dir / "foreign.json"
+                replacement.write_bytes(b"foreign bytes")
+                original_rename = MetadataFile.rename_to
+                protected = []
+
+                def rename_file(source, destination):
+                    if source.path == metadata and not protected:
+                        for target in (metadata, staged):
+                            with self.assertRaises(PermissionError):
+                                os.replace(replacement, target)
+                            with self.assertRaises(PermissionError):
+                                target.unlink()
+                            with self.assertRaises(PermissionError):
+                                target.write_bytes(b"changed")
+                            protected.append(target)
+                    return original_rename(source, destination)
+
+                with patch.object(MetadataFile, "rename_to", rename_file):
+                    self.assertEqual(service._suppress_spot_observation_fact_manifest_for_csv(
+                        csv_path, reason="protected-publication"), metadata)
+                self.assertEqual(protected, [metadata, staged])
+                self.assertEqual(json.loads(metadata.read_bytes())["spot_observation_fact_closeout"]["reason"],
+                                 "protected-publication")
+                self.assertEqual(csv_path.read_bytes(), original_csv)
+                self.assertEqual(replacement.read_bytes(), b"foreign bytes")
+                self.assertFalse(staged.exists())
+                self.assertEqual(list(tmp_dir.glob("*.metadata.json.previous-*")), [])
+                self.assertFalse(service.get_runtime_state()["csv_sidecar_pending"])
+            finally:
+                closed = service.stop(timeout_sec=5)
+            self.assertTrue(closed)
+
+    def test_sidecar_publication_close_uncertainty_retains_all_open_handles(self) -> None:
+        for close_first in (False, True):
+            with self.subTest(close_first=close_first), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                service.start()
+                handles = []
+                original_close = MetadataFile.close
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 5
+                    while service.get_runtime_state()["pending_event_count"]:
+                        if time.monotonic() >= deadline:
+                            self.fail("CSV row did not finish")
+                        time.sleep(.01)
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_path.with_suffix(".metadata.json")
+                    csv_bytes = csv_path.read_bytes()
+
+                    def close_file(owned):
+                        handles.append(owned)
+                        if close_first:
+                            original_close(owned)
+                        raise OSError("injected publication handle close uncertainty")
+
+                    with patch.object(MetadataFile, "close", close_file):
+                        self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                            csv_path, reason="publication-close-uncertain"))
+                    self.assertEqual(len(handles), 2)
+                    state = service.get_runtime_state()
+                    pending, = state["csv_sidecar_pending"]
+                    self.assertTrue(pending["manual_recovery_required"])
+                    self.assertGreater(pending["recovery_payload_bytes"], 0)
+                    recovery, = service._csv_sidecar_recovery.values()
+                    self.assertEqual(set(recovery.publication_handles), set() if close_first else set(handles))
+                    self.assertEqual([item.closed for item in handles], [close_first, close_first])
+                    if close_first:
+                        published = metadata.read_bytes()
+                    else:
+                        owned = next(item for item in handles if item.path == metadata)
+                        owned.stream.seek(0)
+                        published = owned.stream.read()
+                    self.assertEqual(json.loads(published)["spot_observation_fact_closeout"]["reason"],
+                                     "publication-close-uncertain")
+                    self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                    self.assertFalse(service.stop(timeout_sec=5))
+                    self.assertTrue(service.get_runtime_state()["csv_sidecar_pending"])
+                    with self.assertRaises(RuntimeError):
+                        service.start()
+                finally:
+                    for item in handles:
+                        if not item.closed:
+                            original_close(item)
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
+    def test_sidecar_interrupted_publication_is_preserved_on_fresh_logger_start(self) -> None:
+        script = """
+import hashlib, json, os, sys, time
+from pathlib import Path
+from backend.tests.test_csv_logger_service import CSVLoggerServiceTests
+from backend.FacilityData.metadata_publication import MetadataFile
+root = Path(sys.argv[1])
+test = CSVLoggerServiceTests()
+service = test.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+service.apply_config(csv_v2_sidecar_enabled=True)
+service.start()
+assert service.enqueue_detailed(test.create_data('2026-03-09T07:20:25.000', 30.0))['status'] == 'ACCEPTED'
+deadline = time.monotonic() + 5
+while service.get_runtime_state()['pending_event_count']:
+    assert time.monotonic() < deadline
+    time.sleep(.01)
+csv_path, = root.glob('Factory_Integrated_Log*.csv')
+metadata = csv_path.with_suffix('.metadata.json')
+(root/'before-exit.json').write_text(json.dumps({
+    'csv': csv_path.name, 'csv_sha256': hashlib.sha256(csv_path.read_bytes()).hexdigest(),
+    'metadata': metadata.name, 'metadata_sha256': hashlib.sha256(metadata.read_bytes()).hexdigest(),
+}), encoding='utf-8')
+original = MetadataFile.rename_to
+def exit_after_retirement(source, destination):
+    original(source, destination)
+    if '.metadata.json.previous-' in destination.name:
+        os._exit(23)
+MetadataFile.rename_to = exit_after_retirement
+service._suppress_spot_observation_fact_manifest_for_csv(csv_path, reason='interrupted-publication')
+raise AssertionError('The actual retirement boundary was not reached')
+"""
+        with self.create_temp_dir() as tmp_dir:
+            child = subprocess.run([sys.executable, "-X", "utf8", "-B", "-c", script, str(tmp_dir)],
+                                   cwd=_TEST_ROOT, capture_output=True, text=True, timeout=20)
+            self.assertEqual(child.returncode, 23, child.stdout + child.stderr)
+            before = json.loads((tmp_dir / "before-exit.json").read_text(encoding="utf-8"))
+            csv_path, metadata = tmp_dir / before["csv"], tmp_dir / before["metadata"]
+            retired, = tmp_dir.glob("*.metadata.json.previous-*")
+            staged = metadata.with_name(metadata.name + ".tmp")
+            self.assertFalse(metadata.exists())
+            self.assertEqual(hashlib.sha256(retired.read_bytes()).hexdigest(), before["metadata_sha256"])
+            preserved = {path: path.read_bytes() for path in (csv_path, retired, staged)}
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            service.start()
+            try:
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data("2026-03-10T07:20:25.000", 31.0))["status"], "ACCEPTED")
+                deadline = time.monotonic() + 5
+                while service.get_runtime_state()["pending_event_count"]:
+                    if time.monotonic() >= deadline:
+                        self.fail("Fresh logger did not account for its input")
+                    time.sleep(.01)
+                pending = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertTrue(pending, "Interrupted publication was silently accepted as normal startup")
+                self.assertTrue(all(item["manual_recovery_required"] for item in pending))
+            finally:
+                self.assertFalse(service.stop(timeout_sec=5))
+            self.assertFalse(metadata.exists())
+            self.assertEqual({path: path.read_bytes() for path in preserved}, preserved)
+            self.assertEqual(hashlib.sha256(csv_path.read_bytes()).hexdigest(), before["csv_sha256"])
+
     def test_sidecar_mixed_updates_recover_latest_request_after_budget_pressure(self) -> None:
         from backend.FacilityData.drivers import spot_api
         from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
@@ -562,6 +781,87 @@ class CSVLoggerServiceTests(unittest.TestCase):
             finally:
                 if service.running:
                     service.stop(timeout_sec=5)
+
+    def test_reopened_sidecar_registration_before_identity_preserves_original(self) -> None:
+        for fault in ("csv_identity", "metadata_identity"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                first = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                first.apply_config(csv_v2_sidecar_enabled=True)
+                first.start()
+                try:
+                    self.assertEqual(first.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                finally:
+                    self.assertTrue(first.stop(timeout_sec=5))
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                metadata = csv_path.with_suffix(".metadata.json")
+                first_csv, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                register = service._register_existing_csv_sidecar
+                original_fstat, original_lstat = os.fstat, Path.lstat
+                registered, repeated = threading.Event(), threading.Event()
+                handles = []
+
+                def register_file(path, handle, contract, generation):
+                    handles.append(handle)
+                    if len(handles) > 1:
+                        repeated.set()
+
+                    def fstat(fd):
+                        if fault == "csv_identity" and fd == handle.fileno():
+                            raise PermissionError("injected CSV identity inspection failure")
+                        return original_fstat(fd)
+
+                    def lstat(target, *args, **kwargs):
+                        if fault == "metadata_identity" and target == metadata:
+                            raise PermissionError("injected metadata identity inspection failure")
+                        return original_lstat(target, *args, **kwargs)
+
+                    with patch.object(os, "fstat", fstat), patch.object(Path, "lstat", lstat):
+                        register(path, handle, contract, generation)
+                    registered.set()
+
+                with patch.object(service, "_register_existing_csv_sidecar", register_file):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(
+                            self.create_data("2026-03-09T07:20:25.000", 40.0))["status"], "ACCEPTED")
+                        self.assertTrue(registered.wait(5))
+                        deadline = time.monotonic() + 5
+                        while service.get_runtime_state()["pending_event_count"]:
+                            if time.monotonic() >= deadline:
+                                self.fail("CSV row did not finish after registration failure")
+                            time.sleep(.01)
+                        state = service.get_runtime_state()
+                        pending, = state["csv_sidecar_pending"]
+                        self.assertTrue(pending["manual_recovery_required"])
+                        self.assertEqual(pending["config_generation"], state["csv_config_generation"])
+                        self.assertFalse(service._csv_sidecar_receipts)
+                        self.assertFalse(service._csv_sidecar_recovery)
+                        self.assertFalse(repeated.wait(1.2), "unidentified file was silently registered again")
+                        self.assertEqual(StoragePressureController().evaluate(
+                            service.get_storage_pressure_samples(), now_monotonic=time.monotonic()
+                        ).current_storage_availability, "blocked")
+                        current_csv = csv_path.read_bytes()
+                        self.assertTrue(current_csv.startswith(first_csv))
+                        with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+                            self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(stream)], [30.0, 40.0])
+                        self.assertFalse(service.stop(timeout_sec=5))
+                        after = service.get_runtime_state()
+                        self.assertEqual(after["pending_payload_bytes"], 0)
+                        self.assertTrue(after["csv_sidecar_pending"][0]["manual_recovery_required"])
+                        self.assertGreaterEqual(after["csv_sidecar_write_failure_count"],
+                                                state["csv_sidecar_write_failure_count"])
+                        self.assertEqual(csv_path.read_bytes(), current_csv)
+                        self.assertEqual(metadata.read_bytes(), metadata_bytes)
+                        self.assertEqual(len(handles), 1)
+                        self.assertTrue(handles[0].closed)
+                        with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                            service.start()
+                    finally:
+                        if service.running:
+                            service.stop(timeout_sec=5)
 
     def test_reopened_sidecar_registration_recovers_after_budget_pressure(self) -> None:
         with self.create_temp_dir() as tmp_dir:
@@ -1190,10 +1490,14 @@ class CSVLoggerServiceTests(unittest.TestCase):
                     prior_path = tmp_dir / "prior-staging.json"
                     prior_bytes = b""
                     if owned:
-                        def deny_publish(source, destination):
-                            raise PermissionError("injected first staging publication failure")
+                        original_rename = MetadataFile.rename_to
 
-                        with patch.object(Path, "replace", deny_publish):
+                        def deny_publish(source, destination):
+                            if source.path == staged:
+                                raise PermissionError("injected first staging publication failure")
+                            return original_rename(source, destination)
+
+                        with patch.object(MetadataFile, "rename_to", deny_publish):
                             self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
                                 csv_path, reason="pending-owned-update"))
                         prior_bytes = staged.read_bytes()
@@ -1315,6 +1619,138 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         service.stop(timeout_sec=5)
                     for writer in writers:
                         writer.close()
+
+    def test_owned_sidecar_reuse_io_failures_preserve_original_and_recovery(self) -> None:
+        faults = ("read", "short_write", "write_error", "truncate", "flush", "close_before", "close_after")
+        for fault in faults:
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                original_open, original_rename = Path.open, MetadataFile.rename_to
+                writers, attempted = [], []
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 5
+                    while service.get_runtime_state()["pending_event_count"]:
+                        if time.monotonic() >= deadline:
+                            self.fail("CSV row did not finish")
+                        time.sleep(.01)
+                    csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = csv_path.with_suffix(".metadata.json")
+                    staged = metadata.with_name(metadata.name + ".tmp")
+                    csv_bytes, metadata_bytes = csv_path.read_bytes(), metadata.read_bytes()
+
+                    def deny_publication(source, destination):
+                        if source.path == staged and destination == metadata:
+                            raise PermissionError("injected first metadata publication failure")
+                        return original_rename(source, destination)
+
+                    class Writer:
+                        def __init__(self, handle):
+                            self.handle = handle
+                            self.close_calls = 0
+
+                        def __getattr__(self, name):
+                            return getattr(self.handle, name)
+
+                        def read(self, *args):
+                            if fault == "read":
+                                raise OSError("injected owned metadata read failure")
+                            return self.handle.read(*args)
+
+                        def write(self, text):
+                            attempted.append(text)
+                            if fault in ("short_write", "write_error"):
+                                count = self.handle.write(text[:23])
+                                if fault == "write_error":
+                                    raise OSError("injected owned metadata partial write failure")
+                                return count
+                            return self.handle.write(text)
+
+                        def truncate(self):
+                            if fault == "truncate":
+                                raise OSError("injected owned metadata truncate failure")
+                            return self.handle.truncate()
+
+                        def flush(self):
+                            self.handle.flush()
+                            if fault == "flush":
+                                raise OSError("injected owned metadata flush failure")
+
+                        def close(self):
+                            self.close_calls += 1
+                            self.handle.flush()
+                            if fault != "close_before":
+                                self.handle.close()
+                            if fault.startswith("close_"):
+                                raise OSError("injected owned metadata close failure")
+
+                    def open_file(path, mode="r", *args, **kwargs):
+                        handle = original_open(path, mode, *args, **kwargs)
+                        if path == staged and mode == "r+":
+                            writer = Writer(handle)
+                            writers.append(writer)
+                            return writer
+                        return handle
+
+                    with service._csv_sidecar_update_lock:
+                        with patch.object(MetadataFile, "rename_to", deny_publication):
+                            self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                                csv_path, reason="earlier-long-reason-" * 40))
+                        previous, = service._csv_sidecar_recovery.values()
+                        old_staged = staged.read_bytes()
+                        failures = service.get_runtime_state()["csv_sidecar_write_failure_count"]
+                        with patch.object(Path, "open", open_file):
+                            self.assertIsNone(service._suppress_spot_observation_fact_manifest_for_csv(
+                                csv_path, reason="latest"))
+                        recovery, = service._csv_sidecar_recovery.values()
+                        state = service.get_runtime_state()
+                        pending, = state["csv_sidecar_pending"]
+                        self.assertTrue(pending["manual_recovery_required"])
+                        self.assertEqual(pending["config_generation"], state["csv_config_generation"])
+                        self.assertGreater(state["csv_sidecar_write_failure_count"], failures)
+                        self.assertEqual(len(writers), 1)
+                        writer, = writers
+                        self.assertEqual(writer.close_calls, 1)
+                        self.assertEqual(writer.handle.closed, fault != "close_before")
+                        self.assertIs(recovery.unclosed_handle, writer if fault == "close_before" else None)
+                        if fault == "read":
+                            self.assertIs(recovery, previous)
+                            self.assertFalse(attempted)
+                            expected = old_staged
+                        else:
+                            self.assertIsNot(recovery, previous)
+                            self.assertEqual(previous.content, "")
+                            self.assertEqual(len(attempted), 1)
+                            self.assertEqual(recovery.content, attempted[0])
+                            raw = attempted[0].encode("utf-8")
+                            if fault in ("short_write", "write_error"):
+                                prefix = attempted[0][:23].encode("utf-8")
+                                expected = prefix + old_staged[len(prefix):]
+                            elif fault == "truncate":
+                                self.assertLess(len(raw), len(old_staged))
+                                expected = raw + old_staged[len(raw):]
+                            else:
+                                expected = raw
+                        self.assertEqual(staged.read_bytes(), expected)
+                        self.assertEqual(state["pending_payload_bytes"], pending["recovery_payload_bytes"])
+                    self.assertFalse(service.stop(timeout_sec=5))
+                    self.assertEqual(len(writers), 1, "uncertain staging was automatically reopened")
+                    self.assertEqual(writer.close_calls, 1)
+                    self.assertEqual(staged.read_bytes(), expected)
+                    self.assertEqual(metadata.read_bytes(), metadata_bytes)
+                    self.assertEqual(csv_path.read_bytes(), csv_bytes)
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"],
+                                     pending["recovery_payload_bytes"])
+                    with self.assertRaisesRegex(RuntimeError, "metadata remains unresolved"):
+                        service.start()
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+                    for writer in writers:
+                        writer.handle.close()
 
     def test_staged_sidecar_close_preserves_owner_and_original(self) -> None:
         for closed in (False, True):
@@ -1736,18 +2172,19 @@ class CSVLoggerServiceTests(unittest.TestCase):
                     metadata = csv_before.with_suffix(".metadata.json")
                     original_metadata = metadata.read_bytes()
                     staged = metadata.with_name(metadata.name + ".tmp")
-                    original_replace = os.replace
+                    original_rename = MetadataFile.rename_to
                     denied = []
                     blocked = threading.Event()
                     blocked.set()
 
-                    def replace_file(source, destination, *args, **kwargs):
-                        if Path(destination) == metadata and blocked.is_set():
-                            denied.append(Path(source).read_bytes())
+                    def rename_file(source, destination):
+                        if source.path == staged and destination == metadata and blocked.is_set():
+                            source.stream.seek(0)
+                            denied.append(source.stream.read())
                             raise PermissionError("injected metadata publication denial")
-                        return original_replace(source, destination, *args, **kwargs)
+                        return original_rename(source, destination)
 
-                    with patch.object(os, "replace", replace_file):
+                    with patch.object(MetadataFile, "rename_to", rename_file):
                         service.apply_config(log_path=after)
                         self.assertEqual(service.enqueue_detailed(
                             self.create_data("2026-03-09T07:20:26.000", 40.0))["status"], "ACCEPTED")
@@ -1761,7 +2198,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         replacement = before / "external.json"
                         replacement.write_bytes(foreign)
                         target = metadata if boundary == "destination" else staged
-                        original_replace(replacement, target)
+                        os.replace(replacement, target)
                         blocked.clear()
                         recovered = wait_for(
                             lambda state: bool(state["csv_sidecar_pending"])
@@ -1805,35 +2242,55 @@ class CSVLoggerServiceTests(unittest.TestCase):
                 csv_before, = before.glob("Factory_Integrated_Log*.csv")
                 metadata_before = csv_before.with_suffix(".metadata.json")
                 initial_metadata = metadata_before.read_bytes()
-                original_replace = os.replace
+                original_rename = MetadataFile.rename_to
                 blocked = threading.Event()
                 blocked.set()
                 refused_updates = []
+                observe_retry = threading.Event()
+                retry_gap = threading.Event()
+                resume_retry = threading.Event()
 
-                def replace_metadata(source, destination, *args, **kwargs):
-                    if Path(destination) == metadata_before and blocked.is_set():
-                        refused_updates.append(json.loads(Path(source).read_bytes()))
+                def rename_metadata(source, destination):
+                    if source.path.name.endswith(".metadata.json.tmp") and destination == metadata_before and blocked.is_set():
+                        source.stream.seek(0)
+                        refused_updates.append(json.loads(source.stream.read()))
+                        if observe_retry.is_set():
+                            retry_gap.set()
+                            if not resume_retry.wait(10):
+                                raise TimeoutError("test did not release metadata restoration")
                         raise PermissionError("injected previous metadata update denial")
-                    return original_replace(source, destination, *args, **kwargs)
+                    return original_rename(source, destination)
 
-                with patch.object(os, "replace", replace_metadata):
+                with patch.object(MetadataFile, "rename_to", rename_metadata):
                     service.apply_config(log_path=after)
                     self.assertEqual(service.enqueue_detailed(
                         self.create_data("2026-03-09T07:20:26.000", 40.0))["status"], "ACCEPTED")
                     state = wait_for_rows()
+                    observe_retry.set()
+                    self.assertTrue(retry_gap.wait(10), "independent metadata retry did not start")
                     self.assertGreaterEqual(len(refused_updates), 2)
                     expected = refused_updates[-1]
                     self.assertNotIn("csv_closeout", expected)
                     self.assertEqual(expected["spot_observation_fact_closeout"], {
                         "finalized": False, "writes_drained": True, "reason": "manifest-refresh-failed"})
-                    self.assertEqual(metadata_before.read_bytes(), initial_metadata)
-                    pending = state["csv_sidecar_pending"]
-                    self.assertEqual(len(pending), 1)
-                    self.assertEqual(pending[0]["config_generation"], original_generation)
-                    failures = state["csv_sidecar_write_failure_count"]
-                    csv_after, = after.glob("Factory_Integrated_Log*.csv")
-                    original_csv = {path: path.read_bytes() for path in (csv_before, csv_after)}
-                    blocked.clear()
+                    # Two handle renames temporarily leave the public name empty.
+                    # A row-completion snapshot does not synchronize publication.
+                    with self.assertRaises(FileNotFoundError):
+                        metadata_before.read_bytes()
+                    retired, = before.glob(metadata_before.name + ".previous-*")
+                    self.assertEqual(retired.stat().st_size, len(initial_metadata))
+                    resume_retry.set()
+                    with service._csv_sidecar_update_lock:
+                        self.assertEqual(metadata_before.read_bytes(), initial_metadata)
+                        self.assertFalse(retired.exists())
+                        state = service.get_runtime_state()
+                        pending = state["csv_sidecar_pending"]
+                        self.assertEqual(len(pending), 1)
+                        self.assertEqual(pending[0]["config_generation"], original_generation)
+                        failures = state["csv_sidecar_write_failure_count"]
+                        csv_after, = after.glob("Factory_Integrated_Log*.csv")
+                        original_csv = {path: path.read_bytes() for path in (csv_before, csv_after)}
+                        blocked.clear()
                     # File observation only: no arrivals or state/UI reads trigger recovery.
                     deadline = time.monotonic() + 6
                     actual = None
@@ -1860,6 +2317,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         with path.open(encoding="utf-8-sig", newline="") as stream:
                             self.assertEqual(len(list(csv.DictReader(stream))), 1)
             finally:
+                resume_retry.set()
                 closed = service.stop(timeout_sec=5)
             self.assertFalse(closed, "Update recovery must preserve the historical failure")
 
@@ -2147,15 +2605,15 @@ class CSVLoggerServiceTests(unittest.TestCase):
                     metadata_before = csv_before.with_suffix(".metadata.json")
                     original_metadata = metadata_before.read_bytes()
                     denied = []
-                    original_replace = os.replace
+                    original_rename = MetadataFile.rename_to
 
-                    def replace_file(source, destination, *args, **kwargs):
-                        if Path(destination) == metadata_before and deny_refresh:
+                    def rename_file(source, destination):
+                        if source.path.name.endswith(".metadata.json.tmp") and destination == metadata_before and deny_refresh:
                             denied.append(Path(destination))
                             raise PermissionError("injected previous metadata refresh denial")
-                        return original_replace(source, destination, *args, **kwargs)
+                        return original_rename(source, destination)
 
-                    with patch.object(os, "replace", replace_file):
+                    with patch.object(MetadataFile, "rename_to", rename_file):
                         service.apply_config(log_path=after)
                         self.assertEqual(service.enqueue_detailed(self.create_data("2026-03-09T07:20:26.000", 31.0))["status"],
                                          "ACCEPTED")
@@ -2476,20 +2934,21 @@ class CSVLoggerServiceTests(unittest.TestCase):
 
     def test_validator_preserves_metadata_closeout_failure(self) -> None:
         with self.create_temp_dir() as tmp_dir:
-            original_replace = Path.replace
+            original_rename = MetadataFile.rename_to
             failures = []
 
-            def fail_final_metadata(path, destination):
-                if path.name.endswith(".metadata.json.tmp"):
-                    metadata = json.loads(path.read_text(encoding="utf-8-sig"))
+            def fail_final_metadata(source, destination):
+                if source.path.name.endswith(".metadata.json.tmp"):
+                    source.stream.seek(0)
+                    metadata = json.loads(source.stream.read())
                     if metadata.get("csv_closeout", {}).get("finalized") is True:
-                        failures.append(str(path))
+                        failures.append(str(source.path))
                         raise OSError("injected metadata closeout replacement failure")
-                return original_replace(path, destination)
+                return original_rename(source, destination)
 
             service = self.create_service(tmp_dir, True, csv_v1_enabled=True, csv_v2_enabled=True)
             service.apply_config(csv_v2_sidecar_enabled=True)
-            with patch.object(Path, "replace", fail_final_metadata):
+            with patch.object(MetadataFile, "rename_to", fail_final_metadata):
                 service.start()
                 try:
                     self.assertEqual(service.enqueue_detailed(

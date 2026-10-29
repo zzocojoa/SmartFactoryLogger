@@ -27,6 +27,7 @@ from backend.FacilityData.changeover_candidate_resolution_fact import (
     build_process_phase_event_fact_manifest,
 )
 from backend.FacilityData.schemas import FactoryData
+from backend.FacilityData.metadata_publication import MetadataFile
 from backend.FacilityData.persistence_payload import (
     PayloadBudgetExceeded, csv_parser_field_limit, csv_record_sizes, decoded_string_bytes, encode_json_payload, prepare_json_payload,
 )
@@ -478,6 +479,8 @@ class _CSVSidecarRecovery:
     staged_path: Optional[Path] = None
     staged_stamp: Optional[tuple[int, int, int, int]] = None
     closeout_summary: Optional[dict[str, Any]] = None
+    publication_handles: tuple[MetadataFile, ...] = ()
+    retired_path: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -1927,25 +1930,80 @@ class CSVLoggerService:
 
     def _publish_csv_sidecar_update(self, path: Path, update: _CSVSidecarRecovery) -> bool:
         assert update.staged_path is not None and update.staged_stamp is not None
+        assert update.source_stamp is not None and update.source_sha256 is not None
+        if update.publication_handles or update.retired_path is not None:
+            raise _CSVRecordUncertain("metadata_publication_unresolved")
         if self._sidecar_file_identity(update.csv_path.lstat()) != update.csv_identity:
             raise _CSVRecordUncertain("metadata_csv_replaced")
-        _, stamp, digest = self._read_csv_metadata_update_source(path, update)
-        if stamp != update.source_stamp or digest != update.source_sha256:
-            raise _CSVRecordUncertain("metadata_update_source_changed")
-        self._verify_csv_sidecar_recovery_file(update.staged_path, update, update.staged_stamp[:2])
-        if self._sidecar_file_stamp(update.staged_path.lstat()) != update.staged_stamp:
-            raise _CSVRecordUncertain("metadata_update_staging_changed")
         from backend.FacilityData.drivers import spot_api
 
         guard = (spot_api.spot_observation_fact_closeout_guard(update.closeout_summary)
                  if update.closeout_summary is not None else nullcontext(True))
-        with guard as current_generation:
-            if not current_generation:
-                return False
-            update.staged_path.replace(path)
-            update.created_identity = update.staged_stamp[:2]
-        self._verify_csv_sidecar_recovery_file(path, update, update.created_identity)
+        files: list[MetadataFile] = []
+        try:
+            for source in (path, update.staged_path):
+                files.append(MetadataFile(source))
+                update.publication_handles = tuple(files)
+            original, staged = files
+            self._verify_metadata_publication_handle(original, update.source_stamp, update.source_sha256)
+            self._verify_metadata_publication_handle(staged, update.staged_stamp, update.expected_sha256)
+            retired = path.with_name(f"{path.name}.previous-{uuid4().hex}")
+            with guard as current_generation:
+                if not current_generation:
+                    return False
+                try:
+                    original.rename_to(retired)
+                    update.retired_path = retired
+                    staged.rename_to(path)
+                    update.created_identity = update.staged_stamp[:2]
+                    self._verify_metadata_publication_handle(staged, update.staged_stamp, update.expected_sha256)
+                    if self._sidecar_file_identity(update.csv_path.lstat()) != update.csv_identity:
+                        raise _CSVRecordUncertain("metadata_csv_replaced")
+                except BaseException:
+                    if original.path == retired:
+                        update.retired_path = retired
+                        if staged.path != path:
+                            try:
+                                original.rename_to(path)
+                                update.retired_path = None
+                            except Exception as exc:
+                                raise _CSVRecordUncertain("metadata_original_restore_unconfirmed") from exc
+                        else:
+                            raise _CSVRecordUncertain("metadata_publication_unconfirmed")
+                    raise
+                # Both links are still protected and the successor's bytes and
+                # original CSV identity have been verified. Delete by handle.
+                try:
+                    original.delete_on_close()
+                except Exception as exc:
+                    raise _CSVRecordUncertain("metadata_retired_file_cleanup_unconfirmed") from exc
+        except NotImplementedError as exc:
+            raise _CSVRecordUncertain("metadata_publication_platform_unsupported") from exc
+        finally:
+            close_error = None
+            for item in reversed(files):
+                try:
+                    item.close()
+                except Exception as exc:
+                    close_error = exc
+            update.publication_handles = tuple(item for item in files if not item.closed)
+            if close_error is not None:
+                raise _CSVRecordUncertain("metadata_publication_close_unconfirmed") from close_error
+        update.retired_path = None
         return True
+
+    def _verify_metadata_publication_handle(
+        self, owned: MetadataFile, stamp: tuple[int, int, int, int], digest: str,
+    ) -> None:
+        handle = owned.stream
+        if self._sidecar_file_stamp(os.fstat(handle.fileno())) != stamp:
+            raise _CSVRecordUncertain("metadata_publication_identity_changed")
+        handle.seek(0)
+        raw = handle.read(stamp[2] + 1)
+        if (len(raw) != stamp[2] or hashlib.sha256(raw).hexdigest() != digest
+                or self._sidecar_file_stamp(os.fstat(handle.fileno())) != stamp
+                or self._sidecar_file_stamp(owned.path.lstat()) != stamp):
+            raise _CSVRecordUncertain("metadata_publication_content_changed")
 
     def _complete_csv_sidecar_recovery(
         self, key: tuple[int, Path], update: Optional[_CSVSidecarRecovery] = None,
@@ -2061,6 +2119,17 @@ class CSVLoggerService:
             self._csv_sidecar_generations[csv_path] = settings.generation
         active_contract = contract or self._get_active_v2_contract()
         sidecar_key = str(sidecar_path)
+        try:
+            # A process may have exited after retiring the original metadata.
+            # Do not silently adopt/create a fresh sidecar in that destination.
+            with os.scandir(sidecar_path.parent) as entries:
+                if any(".metadata.json.previous-" in entry.name for entry in entries):
+                    raise _CSVRecordUncertain("metadata_interrupted_publication_requires_recovery")
+        except OSError as exc:
+            self._record_csv_sidecar_write_failure(csv_path, exc, generation=settings.generation)
+            with self._runtime_lock:
+                self._csv_sidecar_pending[settings.generation, sidecar_path]["manual_recovery_required"] = True
+            return
         if sidecar_key in self._sidecar_paths_written or sidecar_path.exists():
             if csv_handle is not None:
                 self._register_existing_csv_sidecar(csv_path, csv_handle, active_contract, settings.generation)
@@ -2498,6 +2567,7 @@ class CSVLoggerService:
                 # Open without truncation. Only the same owned staging bytes may
                 # be replaced, and writes stay on this verified handle.
                 if (previous is None or previous.unclosed_handle is not None
+                        or previous.publication_handles or previous.retired_path is not None
                         or path != previous.staged_path or previous.csv_identity != recovery.csv_identity
                         or self._sidecar_file_stamp(opened) != previous.staged_stamp):
                     raise _CSVRecordUncertain("metadata_staging_owner_changed")
