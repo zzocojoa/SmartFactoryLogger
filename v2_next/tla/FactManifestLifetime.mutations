@@ -75,3 +75,39 @@ detects Progress
 only single
 -  /\ c'=[c EXCEPT !.frames= <<FALSE,FALSE>>,!.pc="rootsClear"]
 +  /\ c'=[c EXCEPT !.frames= <<FALSE,FALSE>>,!.pc="frames"]
+
+mutation runtime second content admission omitted
+detects Preallocation
+only runtime-exact
+-       !.pc=IF c.owner<Count THEN "admit" ELSE "consume"]
++       !.pc=IF c.owner<Count THEN "begin" ELSE "consume"]
+
+mutation runtime returned content ownership discarded
+detects FreshOwned
+only runtime-exact
+-  /\ c'=[c EXCEPT !.returned[c.owner]=TRUE,!.roots[c.owner]=TRUE,
++  /\ c'=[c EXCEPT !.held[c.owner]=IF c.owner=2 THEN 0 ELSE @,!.returned[c.owner]=TRUE,!.roots[c.owner]=TRUE,
+
+mutation runtime helper error frame retained
+detects EndClean
+only runtime-helper-error
+-  /\ c'=[c EXCEPT !.frames= <<FALSE,FALSE>>,!.pc="rootsClear"]
++  /\ c'=[c EXCEPT !.pc="rootsClear"]
+
+mutation runtime second denial hidden
+detects ResultContract
+only runtime-second-denied
+-          /\ c'=[c EXCEPT !.denied=c.slot,!.result="failed",!.pc="frames"]
++          /\ c'=[c EXCEPT !.denied=c.slot,!.result="written",!.pc="frames"]
+
+mutation runtime retained output ownership dropped
+detects OutputOwned
+only runtime-retained
+-  /\ c'=[c EXCEPT !.held[4]=IF c.retained THEN @ ELSE 0,
++  /\ c'=[c EXCEPT !.held[4]=0,
+
+mutation runtime cleanup does not finish
+detects Progress
+only runtime-exact
+-  /\ c'=[c EXCEPT !.frames= <<FALSE,FALSE>>,!.pc="rootsClear"]
++  /\ c'=[c EXCEPT !.frames= <<FALSE,FALSE>>,!.pc="frames"]

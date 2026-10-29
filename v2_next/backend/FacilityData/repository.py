@@ -2237,6 +2237,9 @@ class CSVLoggerService:
             runtime_git_commit = self._resolve_clean_git_commit()
             if runtime_git_commit is None:
                 provenance_resources.close()
+            # ISO datetime: date/time26 + signed timezone offset16 at most.
+            # Hold newly created timestamp contents through caller cleanup.
+            provenance_resources.enter_context(self._reserve_csv_output(42))
             payload = {
                 "schema_metadata": {
                     "schema_version": active_contract.schema_version,
@@ -2272,7 +2275,8 @@ class CSVLoggerService:
                     "logger_service_instance_id": self.logger_service_instance_id,
                     "logger_service_started_at": self.logger_service_started_at,
                     "git_commit": validate_git_commit(runtime_git_commit),
-                    "runtime_info": get_runtime_info(),
+                    "runtime_info": get_runtime_info(
+                        payload_reservation=self._reserve_csv_output, content_resources=provenance_resources),
                     "v1_compatibility": True,
                     "v1_csv_enabled": settings.v1_enabled,
                     "v1_columns": V1_CSV_COLUMNS,

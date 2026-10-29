@@ -42,3 +42,21 @@ run serialize-fault | Capacity=3 Base=0 Count=2 FactKind=2 Source=FALSE Mode=4 F
 run retained | Capacity=6 Base=3 Count=2 FactKind=2 Source=TRUE Mode=5 FaultOwner=1 FaultRound=1
 run file-fault | Capacity=3 Base=0 Count=2 FactKind=2 Source=FALSE Mode=6 FaultOwner=2 FaultRound=1
 run absent-fault | Capacity=2 Base=0 Count=1 FactKind=1 Source=FALSE Mode=1 FaultOwner=1 FaultRound=1
+reach Success | runtime-exact
+reach Success | runtime-peer
+reach ContentDenied | runtime-second-denied
+reach ReturnedOwned | runtime-exact
+reach FrameHeld | runtime-helper-error
+reach FailedClean | runtime-helper-error
+reach FrameHeld | runtime-caller-error
+reach FrameHeld | runtime-serialize-error
+reach RetainedOnly | runtime-retained
+reach OutputDenied | runtime-output-denied
+run runtime-exact | Capacity=3 Base=0 Count=2 FactKind=0 Source=FALSE Mode=0 FaultOwner=2 FaultRound=1
+run runtime-peer | Capacity=6 Base=3 Count=2 FactKind=0 Source=FALSE Mode=0 FaultOwner=2 FaultRound=1
+run runtime-second-denied | Capacity=1 Base=0 Count=2 FactKind=0 Source=FALSE Mode=0 FaultOwner=2 FaultRound=1
+run runtime-helper-error | Capacity=3 Base=0 Count=2 FactKind=0 Source=FALSE Mode=2 FaultOwner=2 FaultRound=1
+run runtime-caller-error | Capacity=3 Base=0 Count=2 FactKind=0 Source=FALSE Mode=3 FaultOwner=2 FaultRound=1
+run runtime-serialize-error | Capacity=3 Base=0 Count=2 FactKind=0 Source=FALSE Mode=4 FaultOwner=2 FaultRound=1
+run runtime-retained | Capacity=6 Base=3 Count=2 FactKind=0 Source=FALSE Mode=5 FaultOwner=2 FaultRound=1
+run runtime-output-denied | Capacity=2 Base=0 Count=2 FactKind=0 Source=FALSE Mode=0 FaultOwner=2 FaultRound=1

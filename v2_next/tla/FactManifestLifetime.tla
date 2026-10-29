@@ -10,11 +10,28 @@ ASSUME /\ Capacity \in Nat /\ Base \in 0..Capacity /\ Count \in 1..2
    missing/empty facts, optional source hash still runs, each8192 scratch ends
    independently of returned SHA content. Source SHA256:
    a607fbc782f411bca1f964d4916b85241b7d441af8e4e0bcdfd3195421014915.
-   repository.py967-983 atomic mutex check/add/refund;1561-1577,2319-2324
-   forward caller ExitStack to BOTH builders sequentially;2572-2614 independent
-   serialization and retained recovery;2618-2636 ordinary completed chained
+   repository.py967-983 atomic mutex check/add/refund;1561-1577,2323-2328
+   forward caller ExitStack to BOTH builders sequentially;2576-2618 independent
+   serialization and retained recovery;2622-2640 ordinary completed chained
    frames and caller roots cleared before content ExitStack closes. Source:
-   8b965ab5bbdd5a1bf27481f925be040d8c022494ff7e84870712c1aacb4d7036.
+   5a5cc148eb1c74a0acecc5a261b42f1381039a298fafc4f4a1a023fe7e8d1a09.
+   Reused returned-content protocol for initial runtime metadata:
+   backend/version.py202-223 (SHA256
+   5cb00d5aab8f30be8581d0bf055b33b1fa442c3058e3365bfba32491a85735fd)
+   resolves executable Path at215 BEFORE its content admission at217. Thus
+   this model does NOT prove preallocation of resolver workspace/Path caches,
+   internal OS/Python objects or failures before resolve returns. The admitted
+   scope is final returned executable path/naive mtime content at218-223.
+   repository.py2240-2242 admits created_at42 first, then2278-2279 runtime
+   contents; timestamp is actually rendered later at2293. runtime-* configs
+   use Count2,FactKind0,SourceFALSE: owner1 timestamp, owner2 runtime info.
+   Making owner1 content live/returned before owner2 is a conservative lifetime
+   overapproximation; successful runtime info precedes actual timestamp render.
+   Mode2/owner2 abstracts ordinary returned-content helper error, Mode3 caller
+   error includes later timestamp construction. Stat OSError yielding mtimeNone
+   is a successful branch within the same capacity, not Mode6 failure. Missing
+   optional mtime does not release the aggregate runtime content early.
+   Normalized capacity assumes content bound, does not prove42/19/path formula.
    One caller, Count1/2 builders, fixed Base peer/other provenance occupancy.
    Admission/refund is one runtime_lock critical section, no dynamic peer or
    lock contention. Content per manifest=1, scratch=1, serialized output=1 are

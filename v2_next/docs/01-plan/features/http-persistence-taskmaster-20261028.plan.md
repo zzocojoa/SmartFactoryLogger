@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 최초 sidecar의 공정 이력 fact manifest 2종에서 반환 경로·해시 내용의 예약 누락을 실제 코드로 재현해, 생성 전 예약하고 호출자의 사용·오류 참조 정리까지 보유하도록 수정했다. 관련 회귀406시험·0 skip·exit0, Ruff 변경4파일·프로젝트 Mypy14소스 exit0과 한정 형식 검증을 확인했다. 최초 metadata의 실행 정보·시각, 런타임 manifest의 새 내용·공유 참조, 최초 오류 등록 내용과 기본 호출 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 최초 metadata의 실행 파일 경로·수정 시각과 생성 시각에 예약을 추가하고, 호출자의 직렬화·일반 오류 참조 정리까지 보유하도록 수정했다. 관련 회귀409시험·0 skip·exit0, 최종 변경3파일 Ruff·프로젝트 Mypy14소스·version.py 단독 Mypy exit0을 확인했다. 한정 수명 모델과 의도적 오류 검사도 통과했다. 런타임 manifest의 새 내용·공유 참조 및 이미지 최종 JSON, 최초 오류 등록 내용은 7.2에 남으며 경로 탐색 작업 공간·객체/RSS는 7.3, 접수 전 지연은 7.4에서 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

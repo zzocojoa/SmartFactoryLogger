@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 import json
 from pathlib import Path
 import re
@@ -199,8 +199,22 @@ def resolve_runtime_git_commit(
         project_root, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
 
 
-def get_runtime_info() -> dict[str, Any]:
+def _runtime_info_content_capacity(executable_path: Path) -> int:
+    # Account for returned string contents, not Path resolution/OS workspace
+    # or object overhead. The naive, seconds-only mtime has 19 ASCII characters.
+    path_characters = max(1, sum(len(part) + 1 for part in executable_path.parts))
+    return 4 * path_characters + 19
+
+
+def get_runtime_info(
+    *, payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    content_resources: ExitStack | None = None,
+) -> dict[str, Any]:
+    if content_resources is not None and payload_reservation is None:
+        raise ValueError("runtime_content_reservation_required")
     executable_path = _resolve_executable_path()
+    if content_resources is not None and payload_reservation is not None:
+        content_resources.enter_context(payload_reservation(_runtime_info_content_capacity(executable_path)))
     return {
         "app_version": __version__,
         "runtime_kind": _resolve_runtime_kind(),

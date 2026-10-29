@@ -70,6 +70,174 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_runtime_content_boundaries_and_standalone_compatibility(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from pathlib import PurePosixPath, PureWindowsPath
+        from backend.FacilityData.persistence_payload import decoded_string_bytes
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        paths = [PurePosixPath(value) for value in ("", "/", "//", "a/../b", "/온도/🙂", "a" * 4096)]
+        paths += [PureWindowsPath(value) for value in ("", "C:", "C:/", "C:abc", "C:/온도/🙂",
+                  "//server/share/dir/file.exe", "//?/C:/dir/file.exe")]
+        for path in paths:
+            capacity = backend_version._runtime_info_content_capacity(path)
+            self.assertGreaterEqual(capacity, decoded_string_bytes([str(path), "9999-12-31T23:59:59"]))
+            self.assertEqual(capacity, 4 * max(1, sum(len(part) + 1 for part in path.parts)) + 19)
+        offsets = (None, timezone.utc, timezone(timedelta(hours=23, minutes=59, seconds=59, microseconds=999999)),
+                   timezone(-timedelta(hours=23, minutes=59, seconds=59, microseconds=999999)))
+        for value in (datetime.min, datetime.max):
+            self.assertEqual(len(value.isoformat(timespec="seconds")), 19)
+            for offset in offsets:
+                text = value.replace(tzinfo=offset).isoformat()
+                self.assertTrue(text.isascii())
+                self.assertLessEqual(len(text), 42)
+        self.assertEqual(len(datetime.max.replace(tzinfo=offsets[-1]).isoformat()), 42)
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True)
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            executable = tmp_dir / "real.exe"
+            executable.write_bytes(b"metadata fixture")
+            for path in (executable, tmp_dir / "missing.exe"):
+                capacity = backend_version._runtime_info_content_capacity(path)
+                calls = []
+                original_str, original_stat = Path.__str__, Path.stat
+
+                def observe_str(candidate):
+                    if candidate is path:
+                        calls.append("render")
+                    return original_str(candidate)
+
+                def observe_stat(candidate, *args, **kwargs):
+                    if candidate is path:
+                        calls.append("stat")
+                    return original_stat(candidate, *args, **kwargs)
+
+                with patch.object(backend_version, "_resolve_executable_path", return_value=path):
+                    with service._reserve_csv_output(limit - capacity + 1), ExitStack() as resources:
+                        with patch.object(Path, "__str__", observe_str), patch.object(Path, "stat", observe_stat), \
+                                self.assertRaises(CSVOutputBudgetExceeded):
+                            backend_version.get_runtime_info(
+                                payload_reservation=service._reserve_csv_output, content_resources=resources)
+                        self.assertEqual(calls, [], "runtime render/stat happened before content admission")
+                    baseline = backend_version.get_runtime_info()
+                    with service._reserve_csv_output(limit - capacity), ExitStack() as resources:
+                        actual = backend_version.get_runtime_info(
+                            payload_reservation=service._reserve_csv_output, content_resources=resources)
+                        self.assertEqual(actual, baseline)
+                        self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], limit)
+                        self.assertIs(actual["app_version"], backend_version.__version__)
+                        actual = None
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                    self.assertEqual(baseline["executable_mtime"] is None, path != executable)
+            self.assertEqual(executable.read_bytes(), b"metadata fixture")
+            with ExitStack() as resources, patch.object(backend_version, "_resolve_executable_path") as resolver:
+                with self.assertRaisesRegex(ValueError, "runtime_content_reservation_required"):
+                    backend_version.get_runtime_info(content_resources=resources)
+                resolver.assert_not_called()
+
+    def test_runtime_metadata_error_clears_frames_before_content_refund(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            executable = tmp_dir / "runtime.exe"
+            executable.write_bytes(b"not executed")
+            csv_path = tmp_dir / "runtime-error.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            capacities = [42, backend_version._runtime_info_content_capacity(executable.resolve())]
+            frames, refunded = [], []
+            original_reserve = service._reserve_csv_output
+
+            @contextmanager
+            def reserve(size):
+                with original_reserve(size):
+                    try:
+                        yield
+                    finally:
+                        if size in capacities:
+                            caller = sys._getframe(1)
+                            while caller and caller.f_code.co_name != "_write_v2_sidecar":
+                                caller = caller.f_back
+                            self.assertIsNotNone(caller)
+                            self.assertIsNone(caller.f_locals["payload"])
+                            self.assertIsNone(caller.f_locals["prepared"])
+                            self.assertTrue(all(not frame.f_locals for frame in frames))
+                            refunded.append(size)
+
+            def fail_mtime(path):
+                frames.append(sys._getframe())
+                raise ValueError("injected executable metadata failure")
+
+            with patch.object(config, "CONFIG_PATH", None), patch.object(service, "_reserve_csv_output", reserve), \
+                    patch.object(backend_version.sys, "frozen", True, create=True), \
+                    patch.object(backend_version.sys, "executable", str(executable)), \
+                    patch.object(backend_version, "__file__", str(tmp_dir / "version.py")), \
+                    patch.object(backend_version, "_resolve_executable_mtime", fail_mtime):
+                service._write_v2_sidecar(csv_path)
+            self.assertEqual(len(frames), 1)
+            self.assertEqual(sorted(refunded), sorted(capacities))
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            pending, = service.get_runtime_state()["csv_sidecar_pending"]
+            self.assertTrue(pending["manual_recovery_required"])
+            self.assertEqual(pending["last_error"], "ValueError")
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+            self.assertEqual(executable.read_bytes(), b"not executed")
+            self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+
+    def test_initial_runtime_metadata_content_remains_reserved(self) -> None:
+        from datetime import datetime
+        from backend.FacilityData.persistence_payload import decoded_string_bytes, prepare_json_payload
+
+        with self.create_temp_dir() as tmp_dir:
+            executable = tmp_dir / "실행🙂.exe"
+            executable.write_bytes(b"runtime identity fixture, not executed")
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "runtime-content.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            entered, returned, rendered = [], [], []
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+
+            def observe(frame, event, arg):
+                if frame.f_code is backend_version.get_runtime_info.__code__:
+                    if event == "call":
+                        entered.append(service.get_runtime_state()["pending_payload_bytes"])
+                    elif event == "return" and isinstance(arg, dict):
+                        owned = decoded_string_bytes([arg["executable_path"], arg["executable_mtime"]])
+                        returned.append((service.get_runtime_state()["pending_payload_bytes"] - entered[-1], owned))
+                elif event == "call" and frame.f_code is json.dumps.__code__:
+                    value = frame.f_locals.get("obj")
+                    if isinstance(value, dict) and "schema_metadata" in value:
+                        _, _, chars, width = prepare_json_payload(value, limit, indent=2, allow_nan=True)
+                        rendered.append(service.get_runtime_state()["pending_payload_bytes"]
+                                        - chars * (width + 8) - 2 * io.DEFAULT_BUFFER_SIZE)
+
+            previous = sys.getprofile()
+            try:
+                with patch.object(config, "CONFIG_PATH", None), \
+                        patch.object(backend_version.sys, "frozen", True, create=True), \
+                        patch.object(backend_version.sys, "executable", str(executable)), \
+                        patch.object(backend_version, "__file__", str(tmp_dir / "version.py")):
+                    sys.setprofile(observe)
+                    service._write_v2_sidecar(csv_path)
+            finally:
+                sys.setprofile(previous)
+            self.assertEqual(len(returned), 1)
+            self.assertGreaterEqual(returned[0][0], returned[0][1],
+                                    "returned runtime metadata has no retained reservation")
+            metadata = json.loads(csv_path.with_suffix(".metadata.json").read_bytes())["schema_metadata"]
+            self.assertGreaterEqual(entered[0], decoded_string_bytes(metadata["created_at"]))
+            self.assertEqual(len(rendered), 1)
+            self.assertGreaterEqual(rendered[0], entered[0] + returned[0][0])
+            self.assertEqual(metadata["runtime_info"]["executable_path"], str(executable.resolve()))
+            self.assertEqual(metadata["runtime_info"]["executable_mtime"],
+                             datetime.fromtimestamp(executable.stat().st_mtime).isoformat(timespec="seconds"))
+            self.assertEqual(metadata["runtime_info"]["runtime_kind"], "frozen")
+            self.assertIsNone(metadata["git_commit"])
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+            self.assertEqual(executable.read_bytes(), b"runtime identity fixture, not executed")
+
     def test_fact_manifest_read_error_cleans_frames_before_content_refund(self) -> None:
         from backend.FacilityData import changeover_candidate_resolution_fact as facts
 
@@ -323,7 +491,8 @@ class CSVLoggerServiceTests(unittest.TestCase):
             frames, refunded = [], []
             with patch.object(config, "CONFIG_PATH", None):
                 capacity = provenance._snapshot_content_capacity(config, "not_supported", None, None)[1]
-                capacities = [capacity] + [facts._manifest_content_capacity(tmp_dir / name, has_source=False)
+                capacities = [capacity, 42, backend_version._runtime_info_content_capacity(Path(sys.executable).resolve())] + [
+                    facts._manifest_content_capacity(tmp_dir / name, has_source=False)
                     for name in (facts.CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
                                  facts.PROCESS_PHASE_EVENT_FACT_FILENAME)]
 
@@ -848,7 +1017,8 @@ class CSVLoggerServiceTests(unittest.TestCase):
             manifest_credit = sum(_manifest_content_capacity(tmp_dir / name, has_source=False)
                                   for name in (CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
                                                PROCESS_PHASE_EVENT_FACT_FILENAME))
-            self.assertEqual(renders, [40 + snapshot_credit + manifest_credit],
+            runtime_credit = backend_version._runtime_info_content_capacity(Path(sys.executable).resolve())
+            self.assertEqual(renders, [40 + 42 + runtime_credit + snapshot_credit + manifest_credit],
                              "returned content lost its reservation before metadata serialization")
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
@@ -932,7 +1102,10 @@ class CSVLoggerServiceTests(unittest.TestCase):
             limit = service.get_runtime_state()["pending_payload_byte_limit"]
             from backend.FacilityData.spot_config_provenance import _snapshot_content_capacity
             snapshot_credit = _snapshot_content_capacity(config, "not_supported", None, None)[1]
-            pressure = limit - 5 * (len(original) + 1) - snapshot_credit
+            runtime_credit = backend_version._runtime_info_content_capacity(Path(sys.executable).resolve())
+            # Keep the read exactly at the limit after the caller's timestamp
+            # and runtime content reservations; parser admission must still fail.
+            pressure = limit - 5 * (len(original) + 1) - snapshot_credit - 42 - runtime_credit
             try:
                 sys.setprofile(observe_parse)
                 # Use a real missing bundled provenance file so this test
