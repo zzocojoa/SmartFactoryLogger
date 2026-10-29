@@ -477,8 +477,14 @@ class SpotObservationQueue:
     @contextmanager
     def _reserve_writer_payload(self, size: int, reason: str, *,
                                 sink_id: Literal["temperature_fact", "temperature_spool"] = "temperature_fact"
-                                ) -> Iterator[None]:
+                                ) -> Iterator[int]:
         with self._lock:
+            if reason == "fact_digest_byte_limit":
+                # Hashing can make progress with any positive window. Pending
+                # payloads cannot drain until the initial hash has completed.
+                available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes
+                if available > 0:
+                    size = min(size, available)
             if self._budget.payload_bytes + size > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
                 raise FactPayloadBudgetExceeded(reason)
             self._adjust_payload_locked(size)
@@ -488,7 +494,7 @@ class SpotObservationQueue:
             stage["bytes"] += size
             stage["depth"] += 1
         try:
-            yield
+            yield size
         finally:
             with self._lock:
                 self._adjust_payload_locked(-size)

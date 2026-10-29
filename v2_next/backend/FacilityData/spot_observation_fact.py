@@ -251,7 +251,7 @@ class SpotObservationFactWriter:
     spool_last_error_code: Optional[str] = None
     existing_fact_hash_ms: float = 0.0
     existing_fact_index_ms: float = 0.0
-    payload_reservation: Callable[[int, str], ContextManager[None]] | None = field(default=None, repr=False)
+    payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = field(default=None, repr=False)
     defer_initial_read: InitVar[bool] = field(default=False, kw_only=True)
     _seen_keys: dict[str, bytes] = field(default_factory=dict)
     _seen_poll_sequences: set[int] = field(default_factory=set, init=False, repr=False)
@@ -638,7 +638,7 @@ class SpotObservationFactWriter:
                 raise
             self._spool_cleanup_owner = None
 
-    def _reserve_recovery_payload(self, size: int) -> ContextManager[None]:
+    def _reserve_recovery_payload(self, size: int) -> ContextManager[int | None]:
         return (self.payload_reservation(size, "spool_recovery_byte_limit")
                 if self.payload_reservation is not None else nullcontext())
 
@@ -1196,17 +1196,22 @@ class SpotObservationFactWriter:
         last_byte = None
         # Unbuffered callers own one reusable byte buffer. Release every view,
         # including on read/hash errors, before returning the shared reservation.
-        with reservation, memoryview(bytearray(scratch)) as window:
-            remaining = size
-            while remaining:
-                with window[:min(scratch, remaining)] as target:
-                    count = handle.readinto(target)
-                    if not count:
-                        raise OSError("SPOT observation fact digest read was truncated")
-                    with target[:count] as chunk:
-                        self._manifest_digest.update(chunk)
-                        last_byte = chunk[-1]
-                    remaining -= count
+        with reservation as granted:
+            # Existing standalone callbacks grant the full request with None.
+            # Runtime owners may atomically grant a smaller hash-only window.
+            if granted is not None:
+                scratch = granted
+            with memoryview(bytearray(scratch)) as window:
+                remaining = size
+                while remaining:
+                    with window[:min(scratch, remaining)] as target:
+                        count = handle.readinto(target)
+                        if not count:
+                            raise OSError("SPOT observation fact digest read was truncated")
+                        with target[:count] as chunk:
+                            self._manifest_digest.update(chunk)
+                            last_byte = chunk[-1]
+                        remaining -= count
         return last_byte
 
     def _extend_manifest_digest(self, previous_size: int) -> None:

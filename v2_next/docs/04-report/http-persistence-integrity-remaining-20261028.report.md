@@ -1,7 +1,7 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 최종 코드 대조: **2026-10-29 재점검** · 브랜치: `codex/production-release-risk-validation-20261010`
-7.1 실제 큐의 최초 읽기 연결 기준 HEAD는 **`cd1120a6e30a84a24af104d0eb05e66f55ca12ab`**다. 4KiB 해시 버퍼 예약·초기 예산 거절 재시도에 이어, 운영 큐가 최초 읽기 전에 예산 callback을 연결하도록 수정했다. 공유 예산이 부족할 때의 진행·종료 경계와 append 이후 예산 거절 처리는 남아 있으므로 7.1은 완료가 아니다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료·진행 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 현재 소스·명령·결과는 [7.1 실제 큐 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-owner-initial-budget-verification.json)을 따른다. 앞선 읽기·초기 예산 경계와 r10·6.1–6.3 검산은 당시 스냅샷으로 보존한다.
+7.1 초기 읽기 압력 경계의 기준 HEAD는 **`0ff6f7f6d193cfaf5a932a3156e914b86637830c`**다. 최초 읽기 전 예산 연결에 이어, 해시 읽기는 양수인 남은 예산에 맞춰 최대 4KiB 안에서 예약 크기를 줄이도록 수정했다. 실제 16MiB 큐 압력과 여유 공간 0·1·4095·4096·4097바이트, 1바이트 읽기 오류 후 재시도를 확인했다. append 뒤 여유 공간이 0이거나 callback이 거절할 때의 이미 저장한 행/ID 처리는 남아 있으므로 7.1은 완료가 아니다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료·진행 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 현재 소스·명령·결과는 [7.1 초기 압력 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-initial-pressure-verification.json)을 따른다. 앞선 읽기·초기 예산 경계와 r10·6.1–6.3 검산은 당시 스냅샷으로 보존한다.
 
 **기존 실행계획에서 남은 것은 U04·U05·U06·U08·U09의 5개 묶음·25개 하위 단계다.** 현재 하위 작업 목록은 45개 중 완료 20개, 진행 1개, 대기 24개다. U07의 작업 4·5·6은 모두 `done`이며, 현재 하위 단계 7.1은 `in-progress`이다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 25개와 별도로 기록한다.
 
@@ -29,15 +29,15 @@
 
 **진행 중인 단계는 7.1**이며, 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
 
-**바로 다음 작업:** 7.1의 최초 읽기 전 예산 연결은 실제 큐 시험으로 확인했다. 다음은 접수 대기 자료가 예산을 대부분 점유한 상태에서 초기화 재시도·종료가 어떻게 끝나는지 검증하는 것이다. append 후 해시 예산 거절이 기존 행/ID를 잃거나 중복 쓰지 않는지도 남는다. 실제 owner의 합산 한도 경계·반복 복구·정상 수집까지 확인한 뒤에만 7.1을 완료한다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
+**바로 다음 작업:** 7.1의 최초 읽기와 양수 공간 압력 경계는 실제 큐 시험으로 확인했다. 다음은 append 뒤 해시 예약이 거절돼도 이미 저장한 행/ID를 보존하고 중복 쓰기·잘못된 정상 판정을 막는지 확인하는 것이다. 공간이 영구적으로 0인 경우의 자동 성공이나 모든 접수의 저장 성공을 이번 결과로 주장하지 않는다. 실제 owner의 합산 한도 경계·반복 복구·정상 수집까지 확인한 뒤에만 7.1을 완료한다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
 
 ## U05 — 메모리 비용과 접수 전 지연
 
 | 단계 | 코드 근거와 남은 조치 | 완료 조건 |
 |---|---|---|
-| 7.1 | [읽기 helper](../../backend/FacilityData/spot_observation_fact.py#L1192)의 4KiB 재사용·예약, [초기 예산 거절 재시도](../../backend/FacilityData/spot_observation_fact.py#L1136), [실제 queue 최초 읽기 전 연결](../../backend/FacilityData/spot_observation_queue.py#L839)은 구현했다. 대기 자료가 공유 예산을 점유할 때의 초기화 진행/종료와 append 이후 예산 거절 처리는 남는다. | 초기화·복구·크기 경계에서 초과 할당/설명 없는 거절 없이 기존 ID와 원문을 보존한다. |
+| 7.1 | [읽기 helper](../../backend/FacilityData/spot_observation_fact.py#L1192)의 최대 4KiB 예약·양수 여유 공간 활용, [초기 예산 거절 재시도](../../backend/FacilityData/spot_observation_fact.py#L1136), [최초 읽기 전 연결](../../backend/FacilityData/spot_observation_queue.py#L845)은 구현했다. [append 후 hash](../../backend/FacilityData/spot_observation_fact.py#L1217)의 0바이트/거절 경계와 이미 기록한 행·ID의 상태 처리는 남는다. | 초기화·복구·크기 경계에서 초과 할당/설명 없는 거절 없이 기존 ID와 원문을 보존한다. |
 | 7.2 | [최초 metadata JSON 생성](../../backend/FacilityData/repository.py#L2505)·[갱신 JSON 생성](../../backend/FacilityData/repository.py#L1904)은 예약 전에 수행된다. [원문 읽기·JSON 변환](../../backend/FacilityData/repository.py#L1861), 반환 payload, 등록 기록 없는 읽기의 미확정 자원 수명도 비용에 포함한다. | 큰 metadata·반복 실패에서 읽기·직렬화·보관 내용의 중첩 수명과 실제 작업 공간을 설명하고 공유 참조를 중복 청구하지 않는다. 자원 소유권 보존이나 등록 읽기의 사전 예약만으로 전체 메모리 비용을 완료 처리하지 않는다. |
-| 7.3 | [이력 키 사전](../../backend/FacilityData/spot_observation_fact.py#L256), spool 인덱스, Python 객체, 이전 세대 증거·등록부, 파일별 미해결 metadata 상태 비용을 계측한다. U02의 전체 파일 대조·게시 보호 구간 비용도 포함한다. | 입력 규모·peak·측정 한계를 기록하고 payload 예산과 프로세스 메모리를 구분한다. 과거 키에 근거 없는 고정 한도를 추가하지 않는다. |
+| 7.3 | [이력 키 사전](../../backend/FacilityData/spot_observation_fact.py#L256), spool 인덱스, Python 객체, 이전 세대 증거·등록부, 파일별 미해결 metadata 상태 비용을 계측한다. 초기 CSV 파싱·행 fingerprint의 작업 공간과 U02의 전체 파일 대조·게시 보호 구간 비용도 포함한다. 해시 버퍼 예약으로 이 비용까지 검증했다고 보지 않는다. | 입력 규모·peak·측정 한계를 기록하고 payload 예산과 프로세스 메모리를 구분한다. 과거 키에 근거 없는 고정 한도를 추가하지 않는다. |
 | 7.4 | [enqueue_detailed](../../backend/FacilityData/spot_observation_queue.py#L287)는 직렬화 뒤 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 지연을 접수 후 대기와 분리해 계측한다. | 계획의 0.5초/기본 3초 poll·1초 증거 flush 조건에서 수신 연속성과 원래 예정 시각을 대조한다. 실패·거절·계측 부족은 원래 ID에 연결한다. |
 
 ## U04 — 세 저장 경로의 생산부터 종료까지 독립 대조
@@ -81,9 +81,9 @@
 
 **11.1의 알려진 시험 구성 오류:** [기존 poll 시험](../../backend/tests/test_temperature_followup_polling.py#L54)은 `facts.csv`, [실제 목적지 함수](../../backend/FacilityData/drivers/spot_api.py#L3082)가 쓰는 [파일명 상수](../../backend/FacilityData/spot_observation_fact.py#L46)는 `spot_observation_fact.csv`다. 실제 생성 owner의 종료/정리까지 맞춰 원본 시험을 다시 실행해야 한다. [기존 분리 검사](../../.tmp_data_quality_audit_20261028/failure-recheck.log)는 7개 실행에 failures=3/errors=3이며 시험 파일과 해당 목적지 결정 로직은 현재에도 유지된다. 이후 다른 이미지 처리 변경이 있으므로 spot_api.py 전체 바이트가 당시와 같다는 의미는 아니다. 파일명만 메모리에서 바꾼 진단 결과로 원본 시험 통과를 대신하지 않는다.
 
-**최종 검사에 남은 조건:** 현재 7.1 실제 큐 변경의 관련 5개 모듈은 **469개·0 skip·189.318초·exit 0**, ruff·mypy(14개 소스)는 exit 0이다. 앞선 219개·220개와 6.3의 458개 결과는 이전 소스의 근거이며 이번 실행과 합산하거나 현재 전체 검사로 표현하지 않는다. 현재 확인 범위와 소스 hash는 [7.1 실제 큐 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-owner-initial-budget-verification.json)에 둔다. 11.1의 별도 poll 시험 경로·owner 정리 오류, 남은 변경 후 전체 health·17개 명세 대응·새 설치본 검증은 여전히 필요하다.
+**최종 검사에 남은 조건:** 현재 7.1 초기 압력 변경의 관련 5개 모듈은 **471개·0 skip·191.916초·exit 0**, ruff·mypy(14개 소스)는 exit 0이다. 앞선 219개·220개·469개와 6.3의 458개 결과는 이전 소스의 근거이며 이번 실행과 합산하거나 현재 전체 검사로 표현하지 않는다. 현재 확인 범위와 소스 hash는 [7.1 초기 압력 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-initial-pressure-verification.json)에 둔다. 11.1의 별도 poll 시험 경로·owner 정리 오류, 남은 변경 후 전체 health·17개 명세 대응·새 설치본 검증은 여전히 필요하다.
 
-F01은 사용자 준비가 필요한 미완료에서 제외한다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)는 1,303,015바이트이며 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`가 시험의 기대값과 일치한다. 이 CSV는 [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1761)이 기존 기록 초기화를 기다리는 동안 새 온도 수신·공개·CSV 저장이 계속되는지 확인할 때 사용하는 원래 응답 자료다. 별도 장비나 새 현장 측정 자료를 뜻하지 않는다. 환경변수가 없으면 skip하므로, **최종 검사에 아래 환경변수를 포함하는 것이 개발 측 조치**다.
+F01은 사용자 준비가 필요한 미완료에서 제외한다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)는 1,303,015바이트이며 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`가 시험의 기대값과 일치한다. 이 CSV는 [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1763)이 기존 기록 초기화를 기다리는 동안 새 온도 수신·공개·CSV 저장이 계속되는지 확인할 때 사용하는 원래 응답 자료다. 별도 장비나 새 현장 측정 자료를 뜻하지 않는다. 환경변수가 없으면 skip하므로, **최종 검사에 아래 환경변수를 포함하는 것이 개발 측 조치**다.
 
 최종 검사 때 사용할 명령이며, 이번 문서 점검에서 전체 health를 다시 실행한 것은 아니다.
 
@@ -116,9 +116,9 @@ npm run health
 
 ## 점검 근거와 적용 범위
 
-[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 6.3 완료 후 남은 25개 중 7.1을 진행 중이며 대기는 24개다. 현재 소스·검사는 [7.1 실제 큐 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-owner-initial-budget-verification.json), 당시 완료 근거는 6.3 및 이전 검산을 따른다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
+[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 6.3 완료 후 남은 25개 중 7.1을 진행 중이며 대기는 24개다. 현재 소스·검사는 [7.1 초기 압력 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-initial-pressure-verification.json), 당시 완료 근거는 6.3 및 이전 검산을 따른다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
 
-**검증 위험 평가:** 새 AGENTS.md의 Risk-Based Formal Verification에 따라 6.2의 잔여 task 재시작과 6.3의 부분 시작·정리·오류 판정을 실제 회귀와 별도의 작은 모델로 검사했다. 6.3은 422개 상태·도달성 5개 통과 및 의도적 오류 7개 탐지다. 가정·소스 대응·명령·제외 범위는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 7.1 첫 경계는 callback 연결 후의 읽기 예약·해제 모델로 확인했다(1,927개 상태·도달성 6개·의도적 오류 7개). 이어 초기 예산 거절 분류를 실제 회귀와 InitialFactBudgetRetry 모델로 검사했다. 실제 생성자 연결은 후속 회귀와 QueueFactInitialization 모델로 확인했다(1,814상태·도달성 8개·의도적 오류 10개, 주 담당자 재실행 exit 0). 공유 예산 압력으로 초기화가 진행하지 못하는 순서는 모델에서 도달하지만, 실제 재현·복구 정책과 append 이후 거절 처리는 미완료다. 모델의 소유권 보존·종료 검증을 무조건 초기화 성공으로 해석하지 않는다. 앞으로 U05의 남은 메모리 수명, U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가한다. 이미 통과한 모델을 이 미완료 경계나 구현 전체의 증명으로 확대하지 않는다.
+**검증 위험 평가:** 새 AGENTS.md에 따라 6.2/6.3의 수명·종료와 7.1의 읽기 예약·초기화 순서를 실제 시험과 작은 상태 모델로 검사했다. 이번에는 양수 여유 공간의 부분 예약에 맞춰 FactDigestScratch와 QueueFactInitialization을 갱신하고 주 담당자가 두 matrix·변이 검사를 다시 실행했다. 해당 실제 압력 RED는 수정 후 통과했으며 원래 반례와 이전 결과는 보존한다. 소스 대응·범위·수치·명령은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 영구 0공간이나 무한 I/O 장애에서의 성공, 초기화 후 모든 접수의 저장 성공, append 이후 거절 처리, 전체 RSS를 증명한 것은 아니다. 앞으로 U05의 남은 작업 공간·수명과 U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가한다.
 
 **지금 사용자가 준비할 자료나 수행할 조작은 없다.** F01 확보는 완료됐고, 남은 항목은 개발·시험·통합 작업이다. 향후 격리 VM 인증처럼 실제 사용자 입력이 필요한 단계는 구체적인 실행이 준비됐을 때만 안내한다.
 

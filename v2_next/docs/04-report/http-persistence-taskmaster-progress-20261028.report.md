@@ -854,6 +854,44 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/QueueFactInitializa
 
 CHECK: 변경은 runtime 최초 읽기 순서와 해당 오류 재시도 연결이다. 직접 diff·원본/ID 보존·오류 이력·자원 반환·입력 경계를 검토했다. 전용 `/security-review` 도구는 제공되지 않았다. Count·공정 상태·sentinel·캐시/TTL·권한·저장 형식·수집 주기는 변경하지 않았다. ACT: **대기 자료가 공유 예산을 점유하는 초기화 경계**, **append 뒤 해시 예약 거절의 이미 저장한 행/ID·미확정 상태**를 다음 시험으로 남긴다. 7.1과 전체 목표는 미완료이며 전체 health·새 설치본·서버·백업·원격 쓰기는 수행하지 않았다.
 
+## 7.1 진행 — 대기 자료가 점유한 예산에서 초기 hash 진행
+
+기준 HEAD `0ff6f7f6d193cfaf5a932a3156e914b86637830c`에서 실제 16MiB 한도를 유지하고 큐에 직렬화한 자료를 접수했다. 최초 factory를 잠시 대기시켜 남은 공간이 양수이면서 4KiB 미만인 순서를 만들었다. 기존 코드는 요청 크기 전체를 요구해 읽기를 시작하지 못했고, 같은 큐의 자료는 초기화 전에 처리할 수 없었다. `pending payloads must not starve a hash that fits in remaining space`의 RED는 **1개·3.445초·exit 1**이다. 이는 무한 시간을 관찰한 결과가 아니라, 실제 상수/접수로 고정한 상태에서 초기화 기한을 넘긴 재현이다.
+
+기존 공유 lock 안에서 **해시 읽기에만** `min(요청량, 양수 여유 공간)`을 예약하고 그 크기를 반환한다. helper는 반환된 크기로 버퍼와 read 범위를 정한다. 최대 4KiB·전체 16MiB·접수 건수 한도는 그대로다. CSV 출력·spool 복구는 요청 크기를 모두 확보해야 하며, 기존 None 반환 callback은 전체 요청 예약으로 취급한다. 여유 공간 0에서 양수 요청은 할당/읽기 전에 거절된다.
+
+같은 경계의 GREEN은 **1개·2.899초·exit 0**이다. 추가 경계는 여유 공간 **0/1/4095/4096/4097바이트와 1바이트 예약 후 첫 읽기 PermissionError**의 6조건이다. 이 조건은 실제 owner의 예약을 점유하는 시험이고, 앞의 실제 직렬화 큐 포화 시험과 구분한다. 0일 때 읽기 0회·예약 반환 뒤 재시도, 1일 때 실제 작은 읽기·hash, 원본/기존 ID·원문 보존과 모든 반환, 다른 예약 사유의 크기 축소 금지를 확인했다. 두 시험 합계 **3.728초·exit 0**이다.
+
+초기화가 진행됐다고 모든 접수의 저장 성공으로 처리하지 않았다. 포화 시험에서는 뒤이은 decode/CSV에 필요한 공간이 부족한 건을 원래 ID의 명시적 실패로 종결한다. 실제 저장 ID와 실패 ID의 합집합이 전체 접수·기존 ID와 일치하고, 중복 행이 없으며 기존 prefix·전체 SHA256도 일치한다. 완료 집계·미저장 큐/예약 잔량 0을 확인하되 실패 이력 때문에 close와 public manifest 정상 판정은 거절된다. 이 동작은 R02의 최소 처리 공간 부족 시 명시적 종결 계약에 따른다.
+
+최종 소스의 관련 5개 모듈은 **471개·0 skip·191.916초·exit 0**, ruff exit 0·mypy 14개 소스 exit 0이다. F01 포함, 기존 queue 시험 **92개 AST 불변**, 새 시험 2개다. 이전 469개와 합산하지 않는다. [초기 압력 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-initial-pressure-verification.json)에 최초 실패·GREEN·경계·회귀·소스 hash와 실제 명령/전체 로그를 연결한다.
+
+### 부분 예약과 초기화 진행의 모델 대조
+
+| 대상 | 속성과 범위 | 주 담당자 최종 검사 |
+|---|---|---|
+| [FactDigestScratch](../../tla/FactDigestScratch.tla) | 읽기 1개·경쟁 charge/release 1개·기존 점유, 공간/입력 0–5의 대표 10구성. 실제 허용 크기로 할당/읽기, 짧은 읽기/오류/빈 입력, view/버퍼 해제 후 반환 | [matrix](../../tla/FactDigestScratch.matrix) **10/10·도달성 10/10·5,936상태**, [변이](../../tla/FactDigestScratch.mutations) **13/13 탐지**, exit 0 |
+| [QueueFactInitialization](../../tla/QueueFactInitialization.tla) | owner/worker·producer 각 1개, 접수 최대 2건, 재시도 0–2, 고정 외부 점유. 양수 공간에서 조건부 초기화 진행, 실제 grant·소유권/실패 이력·stop 종료 | [matrix](../../tla/QueueFactInitialization.matrix) **8/8·도달성 11/11·2,588상태**, [변이](../../tla/QueueFactInitialization.mutations) **13/13 탐지**, exit 0 |
+
+원래 고정 요청을 되돌린 의도적 오류는 helper의 GrantPolicy와 queue의 PositiveSpaceProgress에서 탐지했다. 두 모델의 별도 전체 반례(exit 1)는 예상 실패로 보존했다. 해당 순서는 위 실제 16MiB 시험에서도 확인돼 `reproduced`로 분류한다. 다른 의도적 오류는 제품에서 발견한 추가 결함이 아닌 `model-only` 검사다. helper의 첫 종료 변이는 deadlock으로 탐지됐으며, 정체 단계를 stutter로 바꾼 최종 변이에서는 실제 temporal violation도 확인했다. 정상 모델의 속성을 약화한 변경이 아니다.
+
+**진행 보장의 조건:** queue 모델에서 외부 고정 점유가 한도보다 작고, 설정한 최초 1회 읽기 오류 뒤 재시도가 허용되며, I/O가 반환하고 활성 내부 작업이 실행 기회를 얻으면 초기화 또는 요청된 stop의 종결에 도달한다. stop이 온 경우 실패 상태와 접수 자료를 유지한 종료도 포함한다. 외부 점유가 한도와 같은 0공간은 무할당·거절·종료만 검사한다. 실제 다른 owner가 언제 공간을 반환할지, 무한 장애에서도 READY가 되는지 증명하지 않는다.
+
+helper의 경쟁자는 한 번의 예산 charge/release 추상화이며 실제 직렬화 peak→보관 payload 수명 전체는 queue 모델에서 따로 다룬다. 두 모델 모두 작은 상태 공간의 검사로, 모든 정수 크기·Python RSS·parser/파일 신원·SHA256·OS 시간 보장을 증명하지 않는다. lock 내부 bookkeeping은 charge 뒤 실패하지 않는다고 가정한다. queue의 초기화 뒤 저장은 성공하는 추상화여서 실제 포화 시험의 이후 CSV/decode 결과 전체를 대신하지 않는다. 작은 버퍼의 대용량 처리 성능도 이번 PASS 범위가 아니며 7.3/7.4의 작업 공간·지연 계측에 남는다.
+
+두 대상 모두 기존 WSL TLC를 재사용하고 준비 확인 READY/exit 0을 확인했다. 대상별 모델 예산 15분·각 명령 60초를 적용했다. 구체적인 소스 읽기 범위·해시·재현·제외 조건은 [queue 검토](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-initial-pressure-formal-agent-findings.md)와 [helper 검토](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-adaptive-digest-formal-agent-findings.md)에 둔다. 주 담당자가 두 모델·matrix·변이 전체와 최종 네 명령의 출력/exit를 직접 대조했다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactDigestScratch.matrix
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactDigestScratch.mutations
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/QueueFactInitialization.matrix
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/QueueFactInitialization.mutations
+```
+
+InitialFactBudgetRetry는 변경 없는 예외 분류 모델이다. 새 grant는 양수 공간을 활용하지만 0공간/다른 callback 거절은 여전히 재시도 분기에 들어간다. 소스/범위 주석만 갱신하고 전이·속성 동일성을 확인했으며 이전 검사 근거를 재사용한다. 이 절 이전의 수치·미완료 기록은 당시 소스의 이력이다.
+
+CHECK: 실제 전체 변경 diff와 callback 소비부·원본 보존·배정/반환 경로를 검토했다. 별도 `/security-review` 도구는 제공되지 않았다. 수집 주기·저장 형식·권한·Count·공정 상태·sentinel·캐시/TTL은 변경하지 않았다. ACT: **append 뒤 여유 공간 0 또는 callback 거절에서 이미 저장한 행·ID/미확정 hash의 처리**를 다음 RED로 검증한다. 7.1은 in-progress이며 전체 health·새 설치본·서버·백업·원격 쓰기는 실행하지 않았다.
+
 ## 현재 상태
 
 U01·U02·U03·U07 완료. 7.1 진행 중이며 하위 단계 완료 20개·진행 1개·대기 24개다. 남은 단계는 진행 중인 7.1을 포함해 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

@@ -1,17 +1,22 @@
 spec QueueFactInitialization.tla
-check INVARIANTS TypeOK ReadCovered AggregateBudget Accounting DeniedNoAllocation AcceptedRetained InitializationGuard CleanHonest StoppedScratchReleased
-check PROPERTIES StopTerminates
+check INVARIANTS TypeOK ReadCovered GrantExact AggregateBudget Accounting DeniedNoAllocation AcceptedRetained InitializationGuard CleanHonest StoppedScratchReleased
+check PROPERTIES StopTerminates PositiveSpaceProgress
 reach ReadAfterEarlyStop | exact-scratch
 reach AdmissionDuringRead | roomy
 reach RecoveredWithHistory | read-error
-reach PressureParked | pressure
-reach PressureAfterReadError | error-pressure
-reach StoppedPending | pressure
+reach PartialGrant | below-scratch
+reach PartialWithPending | pressure
+reach PartialAfterReadError | error-pressure
+reach ZeroRoomDenied | zero-space
+reach ZeroRoomParked | zero-space
+reach StoppedPending | read-error
 reach CleanStopped | roomy
 reach RecoveredStopped | read-error
-run below-scratch | Limit=1 Scratch=2 Payload=1 Entries=0 RetryLimit=0 FailFirst=FALSE
-run exact-scratch | Limit=2 Scratch=2 Payload=1 Entries=0 RetryLimit=1 FailFirst=FALSE
-run roomy | Limit=6 Scratch=2 Payload=1 Entries=2 RetryLimit=1 FailFirst=FALSE
-run pressure | Limit=2 Scratch=2 Payload=1 Entries=2 RetryLimit=2 FailFirst=FALSE
-run read-error | Limit=6 Scratch=2 Payload=1 Entries=2 RetryLimit=2 FailFirst=TRUE
-run error-pressure | Limit=3 Scratch=2 Payload=1 Entries=2 RetryLimit=2 FailFirst=TRUE
+run below-scratch | Limit=1 Scratch=2 Payload=1 Entries=0 RetryLimit=0 FailFirst=FALSE External=0
+run exact-scratch | Limit=2 Scratch=2 Payload=1 Entries=0 RetryLimit=1 FailFirst=FALSE External=0
+run roomy | Limit=6 Scratch=2 Payload=1 Entries=2 RetryLimit=1 FailFirst=FALSE External=0
+run pressure | Limit=2 Scratch=2 Payload=1 Entries=2 RetryLimit=2 FailFirst=FALSE External=0
+run read-error | Limit=6 Scratch=2 Payload=1 Entries=2 RetryLimit=2 FailFirst=TRUE External=0
+run error-pressure | Limit=3 Scratch=2 Payload=1 Entries=2 RetryLimit=2 FailFirst=TRUE External=0
+run zero-space | Limit=2 Scratch=2 Payload=1 Entries=2 RetryLimit=2 FailFirst=FALSE External=2
+run one-free-external | Limit=3 Scratch=2 Payload=1 Entries=0 RetryLimit=1 FailFirst=TRUE External=2

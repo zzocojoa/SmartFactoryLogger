@@ -1,17 +1,26 @@
 -------------------------- MODULE FactDigestScratch --------------------------
 EXTENDS Naturals, Sequences
 (* Bound callback path ONLY. fact.py = backend/FacilityData/spot_observation_fact.py:
-   _read_manifest_digest 1192-1210, callers 1117-1118 and 1220-1222, chunk constant53.
+   _read_manifest_digest 1192-1216, callers 1117-1118 and 1225-1227, chunk constant53.
    queue.py = backend/FacilityData/spot_observation_queue.py: shared RLock185,
-   reserve/check/charge 478-490, finally release493-499, competing admission294-344.
-   Runtime factory spot_api.py288 defers initial I/O; queue.py839-844 binds its
+   reserve/check/charge 478-497, finally release499-505, competing admission294-344.
+   Runtime factory spot_api.py288 defers initial I/O; queue.py845-849 binds its
    callback before ensure. Eager standalone/unbound writers and caller treatment
    of budget denial are outside THIS helper model; see QueueFactInitialization.
    One reader, one bounded competing admission/release, Base pre-existing bytes
    (including enclosing output/recovery reservations) never disappear implicitly.
+   The peer abstracts one aggregate budget charge/release; it does not encode
+   producer serialization's 2x peak -> retained-payload lifecycle. The separate
+   QueueFactInitialization model covers that producer admission boundary.
+   Positive free capacity grants min(Scratch, available) under the shared lock;
+   a positive request with no free byte is denied before any allocation. Zero
+   requests succeed even at zero capacity and do not read. The granted size,
+   not the requested Scratch, fixes the one reusable allocation/read window.
    Each lock check/update is atomic; unlocked allocation/read/hash/cleanup phases
    admit interleavings. Python with/finally unlock and view release are modeled,
-   not proven. Lock-body bookkeeping allocations must not fail after charge;
+   not proven. Under the lock, integer counter updates, stage dict creation and
+   setdefault must not fail after charge; denial raises before charge. No exit
+   or longjmp exists here. Lock-body bookkeeping allocations must not fail;
    no exception is injected into that excluded callback-internal region.
    One reusable bytearray is owned through root/target/chunk views; hash.update
    retains no view. A successful read returns1..requested; zero or exceptions
@@ -21,7 +30,10 @@ EXTENDS Naturals, Sequences
    File size is stable/nonnegative, source identity separately checked by callers.
    Units are abstract bytes; small0..5 instances do not prove every integer size,
    Python object overhead, allocator/RSS retention, other unbudgeted read paths,
-   OS I/O termination, or queue initialization/retry lifecycle. WF assumes caller
+   OS I/O termination, None-returning standalone callbacks, non-digest exact-size
+   reservations, or queue initialization/retry lifecycle. No condition wait,
+   next/close API, worker pool or arithmetic involving modulo belongs here.
+   WF assumes caller
    and lock-holder progress plus modeled I/O returns; no whole-app time bound.
 *)
 CONSTANTS Budget, Base, Size, Chunk, PeerSize
@@ -34,7 +46,8 @@ ReaderPhases == {"reserve", "reserveLocked", "unlockReserve", "allocate",
                  "target", "read", "hash", "advance", "cleanupViews",
                  "cleanupRoot", "release", "releaseLocked", "unlockReturn", "done"}
 Init ==
-    /\ r = [pc |-> "reserve", reserved |-> 0, buffer |-> 0,
+    /\ r = [pc |-> "reserve", reserved |-> 0, granted |-> 0, available |-> 0,
+             checked |-> FALSE, buffer |-> 0,
              window |-> FALSE, target |-> FALSE, chunk |-> FALSE,
              remaining |-> Size, consumed |-> 0, request |-> 0, count |-> 0,
              hashed |-> <<>>, error |-> "none", allocations |-> 0]
@@ -46,23 +59,26 @@ ReserveLock == /\ r.pc = "reserve" /\ lock = "free"
                /\ UNCHANGED <<peer, charged>>
 Reserve ==
     /\ r.pc = "reserveLocked" /\ lock = "reader"
-    /\ IF charged + Scratch <= Budget
-          THEN /\ charged' = charged + Scratch
-               /\ r' = [r EXCEPT !.reserved = Scratch, !.pc = "unlockReserve"]
+    /\ IF Scratch = 0 \/ Budget - charged > 0
+          THEN /\ charged' = charged + Min(Scratch, Budget - charged)
+               /\ r' = [r EXCEPT !.reserved = Min(Scratch, Budget - charged),
+                        !.granted = Min(Scratch, Budget - charged),
+                        !.available = Budget - charged, !.checked = TRUE, !.pc = "unlockReserve"]
           ELSE /\ charged' = charged
-               /\ r' = [r EXCEPT !.error = "denied", !.pc = "unlockReserve"]
+               /\ r' = [r EXCEPT !.error = "denied", !.available = Budget - charged,
+                        !.checked = TRUE, !.pc = "unlockReserve"]
     /\ UNCHANGED <<peer, lock>>
 UnlockReserve == /\ r.pc = "unlockReserve"
                  /\ lock' = "free"
                  /\ r' = [r EXCEPT !.pc = IF r.error = "denied" THEN "done" ELSE "allocate"]
                  /\ UNCHANGED <<peer, charged>>
 Allocate == /\ r.pc = "allocate"
-            /\ r' = [r EXCEPT !.buffer = Scratch, !.window = TRUE,
+            /\ r' = [r EXCEPT !.buffer = r.granted, !.window = TRUE,
                      !.allocations = @ + 1, !.pc = "target"]
             /\ UNCHANGED <<peer, charged, lock>>
 Target == /\ r.pc = "target"
           /\ r' = IF r.remaining = 0 THEN [r EXCEPT !.pc = "cleanupViews"]
-                  ELSE [r EXCEPT !.target = TRUE, !.request = Min(Scratch,r.remaining), !.pc = "read"]
+                  ELSE [r EXCEPT !.target = TRUE, !.request = Min(r.granted,r.remaining), !.pc = "read"]
           /\ UNCHANGED <<peer, charged, lock>>
 Read == /\ r.pc = "read"
         /\ \E n \in 1..r.request: r' = [r EXCEPT !.count = n, !.pc = "hash"]
@@ -75,7 +91,7 @@ Advance == /\ r.pc = "advance"
            /\ r' = [r EXCEPT !.consumed = @ + r.count, !.remaining = @ - r.count,
                     !.chunk = FALSE, !.target = FALSE, !.pc = "target"]
            /\ UNCHANGED <<peer, charged, lock>>
-Fail == /\ r.pc \in {"allocate", "read", "hash"} \/ (r.pc = "target" /\ r.remaining > 0)
+Fail == /\ (r.pc \in {"allocate", "read", "hash"} \/ (r.pc = "target" /\ r.remaining > 0))
         /\ r' = [r EXCEPT !.error = IF r.pc = "read" THEN "read_or_eof" ELSE "allocation_or_hash",
                  !.pc = "cleanupViews"]
         /\ UNCHANGED <<peer, charged, lock>>
@@ -117,16 +133,26 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Reader) /\ WF_vars(Peer)
 
 TypeOK == /\ r.pc \in ReaderPhases /\ lock \in {"free", "reader", "peer"}
           /\ r.reserved \in Nat /\ r.buffer \in Nat /\ charged \in Nat
+          /\ r.granted \in 0..Scratch /\ r.available \in 0..Budget
+          /\ r.checked \in BOOLEAN /\ peer.bytes \in 0..PeerSize
           /\ r.remaining \in 0..Size /\ r.consumed \in 0..Size
           /\ r.allocations \in 0..1
+GrantPolicy == r.checked =>
+                 IF Scratch = 0 \/ r.available > 0
+                   THEN r.granted = Min(Scratch, r.available) /\ r.error # "denied"
+                   ELSE r.granted = 0 /\ r.error = "denied"
 MemoryCovered == /\ r.buffer <= r.reserved
-                 /\ ((r.window \/ r.target \/ r.chunk) => r.buffer = Scratch)
-                 /\ (r.pc = "read" => r.request <= r.remaining /\ r.request <= r.buffer)
+                 /\ ((r.window \/ r.target \/ r.chunk) => r.buffer = r.granted)
+ReadExtent == r.pc = "read" => r.remaining > 0 /\ r.request > 0
+               /\ r.request <= r.remaining /\ r.request <= r.buffer
 AggregateBudget == /\ charged = Base + peer.bytes + r.reserved /\ charged <= Budget
 DeniedNoAllocation == r.error = "denied" => r.allocations = 0 /\ r.buffer = 0 /\ r.reserved = 0
 ReadAccounting == /\ r.remaining + r.consumed = Size
                   /\ r.hashed = Prefix(Len(r.hashed))
+                  /\ Len(r.hashed) = r.consumed + (IF r.pc = "advance" THEN r.count ELSE 0)
                   /\ (r.pc = "done" /\ r.error = "none" => r.hashed = Prefix(Size) /\ r.remaining = 0)
+CleanupOrder == r.pc \in {"release", "releaseLocked", "unlockReturn", "done"} =>
+                  r.buffer = 0 /\ ~r.window /\ ~r.target /\ ~r.chunk
 NoLeaks == r.pc = "done" => r.reserved = 0 /\ r.buffer = 0
            /\ ~r.window /\ ~r.target /\ ~r.chunk /\ lock # "reader"
 ReaderReturns == <> (r.pc = "done")
@@ -137,4 +163,8 @@ ShortRead == r.pc = "hash" /\ r.count < r.request
 PeerWithScratch == peer.bytes > 0 /\ r.buffer > 0
 ReadErrorClean == r.pc = "done" /\ r.error = "read_or_eof"
 SuccessfulDigest == r.pc = "done" /\ r.error = "none" /\ Size > 0
+PartialGrant == r.pc = "allocate" /\ r.granted > 0 /\ r.granted < Scratch
+PartialSuccess == SuccessfulDigest /\ r.granted < Scratch
+FullGrant == r.pc = "allocate" /\ r.granted = Scratch /\ Scratch > 0
+AllocationErrorClean == r.pc = "done" /\ r.error = "allocation_or_hash" /\ r.allocations = 0
 =============================================================================

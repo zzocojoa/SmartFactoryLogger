@@ -12,9 +12,39 @@ only short
 
 mutation omit existing aggregate budget check
 detects AggregateBudget
-only denied
--     /\ IF charged + Scratch <= Budget
-+     /\ IF Scratch <= Budget + 1
+only partial
+-           THEN /\ charged' = charged + Min(Scratch, Budget - charged)
++           THEN /\ charged' = charged + Scratch
+
+mutation false denial restores pre-adaptive fixed request check
+detects GrantPolicy
+only partial
+-     /\ IF Scratch = 0 \/ Budget - charged > 0
++     /\ IF charged + Scratch <= Budget
+
+mutation zero request is refused at zero capacity
+detects GrantPolicy
+only empty
+-     /\ IF Scratch = 0 \/ Budget - charged > 0
++     /\ IF Budget - charged > 0
+
+mutation allocate requested scratch instead of granted bytes
+detects MemoryCovered
+only partial
+-             /\ r' = [r EXCEPT !.buffer = r.granted, !.window = TRUE,
++             /\ r' = [r EXCEPT !.buffer = Scratch, !.window = TRUE,
+
+mutation read requested scratch instead of granted bytes
+detects ReadExtent
+only partial
+-                   ELSE [r EXCEPT !.target = TRUE, !.request = Min(r.granted,r.remaining), !.pc = "read"]
++                   ELSE [r EXCEPT !.target = TRUE, !.request = Min(Scratch,r.remaining), !.pc = "read"]
+
+mutation enter read loop for empty input
+detects ReadExtent
+only empty
+-           /\ r' = IF r.remaining = 0 THEN [r EXCEPT !.pc = "cleanupViews"]
++           /\ r' = IF FALSE THEN [r EXCEPT !.pc = "cleanupViews"]
 
 mutation denied reservation still allocates
 detects DeniedNoAllocation
@@ -29,13 +59,23 @@ only short
 +            /\ r' = [r EXCEPT !.consumed = @ + r.request, !.remaining = @ - r.count,
 
 mutation retain target subview after cleanup
-detects NoLeaks
+detects CleanupOrder
 only short
 -                 /\ r' = [r EXCEPT !.chunk = FALSE, !.target = FALSE, !.pc = "cleanupRoot"]
 +                 /\ r' = [r EXCEPT !.chunk = FALSE, !.pc = "cleanupRoot"]
+
+mutation never clear reader reservation after release
+detects NoLeaks
+only short
+-            /\ r' = [r EXCEPT !.reserved = 0, !.pc = "unlockReturn"]
++            /\ r' = [r EXCEPT !.pc = "unlockReturn"]
 
 mutation cleanup never returns its reservation
 detects ReaderReturns
 only short
 - Release == /\ r.pc = "releaseLocked" /\ lock = "reader"
-+ Release == /\ FALSE /\ r.pc = "releaseLocked" /\ lock = "reader"
+-            /\ charged' = charged - r.reserved
+-            /\ r' = [r EXCEPT !.reserved = 0, !.pc = "unlockReturn"]
+-            /\ UNCHANGED <<peer, lock>>
++ Release == /\ r.pc = "releaseLocked" /\ lock = "reader"
++            /\ UNCHANGED vars

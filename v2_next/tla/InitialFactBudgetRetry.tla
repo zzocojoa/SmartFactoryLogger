@@ -4,15 +4,18 @@ EXTENDS Naturals, TLC
 (* Callback-bound initialization of an existing, nonempty, current-schema CSV.
    Source: backend/FacilityData/spot_observation_fact.py
    __post_init__/ensure_initialized 317-353; identity/reader 1072-1096;
-   _load_manifest_state_from_output 1098-1146; digest 1192-1210;
-   reset 1233-1249. Original full-file review: cd1120a6 parent/source evidence.
+   _load_manifest_state_from_output 1098-1146; digest 1192-1215;
+   reset 1238-1254. Original full-file review: cd1120a6 parent/source evidence.
    This models an entered attempt after clearing initial_read_pending, not the
    deferred factory/binding lifecycle (see QueueFactInitialization).
 
    One caller; no concurrent initializers. Retry is an explicit caller action,
    never assumed fair. Internal steps are weakly fair: enabled work eventually
    runs. OS operations terminate; this is not an I/O timeout guarantee.
-   RetryLimit bounds additional attempts; Denials counts initial budget refusals.
+   RetryLimit bounds additional attempts; Denials counts actual budget refusals.
+   Runtime hash grants now use positive remaining space; zero-space or an exact
+   external callback can still refuse. Grant sizing belongs to FactDigestScratch
+   and QueueFactInitialization, not this error-classification abstraction.
    Identity: 1 original, 2 replacement, 3 deleted; 0 no remembered identity.
    Metadata tuple comparison, regular-file check, parser and hash correctness
    are abstracted as trusted operations; metadata-preserving edits are excluded.

@@ -1,8 +1,8 @@
 mutation retry count escapes finite exploration bound
 detects TypeOK
 only below-scratch
--           /\ r' = [r EXCEPT !.attempt = @ + 1, !.outcome = "none", !.pc = "reserve"]
-+           /\ r' = [r EXCEPT !.attempt = @ + 2, !.outcome = "none", !.pc = "reserve"]
+-           /\ r' = [r EXCEPT !.attempt = @ + 1, !.outcome = "none", !.pc = "reserve",
++           /\ r' = [r EXCEPT !.attempt = @ + 2, !.outcome = "none", !.pc = "reserve",
 
 mutation factory performs eager uncharged initial hash before callback binding
 detects ReadCovered
@@ -10,11 +10,23 @@ only exact-scratch
 - Factory == /\ r.pc = "factory" /\ r' = [r EXCEPT !.pc = "bind"]
 + Factory == /\ r.pc = "factory" /\ r' = [r EXCEPT !.buffer = Scratch, !.pc = "read"]
 
-mutation scratch reservation ignores admitted pending bytes
+mutation partial read ignores granted window and allocates requested size
+detects ReadCovered
+only below-scratch
+-            /\ r' = [r EXCEPT !.buffer = r.granted, !.pc = "read"]
++            /\ r' = [r EXCEPT !.buffer = Scratch, !.pc = "read"]
+
+mutation grant metadata wrongly records the full requested size
+detects GrantExact
+only below-scratch
+-                                  !.granted = GrantSize, !.availableAtRequest = Available,
++                                  !.granted = Scratch, !.availableAtRequest = Available,
+
+mutation scratch reservation bypasses aggregate capacity check
 detects AggregateBudget
-only pressure
--           /\ IF r.bytes + Scratch <= Limit
-+           /\ IF Scratch <= Limit
+only zero-space
+-           /\ IF r.bytes + GrantSize <= Limit
++           /\ IF TRUE
 
 mutation hash release returns too little budget
 detects Accounting
@@ -24,13 +36,13 @@ only exact-scratch
 
 mutation denied scratch allocates anyway
 detects DeniedNoAllocation
-only below-scratch
+only zero-space
 -              ELSE r' = [r EXCEPT !.outcome = "denied", !.failures = @ + 1,
 +              ELSE r' = [r EXCEPT !.buffer = Scratch, !.outcome = "denied", !.failures = @ + 1,
 
 mutation failed initialization drops accepted queue entries
 detects AcceptedRetained
-only pressure
+only read-error
 -                            !.lock = "none", !.pc = "done"]
 +                            !.queue = <<>>, !.lock = "none", !.pc = "done"]
 
@@ -54,6 +66,12 @@ only exact-scratch
 
 mutation retry stop path parks forever
 detects StopTerminates
-only below-scratch
+only zero-space
 - BoundedStop == /\ r.pc = "boundedWait" /\ r.stop
 + BoundedStop == /\ FALSE /\ r.pc = "boundedWait" /\ r.stop
+
+mutation original fixed request permanently denies positive remaining capacity
+detects PositiveSpaceProgress
+only pressure
+-           /\ IF r.bytes + GrantSize <= Limit
++           /\ IF r.bytes + Scratch <= Limit

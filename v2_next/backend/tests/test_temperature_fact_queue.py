@@ -18,7 +18,9 @@ from unittest.mock import patch
 
 import httpx
 from backend.FacilityData.drivers import spot_api
-from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter, build_spot_observation_fact
+from backend.FacilityData.spot_observation_fact import (
+    FactPayloadBudgetExceeded, SpotObservationFactWriter, build_spot_observation_fact,
+)
 from backend.FacilityData.spot_observation_queue import SpotObservationQueue, FactPersistencePending
 from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.persistence_pressure import StoragePressureController
@@ -1964,6 +1966,193 @@ def observation(seq=1):
 
 
 class FactQueueTests(unittest.TestCase):
+    def test_hash_reservation_capacity_boundaries_preserve_original(self):
+        original_open = Path.open
+        limit = 16 * 1024**2
+        for available, fail_first in ((0, False), (1, False), (4095, False),
+                                      (4096, False), (4097, False), (1, True)):
+            with self.subTest(available=available, read_error=fail_first), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "facts.csv"
+                seed = SpotObservationFactWriter(path)
+                for seq in range(1, 21):
+                    self.assertIsNotNone(seed.write_fact(observation(seq)))
+                original = path.read_bytes()
+                self.assertGreater(len(original), 4096)
+                entered, release = threading.Event(), threading.Event()
+                reads = []
+                held = limit - available
+
+                def create_writer():
+                    entered.set()
+                    if not release.wait(10):
+                        raise TimeoutError("fixture did not release budget owner")
+                    return SpotObservationFactWriter(path, defer_initial_read=True)
+
+                class ObservedReader:
+                    def __init__(self, stream):
+                        self.stream = stream
+
+                    def __getattr__(self, name):
+                        return getattr(self.stream, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.stream.__exit__(*args)
+
+                    def readinto(self, target):
+                        state = owner.snapshot()
+                        reads.append(len(target))
+                        self_case.assertLessEqual(len(target), state["processing_payload_bytes"] - held)
+                        self_case.assertLessEqual(state["budget_pending_bytes"], limit)
+                        if fail_first and len(reads) == 1:
+                            raise PermissionError("synthetic read error with a one-byte reservation")
+                        return self.stream.readinto(target)
+
+                def observed_open(target, mode="r", *args, **kwargs):
+                    stream = original_open(target, mode, *args, **kwargs)
+                    return ObservedReader(stream) if target == path and mode == "rb" else stream
+
+                self_case = self
+                owner = SpotObservationQueue(create_writer)
+                try:
+                    self.assertTrue(entered.wait(2))
+                    with owner._reserve_writer_payload(held, "fixture_held_payload"):
+                        with patch.object(Path, "open", observed_open):
+                            writer = SpotObservationFactWriter(path, payload_reservation=owner._reserve_writer_payload)
+                            if available == 0:
+                                self.assertEqual(reads, [])
+                                self.assertTrue(writer.initialization_retryable)
+                            else:
+                                if fail_first:
+                                    self.assertTrue(writer.initialization_retryable)
+                                self.assertTrue(writer.ensure_initialized())
+                                self.assertEqual(max(reads), min(4096, available))
+                                self.assertEqual(writer.manifest_summary()["sha256"], hashlib.sha256(original).hexdigest())
+                            self.assertEqual(owner.snapshot()["processing_payload_bytes"], held)
+                            # CSV/recovery allocations must still obtain their full request.
+                            for reason in ("csv_output_byte_limit", "spool_recovery_byte_limit"):
+                                with self.assertRaises(FactPayloadBudgetExceeded):
+                                    with owner._reserve_writer_payload(available + 1, reason):
+                                        self.fail("exact-size reservation was reduced")
+                    self.assertTrue(writer.ensure_initialized())
+                    self.assertFalse(writer.initialization_manual_recovery)
+                    self.assertEqual(writer.failure_count, int(available == 0 or fail_first))
+                    self.assertEqual(writer.manifest_summary()["sha256"], hashlib.sha256(original).hexdigest())
+                    self.assertEqual(path.read_bytes(), original)
+                    self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
+                finally:
+                    release.set()
+                    owner.close(5)
+                    self.assertFalse(owner.snapshot()["writer_alive"])
+
+    def test_initial_hash_progresses_with_pending_payload_pressure(self):
+        original_open = Path.open
+        entered, release = threading.Event(), threading.Event()
+        reads, failed = [], []
+        limit = 16 * 1024**2
+
+        class ObservedReader:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __getattr__(self, name):
+                return getattr(self.stream, name)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return self.stream.__exit__(*args)
+
+            def readinto(self, target):
+                state = owner.snapshot()
+                reads.append((len(target), state["processing_payload_bytes"], state["budget_pending_bytes"]))
+                return self.stream.readinto(target)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            seed = SpotObservationFactWriter(path)
+            for seq in range(1000, 1020):
+                self.assertIsNotNone(seed.write_fact(observation(seq)))
+            original = path.read_bytes()
+            self.assertGreater(len(original), 4096)
+
+            def create_writer():
+                entered.set()
+                if not release.wait(10):
+                    raise TimeoutError("fixture did not release initial history")
+                return SpotObservationFactWriter(path, defer_initial_read=True)
+
+            def observed_open(target, mode="r", *args, **kwargs):
+                stream = original_open(target, mode, *args, **kwargs)
+                return ObservedReader(stream) if target == path and mode == "rb" else stream
+
+            with patch.object(Path, "open", observed_open):
+                owner = SpotObservationQueue(create_writer)
+                original_failure = owner._record_failure
+
+                def record_failure(code, key, *, worker_failure):
+                    failed.append((code, key))
+                    return original_failure(code, key, worker_failure=worker_failure)
+
+                owner._record_failure = record_failure
+                accepted = []
+                try:
+                    self.assertTrue(entered.wait(2))
+                    for seq in range(1, 257):
+                        available = limit - owner.snapshot()["budget_pending_bytes"]
+                        if available < 4096:
+                            break
+                        event = observation(seq)
+                        overhead = len(json.dumps(event, ensure_ascii=False).encode("utf-8")) + 20
+                        event["padding"] = "x" * max(0, min(80 * 1024, available // 2 - overhead))
+                        result = owner.enqueue_detailed(event)
+                        self.assertTrue(result.accepted, result)
+                        accepted.append(result.observation_key)
+                    state = owner.snapshot()
+                    available = limit - state["budget_pending_bytes"]
+                    self.assertGreater(available, 0)
+                    self.assertLess(available, 4096)
+                    self.assertEqual(state["processing_payload_bytes"], 0)
+                    release.set()
+                    deadline = time.perf_counter() + 3
+                    while owner.snapshot()["initialization_state"] != "ready":
+                        self.assertLess(time.perf_counter(), deadline,
+                                        "pending payloads must not starve a hash that fits in remaining space")
+                        time.sleep(.01)
+                    self.assertFalse(owner.close(15))  # Pressure failures remain in closeout.
+                    state = owner.snapshot()
+                    self.assertFalse(state["writer_alive"])
+                    self.assertEqual(state["initialization_failure_count"], 0)
+                    self.assertEqual(state["accepted_count"], len(accepted))
+                    self.assertEqual(state["completed_count"], len(accepted))
+                    self.assertEqual(state["pending_write_count"], 0)
+                    self.assertEqual(state["pending_payload_bytes"], 0)
+                    self.assertEqual(state["processing_payload_bytes"], 0)
+                    self.assertTrue(failed)
+                    self.assertEqual(state["write_failure_count"], len(failed))
+                    self.assertTrue(reads)
+                    self.assertLessEqual(reads[0][0], available)
+                    for size, processing, total in reads:
+                        self.assertGreater(size, 0)
+                        self.assertLessEqual(size, 4096)
+                        self.assertLessEqual(size, processing)
+                        self.assertLessEqual(total, limit)
+                finally:
+                    release.set()
+                    owner.close(15)
+            content = path.read_bytes()
+            self.assertTrue(content.startswith(original))
+            keys = [row["spot_observation_key"] for row in self.read_rows(path)]
+            self.assertEqual(len(keys), len(set(keys)))
+            self.assertEqual(set(keys) | {key for _, key in failed},
+                             set(accepted) | {f"synthetic-A:{seq}" for seq in range(1000, 1020)})
+            self.assertEqual(owner._writer.manifest_summary()["sha256"], hashlib.sha256(content).hexdigest())
+            with self.assertRaises(FactPersistencePending):
+                owner.manifest_summary()
+
     def test_pressure_uses_shared_generation_budget_occupancy(self):
         first_started, second_started = threading.Event(), threading.Event()
         first_release, second_release = threading.Event(), threading.Event()

@@ -1,5 +1,5 @@
 spec FactDigestScratch.tla
-check INVARIANTS TypeOK MemoryCovered AggregateBudget DeniedNoAllocation ReadAccounting NoLeaks
+check INVARIANTS TypeOK GrantPolicy MemoryCovered ReadExtent AggregateBudget DeniedNoAllocation ReadAccounting CleanupOrder NoLeaks
 check PROPERTIES ReaderReturns
 reach EmptySuccess | empty
 reach Denied | denied
@@ -7,9 +7,17 @@ reach ShortRead | short
 reach PeerWithScratch | shared
 reach ReadErrorClean | short
 reach SuccessfulDigest | short
+reach PartialGrant | partial
+reach PartialSuccess | partial
+reach FullGrant | short
+reach AllocationErrorClean | partial
 run empty | Budget=0 Base=0 Size=0 Chunk=1 PeerSize=0
 run denied | Budget=1 Base=1 Size=3 Chunk=2 PeerSize=1
 run one | Budget=1 Base=0 Size=1 Chunk=1 PeerSize=1
 run short | Budget=3 Base=0 Size=5 Chunk=2 PeerSize=1
 run shared | Budget=5 Base=1 Size=5 Chunk=2 PeerSize=2
 run nested | Budget=5 Base=4 Size=3 Chunk=2 PeerSize=1
+run partial | Budget=3 Base=2 Size=5 Chunk=2 PeerSize=1
+run below-window | Budget=5 Base=3 Size=5 Chunk=3 PeerSize=1
+run above-window | Budget=5 Base=1 Size=3 Chunk=3 PeerSize=1
+run zero-at-full | Budget=2 Base=2 Size=0 Chunk=2 PeerSize=1
