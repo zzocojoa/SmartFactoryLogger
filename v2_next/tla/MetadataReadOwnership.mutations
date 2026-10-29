@@ -1,0 +1,53 @@
+mutation invalid read lock owner
+detects TypeOK
+only exact
+- /\ readLock' = i /\ c' = [c EXCEPT ![i].pc = "reserve"]
++ /\ readLock' = Callers+1 /\ c' = [c EXCEPT ![i].pc = "reserve"]
+
+mutation ignore concurrent peer during source admission
+detects BudgetBound
+only peer-race
+- IF charged + Credit <= Capacity
++ IF Base + Credit <= Capacity
+
+mutation return unrelated peer reservation
+detects Conservation
+only normal
+- /\ charged' = charged - c[i].held
++ /\ charged' = charged - c[i].held - peerHeld
+
+mutation restore early release when registered read returns
+detects LiveOwned
+only exact
+- /\ c' = [c EXCEPT ![i].pc = "use"] /\ charged' = charged
++ /\ c' = [c EXCEPT ![i].pc = "use", ![i].held = 0] /\ charged' = charged-Credit
+
+mutation clear root before caller uses it
+detects UseIntact
+only exact
+- /\ c' = [c EXCEPT ![i].pc = "use"] /\ charged' = charged
++ /\ c' = [c EXCEPT ![i].pc = "use", ![i].root = FALSE] /\ charged' = charged
+
+mutation count duplicate source return
+detects ReleaseOnce
+only exact
+- ![i].callbacks = Popped(i), ![i].releases = @+1
++ ![i].callbacks = Popped(i), ![i].releases = @+2
+
+mutation omit root clear on ExitStack unwind
+detects ClosedClean
+only error
+- /\ c' = [c EXCEPT ![i].root = FALSE, ![i].callbacks = Popped(i)]
++ /\ c' = [c EXCEPT ![i].callbacks = Popped(i)]
+
+mutation stall finite clear callback
+detects Progress
+only exact
+- /\ c' = [c EXCEPT ![i].root = FALSE, ![i].callbacks = Popped(i)]
++ /\ c' = c
+
+mutation reverse registration so release callback runs first
+detects LiveOwned
+only exact
+- ![i].pc = "transfer", ![i].callbacks = Append(@,"clear")
++ ![i].pc = "transfer", ![i].callbacks = <<"clear">> \o @

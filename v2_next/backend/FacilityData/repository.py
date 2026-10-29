@@ -1,6 +1,6 @@
 import csv
 from collections import Counter
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass
 import hashlib
 import io
@@ -1634,117 +1634,118 @@ class CSVLoggerService:
         metadata_path = csv_path.with_suffix(".metadata.json")
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
             return None
-        try:
-            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
-                csv_path, _CSVSidecarUpdateRequest("refresh", closeout_reason))
-        except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
-            self.logger.warning("Failed to read CSV v2 sidecar for observation fact refresh: %s", exc)
-            return None
-        spot_api_module: Any | None = None
-        try:
-            from backend.FacilityData.drivers import spot_api as imported_spot_api
-
-            spot_api_module = imported_spot_api
-            health = spot_api_module.get_spot_observation_fact_health()
-        except Exception:
-            health = {}
-        enabled = bool(health.get("enabled", getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)))
-        fact_path = csv_path.parent / SPOT_OBSERVATION_FACT_FILENAME
-        persistence = health.get("persistence")
-        if enabled and persistence is not None and (
-            not health.get("writes_drained") or persistence.get("accepting") or persistence.get("writer_alive")
-        ):
-            self._suppress_spot_observation_fact_manifest_for_csv(csv_path, reason="observation-persistence-pending")
-            return None
-        initialization_failure_count = self._ensure_spot_observation_fact_file(
-            fact_path,
-            enabled=enabled,
-        )
-        try:
-            if spot_api_module is None:
-                raise RuntimeError(
-                    "SPOT observation fact runtime summary is unavailable"
-                )
-            with csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT), csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
-                runtime_summary = (
-                    spot_api_module.get_spot_observation_fact_manifest_summary(
-                        fact_path=fact_path,
-                        realtime_rows=csv.DictReader(handle),
-                        allow_offline_rebuild=not self._require_runtime_manifest_state,
-                    )
-                )
-                observation_fact_manifest = build_spot_observation_fact_manifest(
-                    fact_path=fact_path,
-                    enabled=enabled,
-                    write_failure_count=(
-                        int(health.get("write_failure_count", 0) or 0)
-                        + initialization_failure_count
-                    ),
-                    spool_pending_count=int(
-                        health.get("spool_pending_count", 0) or 0
-                    ),
-                    path=SPOT_OBSERVATION_FACT_FILENAME,
-                    summary=runtime_summary,
-                )
-        except Exception as exc:
-            self.logger.warning(
-                "Failed to build refreshed CSV v2 observation fact manifest: %s",
-                exc,
-            )
-            return None
-        csv_path_key = str(csv_path)
-        with self._runtime_lock:
-            final_persisted_sample_seq = self._v2_persisted_sample_seq_by_path.get(
-                csv_path_key
-            )
-            persisted_at = self._v2_persisted_at_by_path.get(csv_path_key)
-        if (
-            (final_persisted_sample_seq is None or persisted_at is None)
-            and not self._require_runtime_manifest_state
-        ):
+        with ExitStack() as resources:
             try:
-                with csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT), csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
-                    final_row: Optional[dict[str, str]] = None
-                    for final_row in csv.DictReader(handle):
-                        pass
-                if final_row is not None:
-                    final_persisted_sample_seq = int(final_row["sample_seq"])
-                    persisted_at = datetime.fromtimestamp(
-                        csv_path.stat().st_mtime,
-                        timezone.utc,
-                    ).isoformat().replace("+00:00", "Z")
-            except (KeyError, OSError, TypeError, ValueError):
-                final_persisted_sample_seq = None
-                persisted_at = None
-        if final_persisted_sample_seq is None or persisted_at is None:
-            self.logger.warning(
-                "Refusing CSV v2 closeout without a file-specific persisted sample: %s",
-                csv_path.name,
+                payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
+                    csv_path, _CSVSidecarUpdateRequest("refresh", closeout_reason), resources=resources)
+            except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
+                self.logger.warning("Failed to read CSV v2 sidecar for observation fact refresh: %s", exc)
+                return None
+            spot_api_module: Any | None = None
+            try:
+                from backend.FacilityData.drivers import spot_api as imported_spot_api
+
+                spot_api_module = imported_spot_api
+                health = spot_api_module.get_spot_observation_fact_health()
+            except Exception:
+                health = {}
+            enabled = bool(health.get("enabled", getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)))
+            fact_path = csv_path.parent / SPOT_OBSERVATION_FACT_FILENAME
+            persistence = health.get("persistence")
+            if enabled and persistence is not None and (
+                not health.get("writes_drained") or persistence.get("accepting") or persistence.get("writer_alive")
+            ):
+                self._suppress_spot_observation_fact_manifest_for_csv(csv_path, reason="observation-persistence-pending")
+                return None
+            initialization_failure_count = self._ensure_spot_observation_fact_file(
+                fact_path,
+                enabled=enabled,
             )
-            return None
-        payload.pop("spot_observation_fact_closeout", None)
-        payload["spot_observation_fact_manifest"] = observation_fact_manifest
-        payload["csv_closeout"] = {
-            "finalized": True,
-            "closeout_reason": closeout_reason,
-            "csv_file_name": csv_path.name,
-            "logger_service_instance_id": self.logger_service_instance_id,
-            "final_persisted_sample_seq": final_persisted_sample_seq,
-            "persisted_at": persisted_at,
-        }
-        try:
-            with self._stage_csv_sidecar_update(csv_path, payload, metadata_stamp, metadata_hash,
-                                                request=_CSVSidecarUpdateRequest("refresh", closeout_reason),
-                                                closeout_summary=runtime_summary) as update:
-                if not self._publish_csv_sidecar_update(metadata_path, update):
-                    self._suppress_spot_observation_fact_manifest_for_csv(
-                        csv_path, reason="observation-persistence-pending", previous_update=update)
-                    return None
-                self._record_csv_metadata_commit(csv_path, metadata_path)
-        except (OSError, RuntimeError) as exc:
-            self.logger.warning("Failed to write refreshed CSV v2 observation fact manifest: %s", exc)
-            return None
-        return metadata_path
+            try:
+                if spot_api_module is None:
+                    raise RuntimeError(
+                        "SPOT observation fact runtime summary is unavailable"
+                    )
+                with csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT), csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
+                    runtime_summary = (
+                        spot_api_module.get_spot_observation_fact_manifest_summary(
+                            fact_path=fact_path,
+                            realtime_rows=csv.DictReader(handle),
+                            allow_offline_rebuild=not self._require_runtime_manifest_state,
+                        )
+                    )
+                    observation_fact_manifest = build_spot_observation_fact_manifest(
+                        fact_path=fact_path,
+                        enabled=enabled,
+                        write_failure_count=(
+                            int(health.get("write_failure_count", 0) or 0)
+                            + initialization_failure_count
+                        ),
+                        spool_pending_count=int(
+                            health.get("spool_pending_count", 0) or 0
+                        ),
+                        path=SPOT_OBSERVATION_FACT_FILENAME,
+                        summary=runtime_summary,
+                    )
+            except Exception as exc:
+                self.logger.warning(
+                    "Failed to build refreshed CSV v2 observation fact manifest: %s",
+                    exc,
+                )
+                return None
+            csv_path_key = str(csv_path)
+            with self._runtime_lock:
+                final_persisted_sample_seq = self._v2_persisted_sample_seq_by_path.get(
+                    csv_path_key
+                )
+                persisted_at = self._v2_persisted_at_by_path.get(csv_path_key)
+            if (
+                (final_persisted_sample_seq is None or persisted_at is None)
+                and not self._require_runtime_manifest_state
+            ):
+                try:
+                    with csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT), csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
+                        final_row: Optional[dict[str, str]] = None
+                        for final_row in csv.DictReader(handle):
+                            pass
+                    if final_row is not None:
+                        final_persisted_sample_seq = int(final_row["sample_seq"])
+                        persisted_at = datetime.fromtimestamp(
+                            csv_path.stat().st_mtime,
+                            timezone.utc,
+                        ).isoformat().replace("+00:00", "Z")
+                except (KeyError, OSError, TypeError, ValueError):
+                    final_persisted_sample_seq = None
+                    persisted_at = None
+            if final_persisted_sample_seq is None or persisted_at is None:
+                self.logger.warning(
+                    "Refusing CSV v2 closeout without a file-specific persisted sample: %s",
+                    csv_path.name,
+                )
+                return None
+            payload.pop("spot_observation_fact_closeout", None)
+            payload["spot_observation_fact_manifest"] = observation_fact_manifest
+            payload["csv_closeout"] = {
+                "finalized": True,
+                "closeout_reason": closeout_reason,
+                "csv_file_name": csv_path.name,
+                "logger_service_instance_id": self.logger_service_instance_id,
+                "final_persisted_sample_seq": final_persisted_sample_seq,
+                "persisted_at": persisted_at,
+            }
+            try:
+                with self._stage_csv_sidecar_update(csv_path, payload, metadata_stamp, metadata_hash,
+                                                    request=_CSVSidecarUpdateRequest("refresh", closeout_reason),
+                                                    closeout_summary=runtime_summary) as update:
+                    if not self._publish_csv_sidecar_update(metadata_path, update):
+                        self._suppress_spot_observation_fact_manifest_for_csv(
+                            csv_path, reason="observation-persistence-pending", previous_update=update)
+                        return None
+                    self._record_csv_metadata_commit(csv_path, metadata_path)
+            except (OSError, RuntimeError) as exc:
+                self.logger.warning("Failed to write refreshed CSV v2 observation fact manifest: %s", exc)
+                return None
+            return metadata_path
 
     def _record_csv_metadata_commit(self, csv_path: Path, metadata_path: Path) -> None:
         if self._persistence_trace is None:
@@ -1776,42 +1777,44 @@ class CSVLoggerService:
         metadata_path = csv_path.with_suffix(".metadata.json")
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
             return None
-        try:
-            payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
-                csv_path, _CSVSidecarUpdateRequest("suppress", reason, writes_drained))
-        except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
-            self.logger.warning(
-                "Failed to read CSV v2 sidecar for observation fact suppression: %s",
-                exc,
-            )
-            return None
-        payload.pop("spot_observation_fact_manifest", None)
-        payload.pop("csv_closeout", None)
-        payload["spot_observation_fact_closeout"] = {
-            "finalized": False,
-            "writes_drained": writes_drained,
-            "reason": reason,
-        }
-        try:
-            with self._stage_csv_sidecar_update(
-                csv_path, payload, metadata_stamp, metadata_hash, previous_update=previous_update,
-                request=_CSVSidecarUpdateRequest("suppress", reason, writes_drained),
-            ) as update:
-                self._publish_csv_sidecar_update(metadata_path, update)
-        except (OSError, RuntimeError) as exc:
-            self.logger.warning(
-                "Failed to suppress unsafe CSV v2 observation fact manifest: %s",
-                exc,
-            )
-            return None
-        return metadata_path
+        with ExitStack() as resources:
+            try:
+                payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
+                    csv_path, _CSVSidecarUpdateRequest("suppress", reason, writes_drained), resources=resources)
+            except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
+                self.logger.warning(
+                    "Failed to read CSV v2 sidecar for observation fact suppression: %s",
+                    exc,
+                )
+                return None
+            payload.pop("spot_observation_fact_manifest", None)
+            payload.pop("csv_closeout", None)
+            payload["spot_observation_fact_closeout"] = {
+                "finalized": False,
+                "writes_drained": writes_drained,
+                "reason": reason,
+            }
+            try:
+                with self._stage_csv_sidecar_update(
+                    csv_path, payload, metadata_stamp, metadata_hash, previous_update=previous_update,
+                    request=_CSVSidecarUpdateRequest("suppress", reason, writes_drained),
+                ) as update:
+                    self._publish_csv_sidecar_update(metadata_path, update)
+            except (OSError, RuntimeError) as exc:
+                self.logger.warning(
+                    "Failed to suppress unsafe CSV v2 observation fact manifest: %s",
+                    exc,
+                )
+                return None
+            return metadata_path
 
     def _read_csv_metadata_for_update(
-        self, csv_path: Path, request: _CSVSidecarUpdateRequest,
+        self, csv_path: Path, request: _CSVSidecarUpdateRequest, *, resources: ExitStack,
     ) -> tuple[dict[str, Any], tuple[int, int, int, int], str]:
         path = csv_path.with_suffix(".metadata.json")
         reservation = None
         reserved = retained = False
+        transferred = False
         with self._csv_sidecar_update_lock:
             with self._runtime_lock:
                 if path in self._csv_metadata_read_failures:
@@ -1833,6 +1836,11 @@ class CSVLoggerService:
                         or self._sidecar_file_identity(csv_path.lstat()) != receipt.csv_identity
                         or not isinstance(payload, dict)):
                     raise _CSVRecordUncertain("metadata_update_source_identity_changed")
+                # The caller keeps these strings through manifest work and
+                # staging. Drop its owned root before returning this credit.
+                resources.callback(reservation.__exit__, None, None, None)
+                resources.callback(payload.clear)
+                transferred = True
                 return payload, stamp, digest
             except Exception as exc:
                 # The receipt queues this intent before releasing the update
@@ -1851,7 +1859,7 @@ class CSVLoggerService:
                         retained = True
                 raise
             finally:
-                if reserved and not retained and reservation is not None:
+                if reserved and not retained and not transferred and reservation is not None:
                     reservation.__exit__(None, None, None)
 
     @classmethod

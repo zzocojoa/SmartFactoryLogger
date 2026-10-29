@@ -1123,6 +1123,43 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataStageLifeti
 
 CHECK: 최종 diff·호출부·실제 원문 보존·재시도 결과·오류 분류·예산 반환을 직접 검토했다. 권한·Count·공정 상태·sentinel·캐시/TTL·비밀 공개는 영향이 없으며 별도 security-review 도구 대신 영속성/오류 경로를 검토했다. helper/Lean 소스는 불변으로 이전 증명을 재사용했고 실제 Python 대조는 이번 회귀에 포함했다. ACT: **7.2는 아직 in-progress**다. [갱신한 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r2.json)의 읽은 payload 보관 수명, 등록되지 않은 읽기, 원본/고정 문자열, 최종 증거 읽기의 중첩 비용을 다음 대상으로 둔다. 전체 health·설치본·서버·백업·원격 쓰기는 실행하지 않았다.
 
+## 7.2 진행 — 등록 metadata의 호출자 수명까지 예약 유지
+
+기준 HEAD `f5e2d15f9d768a2befa8c49cc4eddb645430997c`의 등록 metadata 읽기는 payload를 반환하면서 예약을 먼저 돌려줬다. 호출자는 그 문자열을 manifest 구성·staging에 계속 사용했다. [실제 파일 시험](../../backend/tests/test_csv_logger_service.py#L73)은 정상 schema의 metadata에 Unicode 문자열을 추가하고 실제 등록·신원/hash 검사를 거친 뒤 소비 경계에서 살아 있는 문자열과 예약을 비교했다. RED **1개·0.149초·exit 1**, `0 not greater than or equal to 173961: metadata source strings outlived their read reservation`이다. 운영 서버 장애를 관찰했다는 뜻은 아니다.
+
+[읽기 함수](../../backend/FacilityData/repository.py#L1811)는 성공한 등록 읽기의 예약을 호출자의 `ExitStack`에 넘긴다. [refresh](../../backend/FacilityData/repository.py#L1637)와 [suppression](../../backend/FacilityData/repository.py#L1780)은 마지막 사용·정상 반환·잡힌 예외 뒤까지 그 범위를 유지한다. 예약 반환 callback을 먼저, `payload.clear`를 나중에 등록해 역순 실행으로 루트 사전을 비운 뒤 예약을 돌려준다. `transferred`가 helper의 중복 반환을 막는다. 원문 읽기용 보수적 예약량을 그대로 보유하며 사전·문자열을 새로 복사하지 않는다. 별도 staged aggregate의 예약은 유지하고, 읽기 잠금은 종전처럼 helper를 벗어날 때 풀린다. 두 호출자의 AST를 대조해 범위와 인자 외 업무 흐름이 같음을 확인했다.
+
+최초 GREEN **1개·0.146초·exit 0** 뒤, 같은 시험에 정상 게시와 stage 파일 열기 실패 경계를 포함했다. 실제 예약/사전 계산의 결과는 바꾸지 않고 반환 직전 루트 내용과 남을 예약을 관찰한다. 사용 중 문자열 비용을 유지하고, 마지막 반환 전 루트가 비워지며, 정상 결과·실패 원본·CSV·실패 분류·최종 예약 0을 확인한다. 외부 코드가 중첩 문자열을 별도로 보관하는 상황이나 프로세스 RSS 시험은 아니다.
+
+기존 staging 압력 시험은 원문 읽기 전에 계산한 남은 공간을 나중에 채웠다. 예약을 더 오래 유지한 수정본에서는 경쟁자 예약 자체가 거절됐다. 그대로 실행한 **6개·12.937초·하위 사례 실패 6개·exit 1**을 보존했다. 사전 계산 직후 실제 남은 공간을 구해 실제 bytearray와 예약으로 채우도록 정비했으며, 해당 순간 64MiB 한도 도달·render 0회·이전 stage/최신 요청/원본 보존·새 유입 없는 owner 재시도 검사를 유지했다. 소비가 끝나면 원문 예약만 반환되므로 남은 경쟁자/이전 stage 비용과 대조한다. staging만 검사하는 기존 fixture 두 곳은 실제 원문 reader를 직접 사용하고, 소비 경계 전체는 새 시험으로 분리했다.
+
+최종 집중 검사 **6개·19.392초·exit 0**, 관련 8개 모듈 회귀 **701개·0 skip·559.167초·exit 0**, Ruff exit 0·Mypy **14개 소스·exit 0**이다. F01을 포함했고 앞선 결과와 합산하지 않는다. 전체 로그의 의도적 저장/종료 오류는 시험 실패가 아니며 기존 Starlette deprecation warning은 남아 있다. [최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-read-payload-verification.json)에 실행 전후 hash·명령·로그·exit·AST 범위·보호 자료와 Task Master 상태를 연결한다.
+
+### 위험 평가와 제한된 소유권 모델
+
+공유 공간의 반환 시점은 다른 작업의 접수에 영향을 주므로 자원 소유권·예외 순서를 고위험으로 평가했다. 정상 완료 외 조기 반환·잡힌 오류·경쟁자·한 단계 중첩 호출을 작은 상태에서 탐색하는 가치가 있다. 기존 TLC READY/exit 0을 확인하고, 모델 준비·검사·보고는 15분 예산 중 12분 38초, 각 명령은 60초로 제한했다. 새 도구 설치는 하지 않았다.
+
+| 대상 | 코드에서 확인하는 성질 | 주 담당자 재실행 결과 |
+|---|---|---|
+| [MetadataReadOwnership](../../tla/MetadataReadOwnership.tla) | 살아 있는 원문은 예약 유지, 사용 전 내용 보존, 루트 정리 후 반환, 중복 반환 금지, 독립 경쟁자 비용·총합/한도 보존, 유한 호출의 정리 완료 | [matrix](../../tla/MetadataReadOwnership.matrix) **13/13·도달 검사 10/10·1,039상태**, [의도적 오류](../../tla/MetadataReadOwnership.mutations) **9/9 탐지**, 각각 exit 0 |
+
+TLC는 명시한 작은 상태의 허용된 순서를 탐색했다. 1,039는 실제 앱 실행 횟수가 아니다. 호출자 0/1/2개·경쟁자 1개, 정규화 용량 0–5·기존 비용 0/1·원문 예약 1/2·경쟁자 예약 0/1의 명시한 13개 설정이다. 한 단계 중첩은 outer stage 잠금을 잡기 전 refresh→suppression에 한정한다. 유한 연산·정상 callback·실행 가능한 작업에 실행 기회가 주어짐을 가정한다. 서로 다른 JSON 읽기는 독립 예약이고 같은 사전의 별칭은 중복 예약하지 않는다.
+
+성공한 등록 읽기 이후만 모델링한다. 읽기/JSON 예외의 traceback·미확정 핸들·미등록 읽기·callback 등록 중 OOM/비동기 중단·루트 밖 문자열의 임의 보관·무제한 재진입·실제 파일 게시 전체·실제 바이트 산식·컨테이너/RSS는 제외한다. 원문 크기 산식은 보수적 단위로 추상화했으며 새 산술 증명을 주장하지 않는다. 변경 없는 helper/Lean 근거는 hash로 재사용했고 관련 Python 비교는 이번 회귀에 포함했다.
+
+읽기 반환과 동시에 예약을 돌려주는 `LiveOwned` 반례는 실제 RED와 연결한 **reproduced**다. 나머지 8개 변이는 **model-only 검사**이며 새 제품 결함 8개가 아니다. 중복 반환 변이는 모델의 반환 카운터를 바꾼 것으로, 실제 `__exit__` 두 번 호출을 재현한 시험은 아니다. 최초 모델의 빈 호출자 진행 표현에서 나온 실패는 도구 수준 원인이 **unresolved**인 관찰로 보존했다. 더 강한 경쟁자 완료 포함 속성이 같은 빈 경계에서 통과했으며 이를 Python 결함으로 해석하지 않는다. 도달 불가능한 peer-full 입력은 기존 경쟁 경계 설정을 유지하고 딱 맞게 공간을 채우는 설정을 추가해 보완했다. 제품 속성을 약화해 통과시킨 것이 아니다. 주 담당자는 최종 모델·9개 전체 반례를 읽고 matrix/변이를 직접 재실행했다. 실제 대응·가정·모델 수정 경위는 [모델 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-read-payload-tla-agent-findings.md)에 있다.
+
+재검사 명령(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소; 실제 실행 명령은 검산 JSON):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataReadOwnership.matrix
+# SUMMARY 13 of 13 runs passed, 10 of 10 reach checks passed, 1039 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataReadOwnership.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+CHECK: 최종 코드·시험·반례·실제 파일 결과·공유 예산·기존 실패 분류를 검토했다. 권한·비밀 공개·Count·공정 상태·sentinel·캐시/TTL 변화는 없다. 별도 security-review 도구 대신 영속성/오류 경로를 검토했다. 사용자 수정 AGENTS.md·별도 audit 문서·보호 stash는 보존했다. ACT: **7.2는 in-progress**다. [다음 경계](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r3.json)는 읽기 도중 예외 참조 수명, 미등록 읽기, 최초 원본/고정 문자열, 최종 증거 읽기다. 전체 health·설치본·서버·백업·원격 쓰기는 실행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약과 갱신 지역 참조 정리를 검증했고 읽기 payload·원본 구성·증거 읽기 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·성공한 등록 읽기의 호출자 수명까지 검증했다. 읽기 예외·미등록 읽기·원본 구성·증거 읽기 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

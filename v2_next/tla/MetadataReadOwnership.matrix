@@ -1,0 +1,26 @@
+spec MetadataReadOwnership.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned UseIntact ReleaseOnce ClosedClean
+check PROPERTIES Progress
+reach Idle | idle
+reach Denied | zero
+reach Normal | normal
+reach Early | early
+reach Error | error
+reach Overlap | two-room
+reach NestedHeld | nested-room
+reach ChildDenied | nested-full
+reach Denied | nested-zero
+reach PeerFull | peer-filled
+run idle | Callers=0 Capacity=0 Base=0 Credit=1 Peer=0 Outcome=0 Nested=FALSE
+run zero | Callers=1 Capacity=0 Base=0 Credit=1 Peer=0 Outcome=0 Nested=FALSE
+run exact | Callers=1 Capacity=1 Base=0 Credit=1 Peer=0 Outcome=0 Nested=FALSE
+run normal | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=0 Nested=FALSE
+run early | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=1 Nested=FALSE
+run error | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=2 Nested=FALSE
+run two-room | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE
+run two-tight | Callers=2 Capacity=2 Base=0 Credit=2 Peer=1 Outcome=2 Nested=FALSE
+run peer-race | Callers=1 Capacity=2 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE
+run peer-filled | Callers=1 Capacity=3 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE
+run nested-room | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Outcome=0 Nested=TRUE
+run nested-full | Callers=2 Capacity=2 Base=0 Credit=2 Peer=0 Outcome=1 Nested=TRUE
+run nested-zero | Callers=2 Capacity=0 Base=0 Credit=2 Peer=0 Outcome=0 Nested=TRUE

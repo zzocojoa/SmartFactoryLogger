@@ -70,6 +70,93 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_metadata_source_stays_reserved_until_update_finishes(self) -> None:
+        for fail_open in (False, True):
+            with self.subTest(fail_open=fail_open):
+                self._assert_metadata_source_reservation_lifetime(fail_open=fail_open)
+
+    def _assert_metadata_source_reservation_lifetime(self, *, fail_open: bool) -> None:
+        from backend.FacilityData import repository as repository_module
+        from backend.FacilityData.persistence_payload import decoded_string_bytes
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "read-lifetime.csv"
+            csv_path.write_text("Time,Spot\n", encoding="utf-8")
+            service._write_v2_sidecar(csv_path)
+            metadata = csv_path.with_suffix(".metadata.json")
+            fixture = json.loads(metadata.read_bytes())
+            fixture["source_lifetime_probe"] = "온도🙂\n" * 10000
+            metadata.write_text(json.dumps(fixture, ensure_ascii=False, indent=2), encoding="utf-8")
+            # Register the actual existing bytes through the normal identity
+            # checks, rather than inventing a receipt for the larger fixture.
+            with csv_path.open("r+", encoding="utf-8") as handle:
+                service._write_v2_sidecar(csv_path, csv_handle=handle)
+            self.assertEqual(service.get_runtime_state()["csv_sidecar_pending"], [])
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            original_prepare = repository_module.prepare_json_payload
+            original_reserve = service._reserve_csv_output
+            original_open = Path.open
+            original_metadata = metadata.read_bytes()
+            observations = []
+            owned_roots = []
+            releases = []
+
+            @contextmanager
+            def observe_credit(size):
+                with original_reserve(size):
+                    try:
+                        yield
+                    finally:
+                        if owned_roots:
+                            releases.append((decoded_string_bytes(owned_roots[0]),
+                                             service.get_runtime_state()["pending_payload_bytes"] - size))
+
+            def open_file(path, mode="r", *args, **kwargs):
+                if fail_open and path == metadata.with_name(metadata.name + ".tmp") and mode == "x":
+                    raise PermissionError("injected source lifetime consumer failure")
+                return original_open(path, mode, *args, **kwargs)
+
+            def observe_source(value, *args, **kwargs):
+                if isinstance(value, dict) and "source_lifetime_probe" in value:
+                    owned_roots.append(value)
+                    observations.append((decoded_string_bytes(value),
+                                         service.get_runtime_state()["pending_payload_bytes"]))
+                return original_prepare(value, *args, **kwargs)
+
+            with patch.object(repository_module, "prepare_json_payload", observe_source), \
+                    patch.object(service, "_reserve_csv_output", observe_credit), \
+                    patch.object(Path, "open", open_file):
+                result = service._suppress_spot_observation_fact_manifest_for_csv(
+                    csv_path, reason="source-lifetime")
+            self.assertEqual(len(observations), 1)
+            source_bytes, reserved = observations[0]
+            self.assertGreater(source_bytes, 100000)
+            self.assertGreaterEqual(reserved, source_bytes,
+                                    "metadata source strings outlived their read reservation")
+            self.assertTrue(releases)
+            for live_bytes, remaining_credit in releases:
+                self.assertGreaterEqual(remaining_credit, live_bytes,
+                                        "source credit returned before owned strings were cleared")
+            self.assertEqual(releases[-1], (0, 0))
+            self.assertEqual(owned_roots, [{}])
+            result_payload = json.loads(metadata.read_bytes())
+            self.assertEqual(result_payload["source_lifetime_probe"], fixture["source_lifetime_probe"])
+            if fail_open:
+                self.assertIsNone(result)
+                self.assertEqual(metadata.read_bytes(), original_metadata)
+                pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertTrue(pending["manual_recovery_required"])
+                self.assertEqual(pending["last_error"], "PermissionError")
+            else:
+                self.assertEqual(result, metadata)
+                self.assertEqual(result_payload["spot_observation_fact_closeout"]["reason"], "source-lifetime")
+                self.assertEqual(service.get_runtime_state()["csv_sidecar_pending"], [])
+            self.assertEqual(csv_path.read_text(encoding="utf-8"), "Time,Spot\n")
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertFalse(metadata.with_name(metadata.name + ".tmp").exists())
+
     def test_sidecar_conversion_cleanup_failure_retains_native_owner(self) -> None:
         import ctypes
         from ctypes import wintypes
@@ -631,7 +718,7 @@ raise AssertionError('The actual retirement boundary was not reached')
             metadata = csv_path.with_suffix(".metadata.json")
             before = metadata.read_bytes()
             request = _CSVSidecarUpdateRequest("suppress", "stage-lifetime")
-            payload, stamp, digest = service._read_csv_metadata_for_update(csv_path, request)
+            payload, stamp, digest = service._read_csv_metadata_update_source(metadata)
             payload["lifetime_probe"] = "온도🙂\n" * 10000
             original_dumps, original_open = json.dumps, Path.open
             original_rename = MetadataFile.rename_to
@@ -723,7 +810,7 @@ raise AssertionError('The actual retirement boundary was not reached')
             metadata = csv_path.with_suffix(".metadata.json")
             original_csv, original_metadata = csv_path.read_bytes(), metadata.read_bytes()
             request = _CSVSidecarUpdateRequest("suppress", "stage-reservation")
-            payload, stamp, digest = service._read_csv_metadata_for_update(csv_path, request)
+            payload, stamp, digest = service._read_csv_metadata_update_source(metadata)
             payload.pop("spot_observation_fact_manifest", None)
             payload["spot_observation_fact_closeout"] = {
                 "finalized": False, "writes_drained": False, "reason": request.reason,
@@ -857,15 +944,20 @@ raise AssertionError('The actual retirement boundary was not reached')
                                 "manual_recovery_required"])
                             staged_bytes = staged.read_bytes()
                             reads.clear()
-                        held = initial["pending_payload_byte_limit"] - service.get_runtime_state()["pending_payload_bytes"]
+                        previous_bytes = service.get_runtime_state()["pending_payload_bytes"]
                         pressure = []
                         rendered = []
 
                         def prepare(value, *args, **kwargs):
                             prepared = original_prepare(value, *args, **kwargs)
                             if isinstance(value, dict) and payload_reason(value) == "staging-budget-recovery":
+                                # The source now owns credit until this request
+                                # finishes. Compete for the remaining real space.
+                                held = initial["pending_payload_byte_limit"] - service.get_runtime_state()["pending_payload_bytes"]
                                 reservations.enter_context(service._reserve_csv_output(held))
                                 pressure.append(bytearray(held))
+                                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"],
+                                                 initial["pending_payload_byte_limit"])
                             return prepared
 
                         def serialize(value, *args, **kwargs):
@@ -886,7 +978,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                             self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
                             self.assertFalse(pending["manual_recovery_required"])
                             self.assertEqual(pending["config_generation"], initial["csv_config_generation"])
-                            self.assertEqual(failed["pending_payload_bytes"], initial["pending_payload_byte_limit"])
+                            self.assertEqual(len(pressure), 1)
+                            self.assertEqual(failed["pending_payload_bytes"], previous_bytes + len(pressure[0]))
                             self.assertEqual(metadata.read_bytes(), original_metadata)
                             if with_staged:
                                 self.assertEqual(staged.read_bytes(), staged_bytes)
