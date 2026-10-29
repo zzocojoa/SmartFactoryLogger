@@ -1402,6 +1402,40 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/SettingsSour
 
 CHECK: 이번 source 두 사본 경계를 검증했고 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존했다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r9.json)의 parser/정규화 문자열, 최초 새/공유 문자열·provenance 보조 비용이 남았다. 7.3 객체/RSS·7.4지연과 전체 health·새 설치본·VM/서버·배포·백업·원격 쓰기는 이번 완료 범위가 아니다.
 
+## 7.2 진행 — DEFAULT 공유 정규화와 별도 작업 공간 (2026-10-30)
+
+기준 HEAD `a3ef5bc96ca5b900d6bc22870e6da5ddc1165c0a`에서 긴 DEFAULT 키를 100개 섹션이 상속하면 정규화된 문자열 내용211,705바이트가 source 예약17,645바이트를 넘었다. [실제 재현 시험](../../backend/tests/test_spot_config_provenance.py#L154)의 RED는1개·0.022초·exit1, 수정 후 GREEN은1개·0.019초·exit0이다. 개발 재현(`reproduced`)이며 운영 서버 사건으로 해석하지 않는다.
+
+[설정 해시 함수](../../backend/FacilityData/spot_config_provenance.py#L73)는 정규화 전에 **28×decoded 본문 문자 수**를 별도 예약한다. 원래 입력이 같은 section/key의 sort-casefold·strip-casefold, value의 strip 결과를 캐시에 한 번 보관하고 DEFAULT 상속과 canonical 객체는 이를 공유한다. 기존 정렬·충돌 시 덮어쓰기·민감 항목 제외·해시 의미를 유지했다. 일반 후속 오류에서는 종료된 traceback frame의 분리된 참조를 비우고, 현재 frame의 캐시·canonical·loop 참조를 비운 뒤 역순으로 예약을 반환한다. 장비 설정/운영 파일은 변경하지 않았다.
+
+**산식과 한계:** 고유 section/key 문자 합K와 고유 value 문자 합V가 decoded 원문M 이하이고, casefold는 문자당 최대3개·문자 폭은 최대4바이트라 가정한다. key의 두 fold 결과와 strip 임시 사본은28K, value는4V 이하이므로28M으로 덮는다. 이는 보수적인 예약 상한이며 실제 RSS가 아니다. 파서의 retained fields·StringIO·내부 임시 자료는 아직 별도 검토 대상이다. 캐시 컨테이너/allocator/RSS, 임의 exception args나 외부 보관, OOM/BaseException, 같은 크기 파일 교체와 전체 시작/종료 프로토콜까지 증명하지 않았다.
+
+| 검사 | 최종 근거 |
+|---|---|
+| 실제 Python | 관련7개 전체 모듈+10개 호출자 **383개·0 skip·433.968초·exit0**. 별도 설정 경계14개·0.154초·exit0에서 Unicode/DEFAULT/여러 줄·이름 충돌·비밀 제외·예약 거절·저장한 hash 예외의 frame 정리를 확인했다. |
+| 정적 검사 | Ruff·기본 Mypy14소스 exit0. 설정 지문 직접 Mypy는 기존 optionxform=str 오류2개·exit1로 남았으며 이전 메시지와 일치한다. |
+| [SettingsNormalizationWorkspace](../../tla/SettingsNormalizationWorkspace.tla) | 주 담당자 재실행 **18/18 설정·15/15 도달·1,323상태**, [오류 변이](../../tla/SettingsNormalizationWorkspace.mutations) **12/12 탐지**, 각각 exit0. 단일 caller/peer, key0/1/3/5·반복1/3·한도 경계·일반 오류·약한 공정성 가정의 작은 상태 검사다. |
+| [SettingsNormalizationBudget](../../lean/Model/SettingsNormalizationBudget.lean) | 위 가정 아래 모든 Nat 크기에 **5개 정리**. 전체 프로젝트 **221선언·미완성 증명0·추가 공리0**, [변이](../../lean/Model/SettingsNormalizationBudget.mutations) **9/9 탐지**, 각각 exit0. 유한 최대 확장 slice2,700개/유효875개도 검사했다. |
+
+원래 실패와 독립 검사 로그는 [최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-settings-normalization-verification-r1.json)에 소스 hash·명령·exit와 연결했다. AST상 제품 함수 변경은 compute_settings_file_sha256 하나다. 회귀 로그의 의도적 저장/종료 오류 및 기존 Starlette 경고를 보존한다. F01은 이번 선택 검사 대상이 아니며 보유 hash만 재확인했다.
+
+실제 INI20개에서 parser 고유 문자 합과 공유 참조를 제외한 새 정규화 내용이 예약 이하임을 확인했다. 현재 Python3.12.6/Unicode15.0.0의1,114,112 codepoint를 순회해 casefold 최대3도 확인했다. [보조 검사 r2](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/test_settings_normalization_native_r2.py)는1개·0.513초·exit0이다. 최초 r1은 Windows write_text의 CRLF 변환을 기대 길이에서 빠뜨려 실패했으며, LF를 명시한 입력으로 고쳤다. 제품 변경 없이 이전 로그를 보존했다.
+
+[벡터 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/test_settings_normalization_vectors.py)1개·0.050초·exit0: 최종 Lean 출력 중 실제 입력10개의 예약 callback 값이 일치한다. 2^64 한 건과 합성 footprint13건은 Python 정수 산술 대조뿐이며 실제 거대 할당/파서 실행을 주장하지 않는다. 실제 새 문자열 계측20개와 별도 근거다. 자세한 가정·동결·변이 분류는 [Lean 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/settings-normalization-lean-agent-findings.md), [TLA 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/settings-normalization-tla-agent-findings.md)에 둔다. 주 담당자는 모든 음성 trace를 검산된 field delta로 읽었다. delta r1의 마지막 stutter 표기 문제는 r2로 정정하고 원문을 보존했다. 각 분리된 변이는 model-only이며 native RED 전체만 reproduced다. 각 모델 준비·검사·보고는12분 안에 끝났고, checker당60초 제한을 지켰다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SettingsNormalizationWorkspace.matrix
+# SUMMARY 18 of 18 runs passed, 15 of 15 reach checks passed, 1323 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SettingsNormalizationWorkspace.mutations
+# SUMMARY 12 of 12 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 221 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/SettingsNormalizationBudget.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+CHECK: 이 정규화 경계의 수정·회귀를 검산했으며 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존한다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r10.json)의 parser/StringIO와 최초 새/공유 문자열·runtime provenance가 남았다. 전체 health·새 설치본·VM/서버·배포·백업·원격 쓰기는 실행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. parser/정규화 문자열·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. parser/StringIO 자료·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

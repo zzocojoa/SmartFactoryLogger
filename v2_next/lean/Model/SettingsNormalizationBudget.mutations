@@ -1,0 +1,35 @@
+mutation reserve one byte less per text character
+- def compute_settings_file_sha256 (m : Nat) : Nat := 28 * m
++ def compute_settings_file_sha256 (m : Nat) : Nat := 27 * m
+
+mutation retain an unbudgeted third fold copy
+-   x.fold1 * x.width + x.fold2 * x.width + x.keyStrip * x.width
++   x.fold1 * x.width + x.fold2 * x.width + x.keyStrip * x.width + x.fold1 * x.width
+
+mutation retain duplicate stripped value contents
+- def valueContents (x : Input) : Nat := x.valueStrip * x.width
++ def valueContents (x : Input) : Nat := 2 * x.valueStrip * x.width
+
+mutation allocate inherited contents per reference instead of sharing cache
+- def cachedContents (copies payload : Nat) : Nat := if copies = 0 then 0 else payload
++ def cachedContents (copies payload : Nat) : Nat := copies * payload
+
+mutation combined quota forgets live source payload
+-   sourceCredit + compute_settings_file_sha256 m + hashCredit
++   compute_settings_file_sha256 m + hashCredit
+
+mutation combined quota reuses normalization credit for hash
+-   sourceCredit + compute_settings_file_sha256 m + hashCredit
++   sourceCredit + compute_settings_file_sha256 m
+
+mutation combined quota omits normalization
+-   sourceCredit + compute_settings_file_sha256 m + hashCredit
++   sourceCredit + hashCredit
+
+mutation coverage omits empty text
+-   (List.range (bound + 1)).flatMap fun m =>
++   ((List.range (bound + 1)).filter (fun m => m != 0)).flatMap fun m =>
+
+mutation coverage omits inherited repeated references
+-           (List.range 5).map fun copies => ⟨m,k,v,3*k,3*k,k,v,width,copies⟩
++           (List.range 2).map fun copies => ⟨m,k,v,3*k,3*k,k,v,width,copies⟩

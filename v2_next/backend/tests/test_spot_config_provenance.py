@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from contextlib import contextmanager
+import configparser
 import hashlib
 import inspect
 import json
@@ -10,7 +11,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, prepare_json_payload
+from backend.FacilityData.persistence_payload import (
+    PayloadBudgetExceeded, decoded_string_bytes, prepare_json_payload,
+)
 from backend.FacilityData import spot_config_provenance as provenance
 from backend.FacilityData.spot_config_provenance import (
     build_spot_configuration_snapshot,
@@ -70,6 +73,120 @@ def attest(config: SimpleNamespace, fingerprint: str) -> SimpleNamespace:
 
 
 class SpotConfigProvenanceTests(unittest.TestCase):
+    def test_settings_normalization_limits_compatibility_and_error_cleanup(self) -> None:
+        inputs = [
+            "", "# comment\n", "bad\n", "[empty]\n",
+            "[DEFAULT]\nKEY = inherited\n[ SPOT ]\nMODEL = value\n[spot]\nmodel = final\n",
+            "[SPOT]\nA = first\na = second\nPASSWORD = secret\nconfig_verified_by = excluded\n",
+            "[ß]\nİ = title\nﬃ = ligature\n[SS]\nİ = second\n",
+            "[DEFAULT]\nword = first\n  continuation\n\n  final\n[One]\n[Two]\nword = override\n",
+            "[SPOT]\n😀 = nonbmp\nkey =  a\tb\n",
+        ]
+
+        def legacy_hash(text):
+            parser = configparser.ConfigParser(interpolation=None)
+            parser.optionxform = str
+            try:
+                parser.read_string(text)
+            except configparser.Error:
+                return ""
+            canonical = {}
+            for section in sorted(parser.sections(), key=str.casefold):
+                normalized_section = section.strip().casefold()
+                values = {}
+                for key, value in sorted(parser.items(section, raw=True), key=lambda item: item[0].casefold()):
+                    normalized_key = key.strip().casefold()
+                    if (normalized_section, normalized_key) in provenance._ATTESTATION_CONFIG_KEYS:
+                        continue
+                    if any(part in normalized_key for part in provenance._SENSITIVE_CONFIG_KEY_PARTS):
+                        continue
+                    values[normalized_key] = str(value).strip()
+                canonical[normalized_section] = values
+            return hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "normalization.ini"
+            for ini in inputs:
+                held = []
+
+                @contextmanager
+                def reserve(amount):
+                    frame = inspect.currentframe().f_back
+                    while frame and frame.f_code.co_name != "compute_settings_file_sha256":
+                        frame = frame.f_back
+                    source_lease = not held
+                    held.append(amount)
+                    try:
+                        yield
+                    finally:
+                        if source_lease:
+                            for name in ("canonical", "sort_keys", "normalized_keys", "normalized_values", "values"):
+                                self.assertFalse(frame.f_locals[name], name)
+                        held.pop()
+                        frame = None
+
+                with self.subTest(ini=ini):
+                    path.write_text(ini, encoding="utf-8")
+                    self.assertEqual(compute_settings_file_sha256(path, payload_reservation=reserve), legacy_hash(ini))
+                    self.assertEqual(held, [])
+            ini = "[SPOT]\nmodel = " + "ßﬃİ" * 40 + "\n"
+            path.write_text(ini, encoding="utf-8")
+            with self.assertRaisesRegex(PayloadBudgetExceeded, "settings_normalization_byte_limit"):
+                compute_settings_file_sha256(path, payload_reservation=reserve, payload_byte_limit=28 * len(ini) - 1)
+            self.assertEqual(held, [])
+            # A saved ordinary hash failure must not retain detached canonical
+            # containers in finished frames after their reservation is returned.
+            saved = None
+            with patch.object(hashlib, "sha256", side_effect=OSError("normalization hash failure")):
+                try:
+                    compute_settings_file_sha256(path, payload_reservation=reserve)
+                except OSError as exc:
+                    saved = exc
+            self.assertIsNotNone(saved)
+            self.assertEqual(held, [])
+            current = saved.__traceback__
+            while current:
+                if current.tb_frame.f_code.co_name == "compute_spot_config_fingerprint":
+                    self.assertEqual(current.tb_frame.f_locals, {})
+                current = current.tb_next
+            self.assertEqual(path.read_text(encoding="utf-8"), ini)
+
+    def test_settings_normalization_reserves_shared_defaults(self) -> None:
+        common_key = "COMMON_" + "KEY" * 700
+        ini = f"[DEFAULT]\n{common_key} = inherited value\n" + "".join(
+            f"[Section_{index}]\n" for index in range(100))
+        expected = hashlib.sha256(json.dumps(
+            {f"section_{index}": {common_key.casefold(): "inherited value"} for index in range(100)},
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        held, observed = [], []
+
+        @contextmanager
+        def reserve(amount):
+            frame = inspect.currentframe().f_back
+            while frame and frame.f_code.co_name != "compute_spot_config_fingerprint":
+                frame = frame.f_back
+            if frame is not None:
+                canonical = frame.f_locals["payload"]
+                contents = decoded_string_bytes(canonical)
+                self.assertLessEqual(contents, sum(held), "canonical settings outgrew reserved workspace")
+                keys = [next(iter(values)) for values in canonical.values()]
+                self.assertEqual(len({id(key) for key in keys}), 1, "inherited key was normalized repeatedly")
+                observed.append(contents)
+            frame = None
+            held.append(amount)
+            try:
+                yield
+            finally:
+                held.pop()
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "shared-defaults.ini"
+            path.write_text(ini, encoding="utf-8")
+            self.assertEqual(compute_settings_file_sha256(path, payload_reservation=reserve), expected)
+            self.assertEqual(path.read_text(encoding="utf-8"), ini)
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(held, [])
+
     def test_settings_source_budget_preserves_encodings_and_cleans_up(self) -> None:
         ini = "[DEFAULT]\nshared = inherited\n[SPOT]\nMODEL = 온도\npassword = excluded\n"
         inputs = [b"", b"# empty settings\n", b"invalid\n", b"\xff\xff"]
@@ -195,7 +312,7 @@ class SpotConfigProvenanceTests(unittest.TestCase):
 
                     def hash_bytes(raw):
                         if fault == "hash":
-                            self.assertEqual(len(held), 2)
+                            self.assertEqual(len(held), 3)
                             raise OSError("injected downstream hash")
                         return original_sha(raw)
 

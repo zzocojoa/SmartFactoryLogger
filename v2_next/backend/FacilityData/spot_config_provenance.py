@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 import re
 import sys
+import traceback
 from typing import Any, Callable, ContextManager, Mapping
 
 from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, prepare_json_payload
@@ -80,14 +81,21 @@ def compute_settings_file_sha256(
     fingerprint into config.ini must not alter the value being approved.
 
     When budgeted, reserve the bounded read and decoded source text before
-    opening the file. Parser/normalization strings and object/decoder internals
-    are separate from these two source payloads.
+    opening the file. Canonical normalization has its own workspace and shares
+    repeated DEFAULT keys/values. Parser and object/decoder internals remain
+    separate from these source and normalization payloads.
     """
     if path is None:
         return ""
     config_path = Path(path)
     raw = b""
     text: str | None = None
+    canonical: dict[str, dict[str, str]] = {}
+    sort_keys: dict[str, str] = {}
+    normalized_keys: dict[str, str] = {}
+    normalized_values: dict[str, str] = {}
+    values: dict[str, str] = {}
+    section = key = value = normalized_section = normalized_key = ""
     with ExitStack() as workspace:
         try:
             if payload_reservation is not None:
@@ -129,25 +137,54 @@ def compute_settings_file_sha256(
             except configparser.Error:
                 return ""
 
-            canonical: dict[str, dict[str, str]] = {}
-            for section in sorted(parser.sections(), key=str.casefold):
-                normalized_section = section.strip().casefold()
-                values: dict[str, str] = {}
-                for key, value in sorted(parser.items(section, raw=True), key=lambda item: item[0].casefold()):
-                    normalized_key = key.strip().casefold()
+            if payload_reservation is not None:
+                # Per unique source character: two casefold copies <= 12 bytes
+                # each, plus a strip temporary <= 4. Values need at most 4.
+                # Cache DEFAULT normalization so inherited references do not
+                # turn the source-linear bound into sections * defaults.
+                normalization_workspace = 28 * len(text)
+                if normalization_workspace > payload_byte_limit:
+                    raise PayloadBudgetExceeded("settings_normalization_byte_limit")
+                workspace.enter_context(payload_reservation(normalization_workspace))
+            for section in parser.sections():
+                if section not in sort_keys:
+                    sort_keys[section] = section.casefold()
+                    normalized_keys[section] = section.strip().casefold()
+                for key, value in parser.items(section, raw=True):
+                    if key not in sort_keys:
+                        sort_keys[key] = key.casefold()
+                        normalized_keys[key] = key.strip().casefold()
+            for section in sorted(parser.sections(), key=sort_keys.__getitem__):
+                normalized_section = normalized_keys[section]
+                values = {}
+                for key, value in sorted(parser.items(section, raw=True), key=lambda item: sort_keys[item[0]]):
+                    normalized_key = normalized_keys[key]
                     if (normalized_section, normalized_key) in _ATTESTATION_CONFIG_KEYS:
                         continue
                     if any(part in normalized_key for part in _SENSITIVE_CONFIG_KEY_PARTS):
                         continue
-                    values[normalized_key] = str(value).strip()
+                    if value not in normalized_values:
+                        normalized_values[value] = str(value).strip()
+                    values[normalized_key] = normalized_values[value]
                 canonical[normalized_section] = values
             return compute_spot_config_fingerprint(
                 canonical, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
+        except Exception as exc:
+            # A downstream preflight/hash error can retain detached containers
+            # in finished frames. Drop those references before returning credit.
+            traceback.clear_frames(exc.__traceback__)
+            raise
         finally:
             # Ordinary downstream errors may retain this frame. Release our
             # raw/text references before ExitStack returns their reservation.
             raw = b""
             text = None
+            canonical.clear()
+            sort_keys.clear()
+            normalized_keys.clear()
+            normalized_values.clear()
+            values.clear()
+            section = key = value = normalized_section = normalized_key = ""
 
 
 def build_spot_config_fingerprint_payload(
