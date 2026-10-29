@@ -1540,11 +1540,36 @@ class CSVLoggerService:
         manifest = self._spot_image_fact_manifest(target_dir)
         final_path = target_dir / SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME
         temp_path = final_path.with_name(f"{final_path.name}.tmp")
-        temp_path.write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True),
-            encoding="utf-8",
-        )
-        temp_path.replace(final_path)
+        try:
+            prepared, _, characters, width = prepare_json_payload(
+                manifest, CSV_PENDING_PAYLOAD_BYTE_LIMIT, indent=2, allow_nan=True)
+        except PayloadBudgetExceeded as exc:
+            raise CSVOutputBudgetExceeded("csv_output_byte_limit") from exc
+        # Aggregate JSON/chunks, possible Windows newline-expanded text and
+        # UTF-8 output. Source manifest contents and object overhead are separate.
+        workspace = characters * (3 * width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
+        with self._reserve_csv_output(workspace):
+            content = ""
+            try:
+                content = json.dumps(prepared, ensure_ascii=False, indent=2, sort_keys=True)
+                temp_path.write_text(content, encoding="utf-8")
+                temp_path.replace(final_path)
+            except Exception as exc:
+                # Ordinary encoder/write errors must not retain aggregate text
+                # in completed frames after this synchronous lease is refunded.
+                errors: list[BaseException] = [exc]
+                cleared = set()
+                while errors:
+                    error = errors.pop()
+                    if id(error) in cleared:
+                        continue
+                    cleared.add(id(error))
+                    traceback.clear_frames(error.__traceback__)
+                    errors.extend(cause for cause in (error.__cause__, error.__context__) if cause is not None)
+                raise
+            finally:
+                content = ""
+                prepared = None
         return final_path
 
     def _write_spot_image_fact_final_manifest_safely(

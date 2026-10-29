@@ -1,0 +1,71 @@
+mutation invalid reservation extent
+detects TypeOK
+only exact
+-          /\ c'=[c EXCEPT !.held=Request,!.grants=1,!.pc="render"]
++          /\ c'=[c EXCEPT !.held=2*Request,!.grants=1,!.pc="render"]
+
+mutation ignore existing occupied budget
+detects CapacityBound
+only base-short
+-  /\ IF charged+Request<=Capacity
++  /\ IF Request<=Capacity
+
+mutation refund unrelated base credit
+detects Conservation
+only base-exact
+-  /\ charged'=charged-c.held /\ lock'=0
++  /\ charged'=charged-c.held-Base /\ lock'=0
+
+mutation record wrong mutex owner
+detects LockOwnership
+only exact
+-  /\ lock'=1 /\ c'=[c EXCEPT !.pc=IF c.pc="admitLock" THEN "admit" ELSE "refund"]
++  /\ lock'=2 /\ c'=[c EXCEPT !.pc=IF c.pc="admitLock" THEN "admit" ELSE "refund"]
+
+mutation old aggregate before output admission
+detects Preallocation
+only full-base
+-  /\ c'=[c EXCEPT !.pc=IF Mode=4 THEN "done" ELSE "admitLock",
++  /\ c'=[c EXCEPT !.pc=IF Mode=4 THEN "done" ELSE "render",
+
+mutation continue rendering after quota denial
+detects DeniedNoWork
+only zero
+-          /\ c'=[c EXCEPT !.denied=TRUE,!.result="error",!.pc="done"]
++          /\ c'=[c EXCEPT !.denied=TRUE,!.result="error",!.pc="render"]
+
+mutation refund with output text still live
+detects OutputOwned
+only exact
+-  /\ c'=[c EXCEPT !.content=FALSE,!.workspace=FALSE,!.pc="refundLock"]
++  /\ c'=[c EXCEPT !.workspace=FALSE,!.pc="refundLock"]
+
+mutation claim publication after replace failure
+detects PublicationOrder
+only replace-error
+-  /\ c'=[c EXCEPT !.replaceTried=TRUE,!.published=Mode#3,!.frames=Mode=3,
++  /\ c'=[c EXCEPT !.replaceTried=TRUE,!.published=TRUE,!.frames=Mode=3,
+
+mutation refund output twice
+detects Once
+only exact
+-  /\ c'=[c EXCEPT !.held=0,!.refunds=@+1,!.pc="done"]
++  /\ c'=[c EXCEPT !.held=0,!.refunds=@+2,!.pc="done"]
+
+mutation retain completed renderer frame
+detects EndClean
+only render-error
+-  /\ c'=[c EXCEPT !.frames=FALSE,!.pc="locals"]
++  /\ c'=[c EXCEPT !.pc="locals"]
+
+mutation hide output admission failure
+detects ResultContract
+only zero
+-          /\ c'=[c EXCEPT !.denied=TRUE,!.result="error",!.pc="done"]
++          /\ c'=[c EXCEPT !.denied=TRUE,!.result="ok",!.pc="done"]
+
+mutation cleanup loops while error remains
+detects Progress
+only render-error
+-  /\ c'=[c EXCEPT !.frames=FALSE,!.pc="locals"]
++  /\ c'=[c EXCEPT !.frames=FALSE,!.pc="frames"]

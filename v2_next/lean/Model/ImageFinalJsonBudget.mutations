@@ -1,0 +1,27 @@
+mutation charge buffers but omit all JSON payloads
+-   characters * (3 * width + 8) + 2 * bufferSize
++   2 * bufferSize
+
+mutation forget original text overlapping newline expansion
+-   characters * (3 * width + 8) + 2 * bufferSize
++   characters * (2 * width + 8) + 2 * bufferSize
+
+mutation ignore newline expansion in UTF8 allowance
+-   characters * (3 * width + 8) + 2 * bufferSize
++   characters * (3 * width + 4) + 2 * bufferSize
+
+mutation reserve only one IO buffer
+-   characters * (3 * width + 8) + 2 * bufferSize
++   characters * (3 * width + 8) + bufferSize
+
+mutation coverage omits zero characters
+-   ((List.range 6) ++ [128,65536]).flatMap fun c =>
++   (((List.range 6).filter (fun c => c != 0)) ++ [128,65536]).flatMap fun c =>
+
+mutation coverage omits four-byte characters
+-     [1,2,4].flatMap fun w => [0,1,3,8192].flatMap fun b =>
++     [1,2].flatMap fun w => [0,1,3,8192].flatMap fun b =>
+
+mutation coverage omits production buffer size
+-     [1,2,4].flatMap fun w => [0,1,3,8192].flatMap fun b =>
++     [1,2,4].flatMap fun w => [0,1,3].flatMap fun b =>

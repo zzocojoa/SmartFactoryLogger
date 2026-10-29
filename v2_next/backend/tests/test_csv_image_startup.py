@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -18,13 +19,189 @@ from unittest.mock import patch
 from PIL import Image
 
 from backend.FacilityData.drivers import spot_api
-from backend.FacilityData.repository import CSVLoggerService
+from backend.FacilityData.repository import CSVLoggerService, CSVOutputBudgetExceeded
 from backend.FacilityData import spot_image_fact
 from backend.FacilityData.spot_image_fact import SpotImageCaptureWriter
 from backend.FacilityData.persistence_pressure import StoragePressureController
 
 
 class CsvImageStartupTests(unittest.TestCase):
+    def test_final_image_json_exact_budget_and_native_newlines(self):
+        from backend.FacilityData.persistence_payload import decoded_string_bytes
+
+        original_reserve = self.logger._reserve_csv_output
+        original_dumps, original_write, original_replace = json.dumps, Path.write_text, Path.replace
+        limit = self.logger.get_runtime_state()['pending_payload_byte_limit']
+        for directory in ('images', '画像', '画像🙂'):
+            with self.subTest(directory=directory), patch.object(spot_api.config, 'SPOT_IMAGE_CAPTURE_PATH', directory):
+                spot_api._get_spot_image_capture_writer()
+                source = self.logger._spot_image_fact_manifest(self.root)
+                expected_text = original_dumps(source, ensure_ascii=False, indent=2, sort_keys=True)
+                expanded = expected_text.replace('\n', os.linesep)
+                native_bytes = expanded.encode('utf-8')
+                content_peak = max(2 * decoded_string_bytes(expected_text),
+                                   decoded_string_bytes(expected_text) + decoded_string_bytes(expanded)
+                                   + len(native_bytes))
+                reserved, events = [], []
+
+                @contextmanager
+                def reserve(size):
+                    reserved.append(size)
+                    with original_reserve(size):
+                        yield
+
+                def render(value, *args, **kwargs):
+                    if isinstance(value, dict) and 'capture_root' in value:
+                        events.append(('render', self.logger.get_runtime_state()['pending_payload_bytes']))
+                    return original_dumps(value, *args, **kwargs)
+
+                def write(path, data, *args, **kwargs):
+                    if path.name.endswith('.json.tmp'):
+                        events.append(('write', self.logger.get_runtime_state()['pending_payload_bytes']))
+                    return original_write(path, data, *args, **kwargs)
+
+                def replace(path, target):
+                    if path.name.endswith('.json.tmp'):
+                        events.append(('replace', self.logger.get_runtime_state()['pending_payload_bytes']))
+                    return original_replace(path, target)
+
+                with patch.object(self.logger, '_reserve_csv_output', reserve), \
+                        patch.object(json, 'dumps', render), patch.object(Path, 'write_text', write), \
+                        patch.object(Path, 'replace', replace):
+                    final_path = self.logger.write_spot_image_fact_final_manifest()
+                    workspace, = reserved
+                    self.assertGreaterEqual(workspace, content_peak + 2 * io.DEFAULT_BUFFER_SIZE)
+                    self.assertEqual(events, [('render', workspace), ('write', workspace), ('replace', workspace)])
+                    self.assertEqual(final_path.read_bytes(), native_bytes)
+                    for shortage in (1, 0):
+                        events.clear()
+                        with original_reserve(limit - workspace + shortage):
+                            if shortage:
+                                with self.assertRaises(CSVOutputBudgetExceeded):
+                                    self.logger.write_spot_image_fact_final_manifest()
+                                self.assertEqual(events, [])
+                            else:
+                                self.logger.write_spot_image_fact_final_manifest()
+                                self.assertEqual(events, [('render', limit), ('write', limit), ('replace', limit)])
+                            self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'],
+                                             limit - workspace + shortage)
+                        self.assertEqual(final_path.read_bytes(), native_bytes)
+                        self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
+
+    def test_final_image_json_errors_drop_frames_before_refund(self):
+        spot_api._get_spot_image_capture_writer()
+        csv_path = self.root / 'unmodified.csv'
+        csv_path.write_bytes(b'Time,Spot\n2026-10-30T00:00:00,300\n')
+        final_path = self.logger.write_spot_image_fact_final_manifest()
+        originals = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
+        original_reserve = self.logger._reserve_csv_output
+        original_dumps, original_write, original_replace = json.dumps, Path.write_text, Path.replace
+        held_errors = []
+        for phase in ('render', 'write', 'replace'):
+            for attempt in range(2):
+                with self.subTest(phase=phase, attempt=attempt):
+                    frames, refunds = [], []
+
+                    @contextmanager
+                    def reserve(size):
+                        with original_reserve(size):
+                            try:
+                                yield
+                            finally:
+                                caller = sys._getframe(1)
+                                while caller and caller.f_code.co_name != 'write_spot_image_fact_final_manifest':
+                                    caller = caller.f_back
+                                self.assertIsNotNone(caller)
+                                self.assertEqual(caller.f_locals['content'], '')
+                                self.assertIsNone(caller.f_locals['prepared'])
+                                self.assertTrue(frames)
+                                self.assertTrue(all(not frame.f_locals for frame in frames))
+                                refunds.append(size)
+
+                    def render(value, *args, **kwargs):
+                        content = original_dumps(value, *args, **kwargs)
+                        if phase == 'render' and isinstance(value, dict) and 'capture_root' in value:
+                            frames.append(sys._getframe())
+                            raise ValueError('injected aggregate render failure')
+                        return content
+
+                    def write(path, data, *args, **kwargs):
+                        count = original_write(path, data, *args, **kwargs)
+                        if phase == 'write' and path.name.endswith('.json.tmp'):
+                            frames.append(sys._getframe())
+                            try:
+                                raise OSError('injected completed temporary write failure')
+                            except OSError as cause:
+                                raise RuntimeError('injected chained write failure') from cause
+                        return count
+
+                    def replace(path, target):
+                        if phase == 'replace' and path.name.endswith('.json.tmp'):
+                            frames.append(sys._getframe())
+                            raise PermissionError('injected replace denial')
+                        return original_replace(path, target)
+
+                    with patch.object(self.logger, '_reserve_csv_output', reserve), \
+                            patch.object(json, 'dumps', render), patch.object(Path, 'write_text', write), \
+                            patch.object(Path, 'replace', replace):
+                        try:
+                            self.logger.write_spot_image_fact_final_manifest()
+                        except (ValueError, RuntimeError, PermissionError) as exc:
+                            held_errors.append(exc)
+                        else:
+                            self.fail('injected final manifest failure was hidden')
+                    self.assertEqual(len(refunds), 1)
+                    self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
+                    self.assertEqual({path: path.read_bytes() for path in originals}, originals)
+        self.assertEqual(len(held_errors), 6)
+        self.assertEqual(self.logger.write_spot_image_fact_final_manifest(), final_path)
+        self.assertFalse(final_path.with_name(final_path.name + '.tmp').exists())
+        self.assertEqual({path: path.read_bytes() for path in originals}, originals)
+
+    def test_final_image_json_preflight_rejects_before_output(self):
+        spot_api._get_spot_image_capture_writer()
+        final_path = self.logger.write_spot_image_fact_final_manifest()
+        original = final_path.read_bytes()
+        malformed = dict(self.logger._spot_image_fact_manifest(self.root), last_write_at='bad\ud800text')
+        for value, limit, error in ((malformed, 64 * 1024 * 1024, ValueError),
+                                    (dict(malformed, last_write_at='x' * 4096), 1024, CSVOutputBudgetExceeded)):
+            with self.subTest(error=error), patch.object(self.logger, '_spot_image_fact_manifest', return_value=value), \
+                    patch('backend.FacilityData.repository.CSV_PENDING_PAYLOAD_BYTE_LIMIT', limit), \
+                    patch.object(Path, 'write_text', side_effect=AssertionError('write before valid preflight')):
+                with self.assertRaises(error):
+                    self.logger.write_spot_image_fact_final_manifest()
+                self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
+                self.assertEqual(final_path.read_bytes(), original)
+                self.assertFalse(final_path.with_name(final_path.name + '.tmp').exists())
+
+    def test_final_image_manifest_respects_shared_output_budget(self):
+        writer = spot_api._get_spot_image_capture_writer()
+        image = io.BytesIO()
+        Image.new('RGB', (2, 2), (12, 34, 56)).save(image, format='JPEG')
+        writer.write_capture(image_bytes=image.getvalue(), captured_at=1782910800.123456,
+                             source_url='http://synthetic.invalid/image.jpg', source='test', image_age_ms=0.0,
+                             link_checked_at=None, observation_snapshot=None)
+        final_path = self.logger.write_spot_image_fact_final_manifest()
+        originals = {path: path.read_bytes() for path in self.root.rglob('*') if path.is_file()}
+        limit = self.logger.get_runtime_state()['pending_payload_byte_limit']
+        rendered = []
+        original_dumps = json.dumps
+
+        def observe(value, *args, **kwargs):
+            if isinstance(value, dict) and 'capture_root' in value and 'fact_path' in value:
+                rendered.append(True)
+            return original_dumps(value, *args, **kwargs)
+
+        with self.logger._reserve_csv_output(limit), patch.object(json, 'dumps', observe):
+            with self.assertRaises(CSVOutputBudgetExceeded):
+                self.logger.write_spot_image_fact_final_manifest()
+            self.assertEqual(rendered, [], 'aggregate JSON rendered before budget admission')
+            self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], limit)
+        self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
+        self.assertEqual({path: path.read_bytes() for path in originals}, originals)
+        self.assertFalse(final_path.with_name(final_path.name + '.tmp').exists())
+        self.assertEqual(json.loads(final_path.read_bytes())['sha256'], writer.fact_sha256)
+
     def setUp(self):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)

@@ -1668,7 +1668,7 @@ PLAN: 기준 HEAD `bba3330c120ddd7a6aa16832923c77e133f5d065`. AGENTS.md의 추�
 
 DO: [공통 manifest 생성](../../backend/FacilityData/changeover_candidate_resolution_fact.py#L104)은 8KiB 해시 작업 공간을 반환한 후에도 새 경로·digest 문자열을 호출자에게 돌려준다. [초기 sidecar 호출부](../../backend/FacilityData/repository.py#L2319)에서는 이 내용이 직렬화까지 살아 있지만 예약이 없었다. `test_fact_manifest_content_remains_reserved_through_sidecar_serialization`이 실제 두 fact 파일과 CSV service를 사용해 **반환 내용 205바이트 대 예약0**으로 실패했다(RED exit1, `reproduced`). [용량 산식](../../backend/FacilityData/changeover_candidate_resolution_fact.py#L95)을 계산해 파일 접근·문자열 생성 전에 예약하고, 기존 caller ExitStack에 연결해 root·일반 오류 프레임을 지운 뒤 반환한다. 파일 내용·해시·행 수·필수 column 문자열의 공유 참조는 유지한다. 같은 시험 GREEN exit0.
 
-CHECK: 두 builder×missing/empty/populated×optional source 12조건에서 내용 한도 1바이트 부족 시 파일 접근 전 거절, 정확한 내용+별도 8KiB 작업 공간 한도에서 성공, helper 반환 뒤 예약 보유, 최종 예약0을 확인했다. 실제 Windows/POSIX 경로20종×source유무 40조건, Unicode·비BMP·UNC·확장 경로·4096자 경계도 대조했다. 두 번째 파일 읽기 오류와 반복 직렬화 오류에서 원본 CSV/fact를 보존하고 수동 복구 상태·오류 프레임 정리 후 예약 반환을 확인했다. 집중18시험과 별도 helper 오류1시험 모두 exit0. 최종 r2는 CSV 서비스·runtime·종료·이미지 시작·fact·provenance의 전체7모듈과 선택된10시험을 합쳐 **406시험·0 skip·424.741초·exit0**이다. 실행 전후 대상 소스 hash가 일치한다. 확보된 F01은 해당 실행의 replay 시험에서 사용했다.
+CHECK: 두 builder×missing/empty/populated×optional source 12조건에서 내용 한도 1바이트 부족 시 파일 접근 전 거절, 정확한 내용+별도 8KiB 작업 공간 한도에서 성공, helper 반환 뒤 예약 보유, 최종 예약0을 확인했다. 실제 Windows/POSIX 경로20종×source유무 40조건, Unicode·비BMP·UNC·확장 경로·4096자 경계도 대조했다. 두 번째 파일 읽기 오류와 반복 직렬화 오류에서 원본 CSV/fact를 보존하고 수동 복구 상태·오류 프레임 정리 후 예약 반환을 확인했다. 집중18시험과 별도 helper 오류1시험 모두 exit0. 최종 r2는 CSV 서비스·runtime·종료·이미지 시작·fact·provenance의 전체7모듈과 선택된10시험을 합쳐 **406시험·0 skip·424.741초·exit0**이다. 실행 전후 대상 소스 hash가 일치한다. F01은 이 실행 대상에 없었다(아래 이미지 최종 JSON 단위의 검사 범위 정정 참조).
 
 | 대상 | 검사한 속성과 결과 |
 |---|---|
@@ -1710,7 +1710,7 @@ CHECK: 동일 재현 GREEN exit0. 기존/없는 실행 파일에서 1바이트 �
 
 | 대상 | 검증 결과·범위 |
 |---|---|
-| 실제 코드 회귀 | CSV service/runtime·종료·이미지 시작·fact·provenance 전체7모듈과 선택10시험: **409시험·0 skip·433.796초·exit0**. F01 포함, 대상26파일 실행 전후 hash 일치. |
+| 실제 코드 회귀 | CSV service/runtime·종료·이미지 시작·fact·provenance 전체7모듈과 선택10시험: **409시험·0 skip·433.796초·exit0**. F01은 실행 대상에 없었으며 대상26파일 실행 전후 hash가 일치한다(아래 검사 범위 정정 참조). |
 | [FactManifestLifetime](../../tla/FactManifestLifetime.tla) | 두 내용 예약의 반환 후 보유, 별도 직렬화 소유권, 거절·오류 정리·정확한 반환. TLC **28/28 설정·31/31 도달성·514상태**, exit0. [의도적 오류](../../tla/FactManifestLifetime.mutations) **19/19 탐지**, exit0. |
 | 정적 검사 | 최종 변경3파일 Ruff exit0. 변경 없는 제품 hash의 프로젝트 Mypy14소스 및 version.py 단독1소스 결과 exit0을 재사용. |
 
@@ -1731,6 +1731,53 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactManifestLifetim
 
 ACT: [소스·로그·종료 코드 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-runtime-content-verification-r1.json)에 근거를 연결했다. 이 반환 내용 수정은 검증했지만 **7.2는 in-progress**다. 이미지 runtime manifest/최종 JSON·최초 오류 등록 내용의 추가 검증이 남는다. Path 탐색·객체/RSS는7.3, 접수 전 지연은7.4로 구분한다. 사용자 AGENTS.md·별도 감사 문서·stash를 보존했다. 서버/VM·설치·배포·백업·원격 쓰기는 수행하지 않았다. 전체 health·최종 빌드는 이번 부분 회귀와 별개로 U08에 남는다.
 
+## 7.2 추가 — 이미지 최종 JSON 출력의 공유 예산 (2026-10-30)
+
+PLAN: 기준 HEAD `f4f2e9a1db8d1393f4a42c00ffe40c86c18dde17`. AGENTS.md에 추가된 Risk-Based Formal Verification 규칙을 다시 읽었다. 이번 변경은 공유 예산의 수락·오류 후 소유권·반환 순서를 다루므로 고위험으로 평가했다. CSV 형식·Count·TTL·커서·장비 설정은 바꾸지 않는다. [사전 범위·예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-image-final-json-plan-r1.md)에 수명과 산술 대상을 분리하고 기존 TLC·Lean의 READY를 확인했다. 대상별 12분, 각 검사 60초 제한을 적용했다. 모델 담당자는 분리된 파일만 작성했고 주 담당자가 최종 모델·변이·전체 Lean 프로젝트를 독립 실행했다.
+
+DO: [최종 이미지 manifest 저장](../../backend/FacilityData/repository.py#L1537)은 다른 CSV 작업이 공유 예산 64MiB를 모두 보유해도 JSON 전체를 생성하고 파일을 썼다. 실제 이미지/fact writer의 재현 시험에서 `CSVOutputBudgetExceeded not raised`로 실패했다(RED 1개·exit1, `reproduced`). 표준 JSON 사전 검사 뒤 `C×(3×W+8)+2×B`를 먼저 예약한다. C는 직렬화 문자 수 상한, W는 문자 저장 폭, B는 실제 I/O 버퍼 크기 8192다. [예약](../../backend/FacilityData/repository.py#L1551)은 렌더링·임시 파일 쓰기·교체까지 유지하고, 일반 오류의 완료 프레임과 지역 내용을 지운 뒤 반환한다. 기존 Windows CRLF 변환과 최종 파일 형식은 유지한다.
+
+| 대상 | 확인한 내용과 결과 |
+|---|---|
+| 실제 코드 재현·경계 | 동일 RED 시험 GREEN exit0. 집중 4시험·0.127초·exit0: 한도 1바이트 부족/정확한 한도, ASCII·BMP·비BMP 경로 3종의 실제 JSON/CRLF 출력, 렌더·쓰기·교체 오류 각 2회와 보존/재시도, 잘못된 surrogate·크기 초과 사전 거절. |
+| 관련 회귀 | 전체 7모듈+선택 10시험 **413개·0 skip·445.682초·exit0**. 대상 26파일 실행 전후 hash 일치. 전체 health를 뜻하지 않는다. |
+| F01 별도 검사 | 실제 `test_f01_raw_inputs_poll_publish_csv_continue_during_fact_initialization` **1개·1.167초·exit0**. 413개 실행과 별개이며 보유 fixture hash도 재확인했다. |
+| [ImageFinalJsonLifetime](../../tla/ImageFinalJsonLifetime.tla) | 예약 전 aggregate 생성 금지, 한도 보존, 오류 내용 정리 후 정확히 한 번 반환, 성공/거절/오류 구분. TLC **17/17 설정·18/18 도달성·458상태**, exit0. 의도적 오류 **12/12 탐지**, exit0. |
+| [ImageFinalJsonBudget](../../lean/Model/ImageFinalJsonBudget.lean) | 명시한 렌더링·쓰기 내용 상한이 예약 산식을 넘지 않는 두 증명. 최종 대상 44선언 및 전체 프로젝트 **428선언**, exit0, 미완성 증명·추가 공리 없음. 끝점 조합 768건의 두 위반 목록 모두 비어 있음. 의도적 오류 **7/7 탐지**, exit0. |
+| 실제 산식 대조·정적 검사 | 실제 제품 AST 식과 Lean 출력 **18/18 일치**(일반 16·큰 정수 산술 전용 2). 변경 2파일 Ruff exit0, 프로젝트 Mypy 14소스 exit0. |
+
+TLC는 정해진 작은 크기에서 모델의 가능한 순서를 탐색한 것이며 458은 실제 실행 횟수가 아니다. 용량 0–5, 요청 1–3, peer 요청 0–2의 선택된 17설정에서 한 동기 caller·한 경쟁 예약·고정 기존 점유·원자 장부를 모델링했다. 실행 가능한 유한 단계는 결국 실행되고 정리는 실패하지 않는다고 가정한다. `published`는 replace가 성공 반환했다는 뜻이며 디스크 내구성이나 실패한 I/O의 무변경을 증명하지 않는다. native 쓰기 오류는 임시 쓰기 완료 후 주입, 교체 오류는 게시 전 주입이며 임의의 부분 쓰기·불확실 교체까지 검증한 것은 아니다.
+
+Lean은 모든 음이 아닌 정수에 대해 **가정이 성립하면** 산식이 두 단계 상한을 덮음을 증명한다. 렌더 chunks와 aggregate는 각각 C×W 이하, 쓰기 때 original≤C×W·개행 확장≤2×C×W·UTF-8≤8×C, 버퍼 각각≤B를 가정한다. 렌더 성공 후 chunks가 전체 쓰기 사본과 함께 남지 않는 단계 분리도 가정이다. Python 정수는 임의 정밀도이며 큰 두 벡터는 문자열을 할당하지 않았다. 768건은 C=0..5/128/65536, W=1/2/4, B=0/1/3/8192와 내용량 끝점 조합이며 모든 중간값 열거가 아니다. 실제 writer의 문자 폭 3조건과 산식 18조건을 혼동하지 않는다.
+
+두 모델은 source manifest 생성 내용, 사전 검사의 scalar/컨테이너 비용, Path·OS·Python 객체·할당기·RSS, 미닫힌 핸들, OOM/BaseException·정리 실패·임의 외부 참조를 증명하지 않는다. lone surrogate는 기존 사전 검사에서 aggregate 생성 전에 거절됨을 native 시험으로 확인했다. 임의 encoder나 예외 객체의 임의 속성에 payload를 저장하는 경우는 모델 밖이다.
+
+주 담당자는 수명 변이 12개의 반례 순서를 source에 대응했다: 잘못된 예약량/기존 점유 무시/타인 예약 반환/잘못된 잠금 소유자, 예약 전 생성/거절 후 생성, 내용이 살아 있을 때 반환, 교체 실패를 성공으로 표시, 이중 반환, 오류 프레임 잔존, 거절 숨김, 무한 정리다. 원래 예약 누락은 native로 `reproduced`; 의도적으로 잘못 만든 추상 전이 자체는 `model-only`다. 용량 변이 7개도 `model-only`이며 내용량 누락·3W→2W·UTF-8 계수8→4·버퍼1개와 입력 끝점 누락을 탐지했다. 계수 축소 두 건에서 render theorem 실패는 고정 전개식 증명 스크립트의 실패이고 실제 렌더 상한 위반은 아니다. 해당 두 건은 `badWrite`, 내용 전체/버퍼 누락은 `badRender`와 `badWrite`의 실제 위반으로 대조했다.
+
+실패 기록 보존: Lean의 최초 freeze 두 번은 Boolean 분기 타입 오류로 exit1이었다. 입력 생성기를 수정한 뒤 최초 성공 freeze를 한 번 수행했고 이후 증명만 완성했다. 원로그를 보존했다. 전체 Lean 재검사의 기존 두 모델 deprecation/unused-variable 경고와 native Starlette deprecation 경고는 남아 있으며 이번 모델의 미완성 증명이나 시험 실패로 해석하지 않는다.
+
+**검사 범위 정정:** 앞선 406/409개 회귀에 F01을 포함했다는 문구는 잘못됐다. 실제 실행 대상에는 F01 시험이 없었고, 선택된 stage5 replay는 합성 자료를 사용한다. 환경변수 설정만으로 실행을 증명할 수 없다. 앞선 해당 항목의 문구를 정정하고 원래 로그·종료 코드·hash 기록은 보존했다. 이번 별도 F01 통과를 과거 실행의 증거로 소급하지 않는다.
+
+재검사: [실제 회귀 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-image-final-json-regression-r1.ps1)의 RunName을 새 이름으로 지정한다. F01은 같은 격리 APPDATA/config와 `TEMPERATURE_GOAL_PACKAGE` 환경에서 다음의 정확한 시험을 별도로 실행한다. 형식 검증은 준비된 `<skill-dir>`와 저장소 `<repo>`에서 실행한다.
+
+```powershell
+.\backend\.venv\Scripts\python.exe -X utf8 -B -m unittest backend.tests.test_temperature_fact_queue.FactPollingTests.test_f01_raw_inputs_poll_publish_csv_continue_during_fact_initialization -v -b
+# Ran 1 test in 1.167s / OK / exit 0
+```
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/ImageFinalJsonLifetime.matrix
+# SUMMARY 17 of 17 runs passed, 18 of 18 reach checks passed, 458 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/ImageFinalJsonLifetime.mutations
+# SUMMARY 12 of 12 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 428 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/ImageFinalJsonBudget.mutations
+# SUMMARY 7 of 7 mutations detected
+```
+
+ACT: [소스·로그·종료 코드 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-image-final-json-verification-r1.json)에 근거를 연결했다. **7.2는 in-progress**다. 이미지/온도 runtime manifest의 새 내용·공유 참조와 최초 오류 등록 내용이 남는다. Path 탐색·객체/RSS는7.3, 접수 전 지연은7.4로 구분한다. 사용자 AGENTS.md·별도 감사 문서·6개 stash를 보존했다. 서버/VM·설치·배포·백업·원격 쓰기는 없으며 전체 health·새 설치본 검증은 U08에 남는다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 최초 metadata의 실행 파일 경로·수정 시각과 생성 시각에 예약을 추가하고, 호출자의 직렬화·일반 오류 참조 정리까지 보유하도록 수정했다. 관련 회귀409시험·0 skip·exit0, 최종 변경3파일 Ruff·프로젝트 Mypy14소스·version.py 단독 Mypy exit0을 확인했다. 한정 수명 모델과 의도적 오류 검사도 통과했다. 런타임 manifest의 새 내용·공유 참조 및 이미지 최종 JSON, 최초 오류 등록 내용은 7.2에 남으며 경로 탐색 작업 공간·객체/RSS는 7.3, 접수 전 지연은 7.4에서 구분한다. 하위21완료·1진행·23대기이며 진행 중7.2를 포함한24개가 남았다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 이미지 최종 JSON의 생성·쓰기 전에 공유 예산을 예약하고, 일반 오류 프레임·지역 내용 정리 후 반환하도록 수정했다. 관련 회귀 413개·0 skip·exit0, 별도 F01 1개·exit0, 변경 2파일 Ruff와 프로젝트 Mypy 14소스 exit0을 확인했다. 한정 수명 모델·용량 산식 증명 및 의도적 오류 검사도 통과했다. 런타임 manifest의 새 내용·공유 참조와 최초 오류 등록 내용은 7.2에 남는다. 경로 탐색 작업 공간·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위 21개 완료·1개 진행·23개 대기이며 진행 중인 7.2를 포함해 24개가 남았다. 별도 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
