@@ -716,6 +716,35 @@ Task Master 5.1은 done이며 5.2·5.3은 pending이다. 이번 결과는 Window
 
 Task Master 6.1은 done이고 부모 6은 in-progress다. 다음은 6.2이며 6.3·전체 무결성·전체 health·설치본·master 통합은 남아 있다. 파일 I/O 자체를 강제 중단한 것이 아니며, 끝나지 않은 초기화는 미완료로 보존한다. 서버·운영 설정·백업·원격 쓰기는 수행하지 않았다.
 
+## 6.2 — 비-poll producer의 잔여 소유권과 재시작 검증 완료
+
+기준 HEAD `d7dfeb1af75767ea8b3cd3ffdf5133f9fc6f9334`에서 실제 fact owner·journal·monitor·localhost HTTP 수집을 시작한 뒤 diagnostics, internal-temperature, 두 작업 모두의 취소 완료를 지연시켰다. poll과 writer가 종료됐어도 남은 task를 재사용하고 이전 종료 근거를 초기화하는 RED **1개·3경우 실패·4.291초·exit 1**을 확인했다. 이 경계는 개발 PC의 결정적 오류 주입 재현이며 운영 서버에서 관측한 사고를 뜻하지 않는다.
+
+새 시작 전에 두 task의 참조가 남아 있으면 거절하는 4줄 검사를 추가했다. timeout_pending과 cancelled_late, 기존 owner·journal·task 신원은 보존하고 새로운 HTTP 수신을 시작하지 않는다. 이미 실행 중인 poll에 대한 중복 start는 기존대로 반환한다. 늦게 완료됐더라도 명시적 stop으로 참조를 정리하기 전에는 재시작하지 않으며, 정리 후 새 owner와 실제 수신이 정상 시작됨을 확인했다. 초기 GREEN은 **1개·3경우·4.089초·exit 0**이다.
+
+최종 소스의 관련 5개 모듈은 **457개·0 skip·208.206초·exit 0**, ruff exit 0·mypy 14개 소스 exit 0이다. F01을 포함했고 기존 시험 메서드 202개의 AST는 그대로이며 새 시험 1개를 추가했다. 오류 주입 로그와 기존 Starlette/httpx 경고는 보존했다. [6.2 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-verification.json)에 명령·소스 19개 hash·전체 로그·종료 코드·변경 diff를 연결했다.
+
+### 위험 평가와 제한된 모델 검사
+
+다시 읽은 AGENTS.md에는 **Risk-Based Formal Verification 43줄**이 추가돼 있었다. 이 변경은 이전 세대 task의 소유권·종료 근거·재시작 순서에 영향을 주므로 고위험으로 평가했다. 기존 회귀에 더해 두 작업의 완료/timeout/재시작 순서 조합을 제한된 상태 모델로 검사했다. 기존 WSL의 JDK 21·SHA256 고정 TLC 1.7.4를 재사용했으며 새 도구 설치는 하지 않았다.
+
+| 대상·소스 대응 | 속성·범위 | 실제 검사 결과 |
+|---|---|---|
+| [SpotProducerRestart](../../tla/SpotProducerRestart.tla), `_start_spot_poll_loop`·`_stop_spot_poll_loop`·늦은 완료 callback | 잔여 작업 0/1/2개, 최대 2세대. 세대 사이 잔여 참조 이전 금지·거절한 시작의 종료 근거 보존·조건부 stop 반환 | [matrix](../../tla/SpotProducerRestart.matrix) 4/4·도달성 4/4·총 258상태, [의도적 오류](../../tla/SpotProducerRestart.mutations) 5/5 탐지. 주 담당자가 최종 두 명령을 다시 실행해 모두 exit 0 |
+
+원래 가드 누락의 4상태 반례는 위 실제 asyncio 시험에서도 재현돼 `reproduced`로 분류했다. 완료됐으나 정리되지 않은 참조를 허용하는 잘못된 가드도 탐지했다. 최초 mutation 실행의 문자열 치환 공백 오류는 수정 전 로그에 남겼으며 통과로 세지 않았다. 최종 소스 5,355줄의 검토로 모델 대응을 확인했다.
+
+**가정과 한계:** start/stop의 기존 lock, 다른 자원 검사 통과·보조 정리 성공, 제한 시간 진행을 가정한다. producer 자체가 반드시 끝난다고 가정하지 않는다. task 완료와 등록된 callback 처리는 한 단계로 추상화했으므로 임의 callback 지연은 **NOT VERIFIED**다. CSV/JPEG 내용, 메모리 순서, 부분 시작 오류(6.3), 실제 장비·서버는 이 모델에 포함하지 않는다. 제한된 모델 통과는 Python 구현 전체의 정확성 증명이 아니다. Count·공정 상태·sentinel·캐시/TTL·이력/접근 규칙·저장 형식·권한은 바꾸지 않았다.
+
+재현 명령(설치된 formal-verify 스킬 경로를 `<skill-dir>`, 저장소 경로를 `<repo>`로 지정):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SpotProducerRestart.matrix
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SpotProducerRestart.mutations
+```
+
+실제 실행 경로·도구 버전·시간 예산·모델 hash·한계는 [6.2 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-verification.json)과 [검토 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-formal-findings.md)에 보존했다. Task Master 6.2는 done이며 부모 6은 in-progress다. 다음은 6.3이다. 강제 종료·서버 적용·전체 health·새 설치본·전체 목표 완료는 이번 결과에 포함하지 않는다.
+
 ## 현재 상태
 
-U01·U02·U03 및 U07/4.1–4.3·5.1–5.3·6.1 완료. 다음은 6.2이며 하위 단계 완료 18개·진행 0개·대기 27개다. 남은 단계는 27개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03 및 U07/4.1–4.3·5.1–5.3·6.1–6.2 완료. 다음은 6.3이며 하위 단계 완료 19개·진행 0개·대기 26개다. 남은 단계는 26개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

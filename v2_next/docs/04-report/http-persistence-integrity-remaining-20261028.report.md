@@ -1,11 +1,11 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 최종 코드 대조: **2026-10-29 재점검** · 브랜치: `codex/production-release-risk-validation-20261010`
-이번에 실제 코드를 확인한 HEAD는 **`d118510b55b2f07874480364bd76fa2e12696420`**다. 작업 목록·현재 소스·기존 검사 기록·문서 링크를 대조한 결과는 [재점검 r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)에 남긴다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 시작 취소 수정의 범위와 결과는 [6.1 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.1-journal-cancel-verification.json)에서 확인한다. 과거 r9와 6.1 문서 점검은 당시 스냅샷으로 보존한다.
+6.2 변경 전 HEAD는 **`d7dfeb1af75767ea8b3cd3ffdf5133f9fc6f9334`**다. 그 위에 잔여 producer 재시작 검사를 보완하고 실제 회귀·제한된 모델 검사를 완료했다. **앞으로 진행할 작업만** 정리하며, 파일명의 20261028은 최초 작성일이다. 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 최종 소스·명령·결과는 [6.2 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-verification.json), 남은 목록·링크·보존 자료 대조는 [6.2 문서 점검](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-doc-check.json)에 남긴다. [r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)과 이전 점검은 당시 스냅샷으로 보존한다.
 
-**기존 실행계획에서 남은 것은 U04–U09의 6개 묶음·27개 하위 단계다.** 현재 하위 작업 목록은 45개 중 완료 18개, 진행 0개, 대기 27개다. 상위 작업 6은 일부 완료 상태이므로 `in-progress`이며, 다음 하위 단계 6.2는 아직 `pending`이다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 27개와 별도로 기록한다.
+**기존 실행계획에서 남은 것은 U04–U09의 6개 묶음·26개 하위 단계다.** 현재 하위 작업 목록은 45개 중 완료 19개, 진행 0개, 대기 26개다. 상위 작업 6은 일부 완료 상태이므로 `in-progress`이며, 다음 하위 단계 6.3은 아직 `pending`이다. 이는 작업 분해 수이며 결함 수나 기능 완료율이 아니다. 추가로 확인된 설정 주기 결함 A01은 기존 26개와 별도로 기록한다.
 
-이 문서는 구현 부족, 검증 부족, 최종 검사·통합을 구분한다. **27개 모두가 확인된 결함이라는 뜻은 아니다.** 아래 판정은 개발 브랜치 기준이며, 같은 문제가 운영 서버에서 발생했다는 판정이 아니다. 완료 이력과 예전 실패 로그는 별도 수행 기록에 보존한다.
+이 문서는 구현 부족, 검증 부족, 최종 검사·통합을 구분한다. **26개 모두가 확인된 결함이라는 뜻은 아니다.** 아래 판정은 개발 브랜치 기준이며, 같은 문제가 운영 서버에서 발생했다는 판정이 아니다. 완료 이력과 예전 실패 로그는 별도 수행 기록에 보존한다.
 
 기준: [현재 작업 목록](../../.taskmaster/tasks/tasks.json), [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md), [구현 계약 r4](../01-plan/features/http-persistence-integrity.plan.md). 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에서 관리한다.
 
@@ -20,26 +20,25 @@
 
 | 실행 순서 | ID / 단계 수 | 앞으로 할 일 | 분류 |
 |---|---|---|---|
-| 1 | U07 / 2개: 6.2–6.3 | 잔여 작업 재시작·부분 시작 실패 시험 | 먼저 검증, 실패한 처리만 수정 |
+| 1 | U07 / 1개: 6.3 | 실제 owner의 부분 시작 실패 시험 | 먼저 검증, 실패한 처리만 수정 |
 | 2 | U05 / 4개: 7.1–7.4 | 예산 밖 메모리 비용과 접수 전 지연 보완·계측 | 구현·계측 |
 | 3 | U04 / 6개: 8.1–8.6 | 온도·이미지·CSV의 생산부터 저장·종료까지 독립 대조 | 구현·검증 보완 |
 | 4 | U06 / 5개: 9.1–9.5 | 저장 상태를 API·화면·최종 판정에 일관되게 연결 | 계약·소비부 보완 |
 | 5 | U08 / 7개: 10.1–11.4 | 17개 명세 대응, 시험 오류 정비, 최종 전체 검사·설치본 검증 | 검증·패키징 |
 | 6 | U09 / 3개: 12.1–12.3 | 검증된 변경의 master 통합·원격 반영 | 통합 |
-| 별도 | A01 / 기존 27개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
+| 별도 | A01 / 기존 26개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
 
-**다음 순서는 6.2**이며, 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
+**다음 순서는 6.3**이며, 대기 항목을 동시에 수정 중이라는 의미가 아니다. **코드에 필요한 처리가 없음을 읽어서 확인한 경우, 시험에서 실제 실패한 경우, 아직 시험하지 않은 경우를 구분한다.** 경계 시험이 처음부터 통과하면 근거를 남기고 불필요한 제품 수정을 하지 않는다.
 
-**바로 다음 작업:** 6.2에서 poll은 끝났지만 diagnostics/internal-temperature 작업만 남은 상태의 재시작을 확인한다. 이전 실행의 미종료 상태가 초기화되거나 새 실행으로 조용히 재사용되지 않아야 한다. 시험에서 실패한 처리만 최소 수정한다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
+**바로 다음 작업:** 6.3에서 실제 fact/image/monitor가 일부 시작된 뒤 발생한 오류를 확인한다. 실제 thread·task·파일과 shutdown 기록이 일치하고, 이전 complete snapshot이 새 시작 예외를 가리지 않아야 한다. 시험에서 실패한 처리만 최소 수정한다. A01은 별도 계획 등록 대상이고, poll 시험 경로·owner 정리 오류는 U08 대상이다.
 
-## U07 — 잔여 작업 재시작·부분 시작 실패 경계
+## U07 — 실제 owner의 부분 시작 실패 경계
 
 아래는 실제 경계 시험부터 진행할 항목이다. 코드의 불일치 가능성과 실제 재현을 구분하며, 아직 시험하지 않은 조합을 확정된 운영 장애로 표현하지 않는다.
 
 | 단계 | 실제 코드 근거 | 남은 시험·완료 조건 |
 |---|---|---|
-| 6.2 | [SPOT 시작 검사](../../backend/FacilityData/drivers/spot_api.py#L4644)는 journal 초기화·poll·monitor를 검사하지만, diagnostics/internal-temperature만 남은 경우를 직접 차단하는 검사는 없다. [종료 상태 초기화](../../backend/FacilityData/drivers/spot_api.py#L4670)는 두 작업도 running으로 바꾼다. | poll은 끝났지만 diagnostics/internal-temperature 작업만 남은 재시작을 시험한다. 이전 실행의 미종료 상태를 초기화하거나 새 실행으로 조용히 재사용하지 않는다. |
-| 6.3 | [시작 예외 처리](../../backend/FacilityData/drivers/spot_api.py#L4703)는 monitor 중지를 호출한다. | 실제 fact/image/monitor의 부분 시작 뒤 실패를 주입한다. 다른 owner까지 마감되는지는 호출 순서 mock만으로 확정하지 않으며, 실제 task·writer·monitor와 종료 기록의 일치를 확인한다. |
+| 6.3 | [시작 예외 처리](../../backend/FacilityData/drivers/spot_api.py#L4707)는 monitor 중지를 호출한다. | 실제 fact/image/monitor의 부분 시작 뒤 실패를 주입한다. 다른 owner까지 마감되는지는 호출 순서 mock만으로 확정하지 않으며, 실제 task·writer·monitor와 종료 기록의 일치를 확인한다. |
 
 [기존 초기화/정리 시험](../../backend/tests/test_csv_image_startup.py), [정상 owner 교체](../../backend/tests/test_spot_image_retention.py), [spool 읽기 교체](../../backend/tests/test_temperature_fact_queue.py), [서비스 수명 시험](../../backend/tests/test_spot_api.py)은 재사용한다. 예를 들어 초기화 실패 뒤 worker 정리 실패와 목적지 변경 중 writer 교체는 다른 경계다.
 
@@ -93,7 +92,7 @@
 
 **11.1의 알려진 시험 구성 오류:** [기존 poll 시험](../../backend/tests/test_temperature_followup_polling.py#L54)은 `facts.csv`, [실제 목적지 함수](../../backend/FacilityData/drivers/spot_api.py#L3082)가 쓰는 [파일명 상수](../../backend/FacilityData/spot_observation_fact.py#L46)는 `spot_observation_fact.csv`다. 실제 생성 owner의 종료/정리까지 맞춰 원본 시험을 다시 실행해야 한다. [기존 분리 검사](../../.tmp_data_quality_audit_20261028/failure-recheck.log)는 7개 실행에 failures=3/errors=3이며 시험 파일과 해당 목적지 결정 로직은 현재에도 유지된다. 이후 다른 이미지 처리 변경이 있으므로 spot_api.py 전체 바이트가 당시와 같다는 의미는 아니다. 파일명만 메모리에서 바꾼 진단 결과로 원본 시험 통과를 대신하지 않는다.
 
-**최종 검사에 남은 조건:** [6.1 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.1-journal-cancel-verification.json)의 관련 5개 모듈은 최종 소스에서 **456개·0 skip·196.389초·exit 0**이며 ruff·mypy(14개 소스)도 exit 0이다. 첫 456개 검사에서 확인한 통신 종료 상태의 시험 간 누출은 원래 검증 조건을 유지한 채 시험의 상태 패치 한 항목으로 분리했고, 같은 순서로 재검사했다. 이는 11.1의 별도 poll 시험 경로·owner 정리 오류를 수정했다는 뜻이 아니다. 남은 변경이 끝난 최종 소스의 전체 health·17개 명세 대응·새 설치본 검증은 별도로 필요하다.
+**최종 검사에 남은 조건:** [6.2 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-verification.json)의 최종 관련 5개 모듈은 **457개·0 skip·208.206초·exit 0**이며 ruff·mypy(14개 소스)도 exit 0이다. 기존 시험 메서드 202개는 유지했고 새 잔여 task 경계 1개를 추가했다. 이는 11.1의 별도 poll 시험 경로·owner 정리 오류를 수정했다는 뜻이 아니다. 남은 변경이 끝난 최종 소스의 전체 health·17개 명세 대응·새 설치본 검증은 별도로 필요하다.
 
 F01은 사용자 준비가 필요한 미완료에서 제외한다. [보유 CSV](C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv)는 1,303,015바이트이며 SHA256 `bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4`가 시험의 기대값과 일치한다. 이 CSV는 [해당 시험](../../backend/tests/test_temperature_fact_queue.py#L1678)이 기존 기록 초기화를 기다리는 동안 새 온도 수신·공개·CSV 저장이 계속되는지 확인할 때 사용하는 원래 응답 자료다. 별도 장비나 새 현장 측정 자료를 뜻하지 않는다. 환경변수가 없으면 skip하므로, **최종 검사에 아래 환경변수를 포함하는 것이 개발 측 조치**다.
 
@@ -108,7 +107,7 @@ npm run health
 
 ## U09 — master 통합·원격 반영
 
-문서 점검 시점의 로컬 master는 `eb9af6f1398d588733f3f1884411e2612496d267`, 작업 브랜치 HEAD는 `d118510b55b2f07874480364bd76fa2e12696420`다. `git merge-base --is-ancestor HEAD master`는 exit 1로, 현재 HEAD가 로컬 master에 포함되지 않았음을 확인했다. 로컬에 저장된 원격 추적 ref는 실제 원격의 현재 상태를 보장하지 않는다. 실제 원격의 마지막 조회 기록은 [문서 점검 r6](../../.taskmaster/reports/remaining-code-audit-20261029-r6.json)이며, 이번에는 원격을 새로 조회하거나 쓰지 않았다. 통합 단계에서 다시 확인해야 하며, 로컬 수정·커밋을 원격 반영 완료로 세지 않는다.
+6.2 변경 전 조회한 로컬 master는 `eb9af6f1398d588733f3f1884411e2612496d267`, 작업 브랜치 기준 HEAD는 `d7dfeb1af75767ea8b3cd3ffdf5133f9fc6f9334`다. `git merge-base --is-ancestor HEAD master`는 exit 1로, 이 기준 HEAD가 로컬 master에 포함되지 않았음을 확인했다. 로컬에 저장된 원격 추적 ref는 실제 원격의 현재 상태를 보장하지 않는다. 실제 원격의 마지막 조회 기록은 [문서 점검 r6](../../.taskmaster/reports/remaining-code-audit-20261029-r6.json)이며, 이번에는 원격을 새로 조회하거나 쓰지 않았다. 통합 단계에서 다시 확인해야 하며, 로컬 수정·커밋을 원격 반영 완료로 세지 않는다.
 
 - **12.1:** U01–U08 완료 근거·diff·산출물 신원을 검토하고 소유 작업의 미커밋 변경을 정리한다. 다른 작업의 미추적 문서를 일괄 commit하지 않는다.
 - **12.2:** master에 통합하고 영향 검사를 수행한다. 충돌 해결로 코드가 바뀌면 해당 검사·빌드 근거도 갱신한다.
@@ -116,7 +115,7 @@ npm run health
 
 ## A01 — 별도 조치가 필요한 설정 주기 결함
 
-**확인된 결함이며 기존 27개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
+**확인된 결함이며 기존 26개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
 
 [Configuration manager](../../backend/Configuration/Configuration_DB_Manager.py#L383)는 새 INI 대신 기존 `config.INTERVAL_SEC`으로 값을 만들고, [변경 비교](../../backend/Configuration/Configuration_DB_Manager.py#L475)는 `system.intervalsec`을 사용해 생성 키 `system.interval_sec`와 다르다. [설정 저장 함수](../../backend/Configuration/service.py#L703)는 파일 저장 후 이 reload/apply 경로를 사용한다.
 
@@ -124,13 +123,13 @@ npm run health
 
 **할 일:** INI 읽기와 변경 키를 일치시키고 저장값→실행값→실제 수집 간격→응답의 적용/재시작 안내를 검증한다. [화면의 변경 항목 명칭 매핑](../../frontend/src/domains/Configuration/components/SettingsModal/useSettingsModalState.ts#L225)에도 `system.intervalsec`이 있으므로 같은 계약으로 정비한다. 여기서 `system.interval_sec`은 [PLCService의 통합 수집 주기](../../backend/FacilityData/service.py#L161)이며 SPOT 장비의 온도 HTTP 요청 간격과 동일하지 않다. SPOT도 [poll 시작 시 간격 계산](../../backend/FacilityData/drivers/spot_api.py#L4566)을 하므로 실행 중 변경의 적용 시점은 별도 검증이 필요하다. SPOT 동적 적용은 정적 검토 사항이며 위 통합 주기 결함의 재현 결과와 혼합하지 않는다. 운영 주기를 임의 변경하거나 SPOTViewer 기본값을 복사하는 작업이 아니다.
 
-**관리상 남은 조치:** A01을 정식 작업으로 등록해 담당 범위·회귀 검사를 연결해야 한다. 기존 27개만 완료한 뒤 A01을 누락한 채 “브랜치의 모든 작업 완료”로 보고하지 않는다. 이번 문서 점검에서는 작업을 새로 등록하거나 기존 실행 순서를 변경하지 않았다.
+**관리상 남은 조치:** A01을 정식 작업으로 등록해 담당 범위·회귀 검사를 연결해야 한다. 기존 26개만 완료한 뒤 A01을 누락한 채 “브랜치의 모든 작업 완료”로 보고하지 않는다. 이번 문서 점검에서는 작업을 새로 등록하거나 기존 실행 순서를 변경하지 않았다.
 
 ## 점검 근거와 적용 범위
 
-[재점검 r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 현재 작업 27개 ID, 코드의 의미·위치, 소스 hash, 기존 검증 로그의 hash·종료 코드, F01 및 문서 링크를 확인한 기록이다. [6.1 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.1-journal-cancel-verification.json)의 최종 소스 19개도 현재 파일과 대조했다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 이번에는 문서·점검 기록만 변경했으며 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
+[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 현재는 [6.2 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-verification.json)의 최종 소스 19개와 [6.2 문서 점검](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/6.2-producer-restart-doc-check.json)의 잔여 26개 ID·문서 링크·보존 hash를 따른다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
 
-**검증 위험 평가:** 이번 문서 수정은 큐·저장·Count/공정 상태·sentinel·캐시/TTL·이력/접근 규칙의 실행 동작을 바꾸지 않아 형식 검증을 실행하지 않았다. 앞으로 U07의 잔여 task/owner 수명, U04의 접수·종료·설정 세대·필수 출력 집계는 이벤트 순서에 민감한 높은 위험의 변경이다. 해당 구현 때 [프로젝트 검증 지침](../../AGENTS.md)에 따라 실제 코드와 대응하는 최소 상태 모델의 가치·도구 가용성·경계를 평가하고, 필수 검사나 모델을 실행하지 못했다면 미검증으로 남겨야 한다. 이번 정적 대조를 그 검증의 통과로 사용하지 않는다.
+**검증 위험 평가:** 새 AGENTS.md의 Risk-Based Formal Verification을 적용했다. 6.2의 task 소유권·세대/종료 근거는 고위험으로 평가해 회귀 시험과 별도로 0/1/2개 작업·최대 2세대 모델을 검사했다. 258개 상태·도달성 4개를 통과했고 의도적 오류 5개를 탐지했다. 가정·소스 대응·검사 명령·모델의 미검증 범위는 [6.2 수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 향후 부분 시작·정리(6.3), U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가해야 한다. 6.2 결과를 이 미완료 경계나 구현 전체의 증명으로 확대하지 않는다.
 
 **지금 사용자가 준비할 자료나 수행할 조작은 없다.** F01 확보는 완료됐고, 남은 항목은 개발·시험·통합 작업이다. 향후 격리 VM 인증처럼 실제 사용자 입력이 필요한 단계는 구체적인 실행이 준비됐을 때만 안내한다.
 

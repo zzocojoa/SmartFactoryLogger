@@ -4647,6 +4647,10 @@ async def _start_spot_poll_loop(
         if not _spot_poll_running:
             raise RuntimeError("SPOT polling shutdown is incomplete")
         return
+    if _spot_diagnostics_task is not None or _internal_temperature_task is not None:
+        # Late completion does not reap an old generation's task or evidence.
+        # Only explicit stop may clear these references before a fresh start.
+        raise RuntimeError("SPOT producer shutdown is incomplete")
     if _storage_pressure_monitor is not None:
         raise RuntimeError("Storage pressure monitor shutdown is incomplete")
 

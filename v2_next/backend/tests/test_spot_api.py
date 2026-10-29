@@ -3629,6 +3629,89 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.gather(start, return_exceptions=True)
                     self.assertTrue(await asyncio.to_thread(finished.wait, 2))
 
+    async def test_non_poll_tasks_block_restart_until_explicit_reap(self):
+        for task_names in (('diagnostics',), ('internal_temperature',), ('diagnostics', 'internal_temperature')):
+            with self.subTest(task_names=task_names):
+                async with self.storage_lifecycle_fixture() as (_root, _url, requests):
+                    spot_api.config.SPOT_OBSERVATION_FACT_ENABLED = True
+                    release = asyncio.Event()
+
+                    async def producer():
+                        try:
+                            await asyncio.Event().wait()
+                        except asyncio.CancelledError:
+                            await release.wait()
+                            raise
+
+                    retained = {}
+                    with patch.object(spot_api, '_SPOT_BACKGROUND_SHUTDOWN_TIMEOUT_SEC', .02):
+                        try:
+                            await spot_api.start_spot_poll_loop()
+                            for _ in range(200):
+                                if requests:
+                                    break
+                                await asyncio.sleep(.01)
+                            self.assertTrue(requests, 'initial generation must actually collect temperature')
+                            poll = spot_api._spot_poll_task
+                            owner = spot_api._spot_observation_queue
+                            journal = spot_api._spot_diagnostic_journal
+                            for name in task_names:
+                                attr = '_spot_diagnostics_task' if name == 'diagnostics' else '_internal_temperature_task'
+                                previous = getattr(spot_api, attr)
+                                self.assertTrue(previous is None or previous.done())
+                                retained[name] = asyncio.create_task(producer())
+                                setattr(spot_api, attr, retained[name])
+                            await asyncio.sleep(0)
+                            # An already-running generation remains idempotent.
+                            await spot_api.start_spot_poll_loop()
+                            self.assertIs(spot_api._spot_poll_task, poll)
+                            self.assertFalse(await spot_api.stop_spot_poll_loop())
+                            stopped = spot_api.get_spot_poll_shutdown_status()
+                            self.assertIsNone(spot_api._spot_poll_task)
+                            self.assertIsNone(spot_api._storage_pressure_monitor)
+                            self.assertFalse(stopped['complete'])
+                            self.assertFalse(owner.snapshot()['writer_alive'])
+                            for name, task in retained.items():
+                                self.assertFalse(task.done())
+                                self.assertEqual(stopped['tasks'][name], 'timeout_pending')
+                            request_count = len(requests)
+                            with self.assertRaisesRegex(RuntimeError, 'producer shutdown is incomplete'):
+                                await spot_api.start_spot_poll_loop()
+                            self.assertEqual(spot_api.get_spot_poll_shutdown_status(), stopped)
+                            self.assertIs(spot_api._spot_observation_queue, owner)
+                            self.assertIs(spot_api._spot_diagnostic_journal, journal)
+                            self.assertIsNone(spot_api._spot_poll_task)
+                            self.assertIsNone(spot_api._storage_pressure_monitor)
+                            for name, task in retained.items():
+                                attr = '_spot_diagnostics_task' if name == 'diagnostics' else '_internal_temperature_task'
+                                self.assertIs(getattr(spot_api, attr), task)
+                            release.set()
+                            await asyncio.gather(*retained.values(), return_exceptions=True)
+                            await asyncio.sleep(0)
+                            completed_late = spot_api.get_spot_poll_shutdown_status()
+                            for name in retained:
+                                self.assertEqual(completed_late['tasks'][name], 'cancelled_late')
+                            # Late completion alone must not erase unreaped evidence.
+                            with self.assertRaisesRegex(RuntimeError, 'producer shutdown is incomplete'):
+                                await spot_api.start_spot_poll_loop()
+                            self.assertEqual(spot_api.get_spot_poll_shutdown_status(), completed_late)
+                            self.assertEqual(len(requests), request_count)
+                            self.assertTrue(await spot_api.stop_spot_poll_loop())
+                            self.assertIsNone(spot_api._spot_diagnostics_task)
+                            self.assertIsNone(spot_api._internal_temperature_task)
+                            self.assertTrue(await asyncio.to_thread(spot_api.stop_spot_diagnostic_request_journal, 2))
+                            await spot_api.start_spot_poll_loop()
+                            for _ in range(200):
+                                if len(requests) > request_count:
+                                    break
+                                await asyncio.sleep(.01)
+                            self.assertGreater(len(requests), request_count, 'explicit drain must permit new collection')
+                            self.assertIsNot(spot_api._spot_observation_queue, owner)
+                            self.assertTrue(await spot_api.stop_spot_poll_loop())
+                        finally:
+                            release.set()
+                            await asyncio.gather(*retained.values(), return_exceptions=True)
+
     async def test_monitor_stop_timeout_rejects_restart_without_rewriting_shutdown_evidence(self):
         async with self.storage_lifecycle_fixture() as (root, _url, _requests):
             logger = CSVLoggerService()

@@ -1,0 +1,37 @@
+mutation generation exceeds bound
+detects TypeOK
+only producers=0
+-     /\ generation' = generation + 1
++     /\ generation' = generation + 2
+
+mutation original missing non-poll retained-reference guard
+detects NoGenerationOverlap
+only producers=1-diag
+-     /\ retained = {}
+-     /\ generation' = generation + 1
++     /\ TRUE
++     /\ generation' = generation + 1
+
+mutation rejected restart resets shutdown evidence
+detects RejectedEvidencePreserved
+only producers=1-diag
+-     /\ UNCHANGED <<generation, pollActive, retained, done, timedOut, evidence, lifecycleLock>>
++     /\ evidence' = [p \in Producers |-> "running"]
++     /\ UNCHANGED <<generation, pollActive, retained, done, timedOut, lifecycleLock>>
+
+mutation completed but unreaped producer permits restart
+detects NoGenerationOverlap
+only producers=1-diag
+-     /\ retained = {}
+-     /\ generation' = generation + 1
++     /\ retained \ done = {}
++     /\ generation' = generation + 1
+
+mutation stop cannot release lifecycle lock
+detects StopReturns
+only producers=1-diag
+- FinishStop ==
+-     /\ lifecycleLock = "stop"
++ FinishStop ==
++     /\ FALSE
++     /\ lifecycleLock = "stop"

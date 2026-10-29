@@ -310,12 +310,13 @@
             "title": "비-poll producer만 남은 재시작 검증",
             "description": "poll은 끝났지만 diagnostics/internal-temperature가 미종료인 상태에서 시작한다.",
             "details": "코드/근거: spot_api.py start/stop task guards.\n검증·완료 조건: 새 실행으로 조용히 재사용/종료근거초기화0; 기존 pending poll/monitor 거절 회귀 유지.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T05:57:26.881Z"
           },
           {
             "id": 3,
@@ -330,7 +331,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-29T05:27:59.724Z"
+        "updatedAt": "2026-10-29T05:57:26.881Z"
       },
       {
         "id": "7",
@@ -719,7 +720,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T05:27:59.724Z",
+      "lastModified": "2026-10-29T05:57:26.882Z",
       "taskCount": 12,
       "completedCount": 5,
       "tags": [
