@@ -70,6 +70,50 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_fixed_sentinel_digest_reuses_verified_contract_without_rendering(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            baseline = service._spot_temperature_shadow_metadata()
+            expected_hash = hashlib.sha256(json.dumps(
+                baseline["sentinel_map"], sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")).hexdigest()
+            rendered = []
+
+            def observe_render(frame, event, arg):
+                if event == "call" and frame.f_code is json.dumps.__code__:
+                    value = frame.f_locals.get("obj")
+                    if isinstance(value, dict) and value.get("version") == baseline["sentinel_map"]["version"]:
+                        rendered.append(True)
+
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            previous = sys.getprofile()
+            try:
+                with service._reserve_csv_output(limit):
+                    sys.setprofile(observe_render)
+                    snapshots = [service._spot_temperature_shadow_metadata() for _ in range(3)]
+                    sys.setprofile(previous)
+                    self.assertEqual(rendered, [],
+                                     "fixed sentinel contract rendered new JSON during metadata construction")
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], limit)
+            finally:
+                sys.setprofile(previous)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            for snapshot in snapshots:
+                self.assertEqual(snapshot["sentinel_map"], baseline["sentinel_map"])
+                self.assertEqual(snapshot["sentinel_map_sha256"], expected_hash,
+                                 "fixed sentinel digest no longer matches the exported contract")
+                self.assertIs(snapshot["sentinel_map_sha256"], baseline["sentinel_map_sha256"])
+                self.assertIs(snapshot["sentinel_map"]["document_title"], baseline["sentinel_map"]["document_title"])
+            # Callers still receive independent mutable containers. Mutating one
+            # result must not poison later sidecars or their fixed digest.
+            snapshots[0]["sentinel_map"]["invalid_sentinel_meanings"]["6553.4"] = "caller mutation"
+            snapshots[0]["sentinel_map"]["invalid_sentinel_values"].append("caller mutation")
+            snapshots[0]["sentinel_map"]["page_numbers"].append(999)
+            later = service._spot_temperature_shadow_metadata()
+            self.assertEqual(later["sentinel_map"], baseline["sentinel_map"])
+            self.assertEqual(later["sentinel_map_sha256"], expected_hash)
+            self.assertEqual(snapshots[1]["sentinel_map"], baseline["sentinel_map"])
+
     def test_settings_parser_pressure_preserves_csv_and_pending_metadata(self) -> None:
         import configparser
 

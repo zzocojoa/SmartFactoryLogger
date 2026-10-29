@@ -88,6 +88,12 @@ TEMPERATURE_STATUS_RULE_VERSION = "temperature-status-shadow-v1"
 SPOT_FRESHNESS_RULE_VERSION = "spot-freshness-shadow-v1"
 SPOT_SENTINEL_MAP_VERSION = "spot-sentinel-ametek-rest-v1"
 SPOT_VERIFIED_NO_TARGET_VALUES: tuple[str, ...] = ()
+# Canonical SHA256 of the fixed sentinel_map returned below (sorted compact
+# JSON, default ensure_ascii=True, UTF-8). Update with any contract change;
+# test_fixed_sentinel_digest_reuses_verified_contract_without_rendering checks
+# the full exported map. Sharing this immutable digest avoids per-sidecar
+# unreserved JSON/UTF-8 temporaries and a freshly allocated hex string.
+SPOT_SENTINEL_MAP_SHA256 = "9993c36a5595e2b4b992937d42871a760a602af95ae93585a350c72647b38d18"
 from backend.FacilityData.freshness import (
     SPOT_CACHE_EXPIRY_THRESHOLD_SEC, cache_rejection_reason, clock_domain_id, finite_number,
     plc_source_is_usable,
@@ -1452,9 +1458,6 @@ class CSVLoggerService:
             "verified_no_target_server_pc_verified": False,
             "server_pc_verified": False,
         }
-        sentinel_hash = hashlib.sha256(
-            json.dumps(sentinel_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        ).hexdigest()
         active_contract = contract or self._get_active_v2_contract()
         row_freshness_threshold_ms = self._spot_row_freshness_threshold_ms()
         return {
@@ -1475,7 +1478,7 @@ class CSVLoggerService:
             "raw_payload_realtime_csv_policy": "temporary validation-period repetition; long-term storage belongs in spot_observation_fact",
             "spot_temperature_raw_max_length": SPOT_TEMPERATURE_RAW_MAX_LENGTH,
             "sentinel_map": sentinel_payload,
-            "sentinel_map_sha256": sentinel_hash,
+            "sentinel_map_sha256": SPOT_SENTINEL_MAP_SHA256,
             "v2_3_policy": "instrumentation_shadow_only; operational truth requires v2.4.0+ operational fields",
         }
 

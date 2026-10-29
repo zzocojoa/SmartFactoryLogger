@@ -1514,6 +1514,23 @@ timeout 60s bash /home/user/.local/share/agent-formal-verify/run mutate <repo>/l
 
 CHECK: 이 생성 전 예약 단위의 코드·native 회귀·한정 모델 검산 완료. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r12.json)의 최초 새/공유 문자열·런타임 provenance 비용, 별도7.3 객체/RSS와7.4 접수 전 지연이 남았다. 하위21완료/1진행/23대기, 별도A01 상태 불변. AST상 제품 변경은 compute_settings_file_sha256 하나이며 큐/잠금·영속 파일·Count·공정 상태·sentinel 정책·TTL·권한/네트워크 변경 없음. F01은 이번 선택 시험 대상이 아니며 보유 hash를 재확인했다. 사용자 AGENTS.md·감사 문서·보호 stash·기존 운영 자료를 보존했다. 전체 health·설치본·서버/VM·배포·백업·원격 쓰기는 수행하지 않았다.
 
+## 2026-10-30 — 7.2 고정 sentinel 해시의 반복 임시 사본 제거
+
+PLAN: 기준 HEAD `d67dc4537a33533169202ec8cb8cca9fef70423e`에서 `AGENTS.md`를 다시 읽고 새 위험 기반 형식 검증 지침을 적용했다. [실행 전 계획](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-fixed-sentinel-plan-r1.md)은 고정 설명표의 순수 해시 재계산 제거에 한정한다. sentinel 해시의 신원은 중요하지만 새 상태·산술·대기·소유권 전이를 도입하지 않는다. 별도 TLA+/Lean 모델이 추상화할 실제 dictionary→SHA256 일치를 Python에서 직접 검사하는 편이 이 변경의 정확한 속성을 확인한다. 이에 따라 **새 형식 모델은 생략**했고 형식 검증 통과를 주장하지 않는다. 기존 모델 결과는 당시 범위의 기록으로 유지한다.
+
+DO: [고정 상수](../../backend/FacilityData/repository.py#L91)를 사용해 `_spot_temperature_shadow_metadata`의 매 호출 JSON·UTF-8·새 hex 문자열 생성을 없앴다. canonical JSON 758바이트의 SHA256은 `9993c36a5595e2b4b992937d42871a760a602af95ae93585a350c72647b38d18`로 이전과 같다. 입력 설명표 AST와 출력 값·해석 규칙은 변경하지 않았으며 mutable dict/list는 호출마다 독립적이다. 이 상수도 설명표를 수정할 때 함께 갱신해야 하며 회귀 검사가 불일치를 검출한다. 모든 metadata가 할당 없이 만들어진다는 뜻은 아니다.
+
+| 실제 검사 | 결과 |
+|---|---|
+| `test_fixed_sentinel_digest_reuses_verified_contract_without_rendering` | full-budget 상태의 실제 함수 3회 호출에서 JSON render 3회, 예상 assertion으로 RED exit1(`reproduced`). 수정 후 render0·기존 digest 일치·동일 문자열 참조 공유·다른 호출의 mutable 결과 변경 격리, GREEN exit0. |
+| native 의도적 오류 | digest를 0 문자열로 바꾼 경우와 설명표 버전만 바꾼 경우 **2/2 탐지**, runner exit0. 각각 기대한 해시 불일치 assertion으로 실패했다. 실제 파일은 변경하지 않은 메모리 내 시험이며 형식 모델 변이가 아니다. |
+| 관련 회귀 | CSV logger·runtime·SPOT observation 전체 3모듈과 계약/호출자 10개, **214개·0 skip·380.857초·exit0**. |
+| 정적 검사 | 영향 파일 Ruff·프로젝트 Mypy14소스·`git diff --check` 모두 exit0. |
+
+검사 전체 로그·실행 전후 소스 hash·원래 RED·의도적 오류 결과·보호 상태는 [7.2 고정 sentinel 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-fixed-sentinel-verification-r1.json)에 결합한다. 검사 명령은 증거 폴더의 `executed-fixed-sentinel-checks-r1.ps1 -Kind regression` 및 `-Kind static`, `verify-fixed-sentinel-controls.py`다. RED 실행은 콘솔의 `EXIT=1`과 전체 실패 로그를 보존했으며 별도 runner receipt는 만들지 않았다. 기존 Starlette 경고와 회귀 시험이 주입한 저장 오류 로그는 삭제하지 않았다. 설정 provenance의 기존 직접 Mypy 오류2개는 이 단위에서 재검사하지 않았고 11.2에 남긴다.
+
+CHECK: 이 고정 해시 재사용 단위의 native 검사와 소스 검산을 마쳤다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표 r13](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r13.json)에 최초 시각/경로·설정 스냅샷의 새 문자열과 반환 digest 수명, manifest 반환 문자열, 실행 버전 정보 읽기를 남겼다. 이 경계들은 이번 시험으로 확인된 결함이라고 일괄 단정하지 않는다. 공유 문자열/컨테이너 사본/새 내용은 구분한다. 하위21완료·1진행·23대기와 별도 A01은 유지한다. 사용자 AGENTS.md·별도 감사 문서·보호 stash·F01과 기존 자료를 보존했다. F01 시험, 전체 health, 빌드·설치·서버·VM·배포·백업·원격 쓰기는 수행하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 고정 sentinel 해시는 동일한 상수로 공유해 반복 JSON·UTF-8·hex 생성을 제거했다. 나머지 최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
