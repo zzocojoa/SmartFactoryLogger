@@ -906,6 +906,165 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertEqual(restarted.manifest_summary()["row_count"], 13)
             self.assertEqual(spool.read_bytes(), legacy)
 
+    def test_spool_replacement_before_delete_preserves_both_files(self) -> None:
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / 'facts.csv'
+            writer = SpotObservationFactWriter(output)
+            self.assertTrue(writer.ensure_initialized())
+            writer._spool_fact(self.current_fact_row(1))
+            spool = writer._active_spool_segment
+            original = spool.read_bytes()
+            stamp = writer._spool_file_stamps[spool]
+            self.assertEqual(writer.spool_pending_count(), 1)
+            retained, replacement = root / 'original.jsonl', root / 'replacement.jsonl'
+            replacement.write_bytes(original)
+            os.utime(replacement, ns=(spool.stat().st_atime_ns, stamp[3]))
+            changed = []
+            original_unlink, original_open = Path.unlink, MetadataFile.open
+
+            def replace():
+                if not changed:
+                    spool.rename(retained)
+                    replacement.rename(spool)
+                    changed.append(True)
+
+            def replaced_unlink(path, *args, **kwargs):
+                if path == spool:
+                    replace()
+                return original_unlink(path, *args, **kwargs)
+
+            def replaced_open(owner):
+                if owner.path == spool:
+                    replace()
+                return original_open(owner)
+
+            error = None
+            with patch.object(Path, 'unlink', replaced_unlink), patch.object(MetadataFile, 'open', replaced_open):
+                try:
+                    writer._flush_spool()
+                except ValueError as exc:
+                    error = exc
+            self.assertEqual(changed, [True], 'delete acquisition boundary was not exercised')
+            self.assertTrue(spool.exists(), 'cleanup deleted a different file at the original path')
+            self.assertEqual(spool.read_bytes(), original)
+            self.assertEqual(retained.read_bytes(), original)
+            self.assertNotEqual(spool.stat().st_ino, retained.stat().st_ino)
+            self.assertIsNotNone(error)
+            self.assertIn('UNCERTAIN', str(error))
+            self.assertEqual(writer._uncertain_spool_path, spool)
+            self.assertEqual(writer._spool_file_stamps[spool], stamp)
+            self.assertEqual(writer._spool_read_offsets[spool], len(original))
+            self.assertEqual(writer.spool_pending_count(), 0)
+            with output.open(encoding='utf-8-sig', newline='') as handle:
+                self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], ['svc-1:1'])
+            saved = output.read_bytes()
+            with self.assertRaisesRegex(ValueError, 'UNCERTAIN'):
+                writer._flush_spool()
+            writer._spool_fact(self.current_fact_row(2))
+            self.assertEqual(output.read_bytes(), saved)
+            self.assertEqual(spool.read_bytes(), original)
+            self.assertEqual(retained.read_bytes(), original)
+            self.assertEqual(list(spool.parent.glob('*.jsonl')), [spool])
+
+    def test_spool_delete_holds_original_identity_through_native_deletion(self) -> None:
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            writer = SpotObservationFactWriter(root / 'facts.csv')
+            self.assertTrue(writer.ensure_initialized())
+            writer._spool_fact(self.current_fact_row(1))
+            spool = writer._active_spool_segment
+            original = spool.read_bytes()
+            replacement = root / 'replacement.jsonl'
+            replacement.write_bytes(b'foreign replacement')
+            original_delete = MetadataFile.delete_on_close
+            attempts, owners = [], []
+
+            def protected_delete(owner):
+                self.assertEqual(owner.path, spool)
+                self.assertIs(writer._spool_cleanup_owner, owner)
+                self.assertFalse(owner.closed)
+                for name, operation in (
+                    ('replace', lambda: replacement.replace(spool)),
+                    ('rename', lambda: spool.rename(root / 'moved.jsonl')),
+                    ('unlink', spool.unlink),
+                    ('write', lambda: spool.write_bytes(b'changed')),
+                ):
+                    with self.assertRaises(PermissionError, msg=name):
+                        operation()
+                    attempts.append(name)
+                owner.stream.seek(0)
+                self.assertEqual(owner.stream.read(), original)
+                owners.append(owner)
+                return original_delete(owner)
+
+            with patch.object(MetadataFile, 'delete_on_close', protected_delete):
+                writer._flush_spool()
+            self.assertEqual(attempts, ['replace', 'rename', 'unlink', 'write'])
+            self.assertEqual(len(owners), 1)
+            self.assertTrue(owners[0].closed)
+            self.assertIsNone(writer._spool_cleanup_owner)
+            self.assertIsNone(writer._uncertain_spool_path)
+            self.assertFalse(spool.exists())
+            self.assertEqual(replacement.read_bytes(), b'foreign replacement')
+            self.assertEqual(writer.spool_pending_count(), 0)
+            self.assertEqual(writer.spool_storage_usage(), (0, 0))
+            saved = writer.output_path.read_bytes()
+            writer._flush_spool()
+            self.assertEqual(writer.output_path.read_bytes(), saved)
+            self.assertEqual(writer.manifest_summary()['row_count'], 1)
+
+    def test_spool_delete_close_uncertainty_keeps_cleanup_owner(self) -> None:
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        for close_first in (False, True):
+            with self.subTest(close_first=close_first), tempfile.TemporaryDirectory() as tmp:
+                writer = SpotObservationFactWriter(Path(tmp) / 'facts.csv')
+                self.assertTrue(writer.ensure_initialized())
+                writer._spool_fact(self.current_fact_row(1))
+                spool = writer._active_spool_segment
+                original = spool.read_bytes()
+                stamp = writer._spool_file_stamps[spool]
+                calls = []
+                original_close = MetadataFile.close
+
+                def uncertain_close(owner):
+                    calls.append(owner)
+                    if close_first:
+                        original_close(owner)
+                    raise OSError('injected spool cleanup close uncertainty')
+
+                try:
+                    with patch.object(MetadataFile, 'close', uncertain_close):
+                        with self.assertRaisesRegex(OSError, 'cleanup close uncertainty'):
+                            writer._flush_spool()
+                    self.assertEqual(len(calls), 1)
+                    self.assertIs(writer._spool_cleanup_owner, calls[0])
+                    self.assertEqual(calls[0].closed, close_first)
+                    self.assertEqual(writer._uncertain_spool_path, spool)
+                    self.assertEqual(writer.spool_last_error_code, 'spool_cleanup_close_uncertain')
+                    self.assertEqual(writer._spool_file_stamps[spool], stamp)
+                    self.assertEqual(writer._spool_read_offsets[spool], len(original))
+                    if not close_first:
+                        calls[0].stream.seek(0)
+                        self.assertEqual(calls[0].stream.read(), original)
+                    saved = writer.output_path.read_bytes()
+                    with self.assertRaisesRegex(ValueError, 'UNCERTAIN'):
+                        writer._flush_spool()
+                    writer._spool_fact(self.current_fact_row(2))
+                    self.assertEqual(writer.output_path.read_bytes(), saved)
+                    self.assertIs(writer._spool_cleanup_owner, calls[0])
+                    self.assertEqual(writer.manifest_summary()['row_count'], 1)
+                finally:
+                    for owner in calls:
+                        if not owner.closed:
+                            original_close(owner)
+                self.assertEqual(writer._uncertain_spool_path, spool)
+
     def test_spool_replacement_before_append_preserves_both_files(self) -> None:
         self.assert_spool_replacement_before_append(same_bytes=False)
 

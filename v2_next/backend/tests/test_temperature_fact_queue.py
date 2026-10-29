@@ -2772,6 +2772,86 @@ class FactQueueTests(unittest.TestCase):
             with self.subTest(mutation=mutation):
                 self._assert_changed_spool_requires_manual_recovery(mutation)
 
+    def test_spool_delete_replacement_keeps_actual_owner_and_stored_identity(self):
+        from backend.FacilityData.metadata_publication import MetadataFile
+
+        clock, blocked, changed = [100.0], [True], []
+        original_open, original_cleanup_open = Path.open, MetadataFile.open
+        spool = None
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'facts.csv'
+            retained, replacement = root / 'original.jsonl', root / 'replacement.jsonl'
+            writer = SpotObservationFactWriter(path)
+            self.assertTrue(writer.ensure_initialized())
+
+            def fact_unavailable(target, mode='r', *args, **kwargs):
+                if target == path and mode == 'a' and blocked[0]:
+                    raise PermissionError('fact temporarily unavailable')
+                return original_open(target, mode, *args, **kwargs)
+
+            def replaced_cleanup_open(file_owner):
+                if file_owner.path == spool and not changed:
+                    spool.rename(retained)
+                    replacement.rename(spool)
+                    changed.append(threading.current_thread())
+                return original_cleanup_open(file_owner)
+
+            def wait_for(predicate):
+                deadline = time.perf_counter() + 3
+                while not predicate() and time.perf_counter() < deadline:
+                    threading.Event().wait(.01)
+                self.assertTrue(predicate())
+
+            with patch.object(Path, 'open', fact_unavailable), \
+                    patch.object(MetadataFile, 'open', replaced_cleanup_open), \
+                    patch('backend.FacilityData.spot_observation_queue.time.monotonic', side_effect=lambda: clock[0]):
+                owner = SpotObservationQueue(lambda: writer, config_generation=17)
+                try:
+                    wait_for(lambda: owner.snapshot()['initialization_state'] == 'ready')
+                    self.assertTrue(owner.enqueue(observation(1)))
+                    wait_for(lambda: owner.snapshot()['completed_count'] == 1)
+                    spool = writer._active_spool_segment
+                    original = spool.read_bytes()
+                    replacement.write_bytes(original)
+                    os.utime(replacement, ns=(spool.stat().st_atime_ns, spool.stat().st_mtime_ns))
+                    blocked[0], clock[0] = False, 101.0
+                    wait_for(lambda: owner.snapshot()['spool_manual_recovery'])
+                    state = owner.snapshot()
+                    self.assertEqual(changed, [owner._thread])
+                    self.assertEqual(spool.read_bytes(), original)
+                    self.assertEqual(retained.read_bytes(), original)
+                    self.assertEqual([r['spot_observation_key'] for r in self.read_rows(path)], ['synthetic-A:1'])
+                    self.assertEqual(writer._spool_read_offsets[spool], len(original))
+                    self.assertEqual(writer.spool_pending_count(), 0)
+                    # The owner keeps its last measured spool usage with an
+                    # explicit unknown marker; it cannot verify the replaced file.
+                    self.assertEqual(state['spool_pending_count'], 1)
+                    self.assertEqual(state['spool_pending_bytes'], len(original))
+                    self.assertEqual(state['spool_usage_status'], 'unknown')
+                    self.assertEqual(state['config_generation'], 17)
+                    self.assertEqual(state['spool_recovery_failure_count'], 1)
+                    self.assertIsNone(state['spool_next_recovery_monotonic'])
+                    self.assertFalse(state['accepting'])
+                    self.assertFalse(state['writes_drained'])
+                    self.assertFalse(owner.enqueue(observation(2)))
+                    pressure = next(s for s in owner.storage_pressure_samples() if s.sink_id == 'temperature_spool')
+                    self.assertEqual(pressure.availability, 'blocked')
+                    self.assertTrue(pressure.manual_recovery_required)
+                    saved = path.read_bytes()
+                    clock[0] = 200.0
+                    threading.Event().wait(.08)
+                    self.assertEqual(path.read_bytes(), saved)
+                    self.assertEqual(spool.read_bytes(), original)
+                    self.assertEqual(retained.read_bytes(), original)
+                    self.assertEqual(changed, [owner._thread])
+                    self.assertIsNone(writer._spool_cleanup_owner)
+                finally:
+                    blocked[0] = False
+                    closed = owner.close(3)
+            self.assertFalse(closed)
+            self.assertEqual(path.read_bytes(), saved)
+
     def test_spool_replacement_at_read_open_requires_manual_recovery(self):
         self._assert_changed_spool_requires_manual_recovery('replaced_at_read')
 

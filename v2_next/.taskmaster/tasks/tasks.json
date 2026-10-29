@@ -257,12 +257,13 @@
             "title": "spool unlink 직전 파일 교체 검증",
             "description": "완독/마감 검사 이후 삭제 직전 교체해 다른파일이 삭제되지 않는지 확인한다.",
             "details": "코드/근거: spot_observation_fact.py _flush_spool.\n검증·완료 조건: 다른파일 삭제0, 미해결 근거보존, 데이터 이미저장 시 중복append0.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 5,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T04:32:30.137Z"
           },
           {
             "id": 3,
@@ -277,7 +278,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-29T04:15:14.530Z"
+        "updatedAt": "2026-10-29T04:32:30.137Z"
       },
       {
         "id": "6",
@@ -715,7 +716,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T04:15:14.530Z",
+      "lastModified": "2026-10-29T04:32:30.138Z",
       "taskCount": 12,
       "completedCount": 4,
       "tags": [

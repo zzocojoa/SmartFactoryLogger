@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, ContextManager, Iterator, NoReturn, Optional
 from uuid import uuid4
 
+from backend.FacilityData.metadata_publication import MetadataFile
 from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, encode_json_payload, prepare_json_payload
 from backend.FacilityData.persistence_payload import csv_record_sizes as _csv_record_sizes
 from backend.FacilityData.spot_low_signal import (
@@ -298,6 +299,7 @@ class SpotObservationFactWriter:
     _spool_timed_paths: set[Path] = field(default_factory=set, init=False, repr=False)
     _active_spool_segment: Path | None = field(default=None, init=False, repr=False)
     _uncertain_spool_path: Path | None = field(default=None, init=False, repr=False)
+    _spool_cleanup_owner: MetadataFile | None = field(default=None, init=False, repr=False)
     _initial_read_retryable: bool = field(default=False, init=False, repr=False)
     _initial_read_identity_known: bool = field(default=False, init=False, repr=False)
     _initial_read_identity: tuple[int, int, int, int] | None = field(default=None, init=False, repr=False)
@@ -593,7 +595,7 @@ class SpotObservationFactWriter:
                             self._spool_pending_count_cache = max(0, self._spool_pending_count_cache - 1)
                     self._spool_read_offsets[spool_path] = end_offset
                     if end_offset == spool_path.stat().st_size and spool_path != self._effective_spool_path():
-                        spool_path.unlink()
+                        self._delete_recovered_spool(spool_path)
                         self._spool_file_stamps.pop(spool_path, None)
                         self._spool_timed_paths.discard(spool_path)
                         self._spool_read_offsets.pop(spool_path, None)
@@ -603,6 +605,27 @@ class SpotObservationFactWriter:
                     # Drop recovered strings before returning their reservations.
                     pending.clear()
                     fact = None
+
+    def _delete_recovered_spool(self, path: Path) -> None:
+        expected = self._spool_file_stamps[path]
+        owner = MetadataFile(path)
+        self._spool_cleanup_owner = owner
+        try:
+            owner.open()
+            self._require_spool_stamp(path, expected, os.fstat(owner.stream.fileno()))
+            self._require_spool_stamp(path, expected, path.stat())
+            # Delete the verified opened file, never a subsequently resolved path.
+            owner.delete_on_close()
+        finally:
+            try:
+                owner.close()
+                if not owner.closed:
+                    raise RuntimeError("Spool cleanup handle remains open")
+            except Exception:
+                self._uncertain_spool_path = path
+                self.spool_last_error_code = "spool_cleanup_close_uncertain"
+                raise
+            self._spool_cleanup_owner = None
 
     def _reserve_recovery_payload(self, size: int) -> ContextManager[None]:
         return (self.payload_reservation(size, "spool_recovery_byte_limit")
