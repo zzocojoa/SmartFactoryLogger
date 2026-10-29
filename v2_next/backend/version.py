@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import traceback
 from typing import Any, Callable, ContextManager
 
@@ -19,6 +20,8 @@ BUILD_PROVENANCE_SCHEMA_VERSION = "1.0.0"
 BUILD_PROVENANCE_SOURCE = "clean_git_head"
 _GIT_COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}", re.ASCII)
 _GIT_COMMAND_TIMEOUT_SECONDS = 2.0
+_GIT_HEAD_OUTPUT_BYTE_LIMIT = 42  # SHA-1 plus CRLF; a further byte detects excess output.
+_GIT_OUTPUT_WORKSPACE_BYTES = 3 * (_GIT_HEAD_OUTPUT_BYTE_LIMIT + 1) + 512
 
 
 def _resolve_executable_path() -> Path:
@@ -50,32 +53,56 @@ def _default_project_root() -> Path:
     return Path(__file__).resolve().parents[1]
 
 
-def resolve_clean_git_commit(project_root: Path | None = None) -> str | None:
+def resolve_clean_git_commit(
+    project_root: Path | None = None, *,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    payload_byte_limit: int = sys.maxsize,
+) -> str | None:
+    """Keep Git output off the Python heap; callers own the returned SHA.
+
+    Status output is only tested for emptiness. HEAD is a bounded ASCII read;
+    stderr was never used for certification and is discarded. Temporary disk
+    output and child-process/OS buffers are separate from Python payload bytes.
+    """
     repo_root = project_root or _default_project_root()
-    try:
-        status = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=normal"],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            timeout=_GIT_COMMAND_TIMEOUT_SECONDS,
-            check=False,
-        )
-        if status.returncode != 0 or status.stdout.strip():
+    if _GIT_OUTPUT_WORKSPACE_BYTES > payload_byte_limit:
+        raise PayloadBudgetExceeded("git_provenance_byte_limit")
+    reservation = (payload_reservation(_GIT_OUTPUT_WORKSPACE_BYTES)
+                   if payload_reservation is not None else nullcontext())
+    raw = b""
+    text = ""
+    with reservation:
+        try:
+            with tempfile.TemporaryFile(mode="w+b", buffering=0) as output:
+                status = subprocess.run(
+                    ["git", "status", "--porcelain", "--untracked-files=normal"],
+                    cwd=repo_root, stdout=output, stderr=subprocess.DEVNULL,
+                    timeout=_GIT_COMMAND_TIMEOUT_SECONDS, check=False,
+                )
+                if status.returncode != 0 or output.seek(0, 2) != 0:
+                    return None
+                head = subprocess.run(
+                    ["git", "rev-parse", "--verify", "HEAD"],
+                    cwd=repo_root, stdout=output, stderr=subprocess.DEVNULL,
+                    timeout=_GIT_COMMAND_TIMEOUT_SECONDS, check=False,
+                )
+                if head.returncode != 0:
+                    return None
+                output.seek(0)
+                raw = output.read(_GIT_HEAD_OUTPUT_BYTE_LIMIT + 1)
+                if len(raw) > _GIT_HEAD_OUTPUT_BYTE_LIMIT:
+                    return None
+                text = raw.decode("ascii").strip()
+                return validate_git_commit(text)
+        except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
+            traceback.clear_frames(exc.__traceback__)
             return None
-        head = subprocess.run(
-            ["git", "rev-parse", "--verify", "HEAD"],
-            cwd=repo_root,
-            capture_output=True,
-            text=True,
-            timeout=_GIT_COMMAND_TIMEOUT_SECONDS,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if head.returncode != 0:
-        return None
-    return validate_git_commit(head.stdout.strip())
+        except Exception as exc:
+            traceback.clear_frames(exc.__traceback__)
+            raise
+        finally:
+            raw = b""
+            text = ""
 
 
 def write_build_provenance_file(project_root: Path, destination: Path) -> str:
@@ -168,7 +195,8 @@ def resolve_runtime_git_commit(
     if _resolve_runtime_kind() == "frozen":
         return read_bundled_git_commit(
             provenance_path, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
-    return resolve_clean_git_commit(project_root)
+    return resolve_clean_git_commit(
+        project_root, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
 
 
 def get_runtime_info() -> dict[str, Any]:

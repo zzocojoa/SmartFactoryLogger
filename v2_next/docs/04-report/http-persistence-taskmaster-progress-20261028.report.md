@@ -1571,6 +1571,43 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/BundledProve
 
 CHECK: 이 budgeted frozen 읽기/반환값 단위의 코드·관련 회귀·한정 모델 대조 완료. ACT: **7.2 in-progress 유지**. [다음 코드 대응표r14](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r14.json)에 최초 시각/경로·설정 snapshot의 strip/lower·반환 digest·manifest 새 문자열, 개발 환경 Git stdout/stderr와 기본 import/offline 호출 범위를 남겼다. 기본 호출에는 bounded read와 정리 변경이 적용되지만 공유 CSV 총예산 보장을 주장하지 않는다. 7.3 객체/RSS와7.4 접수 전 지연은 별도다. 하위21완료/1진행/23대기 및 별도A01은 유지한다. F01은 보유 hash만 재확인했고 이번 선택 시험에 포함하지 않았다. 사용자 AGENTS.md·별도 감사 문서·보호 stash·원래 증거를 보존했다. 전체 health·빌드/설치·서버/VM·배포·백업·원격 쓰기는 수행하지 않았다.
 
+## 2026-10-30 — 7.2 개발 환경 Git 출력의 제한 읽기와 예약
+
+PLAN: 기준 HEAD `e7f0794636441d5115c61e16e9282668329b1bb3`에서 `AGENTS.md`와 변경 diff를 다시 읽었다. 추가된 위험 기반 형식 검증 정책에 따라 자원 예약·프로세스 종료·파일 정리 순서를 고위험으로 평가했다. [사전 계획](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-dev-provenance-plan-r1.md)에 속성·소스 대응·가정·입력 경계와 모델12분/checker60초 제한을 기록했다. 기존 TLC 준비 완료를 확인했고 도구 설치는 없었다. 고정 `3*(42+1)+512=641` 산식은 실제 한도 경계로 검사하며 이번에 새 Lean 증명은 추가하지 않았다.
+
+DO: [개발 환경 분기](../../backend/version.py#L188)가 전달받은 CSV 예약 인수를 버려 [Git 조회](../../backend/version.py#L56)의 stdout/stderr를 제한 없이 Python 문자열로 모았다. full64MiB 상태에서도 실제 Git2회가 시작되는 것을 재현했다(`reproduced`). 이제641 내용 바이트를 임시 파일/프로세스보다 먼저 예약한다. status stdout은 unbuffered 임시 파일의 길이만 확인하고 읽지 않으며, HEAD는 최대43바이트를 읽어42초과·비ASCII·유효하지 않은40자 SHA를 거절한다. 미사용 stderr는 DEVNULL로 보낸다. 기존 명령별2초 timeout과 None 반환 계약을 유지하며, 핸들·완료된 오류 프레임·raw/text 정리 후 예약을 돌려준다. 반환된 SHA40은 기존 호출자 예약이 계속 소유한다.
+
+| 실제 검사 | 결과 |
+|---|---|
+| `test_dev_provenance_admission_precedes_git_process` | RED 실제 Git2회로 `2 != 0`·exit1. GREEN 예산 거절 전 실행0, 실제 clean 임시 저장소 SHA·원문 보존, 호출자40 및 최종 잔량0·exit0. |
+| `test_dev_provenance_bounded_output_and_cleanup` | HEAD0/39/40/41/42/43·dirty/nonzero/nonASCII/invalid 등11사례, 생성/seek/read/close-after-close/예상 밖 실행기 오류5사례,641/640 및 공유예산 경계. 읽기43·정리 후 반환·부모40 유지 확인. |
+| `test_dev_provenance_real_child_timeout_cleanup` | 실제 격리 Python 자식으로2MiB status·stderr와 status/head timeout4조건. stdout 파이프 전체 읽기 없이 종료/닫힌 핸들/예약 반환 확인. 시험 timeout0.2초와 제품2초를 구분한다. |
+| 최종 관련 회귀 | 7개 전체 모듈+10개 선택 호출자 **395개·0 skip·435.452초·exit0**. 기존 frozen/dev/build·CSV·정상 종료 검사를 포함하며 전체 health는 아니다. |
+| 정적 검사 | 최종 Ruff2파일·프로젝트 Mypy14소스·version 직접 Mypy1소스 exit0. |
+
+첫 회귀395개는 설정 파서 시험1개가 실패했다. 새 Git 예약에서 먼저 거절되어 기대한 설정 원문 읽기까지 도달하지 않은 시험 구성 문제다. 실제로 존재하지 않는 bundled provenance 파일을 사용하는 격리 환경으로 고정해 원래 파서 경계에 도달하도록 했다. 읽기1회·파싱0회·CSV 보존·필수 metadata 미완료 assertion을 유지했고 별도1시험과 최종 회귀로 확인했다. 원래 RED와 첫 회귀 실패 원로그는 보존한다.
+
+두 번째 회귀는 실제 자식 시험의 종료/핸들/예약 assertion 이후 임시 작업 디렉터리 삭제에서 `WinError32`1건으로 실패했다. 잠금의 소유자는 원로그만으로 확정하지 않는다. 파일을 사용하지 않고 출력/대기만 하는 가짜 자식의 cwd를 지속되는 저장소 경로로 고정해 불필요한 디렉터리 삭제 경쟁을 시험에서 분리했다. 해당 경로에 파일 쓰기를 하지 않으며 실제 Git 시험은 여전히 격리 저장소를 사용한다. 종료·핸들·예약 검사는 유지했고 같은4조건을3회 반복해 모두 통과한 뒤 전체 관련 회귀를 다시 실행했다. 원래 실패는 보존하며 제품의 임의 디렉터리 삭제 안전성까지 검증했다고 주장하지 않는다.
+
+| 형식 검증 대상 | 최종 파일을 주 담당자가 독립 재실행한 결과 |
+|---|---|
+| [DevProvenanceCapture](../../tla/DevProvenanceCapture.tla) | 예약 전 실행 금지, dirty status 뒤 HEAD 금지, 제한 읽기, 정상/오류/timeout 뒤 프로세스·핸들·내용 정리와 정확한 예약 반환: **24/24 설정·15/15 도달·309상태**, exit0. [의도적 오류](../../tla/DevProvenanceCapture.mutations) **14/14 탐지**, exit0. |
+
+TLC는 명시한 작은 모델의 모든 전이를 확인했다.309는 실제 실행 횟수가 아니다. 단일 동기 caller, workspace641의1단위 정규화, 부모40을 포함한 고정 외부 점유량, 원자 예약, 유한한 stdlib kill/wait·close·clear_frames를 가정한다. 실행 가능한 단계가 결국 실행된다는 약한 공정성도 전제한다. HEAD 길이0/39/40/41/42/43/100, 일반 오류와 두 timeout을 포함했다. [14개 전체 반례의 상태 변경](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-dev-provenance-negative-deltas-r1.txt)을 읽고 각 단계를 실제 소스와 대조했다. 변이의 정확한 trace는 `model-only`이며 예약 우회라는 결함 종류만 별도 native RED에서도 재현했다. 다른 인위적 변이를 현재 제품 결함으로 주장하지 않는다.
+
+임시 파일은 원본 백업이 아닌 출력 저장소이며 디스크 byte quota는 없다. Python 내용 예산과 자식 메모리·OS 캐시·경로/객체/할당기·RSS는 별개다. 실제 시험은 자식 종료·핸들 닫힘을 확인했고, 임시 경로 삭제는 Windows stdlib의 delete-on-close 구현을 확인했으며 별도 OS 삭제 assertion으로 검증하지 않았다. 동적 peer 경쟁·손자 프로세스·영구 정지한 kill/wait·close 전 오류의 OS 핸들 회수·BaseException/OOM·임의 callback/별칭·Git status/HEAD 사이 일관 스냅샷은 모델 범위 밖이다. 기본 import/build/offline 호출에도 제한 읽기는 적용되지만 CSV 합산 예약은 없는 호출이다. 전역 선택 SHA40 보유와 객체 비용은7.3 계측과 구분하고, 최초 metadata 경로/시각과 호출자 범위 결정은7.2에 남긴다.
+
+소스 hash·명령·exit·전체 로그·이전 실패·보호 자료는 [이번 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-dev-provenance-verification-r1.json)에 결합했다. native 재현 명령은 같은 폴더의 `executed-dev-provenance-regression-r3.ps1`이다. 모델 재검사(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/DevProvenanceCapture.matrix
+# SUMMARY 24 of 24 runs passed, 15 of 15 reach checks passed, 309 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/DevProvenanceCapture.mutations
+# SUMMARY 14 of 14 mutations detected
+```
+
+CHECK: 이 개발 환경 provenance 출력 단위의 회귀·제한 모델 검산 완료. ACT: **7.2 in-progress 유지**. [다음 코드 대응표r15](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r15.json)의 최초 경로/시각·설정 strip/lower·반환 digest·manifest 문자열·기본 호출 범위를 이어서 점검한다. 하위21완료·1진행·23대기, 별도A01 불변. 전체 health·F01 시험·빌드/설치·서버/VM·배포·백업·원격 쓰기는 수행하지 않았다. 사용자 AGENTS.md·별도 감사 문서·보호 stash·F01 원본을 보존했다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 고정 sentinel 해시는 동일한 상수로 공유해 반복 JSON·UTF-8·hex 생성을 제거했다. 설치본의 bundled provenance 원문·decode·파싱 내용은 읽기 전에 예약하고, 반환된 40자 commit은 호출자의 사용·오류 정리가 끝날 때까지 별도로 예약하는 경계도 검증했다. 나머지 최초 새/공유 문자열·개발 환경 Git 출력·기타 provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 고정 sentinel 해시는 동일한 상수로 공유해 반복 JSON·UTF-8·hex 생성을 제거했다. 설치본의 bundled provenance 원문·decode·파싱 내용은 읽기 전에 예약하고, 반환된 40자 commit은 호출자의 사용·오류 정리가 끝날 때까지 별도로 예약하는 경계도 검증했다. 개발 환경 Git 출력도 실행 전 641바이트를 예약하고 stdout 전체를 메모리에 보유하지 않으며 HEAD 최대43바이트 읽기·오류 후 정리를 검증했다. 나머지 최초 경로·시각·설정 digest·manifest 문자열의 새 내용/공유 참조·반환 수명과 기본 호출의 예산 범위는 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

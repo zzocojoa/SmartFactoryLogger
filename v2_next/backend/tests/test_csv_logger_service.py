@@ -70,6 +70,191 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_dev_provenance_bounded_output_and_cleanup(self) -> None:
+        from backend.FacilityData.persistence_payload import PayloadBudgetExceeded
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        valid = self.VALID_GIT_COMMIT.encode("ascii")
+        cases = [(b"", value, 0, 0, self.VALID_GIT_COMMIT if len(value) in (40, 41, 42) else None)
+                 for value in (b"", valid[:-1], valid, valid + b"\n", valid + b"\r\n", valid + b" \r\n")]
+        cases += [(b" M source\n", valid, 0, 0, None), (b"", valid, 1, 0, None),
+                  (b"", valid, 0, 1, None), (b"", b"\xff", 0, 0, None), (b"", valid.upper(), 0, 0, None)]
+        workspace = backend_version._GIT_OUTPUT_WORKSPACE_BYTES
+        self.assertEqual(workspace, 641)
+        original_temporary = backend_version.tempfile.TemporaryFile
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True)
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            for fault, values in [(None, v) for v in cases] + [(f, cases[2]) for f in ("create", "seek", "read", "close", "unexpected")]:
+                with self.subTest(fault=fault, output=values):
+                    status_bytes, head_bytes, status_code, head_code, expected = values
+                    sinks, reads, commands, refunds = [], [], [], []
+
+                    @contextmanager
+                    def reserve(size):
+                        self.assertEqual(size, workspace)
+                        with service._reserve_csv_output(size):
+                            try:
+                                yield
+                            finally:
+                                frame = sys._getframe(1)
+                                while frame and frame.f_code.co_name != "resolve_clean_git_commit":
+                                    frame = frame.f_back
+                                self.assertIsNotNone(frame)
+                                self.assertEqual(frame.f_locals["raw"], b"")
+                                self.assertEqual(frame.f_locals["text"], "")
+                                self.assertTrue(all(sink.closed for sink in sinks))
+                                refunds.append(size)
+
+                    class Sink:
+                        def __init__(self, handle): self.handle = handle
+                        def __enter__(self): return self
+                        def __exit__(self, *args):
+                            self.handle.__exit__(*args)
+                            if fault == "close": raise OSError("injected close failure after close")
+                        def write(self, data): return self.handle.write(data)
+                        def seek(self, *args):
+                            if fault == "seek": raise OSError("injected seek failure")
+                            return self.handle.seek(*args)
+                        def read(self, size):
+                            reads.append(size)
+                            if fault == "read": raise OSError("injected read failure")
+                            return self.handle.read(size)
+
+                    def temporary(*args, **kwargs):
+                        self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], workspace + 40)
+                        self.assertEqual(kwargs, {"mode": "w+b", "buffering": 0})
+                        if fault == "create": raise OSError("injected temp creation failure")
+                        handle = original_temporary(*args, **kwargs)
+                        sinks.append(handle)
+                        return Sink(handle)
+
+                    def run(command, **kwargs):
+                        commands.append(command)
+                        self.assertNotIn("capture_output", kwargs)
+                        self.assertNotIn("text", kwargs)
+                        self.assertEqual(kwargs["stderr"], subprocess.DEVNULL)
+                        if fault == "unexpected": raise RuntimeError("injected unexpected runner failure")
+                        is_status = command[1] == "status"
+                        kwargs["stdout"].write(status_bytes if is_status else head_bytes)
+                        return subprocess.CompletedProcess(command, status_code if is_status else head_code)
+
+                    with patch.object(backend_version.tempfile, "TemporaryFile", temporary), \
+                            patch.object(backend_version.subprocess, "run", run):
+                        with self.assertRaisesRegex(PayloadBudgetExceeded, "git_provenance_byte_limit"):
+                            backend_version.resolve_clean_git_commit(tmp_dir, payload_reservation=reserve,
+                                                                     payload_byte_limit=workspace - 1)
+                        with service._reserve_csv_output(limit - workspace + 1):
+                            with self.assertRaises(CSVOutputBudgetExceeded):
+                                backend_version.resolve_clean_git_commit(tmp_dir, payload_reservation=reserve)
+                        self.assertEqual(sinks, [])
+                        self.assertEqual(commands, [])
+                        with service._reserve_csv_output(40):
+                            if fault == "unexpected":
+                                with self.assertRaisesRegex(RuntimeError, "injected unexpected runner failure"):
+                                    backend_version.resolve_clean_git_commit(tmp_dir, payload_reservation=reserve)
+                            else:
+                                actual = backend_version.resolve_clean_git_commit(
+                                    tmp_dir, payload_reservation=reserve, payload_byte_limit=workspace)
+                                self.assertEqual(actual, None if fault else expected)
+                                actual = None
+                            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 40)
+                    self.assertEqual(refunds, [workspace])
+                    self.assertTrue(all(size == 43 for size in reads))
+                    if status_bytes or status_code:
+                        self.assertEqual(len(commands), 1)
+                        self.assertEqual(reads, [])
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
+    def test_dev_provenance_real_child_timeout_cleanup(self) -> None:
+        original_run, original_popen = subprocess.run, subprocess.Popen
+        original_temporary = backend_version.tempfile.TemporaryFile
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True)
+            for mode in ("large-status", "large-stderr-valid-head", "status-timeout", "head-timeout"):
+                with self.subTest(mode=mode):
+                    processes, sinks = [], []
+
+                    def popen(*args, **kwargs):
+                        process = original_popen(*args, **kwargs)
+                        processes.append(process)
+                        return process
+
+                    def temporary(*args, **kwargs):
+                        sink = original_temporary(*args, **kwargs)
+                        sinks.append(sink)
+                        return sink
+
+                    def run(command, **kwargs):
+                        is_status = command[1] == "status"
+                        code = "import os,time; "
+                        if (mode == "status-timeout" and is_status) or (mode == "head-timeout" and not is_status):
+                            code += "time.sleep(10)"
+                            kwargs["timeout"] = 0.2
+                        elif mode == "large-status" and is_status:
+                            code += "[os.write(1,b'x'*8192) for _ in range(256)]"
+                        else:
+                            code += "[os.write(2,b'x'*8192) for _ in range(256)]; "
+                            code += "pass" if is_status else f"os.write(1,{self.VALID_GIT_COMMIT.encode()!r}+b'\\n')"
+                        return original_run([sys.executable, "-c", code], **kwargs)
+
+                    with patch.object(backend_version.subprocess, "run", run), \
+                            patch.object(backend_version.subprocess, "Popen", popen), \
+                            patch.object(backend_version.tempfile, "TemporaryFile", temporary), \
+                            service._reserve_csv_output(40):
+                        # Synthetic children emit bytes/sleep only. Keep their
+                        # cwd stable instead of coupling timeout cleanup to an
+                        # unrelated temporary-directory deletion on Windows.
+                        result = backend_version.resolve_clean_git_commit(
+                            _TEST_ROOT, payload_reservation=service._reserve_csv_output)
+                        self.assertEqual(result, self.VALID_GIT_COMMIT if mode == "large-stderr-valid-head" else None)
+                        result = None
+                        self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 40)
+                    self.assertTrue(processes)
+                    self.assertTrue(all(process.poll() is not None for process in processes))
+                    self.assertTrue(sinks and all(sink.closed for sink in sinks))
+                    self.assertEqual(len(processes), 1 if mode in ("large-status", "status-timeout") else 2)
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
+    def test_dev_provenance_admission_precedes_git_process(self) -> None:
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        with self.create_temp_dir() as tmp_dir:
+            repo = tmp_dir / "repo"
+            repo.mkdir()
+            for args in (("init",), ("config", "user.email", "fixture@example.invalid"),
+                         ("config", "user.name", "Provenance Test")):
+                subprocess.run(["git", *args], cwd=repo, check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            tracked = repo / "source.txt"
+            tracked.write_bytes(b"preserve source\n")
+            subprocess.run(["git", "add", "source.txt"], cwd=repo, check=True)
+            subprocess.run(["git", "commit", "-m", "fixture"], cwd=repo, check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            expected = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo).decode("ascii").strip()
+            service = self.create_service(tmp_dir, True)
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            original_run = subprocess.run
+            with patch.object(backend_version.sys, "frozen", False, create=True), \
+                    patch.object(backend_version, "_default_project_root", return_value=repo), \
+                    patch.object(backend_version.subprocess, "run", wraps=original_run) as run:
+                refused = False
+                with service._reserve_csv_output(limit):
+                    try:
+                        service._resolve_clean_git_commit()
+                    except CSVOutputBudgetExceeded:
+                        refused = True
+                    self.assertEqual(run.call_count, 0, "Git started before provenance workspace admission")
+                    self.assertTrue(refused)
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], limit)
+                with service._reserve_csv_output(40):
+                    actual = service._resolve_clean_git_commit()
+                    self.assertEqual(actual, expected)
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 40)
+                    actual = None
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(tracked.read_bytes(), b"preserve source\n")
+
     def test_bundled_provenance_bounds_errors_and_cleanup(self) -> None:
         from backend.FacilityData.persistence_payload import PayloadBudgetExceeded
         from backend.FacilityData.repository import CSVOutputBudgetExceeded
@@ -389,7 +574,12 @@ class CSVLoggerServiceTests(unittest.TestCase):
             pressure = limit - 5 * (len(original) + 1)
             try:
                 sys.setprofile(observe_parse)
+                # Use a real missing bundled provenance file so this test
+                # reaches settings parsing independently of Git workspace
+                # admission and the developer checkout's dirty/clean state.
                 with patch.object(config, "CONFIG_PATH", settings_path), \
+                        patch.object(backend_version.sys, "frozen", True, create=True), \
+                        patch.object(backend_version, "__file__", str(tmp_dir / "version.py")), \
                         service._reserve_csv_output(pressure), patch.object(Path, "open", observe_open):
                     service._write_v2_sidecar(csv_path)
                     self.assertEqual(reads, [limit])
@@ -8963,7 +9153,12 @@ raise AssertionError('The actual retirement boundary was not reached')
             stderr="",
         )
 
-        with patch("backend.version.subprocess.run", side_effect=[clean_status, valid_head]) as git_run:
+        def run(command, **kwargs):
+            result = clean_status if command[1] == "status" else valid_head
+            kwargs["stdout"].write(result.stdout.encode("ascii"))
+            return result
+
+        with patch("backend.version.subprocess.run", side_effect=run) as git_run:
             commit = backend_version.resolve_clean_git_commit(Path("repo"))
 
         self.assertEqual(commit, self.VALID_GIT_COMMIT)
@@ -9019,7 +9214,11 @@ raise AssertionError('The actual retirement boundary was not reached')
             stderr="",
         )
 
-        with patch("backend.version.subprocess.run", return_value=dirty_status) as git_run:
+        def run(command, **kwargs):
+            kwargs["stdout"].write(dirty_status.stdout.encode("ascii"))
+            return dirty_status
+
+        with patch("backend.version.subprocess.run", side_effect=run) as git_run:
             commit = backend_version.resolve_clean_git_commit(Path("repo"))
 
         self.assertIsNone(commit)
@@ -9029,7 +9228,12 @@ raise AssertionError('The actual retirement boundary was not reached')
         clean_status = subprocess.CompletedProcess(["git", "status"], 0, stdout="", stderr="")
         invalid_head = subprocess.CompletedProcess(["git", "rev-parse"], 0, stdout="abc123\n", stderr="")
 
-        with patch("backend.version.subprocess.run", side_effect=[clean_status, invalid_head]):
+        def run(command, **kwargs):
+            result = clean_status if command[1] == "status" else invalid_head
+            kwargs["stdout"].write(result.stdout.encode("ascii"))
+            return result
+
+        with patch("backend.version.subprocess.run", side_effect=run):
             self.assertIsNone(backend_version.resolve_clean_git_commit(Path("repo")))
         with patch("backend.version.subprocess.run", side_effect=FileNotFoundError):
             self.assertIsNone(backend_version.resolve_clean_git_commit(Path("repo")))
@@ -9133,7 +9337,7 @@ raise AssertionError('The actual retirement boundary was not reached')
             commit = backend_version.resolve_runtime_git_commit(project_root=Path("repo"))
 
         self.assertEqual(commit, self.VALID_GIT_COMMIT)
-        clean_git.assert_called_once_with(Path("repo"))
+        clean_git.assert_called_once_with(Path("repo"), payload_reservation=None, payload_byte_limit=sys.maxsize)
 
     def test_v2_sidecar_records_runtime_identity_and_shadow_metadata(self) -> None:
         with self.create_temp_dir() as tmp_dir:
