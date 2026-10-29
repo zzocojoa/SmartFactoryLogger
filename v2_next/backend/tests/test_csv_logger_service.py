@@ -70,6 +70,96 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_metadata_decode_failure_retains_credit_until_error_is_released(self) -> None:
+        for operation in ("refresh", "suppress"):
+            with self.subTest(operation=operation):
+                self._assert_metadata_decode_failure_credit(operation=operation)
+
+    def _assert_metadata_decode_failure_credit(self, *, operation: str) -> None:
+        import logging
+        from logging.handlers import QueueHandler
+        import weakref
+        from backend.FacilityData.persistence_payload import decoded_string_bytes
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "read-error-lifetime.csv"
+            csv_path.write_text("Time,Spot\n", encoding="utf-8")
+            service._write_v2_sidecar(csv_path)
+            metadata = csv_path.with_suffix(".metadata.json")
+            fixture = json.loads(metadata.read_bytes())
+            fixture["source_lifetime_probe"] = "온도🙂\n" * 10000
+            original = json.dumps(fixture, ensure_ascii=False, indent=2).encode("utf-8")
+            metadata.write_bytes(original)
+            with csv_path.open("r+", encoding="utf-8") as handle:
+                service._write_v2_sidecar(csv_path, csv_handle=handle)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            receipt, = service._csv_sidecar_receipts.values()
+            self.assertEqual(receipt.expected_sha256, hashlib.sha256(original).hexdigest())
+            # Same-size external corruption reaches the real JSON decoder;
+            # the registered identity/expected digest are not rewritten.
+            corrupted = b"[" + original[1:]
+            metadata.write_bytes(corrupted)
+            observations, errors, releases = [], [], []
+            original_reserve = service._reserve_csv_output
+
+            class ObserveError(logging.Handler):
+                def emit(self, record):
+                    if isinstance(record.args, tuple) and record.args and isinstance(record.args[0], json.JSONDecodeError):
+                        error = record.args[0]
+                        errors.append(weakref.ref(error))
+                        observations.append((decoded_string_bytes(error.doc),
+                                             service.get_runtime_state()["pending_payload_bytes"]))
+
+            @contextmanager
+            def observe_release(size):
+                with original_reserve(size):
+                    try:
+                        yield
+                    finally:
+                        releases.append(any(reference() is not None for reference in errors))
+
+            handler = ObserveError()
+            log_queue = queue.Queue()
+            queued_handler = QueueHandler(log_queue)
+            service.logger.addHandler(handler)
+            service.logger.addHandler(queued_handler)
+            try:
+                with patch.object(service, "_reserve_csv_output", observe_release):
+                    update = (service.refresh_spot_observation_fact_manifest_for_csv if operation == "refresh"
+                              else service._suppress_spot_observation_fact_manifest_for_csv)
+                    result = update(csv_path)
+            finally:
+                service.logger.removeHandler(handler)
+                service.logger.removeHandler(queued_handler)
+                handler.close()
+                queued_handler.close()
+            self.assertIsNone(result)
+            self.assertEqual(len(observations), 1)
+            doc_bytes, reserved = observations[0]
+            self.assertGreater(doc_bytes, 100000)
+            self.assertGreaterEqual(reserved, doc_bytes,
+                                    "metadata decode error outlived its read reservation")
+            self.assertEqual(releases, [False], "Read credit returned while the decode error still held its source")
+            self.assertTrue(all(reference() is None for reference in errors))
+            # The application's QueueHandler formats before queueing; its
+            # retained record must not keep the raw error/traceback alive.
+            queued = log_queue.get_nowait()
+            self.assertIsNone(queued.args)
+            self.assertIsNone(queued.exc_info)
+            self.assertIn("line", queued.getMessage())
+            self.assertTrue(log_queue.empty())
+            pending, = service.get_runtime_state()["csv_sidecar_pending"]
+            self.assertTrue(pending["manual_recovery_required"])
+            self.assertEqual(pending["last_error"], "JSONDecodeError")
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(receipt.expected_sha256, hashlib.sha256(original).hexdigest())
+            self.assertIsNone(receipt.unclosed_handle)
+            self.assertEqual(metadata.read_bytes(), corrupted)
+            self.assertEqual(csv_path.read_text(encoding="utf-8"), "Time,Spot\n")
+            self.assertFalse(metadata.with_name(metadata.name + ".tmp").exists())
+
     def test_metadata_source_stays_reserved_until_update_finishes(self) -> None:
         for fail_open in (False, True):
             with self.subTest(fail_open=fail_open):

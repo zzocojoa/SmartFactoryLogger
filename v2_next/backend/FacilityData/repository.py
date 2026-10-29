@@ -1857,6 +1857,11 @@ class CSVLoggerService:
                         receipt.reservation = reservation
                         state["recovery_payload_bytes"] = workspace
                         retained = True
+                if reserved and not retained and reservation is not None:
+                    # The raised error can retain raw/decoded source in its
+                    # traceback or JSONDecodeError.doc through the caller catch.
+                    resources.callback(reservation.__exit__, None, None, None)
+                    transferred = True
                 raise
             finally:
                 if reserved and not retained and not transferred and reservation is not None:
