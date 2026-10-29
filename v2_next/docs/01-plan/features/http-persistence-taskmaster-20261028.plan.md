@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 설정 스냅샷의 새 문자열·반환 해시를 생성 전에 예약하고 metadata 사용과 일반 오류 정리가 끝날 때까지 호출자가 보유하도록 수정했다. 관련 회귀 400개·0 skip·exit0, 제한 모델 16설정/14도달·변이13개 탐지를 확인했다. 최초 metadata의 다른 경로·시각·manifest 문자열과 기본 호출의 예산 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 같은 metadata 실패의 반복 기록에서 이미 보유한 식별 해시를 재사용하도록 수정했다. 관련 회귀 357개·0 skip·exit0, Ruff 변경2파일·프로젝트 Mypy14소스 exit0을 확인했다. 동일 잠금 안의 순수 재계산 제거로 상태 전이·자원 소유권을 바꾸지 않아 새 형식 모델은 생략했다. 최초 metadata의 다른 경로·시각·manifest 및 최초 오류 등록 내용의 비용과 기본 호출의 예산 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

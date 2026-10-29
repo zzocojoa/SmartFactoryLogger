@@ -2635,13 +2635,17 @@ class CSVLoggerService:
             generation = self._csv_sidecar_generations.get(csv_path) if generation is None else generation
             if generation is None:
                 return  # Offline metadata without an admitted output has no generation proof.
-            state = self._csv_sidecar_pending.setdefault((generation, sidecar_path), {
-                "config_generation": generation,
-                "destination_key": hashlib.sha256(str(sidecar_path.parent).encode("utf-8")).hexdigest(),
-                "required_file_key": hashlib.sha256(str(sidecar_path).encode("utf-8")).hexdigest(),
-                "oldest_pending_monotonic": time.monotonic(), "clock_domain": clock_domain_id(),
-                "failure_count": 0, "manual_recovery_required": False,
-            })
+            key = generation, sidecar_path
+            state = self._csv_sidecar_pending.get(key)
+            if state is None:
+                state = {
+                    "config_generation": generation,
+                    "destination_key": hashlib.sha256(str(sidecar_path.parent).encode("utf-8")).hexdigest(),
+                    "required_file_key": hashlib.sha256(str(sidecar_path).encode("utf-8")).hexdigest(),
+                    "oldest_pending_monotonic": time.monotonic(), "clock_domain": clock_domain_id(),
+                    "failure_count": 0, "manual_recovery_required": False,
+                }
+                self._csv_sidecar_pending[key] = state
             if not recovering and (generation, sidecar_path) in self._csv_sidecar_recovery:
                 # A refresh/suppression failure is a different intent. Do not
                 # publish an older initial snapshot as recovery of that update.

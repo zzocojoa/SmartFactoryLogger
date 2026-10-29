@@ -70,6 +70,84 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_sidecar_failure_identity_is_scoped_to_generation_and_path(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True)
+            first_path = tmp_dir / "first.csv"
+            second_path = tmp_dir / "second.csv"
+            generation = service._write_settings().generation
+            service._record_csv_sidecar_write_failure(first_path, OSError("offline"))
+            self.assertEqual(service._csv_sidecar_pending, {})
+            self.assertEqual(service._csv_sidecar_write_failure_count, 0)
+            service._csv_sidecar_generations[first_path] = generation
+            service._record_csv_sidecar_write_failure(first_path, OSError("inferred"))
+            service._record_csv_sidecar_write_failure(first_path, ValueError("same"), generation=generation)
+            service._record_csv_sidecar_write_failure(first_path, OSError("next"), generation=generation + 1)
+            service._record_csv_sidecar_write_failure(second_path, OSError("other"), generation=generation)
+            expected = ((generation, first_path, 2, "ValueError"),
+                        (generation + 1, first_path, 1, "OSError"),
+                        (generation, second_path, 1, "OSError"))
+            self.assertEqual(len(service._csv_sidecar_pending), 3)
+            self.assertEqual(len({id(state) for state in service._csv_sidecar_pending.values()}), 3)
+            for selected_generation, path, count, error in expected:
+                sidecar = path.with_suffix(".metadata.json")
+                state = service._csv_sidecar_pending[selected_generation, sidecar]
+                self.assertEqual(state["config_generation"], selected_generation)
+                self.assertEqual(state["destination_key"], hashlib.sha256(str(sidecar.parent).encode()).hexdigest())
+                self.assertEqual(state["required_file_key"], hashlib.sha256(str(sidecar).encode()).hexdigest())
+                self.assertEqual(state["failure_count"], count)
+                self.assertEqual(state["last_error"], error)
+                self.assertFalse(state["manual_recovery_required"])
+            self.assertEqual(service._csv_sidecar_write_failure_count, 4)
+            self.assertTrue(service._runtime_write_failure_observed)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertFalse(first_path.exists())
+            self.assertFalse(second_path.exists())
+
+    def test_sidecar_repeated_failure_reuses_identity_hashes(self) -> None:
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True)
+            csv_path = tmp_dir / "failure-identity.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            generation = service._write_settings().generation
+            service._record_csv_sidecar_write_failure(csv_path, OSError("first"), generation=generation)
+            key = generation, csv_path.with_suffix(".metadata.json")
+            original_state = service._csv_sidecar_pending[key]
+            original_identity = {name: original_state[name] for name in (
+                "destination_key", "required_file_key", "oldest_pending_monotonic", "clock_domain")}
+            original_state["manual_recovery_required"] = True
+            calls = []
+
+            def observe_hash(frame, event, arg):
+                if (event == "c_call" and arg is hashlib.sha256
+                        and frame.f_code is CSVLoggerService._record_csv_sidecar_write_failure.__code__):
+                    calls.append(True)
+
+            previous = sys.getprofile()
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            try:
+                with service._reserve_csv_output(limit):
+                    sys.setprofile(observe_hash)
+                    service._record_csv_sidecar_write_failure(csv_path, ValueError("second"),
+                                                             generation=generation, recovering=True)
+                    service._record_csv_sidecar_write_failure(csv_path, OSError("third"), generation=generation)
+                    sys.setprofile(previous)
+                    self.assertEqual(calls, [], "repeated metadata failure recreated existing identity hashes")
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], limit)
+            finally:
+                sys.setprofile(previous)
+            state = service._csv_sidecar_pending[key]
+            self.assertIs(state, original_state)
+            for name, value in original_identity.items():
+                self.assertIs(state[name], value)
+            self.assertEqual(state["failure_count"], 3)
+            self.assertEqual(service._csv_sidecar_write_failure_count, 3)
+            self.assertEqual(state["last_error"], "OSError")
+            self.assertTrue(state["manual_recovery_required"])
+            self.assertTrue(service._runtime_write_failure_observed)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+
     def test_snapshot_content_repeated_serialization_failure_cleans_before_refund(self) -> None:
         from backend.FacilityData import spot_config_provenance as provenance
 

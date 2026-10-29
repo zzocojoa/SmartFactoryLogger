@@ -1643,6 +1643,25 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/ConfigurationSnapsh
 
 ACT: 이번 설정 반환 수명 단위는 검산했지만 **7.2 in-progress 유지**. 최초 metadata의 다른 경로·시각·manifest/오류 등록부 문자열·기본 호출 범위가 남았다. 사용자 AGENTS.md·별도 감사 문서·stash를 보존했고 서버/VM·설치·전체 백업·운영 설정·원격 쓰기는 하지 않았다.
 
+## 7.2 추가 — 반복 실패에서 기존 파일 식별값 재사용 (2026-10-30)
+
+PLAN: 기준 HEAD `db6be6c9e2c3b122324fac5ef1bee0e8c2d2ef55`에서 AGENTS.md와 Git diff를 다시 읽었다. 추가된 Risk-Based Formal Verification 43줄은 위험 평가·필요한 한정 모델·의도적 오류 검사·실제 코드 시험과의 구분을 요구한다. 이번 변경은 같은 `_runtime_lock` 안에서 이미 존재하는 dict를 조회하고, 처음 등록할 때만 동일한 dict를 만드는 저위험 변경이다. 큐 접수·drain·종료 순서·예약의 소유권·설정 세대 키·Count/TTL/커서 계약을 변경하지 않는다. 실패 횟수와 복구 상태는 영향을 받을 수 있으므로 실제 회귀로 대조한다. 상태 전이 모델이 추가로 확인할 새로운 전이는 없어 새 형식 검증을 생략한다. 기존 모델의 통과를 이번 변경의 형식 검증으로 쓰지 않는다.
+
+DO: [오류 등록](../../backend/FacilityData/repository.py#L2630)의 `dict.setdefault` 인수는 기존 항목이 있어도 매번 평가됐다. 같은 실패를 두 번 기록할 때 경로 UTF-8와 SHA256을 4회 다시 생성해 버리는 것을 native RED로 재현했다(`reproduced`). 동일 잠금 안의 `get`과 최초 생성 분기로 바꾸었다. 기존 식별값·최초 실패 시각을 재사용하며 실패 횟수·마지막 오류·수동 복구 필요 상태는 계속 갱신한다.
+
+| 검사 | 실제 결과 |
+|---|---|
+| `test_sidecar_repeated_failure_reuses_identity_hashes` | RED r2 `[True,True,True,True] != []`·exit1 → 동일 GREEN 해시 재계산0·exit0. 공유 예산을 이미 모두 예약한 조건에서 기존 상태/식별 참조·최초 시각 보존, 실패3회와 마지막 오류 갱신, CSV 원문 보존, 종료 후 예약0. r1 원로그도 보존. |
+| `test_sidecar_failure_identity_is_scoped_to_generation_and_path` | CHECK: 세대 없는 offline 기록 무시, 등록된 세대 추론, 같은 파일의 새 세대·다른 파일 별도 상태3개, 기존 해시 형식·합계4회 유지. 위 두 시험 함께 exit0. |
+| 최종 관련 회귀 | CSV 서비스·CSV runtime·정상 종료·이미지 종료 증거·CSV 이미지 시작의 전체 5모듈 **357시험·0 skip·425.177초·exit0**. |
+| 정적 검사 | Ruff 변경2파일 exit0, 프로젝트 Mypy14소스 exit0. 기존 설정 모듈 단독 타입 오류2건은11.2에 남으며 이번 검사에서 재실행하지 않았다. |
+
+한계: 최초 등록의 path/UTF-8/digest와 등록부 객체 비용, 매번 생성하는 `Path.with_suffix` 객체, 전역 메모리/RSS를 해결한 것은 아니다. 기존 pending dict를 그대로 재사용하므로 새 세대의 최초 등록·오프라인 제외·수동 복구 분기는 유지한다. 기존 실패 이력은 삭제하지 않는다. **7.2는 in-progress**이며 다른 최초 metadata 경로·시각·manifest/오류 등록 내용과 기본 호출의 범위는 계속 점검한다.
+
+재현 명령은 [실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/run-failure-identity-tests.ps1)에 `-RunName '7.2-failure-identity-regression-r2' -Targets @('backend.tests.test_csv_logger_service','backend.tests.test_csv_logger_runtime','backend.tests.test_shutdown_closeout_regression','backend.tests.test_image_shutdown_evidence','backend.tests.test_csv_image_startup')`를 주는 방식이다. 저장소 v2_next에서 실행하며 RunName에는 미사용 이름을 쓴다. 원본 로그·소스 hash·종료 코드·보호 자료 대조는 [이번 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-failure-identity-verification-r1.json)에 결합했다.
+
+ACT: 확인된 한 행동의 수정·회귀를 마쳤다. 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존했다. 서버/VM·설치·배포·전체 백업·원격 쓰기는 없었고 전체 health·F01 시험·빌드는 이번 단위의 검사 범위가 아니다. 하위21완료·1진행·23대기와 별도A01은 유지한다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2는 진행 중이다. 설정 스냅샷의 새 문자열·반환 해시를 생성 전에 예약하고 metadata 사용과 일반 오류 정리가 끝날 때까지 호출자가 보유하도록 수정했다. 관련 회귀 400개·0 skip·exit0, 제한 모델 16설정/14도달·변이13개 탐지를 확인했다. 최초 metadata의 다른 경로·시각·manifest 문자열과 기본 호출의 예산 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 하위21완료·1진행·23대기이며 진행 중 7.2를 포함한24개가 남았다. 별도 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세 남은 작업은 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+U01·U02·U03·U07 및 7.1 완료. 7.2 진행 중이다. 같은 metadata 실패의 반복 기록에서 이미 보유한 식별 해시를 재사용하도록 수정했다. 관련 회귀 357개·0 skip·exit0, Ruff 변경2파일·프로젝트 Mypy14소스 exit0을 확인했다. 동일 잠금 안의 순수 재계산 제거로 상태 전이·자원 소유권을 바꾸지 않아 새 형식 모델은 생략했다. 최초 metadata의 다른 경로·시각·manifest 및 최초 오류 등록 내용의 비용과 기본 호출의 예산 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 하위21완료·1진행·23대기이며 진행 중7.2를 포함한24개가 남았다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
