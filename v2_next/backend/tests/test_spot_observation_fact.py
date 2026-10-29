@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import tempfile
 import tracemalloc
 import unittest
@@ -905,6 +906,122 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertEqual(restarted.manifest_summary()["row_count"], 13)
             self.assertEqual(spool.read_bytes(), legacy)
 
+    def test_spool_replacement_before_append_preserves_both_files(self) -> None:
+        self.assert_spool_replacement_before_append(same_bytes=False)
+
+    def test_spool_same_bytes_replacement_before_append_is_not_adopted(self) -> None:
+        self.assert_spool_replacement_before_append(same_bytes=True)
+
+    def assert_spool_replacement_before_append(self, *, same_bytes) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            writer = SpotObservationFactWriter(root / 'facts.csv')
+            writer._spool_fact(self.current_fact_row(1))
+            spool = writer._active_spool_segment
+            self.assertIsNotNone(spool)
+            original = spool.read_bytes()
+            original_stamp = writer._spool_file_stamps[spool]
+            self.assertEqual(writer.spool_pending_count(), 1)
+            retained = root / 'original-spool.jsonl'
+            replacement = root / 'replacement.jsonl'
+            replacement_bytes = original if same_bytes else b'unrelated file must not receive an observation\n'
+            replacement.write_bytes(replacement_bytes)
+            if same_bytes:
+                os.utime(replacement, ns=(spool.stat().st_atime_ns, original_stamp[3]))
+                self.assertEqual(replacement.stat().st_size, original_stamp[2])
+                self.assertEqual(replacement.stat().st_mtime_ns, original_stamp[3])
+            original_open = Path.open
+            replaced = []
+
+            def replace_before_open(path, mode='r', *args, **kwargs):
+                if path == spool and mode == 'ab' and not replaced:
+                    spool.rename(retained)
+                    replacement.rename(spool)
+                    replaced.append(True)
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(Path, 'open', replace_before_open):
+                writer._spool_fact(self.current_fact_row(2))
+            self.assertEqual(replaced, [True])
+            self.assertNotEqual(spool.stat().st_ino, retained.stat().st_ino)
+            self.assertEqual(spool.read_bytes(), replacement_bytes,
+                             'a replaced file received an admitted observation')
+            self.assertEqual(retained.read_bytes(), original)
+            self.assertEqual(writer._spool_file_stamps[spool], original_stamp)
+            self.assertEqual(writer._uncertain_spool_path, spool)
+            self.assertEqual(writer.spool_failure_count, 1)
+            self.assertEqual(writer.spool_pending_count(), 1)
+            with self.assertRaisesRegex(ValueError, 'UNCERTAIN'):
+                writer._flush_spool()
+            writer._spool_fact(self.current_fact_row(3))
+            self.assertEqual(writer.spool_failure_count, 2)
+            self.assertEqual(list(spool.parent.glob('*.jsonl')), [spool])
+            self.assertEqual(spool.read_bytes(), replacement_bytes)
+            self.assertEqual(retained.read_bytes(), original)
+            self.assertFalse(writer.output_path.exists())
+
+    def test_spool_replacement_after_append_is_not_adopted(self) -> None:
+        self.assert_spool_replacement_after_close(append=True)
+
+    def test_new_spool_replacement_after_close_is_not_adopted(self) -> None:
+        self.assert_spool_replacement_after_close(append=False)
+
+    def assert_spool_replacement_after_close(self, *, append) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            writer = SpotObservationFactWriter(root / 'facts.csv')
+            if append:
+                writer._spool_fact(self.current_fact_row(1))
+            spool = writer._active_spool_segment
+            original_stamp = writer._spool_file_stamps.get(spool)
+            retained = root / 'written-spool.jsonl'
+            replacement = root / 'replacement.jsonl'
+            replacement_bytes = b'unrelated file after original writer closed\n'
+            replacement.write_bytes(replacement_bytes)
+            original_open = Path.open
+            replaced = []
+
+            class ReplaceAfterClose:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __enter__(self):
+                    return self.handle
+
+                def __exit__(self, *args):
+                    result = self.handle.__exit__(*args)
+                    spool.rename(retained)
+                    replacement.rename(spool)
+                    replaced.append(True)
+                    return result
+
+            def changed_open(path, mode='r', *args, **kwargs):
+                nonlocal spool
+                handle = original_open(path, mode, *args, **kwargs)
+                if path.parent == writer.spool_write_directory and mode == ('ab' if append else 'xb'):
+                    spool = path
+                    return ReplaceAfterClose(handle)
+                return handle
+
+            with patch.object(Path, 'open', changed_open):
+                writer._spool_fact(self.current_fact_row(2 if append else 1))
+            self.assertEqual(replaced, [True])
+            self.assertEqual(spool.read_bytes(), replacement_bytes)
+            written = retained.read_bytes()
+            self.assertEqual([json.loads(line)['spot_observation_key'] for line in written.splitlines()],
+                             ['svc-1:1', 'svc-1:2'] if append else ['svc-1:1'])
+            self.assertEqual(writer._uncertain_spool_path, spool,
+                             'replacement after close was silently adopted as the recovery source')
+            self.assertEqual(writer._spool_file_stamps.get(spool), original_stamp)
+            self.assertEqual(writer.spool_failure_count, 1)
+            with self.assertRaisesRegex(ValueError, 'UNCERTAIN'):
+                writer._flush_spool()
+            writer._spool_fact(self.current_fact_row(3))
+            self.assertEqual(writer.spool_failure_count, 2)
+            self.assertEqual(list(spool.parent.glob('*.jsonl')), [spool])
+            self.assertEqual(spool.read_bytes(), replacement_bytes)
+            self.assertEqual(retained.read_bytes(), written)
+
     def test_spool_close_failure_blocks_later_segments(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "facts.csv"
@@ -962,6 +1079,9 @@ class SpotObservationFactTests(unittest.TestCase):
 
                 def __enter__(self):
                     return self
+
+                def fileno(self):
+                    return self.handle.fileno()
 
                 def write(self, data):
                     return self.handle.write(data[:len(data) // 2])

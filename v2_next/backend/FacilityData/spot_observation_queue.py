@@ -590,6 +590,13 @@ class SpotObservationQueue:
                 self._state["spool_usage_error_type"] = type(exc).__name__
                 self._state["spool_usage_failure_count"] += 1
                 self._state["spool_timing_status"] = "unknown"
+                self._state["spool_failure_count"] = writer.spool_failure_count
+                self._state["spool_last_error_code"] = writer.spool_last_error_code
+                if writer._uncertain_spool_path is not None:
+                    self._state["spool_manual_recovery"] = True
+                    self._state["accepting"] = False
+                    self._spool_recovery_at = None
+                    self._state["spool_next_recovery_monotonic"] = None
             raise
         with self._lock:
             self._state.update(spool_pending_bytes=pending_bytes, spool_retained_bytes=retained_bytes,

@@ -235,7 +235,7 @@
         "description": "마지막 검사와 실제 append/unlink 사이 교체·삭제 실패를 검증해 다른 파일 변경과 증거 손실을 방지한다.",
         "details": "spot_observation_fact.py _spool_fact/_flush_spool/_require_spool_stamp; RV02/RR-T02.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "append 직전 교체, unlink 직전 교체, unlink 실패 재시도에서 다른 파일 변경/삭제0·중복0·미해결 원본/예약 유지. 기존 short-write/close/read 교체 검사를 재사용한다.",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [
           "1"
         ],
@@ -246,10 +246,11 @@
             "title": "spool append 직전 파일 교체 검증",
             "description": "stamp 검사 이후 append 전에 실제 파일을 바꾸는 경쟁을 임시파일로 주입한다.",
             "details": "코드/근거: spot_observation_fact.py _spool_fact/_require_spool_stamp.\n검증·완료 조건: 교체된 다른파일 변경0, 원래pending/ID/uncertain 유지. 실패가 확인된 경우만 최소수정.\n실행: 실제 구성요소로 먼저 검증하고 실패한 처리만 최소 수정한다. 관련 회귀의 실제 명령/소스 commit/exit code/전체 로그를 기록한다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 5,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-10-29T04:15:14.530Z"
           },
           {
             "id": 2,
@@ -275,7 +276,8 @@
             "parentTaskId": 5,
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-10-29T04:15:14.530Z"
       },
       {
         "id": "6",
@@ -713,7 +715,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T03:47:34.333Z",
+      "lastModified": "2026-10-29T04:15:14.530Z",
       "taskCount": 12,
       "completedCount": 4,
       "tags": [

@@ -762,11 +762,23 @@ class SpotObservationFactWriter:
                             raise ValueError("Spool payload size changed after preflight")
                         spool_path, mode = self._spool_append_target(len(payload))
                         with spool_path.open(mode) as handle:
+                            if mode == "xb":
+                                writing_path = spool_path  # Creation already changed disk state.
+                            opened = os.fstat(handle.fileno())
+                            expected = (self._spool_file_stamps[spool_path] if mode == "ab"
+                                        else _spool_file_stamp(opened))
+                            self._require_spool_stamp(spool_path, expected, opened)
+                            self._require_spool_stamp(spool_path, expected, spool_path.stat())
                             writing_path = spool_path
                             if handle.write(payload) != len(payload):
                                 raise OSError("Incomplete SPOT observation spool write")
+                        closed = spool_path.stat()
+                        if (_spool_file_stamp(closed)[:2] != expected[:2]
+                                or closed.st_size != expected[2] + len(payload)):
+                            self._uncertain_spool_path = spool_path
+                            self._reject_invalid_spool(spool_path, "changed-file")
                         self._active_spool_segment = spool_path
-                        self._spool_file_stamps[spool_path] = _spool_file_stamp(spool_path.stat())
+                        self._spool_file_stamps[spool_path] = _spool_file_stamp(closed)
                         if timed and mode == 'xb':
                             self._spool_timed_paths.add(spool_path)
                         elif not timed:

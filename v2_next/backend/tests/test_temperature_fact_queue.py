@@ -2691,6 +2691,79 @@ class FactQueueTests(unittest.TestCase):
                 self.assertEqual([row['spot_poll_seq'] for row in stored], [str(seq) for seq in range(1, 23)])
                 self.assertTrue(all('_sfl_admission_v1' not in row for row in stored))
 
+    def test_replacement_during_spool_append_preserves_pending_identity(self):
+        clock, changed = [100.0], []
+        original_open = Path.open
+        spool = None
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / 'facts.csv'
+            retained = root / 'original-spool.jsonl'
+            replacement = root / 'replacement.jsonl'
+            replacement_bytes = b'unrelated replacement must remain unchanged\n'
+            replacement.write_bytes(replacement_bytes)
+            writer = SpotObservationFactWriter(path)
+            self.assertTrue(writer.ensure_initialized())
+            fact_bytes = path.read_bytes()
+
+            def replaced_append(target, mode='r', *args, **kwargs):
+                if target == path and mode == 'a':
+                    raise PermissionError('fact temporarily unavailable')
+                if target == spool and mode == 'ab' and not changed:
+                    spool.rename(retained)
+                    replacement.rename(spool)
+                    changed.append(threading.current_thread())
+                return original_open(target, mode, *args, **kwargs)
+
+            def wait_for(predicate):
+                deadline = time.perf_counter() + 3
+                while not predicate() and time.perf_counter() < deadline:
+                    threading.Event().wait(.01)
+                self.assertTrue(predicate())
+
+            with patch.object(Path, 'open', replaced_append), \
+                    patch('backend.FacilityData.spot_observation_queue.time.monotonic', side_effect=lambda: clock[0]):
+                owner = SpotObservationQueue(lambda: writer, config_generation=17)
+                try:
+                    wait_for(lambda: owner.snapshot()['initialization_state'] == 'ready')
+                    self.assertTrue(owner.enqueue(observation(1)))
+                    wait_for(lambda: owner.snapshot()['completed_count'] == 1)
+                    spool = writer._active_spool_segment
+                    original = spool.read_bytes()
+                    self.assertEqual(json.loads(original)['spot_observation_key'], 'synthetic-A:1')
+                    self.assertEqual(owner.snapshot()['spool_pending_count'], 1)
+                    self.assertTrue(owner.enqueue(observation(2)))
+                    wait_for(lambda: owner.snapshot()['completed_count'] == 2)
+                    state = owner.snapshot()
+                    self.assertEqual(changed, [owner._thread])
+                    self.assertEqual(spool.read_bytes(), replacement_bytes)
+                    self.assertEqual(retained.read_bytes(), original)
+                    self.assertTrue(state['spool_manual_recovery'],
+                                    'confirmed replacement remains eligible for automatic recovery')
+                    self.assertFalse(state['accepting'])
+                    self.assertEqual(state['config_generation'], 17)
+                    self.assertEqual(state['spool_pending_count'], 1)
+                    self.assertEqual(state['spool_pending_bytes'], len(original))
+                    self.assertEqual(state['spool_usage_status'], 'unknown')
+                    self.assertEqual(state['spool_recovered_count'], 0)
+                    self.assertEqual(state['last_failed_observation_key'], 'synthetic-A:2')
+                    self.assertGreater(state['write_failure_count'], 0)
+                    self.assertEqual(state['spool_failure_count'], 1)
+                    self.assertFalse(state['writes_drained'])
+                    sample = next(s for s in owner.storage_pressure_samples() if s.sink_id == 'temperature_spool')
+                    self.assertEqual(sample.availability, 'blocked')
+                    self.assertTrue(sample.manual_recovery_required)
+                    self.assertFalse(owner.enqueue(observation(3)))
+                    clock[0] = 200.0
+                    threading.Event().wait(.08)
+                    self.assertEqual(owner.snapshot()['spool_recovered_count'], 0)
+                    self.assertEqual(spool.read_bytes(), replacement_bytes)
+                    self.assertEqual(retained.read_bytes(), original)
+                finally:
+                    closed = owner.close(3)
+            self.assertFalse(closed)
+            self.assertEqual(path.read_bytes(), fact_bytes)
+
     def test_truncated_spool_segment_requires_manual_recovery(self):
         self._assert_changed_spool_requires_manual_recovery('truncated')
 
