@@ -798,6 +798,31 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/FactDigestScratch.m
 
 CHECK: 변경은 읽기 helper와 기존 시험 파일에 한정했고 원본 내용·ID·저장 형식 및 권한 경계는 보존한다. 전용 `/security-review` 도구는 없으며 직접 diff/소유권 경로를 검토했다. 전체 health·새 설치본·서버 적용은 미실행이다. ACT: constructor의 최초 I/O가 owner callback보다 앞서는 순서를 다음 회귀에서 고정하며, 순수 helper 검사만으로 실제 owner 예산 연결을 완료했다고 보고하지 않는다.
 
+## 7.1 진행 — 초기 hash 예산 거절의 재시도 분류
+
+기준 HEAD `5fc69b5525d1ddb28fbacde0be46fdc354f88f21`에서 `FactPayloadBudgetExceeded`가 `RuntimeError`의 하위 형식이어서, 초기 hash의 일시적 예산 부족도 `initialization_manual_recovery=True`로 고정되는 것을 재현했다. callback을 연결한 실제 writer 시험 `test_initial_hash_budget_denial_recovers_without_changing_history`가 **1개·0.019초·exit 1**로 예상 문구 `temporary hash budget denial must remain retryable`에 실패했다.
+
+초기 읽기의 기존 `OSError` 재시도 분기에 `FactPayloadBudgetExceeded`만 추가했다. reader가 확실히 닫힌 예산 거절은 같은 원본을 다시 읽을 수 있고, 파일 신원 변경·불확실한 close·잘못된 내용의 수동 복구 경로는 유지한다. 예외가 발생한 read는 post-read 신원 검사를 거치지 않으므로, 거절 중 파일 교체는 다음 시도 진입의 신원 대조에서 차단된다. 즉시 교체를 검출한다고 확대하지 않는다.
+
+GREEN **1개·0.024초·exit 0**. 세 번 거절 중 원본·예약 잔량 0 유지, 이후 초기화 회복·같은 ID 중복 억제·새 ID 저장·전체 hash를 확인했다. 기존 시험 **63개 AST 불변**, 신규 1개다. 최종 관련 fact/queue/shutdown **220개·0 skip·102.204초·exit 0**, ruff exit 0·mypy 14개 소스 exit 0을 직접 확인했다. F01을 포함했고 앞선 219개 결과와 합산하지 않는다. 명령·19개 소스 hash·전체 로그는 [초기 예산 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-initial-budget-verification.json)에 둔다.
+
+### 예산 거절·원본 변경·close 실패의 분류 검증
+
+| 대상 | 검사한 속성과 판정 | 범위 |
+|---|---|---|
+| [InitialFactBudgetRetry](../../tla/InitialFactBudgetRetry.tla) | 닫힌 예산 거절은 재시도, 불확실한 파일은 수동 복구, 유효한 원본과 예산이 있는 시도가 실제 시작되면 초기화 완료. 주 담당자 matrix **11/11·도달성 9/9·189상태**, 오류 주입 **9/9 탐지**, 각각 exit 0 | 호출자 1개·추가 시도 0–3의 대표 11구성. [matrix](../../tla/InitialFactBudgetRetry.matrix)·[변이](../../tla/InitialFactBudgetRetry.mutations)·[상세 가정](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.1-initial-budget-formal-agent-findings.md) |
+
+이는 TLA+/TLC가 작은 모델의 실행 순서를 검사한 결과다. 영구 예산 부족이 저절로 해결되거나 호출자가 반드시 재시도한다고 가정하지 않는다. 내부 단계의 실행 기회와 I/O 반환, 신원 비교·CSV 파서·hash의 정확성을 가정하며, 실제 bytes와 parser/hash 증명·모든 정수 크기·운영 I/O 시간은 제외한다. 원래 분류 오류는 실제 시험으로 `reproduced`; 다른 변이는 `model-only` 음성 검사이며, 진행 가정 제거 변이는 코드 결함이 아닌 모델 가정 검사다. 변이 문자열 매칭 오류 두 실행은 보존했고 수정 후 최종 주 담당자 검사에서 모두 탐지했다. 속성·실패 사례는 약화하지 않았다.
+
+기존 `FactDigestScratch`는 source 행 번호 주석만 갱신했으며 모델 전이·속성과 대응 helper 함수는 동일하다. 첫 경계의 검사 근거를 보존하고 변경 없는 모델 검사를 다시 실행한 것처럼 보고하지 않는다. 이번 모델의 예외 분류 통과가 실제 queue 생성자 예산 연결이나 append 이후 상태까지 확인한 것은 아니다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/InitialFactBudgetRetry.matrix
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/InitialFactBudgetRetry.mutations
+```
+
+CHECK: 제품 수정은 초기 읽기 예외 분류 한 곳이다. 직접 diff·원본 보존·예외 우선순위를 검토했고, 전용 `/security-review` 도구는 제공되지 않았다. 전체 health·새 설치본·서버·운영 설정·백업·원격 쓰기는 수행하지 않았다. ACT: **실제 큐 생성 전에 예산 연결**, 접수 대기 자료와 예산을 공유할 때의 초기화 재시도/종료, append 이후 예산 거절의 행/ID·미확정 hash 검증을 다음 단위로 남긴다. **7.1 상태는 in-progress이며 전체 목표도 미완료**다.
+
 ## 현재 상태
 
 U01·U02·U03·U07 완료. 7.1 진행 중이며 하위 단계 완료 20개·진행 1개·대기 24개다. 남은 단계는 진행 중인 7.1을 포함해 25개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

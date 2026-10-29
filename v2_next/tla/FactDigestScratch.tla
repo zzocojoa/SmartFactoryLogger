@@ -1,7 +1,7 @@
 -------------------------- MODULE FactDigestScratch --------------------------
 EXTENDS Naturals, Sequences
 (* Bound callback path ONLY. fact.py = backend/FacilityData/spot_observation_fact.py:
-   _read_manifest_digest 1183-1201, callers 1110-1111 and 1211-1213, chunk constant53.
+   _read_manifest_digest 1185-1203, callers 1110-1111 and 1213-1215, chunk constant53.
    queue.py = backend/FacilityData/spot_observation_queue.py: shared RLock185,
    reserve/check/charge 478-490, finally release493-499, competing admission294-344.
    Constructors fact.py315-317 can run BEFORE callback assignment queue.py838-840:

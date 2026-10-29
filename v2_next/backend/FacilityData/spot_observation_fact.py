@@ -1126,7 +1126,9 @@ class SpotObservationFactWriter:
             self._manifest_tracked_size = expected_size
             self._manifest_state_ready = True
             self._initial_read_identity_known = False
-        except OSError:
+        except (OSError, FactPayloadBudgetExceeded):
+            # Closed reads refused by the shared budget can retry the same
+            # original. Changed identity or uncertain close still fails closed.
             self.failure_count += 1
             self._initial_read_retryable = True
             self._manifest_state_ready = False

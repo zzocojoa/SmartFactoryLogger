@@ -1470,6 +1470,59 @@ class SpotObservationFactTests(unittest.TestCase):
             self.assertFalse(spool_path.exists())
             self.assertEqual(list(segments.glob("*.jsonl")), [])
 
+    def test_initial_hash_budget_denial_recovers_without_changing_history(self) -> None:
+        allow_hash = False
+        denied = 0
+        live = 0
+
+        @contextmanager
+        def reserve(size, reason):
+            nonlocal denied, live
+            if reason == "fact_digest_byte_limit" and not allow_hash:
+                denied += 1
+                raise FactPayloadBudgetExceeded(reason)
+            live += size
+            try:
+                yield
+            finally:
+                live -= size
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            snapshot = {"spot_service_instance_id": "budget-retry", "spot_poll_seq": 1,
+                        "spot_poll_status": "success", "spot_raw_value_text": "455.0",
+                        "spot_last_poll_completed_at": "2026-10-29T00:00:00Z"}
+            seed = SpotObservationFactWriter(path)
+            self.assertIsNotNone(seed.write_fact(snapshot))
+            before = path.read_bytes()
+            writer = SpotObservationFactWriter(path, payload_reservation=reserve)
+            self.assertTrue(writer.initialization_retryable,
+                            "temporary hash budget denial must remain retryable")
+            for _ in range(2):
+                self.assertFalse(writer.ensure_initialized())
+                self.assertTrue(writer.initialization_retryable)
+                self.assertFalse(writer.initialization_manual_recovery)
+                self.assertEqual(path.read_bytes(), before)
+                self.assertEqual(live, 0)
+            self.assertEqual(denied, 3)
+            allow_hash = True
+            self.assertTrue(writer.ensure_initialized())
+            self.assertFalse(writer.initialization_retryable)
+            self.assertFalse(writer.initialization_manual_recovery)
+            self.assertIsNone(writer.write_fact(snapshot))
+            self.assertEqual(path.read_bytes(), before)
+            self.assertIsNotNone(writer.write_fact({**snapshot, "spot_poll_seq": 2}))
+            after = path.read_bytes()
+            self.assertTrue(after.startswith(before))
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual([row["spot_observation_key"] for row in rows],
+                             ["budget-retry:1", "budget-retry:2"])
+            self.assertEqual(writer.manifest_summary()["sha256"], hashlib.sha256(after).hexdigest())
+            self.assertEqual(writer.failure_count, 3)
+            self.assertEqual(live, 0)
+            self.assertEqual(list(Path(tmp).glob("*.schema-mismatch.*")), [])
+
     def test_initial_read_retry_rebuilds_partial_index_without_duplicates(self) -> None:
         original_open = Path.open
         snapshot = {"spot_service_instance_id": "initial-read", "spot_poll_seq": 1,
