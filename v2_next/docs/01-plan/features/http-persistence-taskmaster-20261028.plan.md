@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 이미지 최종 JSON의 생성·쓰기 전에 공유 예산을 예약하고, 일반 오류 프레임·지역 내용 정리 후 반환하도록 수정했다. 관련 회귀 413개·0 skip·exit0, 별도 F01 1개·exit0, 변경 2파일 Ruff와 프로젝트 Mypy 14소스 exit0을 확인했다. 한정 수명 모델·용량 산식 증명 및 의도적 오류 검사도 통과했다. 런타임 manifest의 새 내용·공유 참조와 최초 오류 등록 내용은 7.2에 남는다. 경로 탐색 작업 공간·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 이미지 runtime manifest의 새 경로·해시 내용도 생성 전 예약하고 초기 sidecar와 최종 출력의 호출자 사용·일반 오류 정리까지 유지하도록 수정했다. 관련 회귀 417개(F01 포함)·0 skip·exit0, 변경 3파일 Ruff exit0을 확인했다. 같은 제품 소스의 프로젝트 Mypy 14소스 exit0과 한정 수명 모델·용량 증명도 확인했다. 온도 manifest의 공유/새 내용, 최초 오류 등록, 이미지 offline 재구성 범위는 7.2에 남는다. Path 탐색·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

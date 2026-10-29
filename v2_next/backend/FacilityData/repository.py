@@ -341,6 +341,28 @@ class _CSVWriter(Protocol):
     def writerows(self, rows: Iterable[Iterable[Any]], /) -> None: ...
 
 
+def _clear_completed_error_frames(exc: BaseException) -> None:
+    errors = [exc]
+    cleared = set()
+    while errors:
+        error = errors.pop()
+        if id(error) in cleared:
+            continue
+        cleared.add(id(error))
+        traceback.clear_frames(error.__traceback__)
+        errors.extend(cause for cause in (error.__cause__, error.__context__) if cause is not None)
+
+
+def _image_manifest_content_capacity(log_path: Path, raw_capture_path: str) -> int:
+    # Returned path contents, stripped capture text, two distinct runtime
+    # digests (stats and health), and the normalized mode (at most 'interval').
+    # Source/config strings are borrowed; Path normalization/objects are separate.
+    log_chars = max(1, sum(len(part) + 1 for part in log_path.parts))
+    capture_chars = max(len(raw_capture_path), len("spot_images"))
+    return 4 * (len(raw_capture_path) + 2 * (log_chars + 1)
+                + capture_chars + len(SPOT_IMAGE_FACT_FILENAME)) + 128 + 8
+
+
 class CSVOutputBudgetExceeded(RuntimeError):
     pass
 
@@ -1497,80 +1519,92 @@ class CSVLoggerService:
 
     def _spot_image_fact_manifest(
         self, log_path: Path, *, wait_for_manifest: bool = True,
+        content_resources: ExitStack | None = None,
     ) -> dict[str, Any]:
-        raw_capture_path = str(getattr(config, "SPOT_IMAGE_CAPTURE_PATH", "spot_images") or "spot_images").strip()
-        capture_root = Path(raw_capture_path or "spot_images")
-        if not capture_root.is_absolute():
-            capture_root = log_path / capture_root
+        raw_capture_path = str(getattr(config, "SPOT_IMAGE_CAPTURE_PATH", "spot_images") or "spot_images")
+        if content_resources is not None:
+            content_resources.enter_context(self._reserve_csv_output(
+                _image_manifest_content_capacity(log_path, raw_capture_path)))
+        capture_root = runtime_stats = health = mode = None
         try:
-            from backend.FacilityData.drivers import spot_api
+            raw_capture_path = raw_capture_path.strip()
+            capture_root = Path(raw_capture_path or "spot_images")
+            if not capture_root.is_absolute():
+                capture_root = log_path / capture_root
+            try:
+                from backend.FacilityData.drivers import spot_api
 
-            runtime_stats = spot_api.get_spot_image_capture_manifest_stats(
-                fact_path=log_path / SPOT_IMAGE_FACT_FILENAME,
-                wait_for_manifest=wait_for_manifest,
-            )
-            health = spot_api.get_spot_image_capture_health(wait_for_manifest=wait_for_manifest)
-        except FactPersistencePending:
-            raise
-        except Exception as exc:
-            if self._require_runtime_manifest_state:
+                runtime_stats = spot_api.get_spot_image_capture_manifest_stats(
+                    fact_path=log_path / SPOT_IMAGE_FACT_FILENAME,
+                    wait_for_manifest=wait_for_manifest,
+                )
+                health = spot_api.get_spot_image_capture_health(wait_for_manifest=wait_for_manifest)
+            except FactPersistencePending:
+                raise
+            except Exception as exc:
+                if self._require_runtime_manifest_state:
+                    raise RuntimeError(
+                        "SPOT image fact runtime manifest state is unavailable"
+                    ) from exc
+                _clear_completed_error_frames(exc)
+                health = {}
+                runtime_stats = None
+            if runtime_stats is None and self._require_runtime_manifest_state:
                 raise RuntimeError(
-                    "SPOT image fact runtime manifest state is unavailable"
-                ) from exc
-            health = {}
-            runtime_stats = None
-        if runtime_stats is None and self._require_runtime_manifest_state:
-            raise RuntimeError(
-                "SPOT image fact runtime manifest path does not match closeout path"
+                    "SPOT image fact runtime manifest path does not match closeout path"
+                )
+            mode = str(health.get("mode") or getattr(config, "SPOT_IMAGE_CAPTURE_MODE", "off") or "off")
+            enabled = bool(health.get("enabled", getattr(config, "SPOT_IMAGE_CAPTURE_ENABLED", False)))
+            return build_spot_image_fact_manifest(
+                log_path=log_path,
+                capture_root=capture_root,
+                enabled=enabled,
+                mode=mode,
+                health=health,
+                runtime_stats=runtime_stats,
             )
-        mode = str(health.get("mode") or getattr(config, "SPOT_IMAGE_CAPTURE_MODE", "off") or "off")
-        enabled = bool(health.get("enabled", getattr(config, "SPOT_IMAGE_CAPTURE_ENABLED", False)))
-        return build_spot_image_fact_manifest(
-            log_path=log_path,
-            capture_root=capture_root,
-            enabled=enabled,
-            mode=mode,
-            health=health,
-            runtime_stats=runtime_stats,
-        )
+        except Exception as exc:
+            _clear_completed_error_frames(exc)
+            raise
+        finally:
+            raw_capture_path = ""
+            capture_root = runtime_stats = health = mode = None
 
     def write_spot_image_fact_final_manifest(self, log_path: Optional[Path] = None) -> Path:
         target_dir = Path(log_path) if log_path is not None else self._get_log_dir()
         self._ensure_dir(target_dir)
-        manifest = self._spot_image_fact_manifest(target_dir)
-        final_path = target_dir / SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME
-        temp_path = final_path.with_name(f"{final_path.name}.tmp")
+        resources = ExitStack()
+        manifest = prepared = None
+        content = ""
         try:
-            prepared, _, characters, width = prepare_json_payload(
-                manifest, CSV_PENDING_PAYLOAD_BYTE_LIMIT, indent=2, allow_nan=True)
-        except PayloadBudgetExceeded as exc:
-            raise CSVOutputBudgetExceeded("csv_output_byte_limit") from exc
-        # Aggregate JSON/chunks, possible Windows newline-expanded text and
-        # UTF-8 output. Source manifest contents and object overhead are separate.
-        workspace = characters * (3 * width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
-        with self._reserve_csv_output(workspace):
-            content = ""
+            manifest = self._spot_image_fact_manifest(target_dir, content_resources=resources)
+            final_path = target_dir / SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME
+            temp_path = final_path.with_name(f"{final_path.name}.tmp")
             try:
-                content = json.dumps(prepared, ensure_ascii=False, indent=2, sort_keys=True)
-                temp_path.write_text(content, encoding="utf-8")
-                temp_path.replace(final_path)
-            except Exception as exc:
-                # Ordinary encoder/write errors must not retain aggregate text
-                # in completed frames after this synchronous lease is refunded.
-                errors: list[BaseException] = [exc]
-                cleared = set()
-                while errors:
-                    error = errors.pop()
-                    if id(error) in cleared:
-                        continue
-                    cleared.add(id(error))
-                    traceback.clear_frames(error.__traceback__)
-                    errors.extend(cause for cause in (error.__cause__, error.__context__) if cause is not None)
-                raise
-            finally:
-                content = ""
-                prepared = None
-        return final_path
+                prepared, _, characters, width = prepare_json_payload(
+                    manifest, CSV_PENDING_PAYLOAD_BYTE_LIMIT, indent=2, allow_nan=True)
+            except PayloadBudgetExceeded as exc:
+                raise CSVOutputBudgetExceeded("csv_output_byte_limit") from exc
+            # Separate aggregate/chunk, Windows newline and UTF-8 workspace.
+            workspace = characters * (3 * width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
+            with self._reserve_csv_output(workspace):
+                try:
+                    content = json.dumps(prepared, ensure_ascii=False, indent=2, sort_keys=True)
+                    temp_path.write_text(content, encoding="utf-8")
+                    temp_path.replace(final_path)
+                except Exception as exc:
+                    _clear_completed_error_frames(exc)
+                    raise
+                finally:
+                    content = ""
+                    prepared = None
+            return final_path
+        except Exception as exc:
+            _clear_completed_error_frames(exc)
+            raise
+        finally:
+            manifest = prepared = None
+            resources.close()
 
     def _write_spot_image_fact_final_manifest_safely(
         self,
@@ -2568,6 +2602,7 @@ class CSVLoggerService:
                     lambda: self._spot_image_fact_manifest(
                         sidecar_path.parent,
                         wait_for_manifest=not self._require_runtime_manifest_state,
+                        content_resources=provenance_resources,
                     ),
                     "image-persistence-pending-at-open",
                 ),
@@ -2644,15 +2679,7 @@ class CSVLoggerService:
             self.logger.warning("Failed to write CSV v2 sidecar metadata: %s", exc)
             # A chained preflight/serialization error can keep a shared commit
             # in completed frames even after the caller drops its root dict.
-            errors: list[BaseException] = [exc]
-            cleared = set()
-            while errors:
-                error = errors.pop()
-                if id(error) in cleared:
-                    continue
-                cleared.add(id(error))
-                traceback.clear_frames(error.__traceback__)
-                errors.extend(cause for cause in (error.__cause__, error.__context__) if cause is not None)
+            _clear_completed_error_frames(exc)
         finally:
             runtime_git_commit = payload = prepared = None
             content = ""

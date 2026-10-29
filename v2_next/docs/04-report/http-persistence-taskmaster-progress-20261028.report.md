@@ -1778,6 +1778,45 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/ImageFinalJs
 
 ACT: [소스·로그·종료 코드 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-image-final-json-verification-r1.json)에 근거를 연결했다. **7.2는 in-progress**다. 이미지/온도 runtime manifest의 새 내용·공유 참조와 최초 오류 등록 내용이 남는다. Path 탐색·객체/RSS는7.3, 접수 전 지연은7.4로 구분한다. 사용자 AGENTS.md·별도 감사 문서·6개 stash를 보존했다. 서버/VM·설치·배포·백업·원격 쓰기는 없으며 전체 health·새 설치본 검증은 U08에 남는다.
 
+## 7.2 추가 — 이미지 runtime manifest의 반환 내용 예약 (2026-10-30)
+
+PLAN: 기준 HEAD `84ed7884b8192e555fc95e2666c7654c0bfd55c8`. AGENTS.md의 Risk-Based Formal Verification에 따라 자원 수락·반환 수명을 고위험으로 평가했다. [사전 범위·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-image-content-plan-r1.md)에 수명/산술 대상을 분리했다. 기존 도구 READY를 확인하고 대상별 12분·각 검사 60초로 제한했다. 모델별 분리 작업 뒤 주 담당자가 최종 모델·변이·전체 Lean 프로젝트를 직접 검사했다.
+
+DO: 실제 이미지/fact writer와 초기 CSV sidecar에서 [이미지 helper](../../backend/FacilityData/repository.py#L1520)가 새 문자열 내용 187바이트를 반환했지만 caller에 남은 내용 예약은 0이었다(RED exit1, `reproduced`). 경로 trim·getter·builder보다 먼저 새 내용 상한을 예약하고, 초기 sidecar의 기존 ExitStack과 최종 writer의 별도 ExitStack이 helper 반환 뒤에도 이를 보유하도록 했다. 일반 예외의 완료 프레임·지역 내용을 정리한 뒤 source 예약을 반환한다. 기존 출력 예약과 구분하며, 초기 출력 복구가 text를 보관할 때는 출력 예약만 남는다. 초기 helper 실패는 기존 명시적 unfinalized 증거, 최종 helper 실패는 오류 전파 계약을 유지한다. ExitStack을 넘기지 않는 기존 직접 helper 호출도 호환된다.
+
+내용 상한은 `4×(raw길이 + 2×(log상한+1) + max(raw길이,11) + 19) + 128 + 8`이다. log상한은 `max(1, sum(각 path part 길이+1))`,19는 실제 fact 파일명 길이다. 가능한 trim 사본, 두 경로, stats/health의 서로 다른 SHA 두 개와 정규화 mode를 보수적으로 포함한다. trim이 원래 문자열을 재사용하면 해당 여유분은 실제 할당과 다르다. 기존 config·긴 last_write_at 참조를 다시 내용 사본으로 계수하지 않는다.
+
+| 대상 | 확인한 내용과 결과 |
+|---|---|
+| 실제 재현·경계 | RED 1개 exit1 → 동일 시험 GREEN exit0. 이미지 모듈 51시험·0 skip·7.995초·exit0. 경로 5종×wait 2종에서 1바이트 부족 시 getter 진입0, 정확한 한도·호출자 보유·최종0을 확인했다. 공유 시각160,000자의 같은 객체 참조와 health 오류3회의 보유 예외 프레임 정리도 확인했다. 기존 최종 출력의 렌더·쓰기·교체 오류6조건과 JSON/CRLF 보존 검사는 유지했다. |
+| 관련 회귀 | 전체 7모듈+선택 11시험 **417개(F01 포함)·0 skip·437.594초·exit0**. 제품·시험26파일 실행 전후 hash 일치. 전체 health를 뜻하지 않는다. |
+| [ImageManifestOwnership](../../tla/ImageManifestOwnership.tla) | 생성 전 내용 예약, helper 반환 뒤 보유, 출력과 별도 소유, 오류 정리 후 1회 반환, 초기 unfinalized/최종 오류 구분. TLC **20/20 설정·14/14 도달 조건·258상태**, exit0. 의도적 오류 **13/13 탐지**, exit0. |
+| [ImageManifestContentBudget](../../lean/Model/ImageManifestContentBudget.lean) | path part 합계·내용 상한·전체 예약·빈 경로 fallback의 4정리 증명. 대상50선언/전체 프로젝트 **478선언**, exit0, 미완성 증명·추가 공리 없음. 1,152개 끝점 조합의 위반 목록3개가 비어 있음. 의도적 오류 **9/9 탐지**, exit0. |
+| 실제 산식·정적 검사 | 실제 함수 AST와 Lean 벡터12개 일치: 실제 문자열 길이11개, 가상 길이 산술1개. Windows/POSIX PurePath 80조건의 실제 렌더 내용 상한도 충족했다. 변경3파일 Ruff exit0, 동일 제품 소스의 프로젝트 Mypy14소스 exit0. |
+
+TLC는 용량0/1/2/3/5, 고정 peer점유0/2, 내용·출력 요청1/2의 선택된 20조건에서 모델의 가능한 단계를 탐색한 결과다. 258상태는 실제 실행 횟수가 아니다. 한 동기 caller, 원자적 장부, 유한한 일반 정리와 실행 가능한 단계가 결국 실행됨을 가정한다. 동적 peer 경쟁·복구 완료·디스크 내구성은 검증하지 않는다. 주 담당자는 반례13개의 전체 상태 변화와 코드를 대조했다. 예약 크기/기존 점유 무시/타인 반환, getter·render 선예약 누락, helper 반환 뒤 lease 소실, 복구 출력 lease 소실, 공유 시각 중복 청구, unfinalized 누락, 이중 반환, 예외 프레임 잔존, 실패를 성공으로 기록, 무한 정리를 각각 탐지했다. 이 의도적 변이는 모두 `model-only`이며 #4/#6의 예약 누락 문제 계열만 실제 RED로 `reproduced`됐다. 개별 추상 변이 순서를 실제 실행으로 재현했다는 뜻은 아니다.
+
+Lean은 명시한 가정 아래 모든 음이 아닌 정수에 대한 산식 관계를 증명한다. 표준 Path 렌더 길이≤log상한, join separator≤1, trim길이≤raw, 내용 폭≤4, SHA각각≤64 ASCII, 새 정규화 mode≤8 ASCII를 가정한다. 1,152개 검색은 part길이4종·raw6종·폭3종·digest각2종·mode2종·내용길이0/상한이며 모든 중간값 열거가 아니다. Python 임의정밀도 정수를 Lean Nat에 대응했다. `2^64` 벡터는 가상 len을 넣은 **산술 전용** 검사다. 실제 Python len 또는 실제 큰 문자열 할당이 그 크기를 지원함을 검증하지 않는다. 9개 음성 대조는 separator·빈 경로 최소값·trim 사본·fallback·폭·SHA·mode·빈 입력 검색 누락을 탐지한 `model-only` 검사다.
+
+두 모델은 Path 내부 정규화/캐시·config 파싱·getter 내부 작업·offline scan·Python 객체/할당기/RSS, 임의 외부 별칭·예외 속성, OOM/BaseException·정리 실패를 검증하지 않는다. 현재 모델이 다른 서비스 전체의 정확성이나 전체 메모리 상한을 보장하는 것은 아니다. 실제 운영 runtime 경로와 offline 재구성 경로는 분리해 남은 범위를 확인한다.
+
+실패 이력: 첫416시험은 기존 provenance 시험의 합계 기대값에 추가된 이미지 예약1,124바이트가 없어 1건 실패했다(실제3701/기대2577,449.713초·exit1). 정확한 합계에 source 예약만 추가했고 입장 거절·CSV 보존·최종0 조건은 유지했다. 집중1시험·0.074초·exit0 후 F01의 정확한 대상도 추가한 최종417검사를 실행했다. 첫 실행/RED 원문은 보존한다. 기존 Lean2모델의 경고와 Starlette deprecation 경고도 남으며 성공 범위를 전체 health로 확대하지 않는다.
+
+재검사: [실제 회귀 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-image-content-regression-r2.ps1)의 RunName을 새 이름으로 지정한다. 실행기에는 격리 APPDATA/config와 F01 환경 및 정확한 시험 대상이 명시돼 있다. 형식 검증은 준비된 `<skill-dir>`와 저장소 `<repo>`에서 실행한다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/ImageManifestOwnership.matrix
+# SUMMARY 20 of 20 runs passed, 14 of 14 reach checks passed, 258 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/ImageManifestOwnership.mutations
+# SUMMARY 13 of 13 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 478 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/ImageManifestContentBudget.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+ACT: [소스·명령·전체 로그·종료 코드 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-image-content-verification-r2.json)에 연결했다. **7.2는 in-progress**이며 온도 manifest·최초 오류 등록·이미지 offline 범위 점검이 남는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash를 보존했다. 서버/VM·설치·배포·전체 백업·원격 쓰기는 없었다. 전체 health·새 설치본 검증은 U08에 남는다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 이미지 최종 JSON의 생성·쓰기 전에 공유 예산을 예약하고, 일반 오류 프레임·지역 내용 정리 후 반환하도록 수정했다. 관련 회귀 413개·0 skip·exit0, 별도 F01 1개·exit0, 변경 2파일 Ruff와 프로젝트 Mypy 14소스 exit0을 확인했다. 한정 수명 모델·용량 산식 증명 및 의도적 오류 검사도 통과했다. 런타임 manifest의 새 내용·공유 참조와 최초 오류 등록 내용은 7.2에 남는다. 경로 탐색 작업 공간·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위 21개 완료·1개 진행·23개 대기이며 진행 중인 7.2를 포함해 24개가 남았다. 별도 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 이미지 runtime manifest의 새 경로·해시 내용도 생성 전 예약하고 초기 sidecar와 최종 출력의 호출자 사용·일반 오류 정리까지 유지하도록 수정했다. 관련 회귀 417개(F01 포함)·0 skip·exit0, 변경 3파일 Ruff exit0을 확인했다. 같은 제품 소스의 프로젝트 Mypy 14소스 exit0과 한정 수명 모델·용량 증명도 확인했다. 온도 manifest의 공유/새 내용, 최초 오류 등록, 이미지 offline 재구성 범위는 7.2에 남는다. Path 탐색·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

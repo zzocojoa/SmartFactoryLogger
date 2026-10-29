@@ -1013,12 +1013,16 @@ class CSVLoggerServiceTests(unittest.TestCase):
                 _manifest_content_capacity,
             )
             from backend.FacilityData.spot_config_provenance import _snapshot_content_capacity
+            from backend.FacilityData.repository import _image_manifest_content_capacity
             snapshot_credit = _snapshot_content_capacity(config, "not_supported", None, None)[1]
             manifest_credit = sum(_manifest_content_capacity(tmp_dir / name, has_source=False)
                                   for name in (CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
                                                PROCESS_PHASE_EVENT_FACT_FILENAME))
             runtime_credit = backend_version._runtime_info_content_capacity(Path(sys.executable).resolve())
-            self.assertEqual(renders, [40 + 42 + runtime_credit + snapshot_credit + manifest_credit],
+            image_credit = _image_manifest_content_capacity(
+                tmp_dir, str(getattr(config, "SPOT_IMAGE_CAPTURE_PATH", "spot_images") or "spot_images")
+            )
+            self.assertEqual(renders, [40 + 42 + runtime_credit + snapshot_credit + manifest_credit + image_credit],
                              "returned content lost its reservation before metadata serialization")
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             self.assertFalse(csv_path.with_suffix(".metadata.json").exists())

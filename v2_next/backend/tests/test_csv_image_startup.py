@@ -26,6 +26,127 @@ from backend.FacilityData.persistence_pressure import StoragePressureController
 
 
 class CsvImageStartupTests(unittest.TestCase):
+    def test_image_manifest_content_admission_and_shared_references(self):
+        from backend.FacilityData.persistence_payload import decoded_string_bytes
+        from backend.FacilityData.repository import _image_manifest_content_capacity
+
+        limit = self.logger.get_runtime_state()['pending_payload_byte_limit']
+        timestamp = 'shared timestamp ' * 10000
+        stats = spot_api.get_spot_image_capture_manifest_stats
+        with patch.object(spot_api, '_spot_image_capture_last_write_at', timestamp):
+            for path in ('images', '画像🙂', str(self.root / 'absolute画像'), '   images   ', '   '):
+                with self.subTest(path=path), patch.object(spot_api.config, 'SPOT_IMAGE_CAPTURE_PATH', path):
+                    writer = spot_api._get_spot_image_capture_writer()
+                    capacity = _image_manifest_content_capacity(self.root, path)
+                    for wait in (False, True):
+                        with self.subTest(wait=wait):
+                            with ExitStack() as resources, self.logger._reserve_csv_output(limit - capacity + 1), \
+                                    patch.object(spot_api, 'get_spot_image_capture_manifest_stats',
+                                                 side_effect=AssertionError('getter before admission')):
+                                with self.assertRaises(CSVOutputBudgetExceeded):
+                                    self.logger._spot_image_fact_manifest(self.root, wait_for_manifest=wait,
+                                                                         content_resources=resources)
+                            observed = []
+
+                            def get_stats(**kwargs):
+                                observed.append(self.logger.get_runtime_state()['pending_payload_bytes'])
+                                return stats(**kwargs)
+
+                            with self.logger._reserve_csv_output(limit - capacity):
+                                with ExitStack() as resources, patch.object(
+                                        spot_api, 'get_spot_image_capture_manifest_stats', get_stats):
+                                    manifest = self.logger._spot_image_fact_manifest(
+                                        self.root, wait_for_manifest=wait, content_resources=resources)
+                                    self.assertEqual(observed, [limit])
+                                    self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], limit)
+                                    self.assertIs(manifest['last_write_at'], timestamp)
+                                    self.assertEqual(manifest['sha256'], writer.fact_sha256)
+                                    fresh = decoded_string_bytes([manifest['fact_path'], manifest['capture_root'],
+                                                                  manifest['sha256'], manifest['mode']])
+                                    self.assertLessEqual(fresh, capacity)
+                                    self.assertLess(capacity, len(timestamp))
+                                    manifest = None
+                                self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], limit - capacity)
+                            self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
+
+    def test_image_manifest_helper_errors_clear_before_caller_release(self):
+        from backend.FacilityData.repository import _image_manifest_content_capacity
+
+        spot_api._get_spot_image_capture_writer()
+        original_health = spot_api.get_spot_image_capture_health
+        held_errors = []
+        capacity = _image_manifest_content_capacity(self.root, 'spot_images')
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                frames = []
+
+                def fail_health(**kwargs):
+                    health = original_health(**kwargs)
+                    frames.append(sys._getframe())
+                    raise ValueError('injected health error after digest creation')
+
+                with ExitStack() as resources, patch.object(spot_api, 'get_spot_image_capture_health', fail_health):
+                    try:
+                        self.logger._spot_image_fact_manifest(self.root, content_resources=resources)
+                    except RuntimeError as exc:
+                        held_errors.append(exc)
+                    else:
+                        self.fail('helper error hidden')
+                    self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], capacity)
+                    self.assertTrue(all(not frame.f_locals for frame in frames))
+                    error = held_errors[-1]
+                    while error:
+                        trace = error.__traceback__
+                        while trace:
+                            if trace.tb_frame.f_code.co_name == '_spot_image_fact_manifest':
+                                self.assertTrue(all(trace.tb_frame.f_locals.get(name) in (None, '')
+                                                    for name in ('raw_capture_path', 'runtime_stats', 'health', 'mode', 'capture_root')))
+                            trace = trace.tb_next
+                        error = error.__cause__
+                self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
+        self.assertEqual(len(held_errors), 3)
+
+    def test_image_manifest_content_stays_reserved_until_sidecar_render(self):
+        from backend.FacilityData.persistence_payload import decoded_string_bytes, prepare_json_payload
+
+        writer = spot_api._get_spot_image_capture_writer()
+        image = io.BytesIO()
+        Image.new('RGB', (2, 2), (12, 34, 56)).save(image, format='JPEG')
+        writer.write_capture(image_bytes=image.getvalue(), captured_at=1782910800.123456,
+                             source_url='http://synthetic.invalid/image.jpg', source='test', image_age_ms=0.0,
+                             link_checked_at=None, observation_snapshot=None)
+        entered, returned, rendered = [], [], []
+        limit = self.logger.get_runtime_state()['pending_payload_byte_limit']
+        target = self.logger._spot_image_fact_manifest.__func__.__code__
+
+        def observe(frame, event, arg):
+            if frame.f_code is target:
+                if event == 'call':
+                    entered.append(self.logger.get_runtime_state()['pending_payload_bytes'])
+                elif event == 'return' and isinstance(arg, dict):
+                    owned = decoded_string_bytes([arg['fact_path'], arg['capture_root'], arg['sha256'], arg['mode']])
+                    returned.append((self.logger.get_runtime_state()['pending_payload_bytes'] - entered[-1], owned))
+            elif event == 'call' and frame.f_code is json.dumps.__code__:
+                value = frame.f_locals.get('obj')
+                if isinstance(value, dict) and 'schema_metadata' in value:
+                    _, _, characters, width = prepare_json_payload(value, limit, indent=2, allow_nan=True)
+                    output_credit = characters * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
+                    rendered.append(self.logger.get_runtime_state()['pending_payload_bytes'] - output_credit)
+
+        previous = sys.getprofile()
+        try:
+            sys.setprofile(observe)
+            metadata = self.open_csv()
+        finally:
+            sys.setprofile(previous)
+        self.assertEqual(len(returned), 1)
+        credit, owned = returned[0]
+        self.assertGreaterEqual(credit, owned, 'fresh image manifest contents have no retained reservation')
+        self.assertTrue(rendered)
+        self.assertTrue(all(value >= credit for value in rendered))
+        self.assertEqual(metadata['spot_image_fact_manifest']['sha256'], writer.fact_sha256)
+        self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
+
     def test_final_image_json_exact_budget_and_native_newlines(self):
         from backend.FacilityData.persistence_payload import decoded_string_bytes
 
@@ -69,8 +190,10 @@ class CsvImageStartupTests(unittest.TestCase):
                         patch.object(json, 'dumps', render), patch.object(Path, 'write_text', write), \
                         patch.object(Path, 'replace', replace):
                     final_path = self.logger.write_spot_image_fact_final_manifest()
-                    workspace, = reserved
-                    self.assertGreaterEqual(workspace, content_peak + 2 * io.DEFAULT_BUFFER_SIZE)
+                    source_credit, output_credit = reserved
+                    workspace = source_credit + output_credit
+                    self.assertGreater(source_credit, 0)
+                    self.assertGreaterEqual(output_credit, content_peak + 2 * io.DEFAULT_BUFFER_SIZE)
                     self.assertEqual(events, [('render', workspace), ('write', workspace), ('replace', workspace)])
                     self.assertEqual(final_path.read_bytes(), native_bytes)
                     for shortage in (1, 0):
@@ -150,7 +273,7 @@ class CsvImageStartupTests(unittest.TestCase):
                             held_errors.append(exc)
                         else:
                             self.fail('injected final manifest failure was hidden')
-                    self.assertEqual(len(refunds), 1)
+                    self.assertEqual(len(refunds), 2)
                     self.assertEqual(self.logger.get_runtime_state()['pending_payload_bytes'], 0)
                     self.assertEqual({path: path.read_bytes() for path in originals}, originals)
         self.assertEqual(len(held_errors), 6)
