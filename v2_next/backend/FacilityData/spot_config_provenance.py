@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import configparser
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import hashlib
 import hmac
@@ -8,8 +9,10 @@ import json
 import math
 from pathlib import Path
 import re
-from typing import Any, Mapping
+import sys
+from typing import Any, Callable, ContextManager, Mapping
 
+from backend.FacilityData.persistence_payload import prepare_json_payload
 from backend.version import validate_git_commit
 
 
@@ -66,7 +69,11 @@ def validate_sha256(value: Any) -> str | None:
     return normalized
 
 
-def compute_settings_file_sha256(path: Path | str | None) -> str:
+def compute_settings_file_sha256(
+    path: Path | str | None, *,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    payload_byte_limit: int = sys.maxsize,
+) -> str:
     """Hash canonical settings while excluding the attestation fields themselves.
 
     Excluding attestation keys prevents a circular fingerprint: writing the approved
@@ -109,8 +116,8 @@ def compute_settings_file_sha256(path: Path | str | None) -> str:
                 continue
             values[normalized_key] = str(value).strip()
         canonical[normalized_section] = values
-    encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    return compute_spot_config_fingerprint(
+        canonical, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
 
 
 def build_spot_config_fingerprint_payload(
@@ -149,9 +156,37 @@ def build_spot_config_fingerprint_payload(
     }
 
 
-def compute_spot_config_fingerprint(payload: Mapping[str, Any]) -> str:
-    encoded = json.dumps(dict(payload), sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+def compute_spot_config_fingerprint(
+    payload: Mapping[str, Any], *,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    payload_byte_limit: int = sys.maxsize,
+) -> str:
+    """Preserve canonical bytes while reserving JSON text and UTF-8 contents.
+
+    Source strings remain shared; parser/container/encoder allocator overhead
+    is separate from this serialized-payload reservation.
+    """
+    prepared = dict(payload)
+    reserved_bytes = 0
+    if payload_reservation is not None:
+        prepared, _, characters, _ = prepare_json_payload(
+            prepared, payload_byte_limit, allow_nan=True, ensure_ascii=True)
+        # Default separators used by preflight are at least as long as the
+        # compact canonical separators. Both generated copies are ASCII.
+        reserved_bytes = 2 * characters
+    reservation = payload_reservation(reserved_bytes) if payload_reservation is not None else nullcontext()
+    content = ""
+    encoded = b""
+    with reservation:
+        try:
+            content = json.dumps(prepared, sort_keys=True, separators=(",", ":"))
+            encoded = content.encode("utf-8")
+            return hashlib.sha256(encoded).hexdigest()
+        finally:
+            # Clear owned payloads before returning credit, including ordinary
+            # errors whose traceback may keep this frame alive in the caller.
+            content = ""
+            encoded = b""
 
 
 def build_spot_configuration_snapshot(
@@ -161,14 +196,19 @@ def build_spot_configuration_snapshot(
     captured_at: str | None = None,
     device_readback_status: str = "not_supported",
     device_fingerprint_sha256: str | None = None,
+    payload_reservation: Callable[[int], ContextManager[None]] | None = None,
+    payload_byte_limit: int = sys.maxsize,
 ) -> dict[str, Any]:
-    settings_hash = compute_settings_file_sha256(getattr(config_source, "CONFIG_PATH", None))
+    settings_hash = compute_settings_file_sha256(
+        getattr(config_source, "CONFIG_PATH", None), payload_reservation=payload_reservation,
+        payload_byte_limit=payload_byte_limit)
     fingerprint_payload = build_spot_config_fingerprint_payload(
         config_source,
         runtime_git_commit=runtime_git_commit,
         settings_file_sha256=settings_hash,
     )
-    fingerprint = compute_spot_config_fingerprint(fingerprint_payload)
+    fingerprint = compute_spot_config_fingerprint(
+        fingerprint_payload, payload_reservation=payload_reservation, payload_byte_limit=payload_byte_limit)
     requested = _bool_attr(config_source, "SPOT_CONFIG_OPERATOR_VERIFIED")
     verified_at = _valid_utc_timestamp(_text_attr(config_source, "SPOT_CONFIG_VERIFIED_AT"))
     verified_by = _valid_operator_id(_text_attr(config_source, "SPOT_CONFIG_VERIFIED_BY"))

@@ -70,6 +70,110 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_initial_config_hash_failure_keeps_admitted_csv_rows(self) -> None:
+        for fault in ("render", "hash"):
+            with self.subTest(fault=fault), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                settings_path = tmp_dir / "hash-error.ini"
+                settings_path.write_bytes(b"[SPOT]\nmodel = bounded\n")
+                original = settings_path.read_bytes()
+                original_dumps, original_sha = json.dumps, hashlib.sha256
+                encountered = threading.Event()
+
+                def fail():
+                    self.assertGreater(service.get_runtime_state()["pending_payload_bytes"], 0)
+                    encountered.set()
+                    raise OSError("injected config fingerprint " + fault)
+
+                def render(value, *args, **kwargs):
+                    if fault == "render" and isinstance(value, dict) and "spot" in value:
+                        fail()
+                    return original_dumps(value, *args, **kwargs)
+
+                def hash_bytes(value=b"", *args, **kwargs):
+                    if fault == "hash" and value == b'{"spot":{"model":"bounded"}}':
+                        fail()
+                    return original_sha(value, *args, **kwargs)
+
+                with patch.object(config, "CONFIG_PATH", settings_path), \
+                        patch.object(json, "dumps", render), patch.object(hashlib, "sha256", hash_bytes):
+                    service.start()
+                    try:
+                        for index in range(2):
+                            self.assertEqual(service.enqueue_detailed(self.create_data(
+                                f"2026-03-09T07:20:2{index}.000", 30.0 + index))["status"], "ACCEPTED")
+                        self.assertTrue(encountered.wait(5))
+                    finally:
+                        self.assertFalse(service.stop(timeout_sec=5))
+                state = service.get_runtime_state()
+                self.assertEqual(state["pending_payload_bytes"], 0)
+                self.assertEqual(state["pending_event_count"], 0)
+                pending, = state["csv_sidecar_pending"]
+                self.assertTrue(pending["manual_recovery_required"])
+                self.assertEqual(pending["last_error"], "OSError")
+                csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                with csv_path.open(encoding="utf-8-sig", newline="") as handle:
+                    self.assertEqual([float(row["MainPress"]) for row in csv.DictReader(handle)], [30.0, 31.0])
+                self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+                self.assertFalse(service._csv_sidecar_recovery)
+                self.assertEqual(settings_path.read_bytes(), original)
+
+    def test_initial_config_fingerprint_reserves_before_render(self) -> None:
+        from backend.FacilityData import spot_config_provenance as provenance
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            settings_path = tmp_dir / "fingerprint.ini"
+            settings_path.write_text("[SPOT]\nmodel = 온도🙂\npassword = excluded\n", encoding="utf-8")
+            original_settings = settings_path.read_bytes()
+            original_dumps, rendered = json.dumps, []
+
+            def observe_render(value, *args, **kwargs):
+                if isinstance(value, dict) and ("spot_config_revision" in value or "spot" in value):
+                    rendered.append((value, service.get_runtime_state()["pending_payload_bytes"]))
+                return original_dumps(value, *args, **kwargs)
+
+            denied = tmp_dir / "denied-config.csv"
+            original_csv = b"Time,Spot\n"
+            denied.write_bytes(original_csv)
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            with patch.object(config, "CONFIG_PATH", settings_path), \
+                    service._reserve_csv_output(limit), patch.object(json, "dumps", observe_render):
+                service._write_v2_sidecar(denied)
+                self.assertEqual(rendered, [], "settings fingerprint rendered before workspace admission")
+                state = service.get_runtime_state()
+                pending, = state["csv_sidecar_pending"]
+                self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                self.assertTrue(pending["manual_recovery_required"])
+                self.assertEqual(state["pending_payload_bytes"], limit)
+            self.assertFalse(denied.with_suffix(".metadata.json").exists())
+            self.assertEqual(denied.read_bytes(), original_csv)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
+            available = tmp_dir / "available-config.csv"
+            available.write_bytes(original_csv)
+            with patch.object(config, "CONFIG_PATH", settings_path), patch.object(json, "dumps", observe_render):
+                service._write_v2_sidecar(available)
+            self.assertEqual(len(rendered), 2)
+            for payload, reserved in rendered:
+                ascii_text = original_dumps(payload, sort_keys=True, separators=(",", ":"))
+                self.assertGreaterEqual(reserved, 2 * len(ascii_text))
+            snapshot = json.loads(available.with_suffix(".metadata.json").read_bytes())["spot_configuration_snapshot"]
+            expected_settings = hashlib.sha256(original_dumps(
+                {"spot": {"model": "온도🙂"}}, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")).hexdigest()
+            self.assertEqual(snapshot["settings_file_sha256"], expected_settings)
+            expected_payload = provenance.build_spot_config_fingerprint_payload(
+                config, runtime_git_commit=snapshot["build_git_commit"], settings_file_sha256=expected_settings)
+            self.assertEqual(snapshot["spot_config_fingerprint_sha256"], hashlib.sha256(original_dumps(
+                expected_payload, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")).hexdigest())
+            self.assertEqual(settings_path.read_bytes(), original_settings)
+            self.assertEqual(available.read_bytes(), original_csv)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
     def test_initial_fact_hash_errors_release_workspace_and_keep_csv(self) -> None:
         from backend.FacilityData import changeover_candidate_resolution_fact as fact_module
 

@@ -1,13 +1,21 @@
 from __future__ import annotations
 
 from pathlib import Path
+from contextlib import contextmanager
+import hashlib
+import inspect
+import json
 from types import SimpleNamespace
 import tempfile
 import unittest
+from unittest.mock import patch
 
+from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, prepare_json_payload
+from backend.FacilityData import spot_config_provenance as provenance
 from backend.FacilityData.spot_config_provenance import (
     build_spot_configuration_snapshot,
     compute_settings_file_sha256,
+    compute_spot_config_fingerprint,
 )
 
 
@@ -62,6 +70,95 @@ def attest(config: SimpleNamespace, fingerprint: str) -> SimpleNamespace:
 
 
 class SpotConfigProvenanceTests(unittest.TestCase):
+    def test_ascii_preflight_matches_json_and_budget_boundaries(self) -> None:
+        shared = "온도🙂é\u007f\ud800\udfff\n\t\\\"" * 300
+        values = [chr(code) for code in range(256)]
+        values += [chr(code) for code in (0x7ff, 0x800, 0xd7ff, 0xd800, 0xdfff, 0xe000,
+                                         0xffff, 0x10000, 0x10ffff)]
+        values += [None, True, -1000, 1.25, float("nan"), float("inf"), [], {},
+                   {"a": shared, "b": shared, "nested": [[], {"x": "값"}]},
+                   {None: None, False: False, 123: True}]
+        for indent in (None, 0, 2):
+            for value in values:
+                with self.subTest(indent=indent, value=repr(value)[:50]):
+                    rendered = json.dumps(value, ensure_ascii=True, indent=indent)
+                    size = len(rendered)
+                    prepared, byte_count, characters, width = prepare_json_payload(
+                        value, 2 * size, indent=indent, ensure_ascii=True, allow_nan=True)
+                    self.assertEqual((byte_count, characters, width), (size, size, 1))
+                    self.assertEqual(json.dumps(prepared, ensure_ascii=True, indent=indent), rendered)
+                    with self.assertRaises(PayloadBudgetExceeded):
+                        prepare_json_payload(value, 2 * size - 1, indent=indent,
+                                             ensure_ascii=True, allow_nan=True)
+                    if isinstance(value, dict) and "a" in value:
+                        self.assertIs(prepared["a"], shared)
+                        self.assertIs(prepared["b"], shared)
+
+    def test_fingerprint_workspace_preserves_bytes_and_clears_error_copies(self) -> None:
+        shared = "온도🙂\ud800\n" * 1000
+        payload = {"a": shared, "b": shared}
+        original_dumps = json.dumps
+        expected = hashlib.sha256(original_dumps(
+            payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+        size = 2 * len(original_dumps(payload))
+        credits, frames = [], []
+
+        @contextmanager
+        def reserve(amount):
+            self.assertEqual(amount, size, "Source strings were charged as new serialization copies")
+            credits.append(amount)
+            try:
+                yield
+            finally:
+                for frame in frames:
+                    self.assertEqual(frame.f_locals["content"], "")
+                    self.assertEqual(frame.f_locals["encoded"], b"")
+                credits.pop()
+
+        self.assertEqual(compute_spot_config_fingerprint(
+            payload, payload_reservation=reserve, payload_byte_limit=size), expected)
+        self.assertEqual(compute_spot_config_fingerprint(payload), expected)
+        with self.assertRaises(PayloadBudgetExceeded):
+            compute_spot_config_fingerprint(payload, payload_reservation=reserve, payload_byte_limit=size - 1)
+        self.assertEqual(credits, [])
+        for fault in ("render", "encode", "hash"):
+            with self.subTest(fault=fault):
+                frames.clear()
+
+                def fail():
+                    self.assertEqual(credits, [size])
+                    raise OSError("injected fingerprint " + fault)
+
+                class Text(str):
+                    def encode(self, *args, **kwargs):
+                        if fault == "encode":
+                            frames.append(inspect.currentframe().f_back)
+                            fail()
+                        return super().encode(*args, **kwargs)
+
+                def render(value, *args, **kwargs):
+                    if isinstance(value, dict):
+                        if fault == "render":
+                            frames.append(inspect.currentframe().f_back)
+                            fail()
+                        return Text(original_dumps(value, *args, **kwargs))
+                    return original_dumps(value, *args, **kwargs)
+
+                def hash_bytes(value):
+                    frames.append(inspect.currentframe().f_back)
+                    self.assertGreater(len(value), 0)
+                    fail()
+
+                with patch.object(json, "dumps", render), patch.object(provenance.hashlib, "sha256", hash_bytes):
+                    with self.assertRaisesRegex(OSError, "injected fingerprint " + fault):
+                        compute_spot_config_fingerprint(
+                            payload, payload_reservation=reserve, payload_byte_limit=size)
+                self.assertTrue(frames)
+                self.assertEqual(credits, [])
+        frames.clear()
+        self.assertIs(payload["a"], shared)
+        self.assertIs(payload["b"], shared)
+
     def snapshot(self, config: SimpleNamespace, **overrides: object) -> dict[str, object]:
         return build_spot_configuration_snapshot(
             config,

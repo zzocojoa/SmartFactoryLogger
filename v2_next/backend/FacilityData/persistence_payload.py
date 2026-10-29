@@ -93,13 +93,13 @@ def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
 
 def prepare_json_payload(
     value: Any, limit: int, parents: set[int] | None = None, *,
-    indent: int | None = None, allow_nan: bool = False, _depth: int = 0,
+    indent: int | None = None, allow_nan: bool = False, ensure_ascii: bool = False, _depth: int = 0,
 ) -> tuple[Any, int, int, int]:
     """Detach containers and size UTF-8 bytes plus Python text character storage.
 
     Immutable source strings are shared, not copied. Container/object overhead
     is separate from the serialized-payload budget. Match json.dumps defaults
-    with ensure_ascii=False. Optional nonnegative indentation includes every
+    with ensure_ascii=False unless requested. Optional nonnegative indentation includes every
     nested line's padding without rendering the aggregate JSON string.
     """
     if limit < 0:
@@ -112,7 +112,12 @@ def prepare_json_payload(
         if len(value) + 2 > limit:
             raise PayloadBudgetExceeded
         size = len(value)
-        if not value.isascii():
+        if ensure_ascii:
+            # JSON escapes a BMP character as six ASCII bytes and a non-BMP
+            # character as a pair of six-byte surrogate escapes. Existing
+            # surrogate code points are escaped, matching json.dumps.
+            size += sum(11 if ord(char) > 0xFFFF else 5 for char in value if ord(char) >= 0x7F)
+        elif not value.isascii():
             highest = ord(max(value))
             char_width = 4 if highest > 0xFFFF else 2 if highest > 0xFF else 1
             if (len(value) + 2) * (1 + char_width) > limit:
@@ -127,7 +132,7 @@ def prepare_json_payload(
         escapes += 5 * sum(value.count(chr(code)) for code in range(32))
         escapes -= 4 * sum(value.count(char) for char in "\b\f\n\r\t")
         size += escapes
-        characters = len(value) + escapes
+        characters = size if ensure_ascii else len(value) + escapes
         result = value
     elif value is None or isinstance(value, (bool, int, float)):
         size = len(json.dumps(value, allow_nan=allow_nan))
@@ -148,13 +153,15 @@ def prepare_json_payload(
                         raise TypeError("Unsupported JSON object key")
                     key_text = key if isinstance(key, str) else json.dumps(key, allow_nan=allow_nan)
                     _, key_size, key_chars, key_width = prepare_json_payload(
-                        key_text, limit, parents, indent=indent, allow_nan=allow_nan, _depth=_depth + 1)
+                        key_text, limit, parents, indent=indent, allow_nan=allow_nan,
+                        ensure_ascii=ensure_ascii, _depth=_depth + 1)
                     separator = 2 + (2 if index else 0)
                     size += key_size + separator
                     characters += key_chars + separator
                     char_width = max(char_width, key_width)
                     detached, item_size, item_chars, item_width = prepare_json_payload(
-                        item, limit, parents, indent=indent, allow_nan=allow_nan, _depth=_depth + 1)
+                        item, limit, parents, indent=indent, allow_nan=allow_nan,
+                        ensure_ascii=ensure_ascii, _depth=_depth + 1)
                     result[key] = detached
                     size += item_size
                     characters += item_chars
@@ -167,7 +174,8 @@ def prepare_json_payload(
                     size += 2 if index else 0
                     characters += 2 if index else 0
                     detached, item_size, item_chars, item_width = prepare_json_payload(
-                        item, limit, parents, indent=indent, allow_nan=allow_nan, _depth=_depth + 1)
+                        item, limit, parents, indent=indent, allow_nan=allow_nan,
+                        ensure_ascii=ensure_ascii, _depth=_depth + 1)
                     result.append(detached)
                     size += item_size
                     characters += item_chars

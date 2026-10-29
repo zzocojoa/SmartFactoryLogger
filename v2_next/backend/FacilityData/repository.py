@@ -1484,6 +1484,8 @@ class CSVLoggerService:
             config,
             runtime_git_commit=runtime_git_commit,
             device_readback_status="not_supported",
+            payload_reservation=self._reserve_csv_output,
+            payload_byte_limit=CSV_PENDING_PAYLOAD_BYTE_LIMIT,
         )
 
     def _spot_image_fact_manifest(

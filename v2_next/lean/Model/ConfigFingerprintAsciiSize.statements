@@ -1,0 +1,196 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.ConfigFingerprintAsciiSize",
+  "declarations": [
+    {
+      "name": "ConfigFingerprintAsciiSize.CharInvariant",
+      "kind": "definition",
+      "type": "Nat → Prop",
+      "typeHash": "5eaaa10f8553f76191322e0ab9b40f73b5c5c8b31c862c77aaebdd21cdd74ee2",
+      "valueHash": "63db2b882f57e1d4b85cb64883a4e11280d0acd37c5f0907ff7e08b9b369d4bd"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.aggregate_balance",
+      "kind": "theorem",
+      "type": "∀ (cs : List Nat), cs.length + ConfigFingerprintAsciiSize.sumChars ConfigFingerprintAsciiSize.unicodeExtra cs + ConfigFingerprintAsciiSize.sumChars ConfigFingerprintAsciiSize.quoteExtra cs + ConfigFingerprintAsciiSize.sumChars ConfigFingerprintAsciiSize.controlExtra cs = ConfigFingerprintAsciiSize.sumChars ConfigFingerprintAsciiSize.jsonCharLen cs + ConfigFingerprintAsciiSize.sumChars ConfigFingerprintAsciiSize.shortRebate cs",
+      "typeHash": "292b9918d730b2bb5c6498e0378403025fcf17359f9830665eb199a30201ba90",
+      "valueHash": null
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.badCodes",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "50c55e3e1a6e7a78b0629a085edbdb338fdb8015e24ed11907aa7b86b1eef4eb"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.badStrings",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "63e4cf4bccd2e33d5e1f5b5deb1d7e898fe2dc82ec75dadb9f3b22f241c5b8cf"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.boundedCodes",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "962bf637c5e2cfa92f383ec50a16e89f53e21a2ac2e5001eff8eb792180dfa0c"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.char_exact",
+      "kind": "theorem",
+      "type": "∀ (c : Nat), ConfigFingerprintAsciiSize.CharInvariant c",
+      "typeHash": "ca73e3ea909eedd7789cc7e584ad150ef678346f6354636b944f67c0b8b98c9c",
+      "valueHash": null
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.compute_spot_config_fingerprint",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "43b1ff81f15c354477a4a4b455ece47c0c655f45790f9679f8393f8bf178bd6c",
+      "valueHash": "9b0df35c368c27b9fca45053f7f3329d1a5a13e7a2e4203cfdb04ebdea7c9b94"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.controlExtra",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9d8a2d50bc05e1d4956a4ded157ccb7f56b1da6fe6e232c34b98f5fc126ac81f",
+      "valueHash": "21582270bce81c87beb26492710df98d5ef3462c6094aa0fb0ab111deeae9b58"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.emitVector",
+      "kind": "definition",
+      "type": "List Nat → IO Unit",
+      "typeHash": "e775f2b4928aee93cf73cc12ce498b07b1ca0484e7d6620c04c2b75e3c7010c3",
+      "valueHash": "c6b51720a253343d3184ecdfe67e315bcf77d4282a2db2eee1e4d904c062601c"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.encodedStringLen",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "16a2e2ae3c552f71a1b7d73eb0b69dd9e1a4d11bba689617872e8c042c0a1c09",
+      "valueHash": "f338c498d9ec9a1855dc135d5f400ee0c31a7ab5db94880b1cf9280e4f2f0deb"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.instDecidableCharInvariant",
+      "kind": "definition",
+      "type": "(c : Nat) → Decidable (ConfigFingerprintAsciiSize.CharInvariant c)",
+      "typeHash": "8e6fd6874ae12eb0bbb13999b8ffd9064cfed157781f8fa216a2eba4c680f2ce",
+      "valueHash": "41d1edccfc694a5ecc37f6a8d9c97f54187c1d7069f500300fd187efbe7514db"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.instDecidableQuoteSlash",
+      "kind": "definition",
+      "type": "(c : Nat) → Decidable (ConfigFingerprintAsciiSize.quoteSlash c)",
+      "typeHash": "4d30e6ff06619195970635e9d5c5791933639ef2270570f8a15e51da55bb3e47",
+      "valueHash": "3e12b17dbc6bcf2ef437fa77224a0aebf46fb4ca25e6316eecf77b8827b69bb0"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.instDecidableShortControl",
+      "kind": "definition",
+      "type": "(c : Nat) → Decidable (ConfigFingerprintAsciiSize.shortControl c)",
+      "typeHash": "62ae67f7887031c16c79786d93b8b0579c639cc156c65eb1cab0981f020d0334",
+      "valueHash": "4d12c996e6df116770c308f60cf45b20bcd8c67e5b7e0b55b3f7cd603d477f34"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.jsonCharLen",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9d8a2d50bc05e1d4956a4ded157ccb7f56b1da6fe6e232c34b98f5fc126ac81f",
+      "valueHash": "4ac4b517f22ba34ffe6d18fa1ab23f0232ee868a74f03bc61276f94e4b86fd62"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.prepare_json_payload",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "16a2e2ae3c552f71a1b7d73eb0b69dd9e1a4d11bba689617872e8c042c0a1c09",
+      "valueHash": "0281a19f97e804bcb9d79da7fd558347b2872d3400027ec23c77981022406cc0"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.quoteExtra",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9d8a2d50bc05e1d4956a4ded157ccb7f56b1da6fe6e232c34b98f5fc126ac81f",
+      "valueHash": "30ac03ec03071748b45139360f189dd8df73b8315ca7dfbb73388257e32a236d"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.quoteSlash",
+      "kind": "definition",
+      "type": "Nat → Prop",
+      "typeHash": "5eaaa10f8553f76191322e0ab9b40f73b5c5c8b31c862c77aaebdd21cdd74ee2",
+      "valueHash": "10505934b0ef35ea5495a644cd6c56386fccb58d95670720b626c135219dbf97"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.rebates_covered",
+      "kind": "theorem",
+      "type": "∀ (cs : List Nat), ConfigFingerprintAsciiSize.sumChars ConfigFingerprintAsciiSize.shortRebate cs ≤ ConfigFingerprintAsciiSize.sumChars ConfigFingerprintAsciiSize.controlExtra cs",
+      "typeHash": "8913cf92529eca22f4be557397a55ddb8dc5a8fa43050574ecf05f709a1d3497",
+      "valueHash": null
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.shortControl",
+      "kind": "definition",
+      "type": "Nat → Prop",
+      "typeHash": "5eaaa10f8553f76191322e0ab9b40f73b5c5c8b31c862c77aaebdd21cdd74ee2",
+      "valueHash": "5f045e7840eb9a3689471fd4423095575112189ec1a0e0d14f48d6650096d415"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.shortRebate",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9d8a2d50bc05e1d4956a4ded157ccb7f56b1da6fe6e232c34b98f5fc126ac81f",
+      "valueHash": "692490b41640703d7e38654a00583e45072b8c6302ae697b0443522d327a0c22"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.string_exact",
+      "kind": "theorem",
+      "type": "∀ (cs : List Nat), ConfigFingerprintAsciiSize.prepare_json_payload cs = ConfigFingerprintAsciiSize.encodedStringLen cs",
+      "typeHash": "8fb664d5993a866ced26395120b5ac3f431858f12760673c622a3e2ef0427b73",
+      "valueHash": null
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.string_workspace",
+      "kind": "theorem",
+      "type": "∀ (cs : List Nat), ConfigFingerprintAsciiSize.encodedStringLen cs + ConfigFingerprintAsciiSize.encodedStringLen cs ≤ ConfigFingerprintAsciiSize.compute_spot_config_fingerprint (ConfigFingerprintAsciiSize.prepare_json_payload cs)",
+      "typeHash": "5d9a95a6a0c040273cf0f3a0bacbd4a132168d96c502a1d47126f5fed6ac4fad",
+      "valueHash": null
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.sumChars",
+      "kind": "definition",
+      "type": "(Nat → Nat) → List Nat → Nat",
+      "typeHash": "aaf2be42532290946145fd7f27bce547a1fcdfe7140c644e7ef0a2177cce8363",
+      "valueHash": "19ee63bf1044bcb6297f0b87f425f4339f3a829e66f6900b02a1a00f457a185d"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.sumChars.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat → Sort u_1) → (x : List Nat) → (Unit → motive []) → ((c : Nat) → (cs : List Nat) → motive (c :: cs)) → motive x",
+      "typeHash": "09dfe0e982fc66ab3405ac79872e480b9b2f1ff0bf4cd1147371457517ad59d9",
+      "valueHash": "8f1873b153c116a634aba6ec6f9829c8ab9c728828af2018e0a15bb404e863c2"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.two_copy_bound",
+      "kind": "theorem",
+      "type": "∀ (preflight actual : Nat), actual ≤ preflight → actual + actual ≤ ConfigFingerprintAsciiSize.compute_spot_config_fingerprint preflight",
+      "typeHash": "0fe1ae95ce232c21699dd6666f1ef02273b19c5c41add50e3e5bd0d5acc77dd5",
+      "valueHash": null
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.unicodeExtra",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9d8a2d50bc05e1d4956a4ded157ccb7f56b1da6fe6e232c34b98f5fc126ac81f",
+      "valueHash": "084a4b34e8d810a4a3086f1988b06bbf2d71e195bff273cdf03d990490dfdfd9"
+    },
+    {
+      "name": "ConfigFingerprintAsciiSize.vectors",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "77f9ecd0095510782b7af55046663b5b447fb7ace8535cf592c59dd7536b2035"
+    }
+  ]
+}

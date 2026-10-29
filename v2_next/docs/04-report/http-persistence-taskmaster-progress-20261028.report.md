@@ -1316,6 +1316,50 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/InitialFactHashWork
 
 CHECK: 제품 변경은 helper5개와 서비스3개 함수 범위로 한정됐고 초기 payload 표현식은 그대로다. 보안·영속성·예외 처리·원본 보존을 재검토했으며 사용자 AGENTS.md·별도 감사 문서·보호 stash는 보존했다. ACT: **7.2 in-progress 유지**. [다음 코드 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r7.json)의 설정 fingerprint·최초 새 문자열/공유 문자열·런타임 provenance 비용을 확인한다. 7.3 parser/index/객체/RSS와7.4접수 전 지연은 별도다. 전체 health·설치본·VM/서버·백업·원격 쓰기는 수행하지 않았다.
 
+## 7.2 진행 — 설정 지문 JSON 사본의 선예약
+
+기준 HEAD `8daebcb03f85cb8df059e06d2b68eb0df649cd47`에서 설정 canonical hash와 runtime fingerprint는 JSON·UTF8를 기존 CSV 예약 전에 만들었다. 실제 sidecar의 64MiB 예산을 채운 RED에서 두 aggregate dumps를 확인했다(**1개·0.109초·exit1**, `settings fingerprint rendered before workspace admission`). 개발 시험 재현이며 서버 사고 판정은 아니다.
+
+[설정 지문 생성](../../backend/FacilityData/spot_config_provenance.py#L159)에 선택적인 예약 콜백·한도를 연결하고, [CSV 호출부](../../backend/FacilityData/repository.py#L1482)에서 기존 공유 예산을 전달한다. [사전 계산](../../backend/FacilityData/persistence_payload.py#L94)은 `ensure_ascii=True`를 명시한 경우만 기존 canonical ASCII escape 길이를 센다. 기본값 false의 기존 호출 계약은 유지한다. default separator 길이는 compact canonical보다 작지 않으며 문자열과 UTF8 내용 두 사본을 예약한다. 성공/일반 오류에서 owned 지역 참조를 비운 뒤 반환한다. 원래 입력 문자열은 공유하며 새 사본으로 중복 청구하지 않는다. ConfigParser·정규화·민감 필드 제외·승인 판정식은 변경하지 않았다.
+
+### 실제 검사와 남은 타입 검사
+
+- GREEN: 원래 재현 **1개·0.213초·exit0**. 예산 거절은 render 이전, 원본 CSV/설정 보존·metadata manual pending 유지. 성공 시 독립 canonical SHA256과 일치한다.
+- 경계 회귀 최초12개 중 DEL `U+007F`와 이를 포함한 중첩 payload에서6 subcase 실패: 사전 계산3, 실제8. 새 ASCII 분기의 `>0x7F`를 `>=0x7F`로 고쳤고 원래 실패 로그는 유지했다. 수정 뒤 **12개·0.264초·exit0**. 이는 같은 수정 단위의 회귀에서 발견한 구현 오류다.
+- render/encode/hash 오류 시 본문·바이트 지역 참조를 예약 반환 전에 비우는 검사, 원문 공유, 한도-1 거절을 확인했다. 실제 CSV 연계 오류 검사 **1개·0.415초·exit0**는 접수2행 저장·예약0·필수 metadata 미완료·정상 종료 거절을 확인했다.
+- 최종 관련 **7개 전체 모듈+10개 호출자 시험377개·0 skip·433.263초·exit0**. Ruff exit0, 프로젝트 Mypy14소스 exit0. 기존 Starlette 경고와 의도적 저장/종료 오류 로그는 전체 보존했다. 전체 health는 실행하지 않았다.
+- 설정 지문 파일을 별도 직접 검사한 Mypy는 `parser.optionxform = str`의 method-assign/assignment **기존2오류·exit1**이다. 기준 커밋 원문도 동일2오류·exit1로 대조했다. 이번 함수 변경으로 추가된 오류라고 주장하지 않으며, 해당 추가 검사를 PASS로 처리하지 않는다. 기존14소스 검사와 구분하고 최종 영향 파일 검사에 남긴다.
+
+[최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-config-hash-verification-r1.json)에 실제 명령·로그·종료 코드·전후 소스 hash·원래 실패·보호 파일을 연결했다. 제품 AST 변경은 prepare_json_payload, 설정 지문 관련3함수, 서비스 호출1함수뿐이다.
+
+### 위험 평가·형식 검증
+
+AGENTS.md에 추가된43줄의 Risk-Based Formal Verification을 재확인했다. 자원 예약·설정 지문 사본 수명을 고위험 대상으로 골랐다. Count·공정 상태·sentinel 의미·캐시/TTL·권한·네트워크·비밀 공개는 변경하지 않았다. 기존 도구 READY 확인 후 설치 없이 사용했고, 타깃별12분 예산 안에 완료했다(TLA10분49초, Lean11분29초). 각 checker에는60초 제한을 뒀다.
+
+| 대상 | 의미와 주 담당자 최종 결과 |
+|---|---|
+| [ConfigFingerprintWorkspace](../../tla/ConfigFingerprintWorkspace.tla) | 작은 상태의 허용 순서에서 예약 전 render 금지, 살아 있는 두 사본의 예약 유지, 한 번 반환·peer 비용 보존·실패 후 성공 금지를 확인. **12/12 설정·8/8 도달·280상태**, [의도적 오류](../../tla/ConfigFingerprintWorkspace.mutations) **10/10 탐지**, exit0 |
+| [ConfigFingerprintAsciiSize](../../lean/Model/ConfigFingerprintAsciiSize.lean) | 명시한 escape layout 아래 모든 유한 문자열 크기와 조건부 두 ASCII 사본 범위를 **6개 정리로 증명**. 최종 전체 Lean 프로젝트 **123선언·미완성 증명0·추가 공리0**, [의도적 오류](../../lean/Model/ConfigFingerprintAsciiSize.mutations) **10/10 탐지**, exit0 |
+
+TLC의280은 실제 실행 수가 아닌 상태 탐색 수다. caller1/peer1, 정규화 measured1/3/5·actual1/2/5·용량0/1/2/3/5/6/12, quota/preflight/render/encode/hash 오류를 검사했다. 입력 불변·유한 연산·일반 Exception이 finally로 도달·mutex에 실행 기회가 주어짐을 가정한다. peer가 보유한 credit을 종단에서 유지하는 것은 누출 판정이 아니다. source 읽기/파싱·반환 hex·임의 callback·OOM/BaseException·라이브러리 내부 할당·전체 게시 프로토콜은 제외한다. 주 담당자가10개 반례의 모든 표시 상태를 읽었다. 예약 전 render는 native에서 **reproduced**이고 #5는 그 위반 종류의 작은 추상화다. 나머지 심은 반례는 **model-only**다. [전체 대응·가정](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/config-hash-tla-agent-findings.md).
+
+Lean은 Python 비음수 임의 크기 정수와 Nat을 대응한다. source 순서의 control rebate 차감, quote/backslash, DEL/BMP/surrogate/nonBMP를 다루며142개 문자 경계·32개 문자열 유한 탐색도 보존했다. 주 담당자의 [native unittest 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/test_config_hash_differential.py)는 **32/32 벡터**, 실제 JSON·예약·SHA에 모두 일치했다(exit0). 최종 전체 검사 출력의 벡터도 native 입력과 같음을 확인했다. DEL 변이는 실제 중간 코드 오류와 대응(`reproduced`), 나머지는 model-only다. container/punctuation/scalar의 정확성과 compact≤preflight는 명시한 가정이며 전체 JSON encoder·SHA·GC/RSS 증명이 아니다. [정리·동결 기록·범위](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/config-hash-lean-agent-findings.md).
+
+재현 명령(`<skill-dir>`는 설치된 formal-verify, `<repo>`는 저장소):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/ConfigFingerprintWorkspace.matrix
+# SUMMARY 12 of 12 runs passed, 8 of 8 reach checks passed, 280 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/ConfigFingerprintWorkspace.mutations
+# SUMMARY 10 of 10 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 123 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/ConfigFingerprintAsciiSize.mutations
+# SUMMARY 10 of 10 mutations detected
+```
+
+CHECK: 본 단위의 제한된 경계 수정·회귀 검산을 마쳤으며 사용자 AGENTS.md·별도 감사 문서·보호 stash를 보존했다. ACT: **7.2 in-progress 유지**. 다음은 [설정 원문·decode·parser/정규화 문자열과 최초 source 수명](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r8.json)이다. 이번 JSON 사본 예약만으로 그 앞선 원문/파싱 비용을 완료 처리하지 않는다. 7.3 객체/RSS·7.4 지연, 전체 health·새 설치본·VM/서버·원격 반영은 별도 남은 단계다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 최초 설정 fingerprint·새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode·parser/정규화 문자열·최초 새/공유 문자열·provenance 보조 비용은 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.

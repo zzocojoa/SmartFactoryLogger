@@ -1,0 +1,39 @@
+mutation old DEL greater-than boundary
+-   if c ≥ 127 then (if c > 65535 then 11 else 5) else 0
++   if c > 127 then (if c > 65535 then 11 else 5) else 0
+
+mutation nonBMP gets only one surrogate escape
+-   if c ≥ 127 then (if c > 65535 then 11 else 5) else 0
++   if c ≥ 127 then (if c > 65535 then 5 else 5) else 0
+
+mutation BMP FFFF misclassified as nonBMP
+-   if c ≥ 127 then (if c > 65535 then 11 else 5) else 0
++   if c ≥ 127 then (if c ≥ 65535 then 11 else 5) else 0
+
+mutation quote and backslash escape omitted
+- def quoteExtra (c : Nat) : Nat := if quoteSlash c then 1 else 0
++ def quoteExtra (c : Nat) : Nat := if quoteSlash c then 0 else 0
+
+mutation short controls lose the rebate
+- def shortRebate (c : Nat) : Nat := if shortControl c then 4 else 0
++ def shortRebate (c : Nat) : Nat := if shortControl c then 0 else 0
+
+mutation closing string quote omitted
+-     (2 + sumChars quoteExtra cs + sumChars controlExtra cs - sumChars shortRebate cs)
++     (1 + sumChars quoteExtra cs + sumChars controlExtra cs - sumChars shortRebate cs)
+
+mutation reserve one copy instead of two
+- def compute_spot_config_fingerprint (characters : Nat) : Nat := 2 * characters
++ def compute_spot_config_fingerprint (characters : Nat) : Nat := characters
+
+mutation coverage omits DEL
+- def boundedCodes : List Nat := List.range 129 ++
++ def boundedCodes : List Nat := (List.range 129).filter (fun c => c != 127) ++
+
+mutation short rebate exceeds charged control escape
+- def shortRebate (c : Nat) : Nat := if shortControl c then 4 else 0
++ def shortRebate (c : Nat) : Nat := if shortControl c then 6 else 0
+
+mutation aggregation drops the remaining characters
+-   | c :: cs => f c + sumChars f cs
++   | c :: cs => f c
