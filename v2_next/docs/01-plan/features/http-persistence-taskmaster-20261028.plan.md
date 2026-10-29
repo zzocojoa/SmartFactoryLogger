@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-29 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2는 최초 metadata JSON 생성 전 예약까지 검증했고 갱신·읽기 payload 수명이 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-29 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2는 최초·갱신 metadata JSON 생성 전 예약까지 검증했고 마지막 문자열 참조·읽기 payload 수명이 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

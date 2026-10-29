@@ -606,6 +606,60 @@ raise AssertionError('The actual retirement boundary was not reached')
             self.assertEqual({path: path.read_bytes() for path in preserved}, preserved)
             self.assertEqual(hashlib.sha256(csv_path.read_bytes()).hexdigest(), before["csv_sha256"])
 
+    def test_staged_sidecar_reserves_before_json_render(self) -> None:
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded, _CSVSidecarUpdateRequest
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "stage-budget.csv"
+            csv_path.write_text("Time,Spot\n", encoding="utf-8")
+            with csv_path.open("r+", encoding="utf-8") as handle:
+                service._write_v2_sidecar(csv_path, csv_handle=handle)
+            metadata = csv_path.with_suffix(".metadata.json")
+            original_csv, original_metadata = csv_path.read_bytes(), metadata.read_bytes()
+            request = _CSVSidecarUpdateRequest("suppress", "stage-reservation")
+            payload, stamp, digest = service._read_csv_metadata_for_update(csv_path, request)
+            payload.pop("spot_observation_fact_manifest", None)
+            payload["spot_observation_fact_closeout"] = {
+                "finalized": False, "writes_drained": False, "reason": request.reason,
+            }
+            # A sizeable but valid source exercises counting without allocating
+            # its aggregate string while a different consumer owns all capacity.
+            payload["budget_probe"] = "온도🙂\n" * 10000
+            original_dumps, rendered = json.dumps, []
+
+            def observe_render(value, *args, **kwargs):
+                if isinstance(value, dict) and "budget_probe" in value:
+                    rendered.append(service.get_runtime_state()["pending_payload_bytes"])
+                return original_dumps(value, *args, **kwargs)
+
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            with service._reserve_csv_output(limit), patch.object(json, "dumps", observe_render):
+                with self.assertRaises(CSVOutputBudgetExceeded):
+                    with service._stage_csv_sidecar_update(csv_path, payload, stamp, digest, request=request):
+                        self.fail("Rejected stage reached publication")
+                self.assertEqual(rendered, [], "staged metadata JSON rendered before workspace was reserved")
+                pending, = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertEqual(pending["last_error"], "CSVOutputBudgetExceeded")
+                self.assertFalse(pending["manual_recovery_required"])
+                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], limit)
+                self.assertEqual(metadata.read_bytes(), original_metadata)
+                self.assertEqual(csv_path.read_bytes(), original_csv)
+                self.assertFalse(metadata.with_name(metadata.name + ".tmp").exists())
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
+            with patch.object(json, "dumps", observe_render):
+                with service._stage_csv_sidecar_update(csv_path, payload, stamp, digest, request=request) as update:
+                    self.assertTrue(service._publish_csv_sidecar_update(metadata, update))
+            self.assertEqual(len(rendered), 1)
+            self.assertGreater(rendered[0], 0)
+            self.assertEqual(json.loads(metadata.read_bytes()), payload)
+            self.assertEqual(csv_path.read_bytes(), original_csv)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(service.get_runtime_state()["csv_sidecar_pending"], [])
+            self.assertEqual(service.get_runtime_state()["csv_sidecar_write_failure_count"], 1)
+
     def test_sidecar_staging_budget_recovers_without_new_arrivals(self) -> None:
         for operation in ("refresh", "suppress"):
             for with_staged, retry_read in ((False, False), (True, False), (True, True)):
@@ -616,6 +670,7 @@ raise AssertionError('The actual retirement boundary was not reached')
     def _assert_sidecar_staging_budget_recovery(self, *, operation: str, with_staged: bool, retry_read: bool) -> None:
         from backend.FacilityData.drivers import spot_api
         from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
+        from backend.FacilityData import repository as repository_module
 
         with self.create_temp_dir() as tmp_dir, ExitStack() as scenario:
             fact_path = tmp_dir / "spot_observation_fact.csv"
@@ -661,6 +716,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                 # A competing consumer fills the real budget after the source
                 # read, immediately before the staged replacement reserves it.
                 original_dumps = json.dumps
+                original_prepare = repository_module.prepare_json_payload
                 original_rename = MetadataFile.rename_to
                 blocked = threading.Event()
                 published_reasons = []
@@ -699,17 +755,27 @@ raise AssertionError('The actual retirement boundary was not reached')
                             reads.clear()
                         held = initial["pending_payload_byte_limit"] - service.get_runtime_state()["pending_payload_bytes"]
                         pressure = []
+                        rendered = []
 
-                        def serialize(value, *args, **kwargs):
-                            content = original_dumps(value, *args, **kwargs)
+                        def prepare(value, *args, **kwargs):
+                            prepared = original_prepare(value, *args, **kwargs)
                             if isinstance(value, dict) and payload_reason(value) == "staging-budget-recovery":
                                 reservations.enter_context(service._reserve_csv_output(held))
                                 pressure.append(bytearray(held))
-                            return content
+                            return prepared
+
+                        def serialize(value, *args, **kwargs):
+                            if isinstance(value, dict) and payload_reason(value) == "staging-budget-recovery":
+                                rendered.append(value)
+                            return original_dumps(value, *args, **kwargs)
 
                         try:
-                            with patch.object(json, "dumps", serialize):
+                            # Keep the real preflight result and shared budget;
+                            # only schedule competing allocation at its boundary.
+                            with patch.object(repository_module, "prepare_json_payload", prepare), \
+                                    patch.object(json, "dumps", serialize):
                                 self.assertIsNone(request("staging-budget-recovery"))
+                            self.assertEqual(rendered, [], "Staging budget denial must precede JSON rendering")
                             self.assertEqual(reads, [caller], "Source read did not reach the staging boundary")
                             failed = service.get_runtime_state()
                             pending, = failed["csv_sidecar_pending"]

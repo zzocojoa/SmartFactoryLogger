@@ -1901,11 +1901,16 @@ class CSVLoggerService:
             try:
                 if self._csv_sidecar_requires_manual_recovery(path):
                     raise _CSVRecordUncertain("metadata_update_requires_manual_recovery")
-                content = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True)
-                size = decoded_string_bytes(content) + 8 * len(content) + 2 * io.DEFAULT_BUFFER_SIZE
+                try:
+                    prepared, _, characters, width = prepare_json_payload(
+                        payload, CSV_PENDING_PAYLOAD_BYTE_LIMIT, indent=2, allow_nan=True)
+                except PayloadBudgetExceeded as exc:
+                    raise CSVOutputBudgetExceeded("csv_output_byte_limit") from exc
+                size = characters * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
                 reservation = self._reserve_csv_output(size)
                 reservation.__enter__()
                 reserved = True
+                content = json.dumps(prepared, ensure_ascii=False, indent=2, sort_keys=True)
                 raw = content.encode("utf-8")
                 if len(raw) > TRACE_SEGMENT_BYTE_LIMIT:
                     raise _CSVRecordUncertain("metadata_update_exceeds_readback_limit")
