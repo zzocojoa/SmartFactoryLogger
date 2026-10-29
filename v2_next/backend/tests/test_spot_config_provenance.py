@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from contextlib import contextmanager, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 import configparser
 import gc
 import hashlib
@@ -77,6 +77,88 @@ def attest(config: SimpleNamespace, fingerprint: str) -> SimpleNamespace:
 
 
 class SpotConfigProvenanceTests(unittest.TestCase):
+    def test_snapshot_content_capacity_and_borrowed_references(self) -> None:
+        shared = "온도🙂" * 4096
+        for model, timestamp, comparator in (
+            (shared, VERIFIED_AT, "lt"),
+            (" " + shared + " ", " " + VERIFIED_AT + " ", " İ "),
+            ("AL", "\x00🙂" * 1024, "LT"),
+        ):
+            with self.subTest(timestamp_length=len(timestamp), padded=model.startswith(" ")):
+                cfg = config_namespace(SPOT_MODEL_INFO=model, SPOT_APP_MODE=shared,
+                                       SPOT_CONFIG_VERIFIED_AT=timestamp, SPOT_LOW_SIGNAL_COMPARATOR=comparator)
+                baseline = self.snapshot(cfg)
+                frozen, capacity = provenance._snapshot_content_capacity(cfg, "not_supported", None,
+                                                                          "2026-07-11T01:03:00Z")
+                active, calls = 0, []
+
+                @contextmanager
+                def reserve(size):
+                    nonlocal active
+                    active += size
+                    calls.append(size)
+                    # Only the first admission changes the global source. The
+                    # preflight must have pinned the strings actually used.
+                    if len(calls) == 1:
+                        cfg.SPOT_MODEL_INFO = "replacement" * 100000
+                    try:
+                        yield
+                    finally:
+                        active -= size
+
+                with ExitStack() as resources:
+                    snapshot = self.snapshot(cfg, payload_reservation=reserve, content_resources=resources)
+                    self.assertEqual(snapshot, baseline)
+                    self.assertEqual(active, capacity)
+                    self.assertEqual(calls[0], capacity)
+                    self.assertIs(snapshot["spot_app_mode"], shared)
+                    if model is shared:
+                        self.assertIs(snapshot["spot_model_info"], shared)
+                    snapshot.clear()
+                self.assertEqual(active, 0)
+                self.assertIs(frozen.SPOT_MODEL_INFO, model)
+        a = config_namespace(SPOT_MODEL_INFO=shared, SPOT_APP_MODE=shared)
+        b = config_namespace(SPOT_MODEL_INFO="x", SPOT_APP_MODE="y")
+        self.assertEqual(provenance._snapshot_content_capacity(a, "not_supported", None, VERIFIED_AT)[1],
+                         provenance._snapshot_content_capacity(b, "not_supported", None, VERIFIED_AT)[1],
+                         "borrowed unchanged strings must not be charged again")
+
+    def test_snapshot_content_denial_precedes_settings_and_normalization(self) -> None:
+        cfg = config_namespace(SPOT_MODEL_INFO=" " + "x" * 10000 + " ")
+        capacity = provenance._snapshot_content_capacity(cfg, "not_supported", None,
+                                                        "2026-07-11T01:03:00Z")[1]
+        entered = []
+
+        @contextmanager
+        def reserve(size):
+            entered.append(size)
+            yield
+
+        with ExitStack() as resources, patch.object(Path, "open", side_effect=AssertionError("early settings read")):
+            with self.assertRaisesRegex(PayloadBudgetExceeded, "snapshot_content_byte_limit"):
+                self.snapshot(cfg, payload_reservation=reserve, content_resources=resources,
+                              payload_byte_limit=capacity - 1)
+            self.assertEqual(entered, [])
+            snapshot = self.snapshot(cfg, payload_reservation=reserve, content_resources=resources,
+                                     payload_byte_limit=capacity)
+            self.assertEqual(snapshot["spot_model_info"], "x" * 10000)
+            snapshot.clear()
+        self.assertEqual(entered[0], capacity)
+
+    def test_budgeted_snapshot_rejects_unbounded_custom_text_conversion(self) -> None:
+        conversions = []
+
+        class UnboundedText:
+            def __str__(self):
+                conversions.append(True)
+                return "x" * 100000
+
+        with ExitStack() as resources:
+            with self.assertRaisesRegex(ValueError, "snapshot_text_requires_plain_string"):
+                self.snapshot(config_namespace(SPOT_MODEL_INFO=UnboundedText()),
+                              content_resources=resources, payload_reservation=lambda size: nullcontext())
+        self.assertEqual(conversions, [])
+
     def test_settings_parser_budget_limits_and_observed_contents(self) -> None:
         cases = ["", "[DEFAULT]\nkey = value\n[SPOT]\nmodel = AL\n",
                  "[SPOT]\nvalue = " + "x" * 100000 + "\n",

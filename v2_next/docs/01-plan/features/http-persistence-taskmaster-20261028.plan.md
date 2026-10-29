@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2는 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 metadata 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시는 예약한 작은 버퍼로 읽으며 실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 보존을 검증했다. 설정 원문·decode의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 정리도 검증했다. 파서 DEFAULT/section 내용·StringIO·일반 오류 프레임을 예약 반환 전에 정리하는 경계도 검증했다. parser/StringIO 및 진단 문자열의 선예약·예약 거절 전 파싱 방지·기존 정리 수명도 검증했다. 보수적 내용량 산식은 명시한 CPython 가정 아래 확인했으며 객체/할당기/RSS 증명이 아니다. 고정 sentinel 해시의 반복 JSON·UTF-8·hex 생성은 제거하고 기존 해시 일치·공유·변경 격리를 검증했다. 설치본의 bundled provenance 원문·decode·파싱 내용은 읽기 전에 예약하고, 반환된 40자 commit은 호출자의 사용·오류 정리가 끝날 때까지 별도로 예약하는 경계도 검증했다. 개발 환경 Git 출력도 실행 전 641바이트를 예약하고 stdout 전체를 메모리에 보유하지 않으며 HEAD 최대43바이트 읽기·오류 후 정리를 검증했다. 나머지 최초 경로·시각·설정 digest·manifest 문자열의 새 내용/공유 참조·반환 수명과 기본 호출의 예산 범위는 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 설정 스냅샷의 새 문자열·반환 해시를 생성 전에 예약하고 metadata 사용과 일반 오류 정리가 끝날 때까지 호출자가 보유하도록 수정했다. 관련 회귀 400개·0 skip·exit0, 제한 모델 16설정/14도달·변이13개 탐지를 확인했다. 최초 metadata의 다른 경로·시각·manifest 문자열과 기본 호출의 예산 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

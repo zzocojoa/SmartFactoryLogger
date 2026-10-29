@@ -70,6 +70,110 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_snapshot_content_repeated_serialization_failure_cleans_before_refund(self) -> None:
+        from backend.FacilityData import spot_config_provenance as provenance
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "snapshot-failure.csv"
+            csv_path.write_bytes(b"Time,Spot\n")
+            original_reserve, original_dumps = service._reserve_csv_output, json.dumps
+            frames, refunded = [], []
+            with patch.object(config, "CONFIG_PATH", None):
+                capacity = provenance._snapshot_content_capacity(config, "not_supported", None, None)[1]
+
+                @contextmanager
+                def reserve(size):
+                    with original_reserve(size):
+                        try:
+                            yield
+                        finally:
+                            if size == capacity:
+                                caller = sys._getframe(1)
+                                while caller and caller.f_code.co_name != "_write_v2_sidecar":
+                                    caller = caller.f_back
+                                self.assertIsNotNone(caller)
+                                self.assertIsNone(caller.f_locals["payload"])
+                                self.assertIsNone(caller.f_locals["prepared"])
+                                self.assertTrue(all(not frame.f_locals for frame in frames))
+                                refunded.append(size)
+
+                def render(value, *args, **kwargs):
+                    if isinstance(value, dict) and "schema_metadata" in value:
+                        frames.append(sys._getframe())
+                        raise OSError("injected sidecar render failure")
+                    return original_dumps(value, *args, **kwargs)
+
+                with patch.object(service, "_reserve_csv_output", reserve), patch.object(json, "dumps", render), \
+                        patch.object(backend_version.sys, "frozen", True, create=True), \
+                        patch.object(backend_version, "__file__", str(tmp_dir / "version.py")):
+                    for index in range(3):
+                        attempt = tmp_dir / f"snapshot-failure-{index}.csv"
+                        attempt.write_bytes(b"Time,Spot\n")
+                        service._write_v2_sidecar(attempt)
+                        self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                        self.assertEqual(attempt.read_bytes(), b"Time,Spot\n")
+                        self.assertFalse(attempt.with_suffix(".metadata.json").exists())
+                self.assertEqual(refunded, [capacity] * 3)
+                pending = service.get_runtime_state()["csv_sidecar_pending"]
+                self.assertEqual(len(pending), 3)
+                self.assertTrue(all(item["failure_count"] == 1 and item["manual_recovery_required"] for item in pending))
+                self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
+                self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
+
+    def test_configuration_snapshot_content_remains_reserved_until_sidecar_release(self) -> None:
+        from backend.FacilityData.persistence_payload import decoded_string_bytes, prepare_json_payload
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            csv_path = tmp_dir / "snapshot-lifetime.csv"
+            original_csv = b"Time,Spot\n"
+            csv_path.write_bytes(original_csv)
+            original_settings = "[SPOT]\nmodel=AL\n"
+            settings_path = tmp_dir / "snapshot.ini"
+            settings_path.write_text(original_settings, encoding="utf-8")
+            source_model = "  " + "온도🙂" * 2048 + "  "
+            observed = []
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+
+            def observe_render(frame, event, arg):
+                if event != "call" or frame.f_code is not json.dumps.__code__:
+                    return
+                value = frame.f_locals.get("obj")
+                if not isinstance(value, dict) or "schema_metadata" not in value:
+                    return
+                snapshot = value["spot_configuration_snapshot"]
+                _, _, characters, width = prepare_json_payload(value, limit, indent=2, allow_nan=True)
+                output_credit = characters * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
+                # These are new returned contents, not borrowed source strings.
+                owned = decoded_string_bytes([
+                    snapshot["settings_file_sha256"], snapshot["spot_config_fingerprint_sha256"],
+                    snapshot["spot_model_info"], snapshot["config_captured_at"],
+                ])
+                observed.append((service.get_runtime_state()["pending_payload_bytes"] - output_credit, owned))
+
+            previous = sys.getprofile()
+            try:
+                with patch.object(config, "CONFIG_PATH", settings_path), \
+                        patch.object(config, "SPOT_MODEL_INFO", source_model), \
+                        patch.object(backend_version.sys, "frozen", True, create=True), \
+                        patch.object(backend_version, "__file__", str(tmp_dir / "version.py")):
+                    sys.setprofile(observe_render)
+                    service._write_v2_sidecar(csv_path)
+            finally:
+                sys.setprofile(previous)
+            self.assertEqual(len(observed), 1)
+            retained, owned = observed[0]
+            self.assertGreaterEqual(retained, owned,
+                                    "configuration strings lost their reservation before sidecar serialization")
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            metadata = json.loads(csv_path.with_suffix(".metadata.json").read_bytes())
+            self.assertEqual(metadata["spot_configuration_snapshot"]["spot_model_info"], source_model.strip())
+            self.assertEqual(csv_path.read_bytes(), original_csv)
+            self.assertEqual(settings_path.read_text(encoding="utf-8"), original_settings)
+
     def test_dev_provenance_bounded_output_and_cleanup(self) -> None:
         from backend.FacilityData.persistence_payload import PayloadBudgetExceeded
         from backend.FacilityData.repository import CSVOutputBudgetExceeded
@@ -490,7 +594,10 @@ class CSVLoggerServiceTests(unittest.TestCase):
             workspace = 13 * (len(original) + 1) + 512
             self.assertEqual(reads, [workspace + 40])
             self.assertEqual(parses, [workspace + 40])
-            self.assertEqual(renders, [40], "returned commit lost its reservation before metadata serialization")
+            from backend.FacilityData.spot_config_provenance import _snapshot_content_capacity
+            snapshot_credit = _snapshot_content_capacity(config, "not_supported", None, None)[1]
+            self.assertEqual(renders, [40 + snapshot_credit],
+                             "returned commit or snapshot lost its reservation before metadata serialization")
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
             self.assertEqual(csv_path.read_bytes(), b"Time,Spot\n")
@@ -571,7 +678,9 @@ class CSVLoggerServiceTests(unittest.TestCase):
 
             previous = sys.getprofile()
             limit = service.get_runtime_state()["pending_payload_byte_limit"]
-            pressure = limit - 5 * (len(original) + 1)
+            from backend.FacilityData.spot_config_provenance import _snapshot_content_capacity
+            snapshot_credit = _snapshot_content_capacity(config, "not_supported", None, None)[1]
+            pressure = limit - 5 * (len(original) + 1) - snapshot_credit
             try:
                 sys.setprofile(observe_parse)
                 # Use a real missing bundled provenance file so this test

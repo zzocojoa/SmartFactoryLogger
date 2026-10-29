@@ -1,0 +1,77 @@
+mutation invalid scratch round
+detects TypeOK
+only exact
+-           !.round=2,!.pc=IF Mode=2 THEN "frames" ELSE IF c.round=1 THEN "admit" ELSE "return"]
++           !.round=3,!.pc=IF Mode=2 THEN "frames" ELSE IF c.round=1 THEN "admit" ELSE "return"]
+
+mutation ignore already held content
+detects CapacityBound
+only scratch-denied
+- /\ IF (c.stage#1 \/ LimitOK) /\ charged+1<=Capacity
++ /\ IF (c.stage#1 \/ LimitOK) /\ 1<=Capacity
+
+mutation refund fixed peer charge
+detects Conservation
+only peer
+- /\ charged'=charged-c.held[1]
++ /\ charged'=charged-c.held[1]-Base
+
+mutation double charge borrowed input
+detects NoBorrowCharge
+only above
+- /\ charged'=charged /\ c'=[c EXCEPT !.borrowCharge=0,!.frozenId=c.globalId,!.globalId=IF ReplaceInput THEN 2 ELSE @,
++ /\ charged'=charged+Borrowed /\ c'=[c EXCEPT !.borrowCharge=Borrowed,!.frozenId=c.globalId,!.globalId=IF ReplaceInput THEN 2 ELSE @,
+
+mutation old missing aggregate admission
+detects Preallocation
+only exact
+-           !.pc=IF Mode=7 THEN "frames" ELSE "admit",!.result=IF Mode=7 THEN "failed" ELSE @]
++           !.pc=IF Mode=7 THEN "frames" ELSE "begin",!.result=IF Mode=7 THEN "failed" ELSE @]
+
+mutation return content credit with helper
+detects FreshOwned
+only exact
+- /\ charged'=charged /\ c'=[c EXCEPT !.returned=TRUE,!.roots=TRUE,!.pc="consume"]
++ /\ charged'=charged-c.held[1] /\ c'=[c EXCEPT !.held[1]=0,!.refunds[1]=@+1,!.returned=TRUE,!.roots=TRUE,!.pc="consume"]
+
+mutation keep scratch text after refund
+detects ScratchOwned
+only exact
+-           !.scratch=FALSE,!.scratchFrame=FALSE,!.pc="scratchRelease"]
++           !.scratchFrame=FALSE,!.pc="scratchRelease"]
+
+mutation drop retained serialized ownership
+detects OutputOwned
+only retained-output
+- /\ c'=[c EXCEPT !.held[3]=IF c.retained THEN @ ELSE 0,
++ /\ c'=[c EXCEPT !.held[3]=0,
+
+mutation read replacement rather than frozen source
+detects FrozenInput
+only replacement
+- /\ c'=[c EXCEPT !.fresh=TRUE,!.usedId=c.frozenId,
++ /\ c'=[c EXCEPT !.fresh=TRUE,!.usedId=c.globalId,
+
+mutation refund scratch twice
+detects Once
+only exact
+- /\ c'=[c EXCEPT !.held[2]=0,!.refunds[2]=@+1,!.pc=IF c.result="failed" THEN "frames" ELSE "build"]
++ /\ c'=[c EXCEPT !.held[2]=0,!.refunds[2]=@+2,!.pc=IF c.result="failed" THEN "frames" ELSE "build"]
+
+mutation retain ordinary caller frame
+detects EndClean
+only caller-error
+- /\ c'=[c EXCEPT !.helperFrame=FALSE,!.callerFrame=FALSE,!.pc="rootsClear"]
++ /\ c'=[c EXCEPT !.helperFrame=FALSE,!.pc="rootsClear"]
+
+mutation hide initial admission failure
+detects ResultContract
+only zero
+-             /\ c'=[c EXCEPT !.denied=c.stage,!.helperFrame=c.fresh,!.result="failed",!.pc="frames"]
++             /\ c'=[c EXCEPT !.denied=c.stage,!.helperFrame=c.fresh,!.result="written",!.pc="frames"]
+
+mutation cleanup never returns
+detects Progress
+only exact
+- /\ c'=[c EXCEPT !.helperFrame=FALSE,!.callerFrame=FALSE,!.pc="rootsClear"]
++ /\ c'=[c EXCEPT !.helperFrame=FALSE,!.callerFrame=FALSE,!.pc="frames"]

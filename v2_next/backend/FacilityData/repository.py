@@ -1483,13 +1483,16 @@ class CSVLoggerService:
             "v2_3_policy": "instrumentation_shadow_only; operational truth requires v2.4.0+ operational fields",
         }
 
-    def _spot_configuration_snapshot(self, runtime_git_commit: str | None) -> dict[str, Any]:
+    def _spot_configuration_snapshot(
+        self, runtime_git_commit: str | None, *, content_resources: ExitStack | None = None,
+    ) -> dict[str, Any]:
         return build_spot_configuration_snapshot(
             config,
             runtime_git_commit=runtime_git_commit,
             device_readback_status="not_supported",
             payload_reservation=self._reserve_csv_output,
             payload_byte_limit=CSV_PENDING_PAYLOAD_BYTE_LIMIT,
+            content_resources=content_resources,
         )
 
     def _spot_image_fact_manifest(
@@ -2305,7 +2308,8 @@ class CSVLoggerService:
                     ),
                 },
                 "spot_temperature_shadow_metadata": self._spot_temperature_shadow_metadata(active_contract),
-                "spot_configuration_snapshot": self._spot_configuration_snapshot(runtime_git_commit),
+                "spot_configuration_snapshot": self._spot_configuration_snapshot(
+                    runtime_git_commit, content_resources=provenance_resources),
                 "changeover_candidate_resolution_fact_manifest": (
                     self._changeover_candidate_resolution_fact_manifest(sidecar_path.parent)
                 ),

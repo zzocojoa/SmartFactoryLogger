@@ -62,6 +62,65 @@ _ATTESTATION_CONFIG_KEYS = frozenset(
 )
 
 
+class _SnapshotTextSource:
+    """Borrow stable text references while other configuration retains its API."""
+
+    def __init__(self, source: object, texts: dict[str, str]) -> None:
+        self.source = source
+        self.texts = texts
+
+    def __getattr__(self, name: str) -> Any:
+        if name in self.texts:
+            return self.texts[name]
+        return getattr(self.source, name)
+
+
+def _snapshot_content_capacity(
+    config_source: object, device_readback_status: str,
+    device_fingerprint_sha256: str | None, captured_at: str | None,
+) -> tuple[object, int]:
+    # Strings already in config are borrowed. Only transformations that can
+    # create new contents need capacity. Freeze those references before checking
+    # admission so a later config replacement cannot exceed the checked bound.
+    defaults = {
+        "SPOT_IP": "", "SPOT_MODEL_INFO": "", "SPOT_APP_MODE": "",
+        "SPOT_LOW_SIGNAL_COMPARATOR": "", "SPOT_LOW_SIGNAL_CONFIG_SOURCE": "",
+        "SPOT_CONFIG_VERIFIED_AT": "", "SPOT_CONFIG_VERIFIED_BY": "",
+        "SPOT_CONFIG_VERIFIED_FINGERPRINT_SHA256": "",
+        "SPOT_DIAGNOSTICS_COLLECTION_MODE": "async_fact_only",
+    }
+    texts: dict[str, str] = {}
+
+    def text_value(value: object, default: str = "") -> str:
+        if value is None:
+            return default
+        if type(value) is not str:
+            # Arbitrary __str__ code cannot have a pre-allocation content bound.
+            raise ValueError("snapshot_text_requires_plain_string")
+        return value or default
+
+    def strip_capacity(value: str) -> int:
+        return 4 * len(value) if value and (value[0].isspace() or value[-1].isspace()) else 0
+
+    for name, default in defaults.items():
+        texts[name] = text_value(getattr(config_source, name, default), default)
+    status = text_value(device_readback_status, "not_attempted")
+    device_hash = text_value(device_fingerprint_sha256)
+    text_value(captured_at)
+    capacity = 128  # Two distinct 64-character SHA256 outputs, shared thereafter.
+    capacity += sum(strip_capacity(value) for value in texts.values())
+    capacity += strip_capacity(status) + strip_capacity(device_hash)
+    # CPython Unicode lower can expand to three code points, four bytes each.
+    capacity += 12 * (len(texts["SPOT_LOW_SIGNAL_COMPARATOR"]) + len(status))
+    # UTC normalization: slice/concat and isoformat/replace, plus conservative
+    # invalid-fromisoformat diagnostic repr/message contents (<=10 chars/input).
+    # Object headers, allocator scratch and RSS are deliberately not claimed.
+    capacity += 96 * len(texts["SPOT_CONFIG_VERIFIED_AT"]) + 512
+    if not captured_at:
+        capacity += 64  # Two <=32-character datetime isoformat/replace strings.
+    return _SnapshotTextSource(config_source, texts), capacity
+
+
 def validate_sha256(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
@@ -291,7 +350,22 @@ def build_spot_configuration_snapshot(
     device_fingerprint_sha256: str | None = None,
     payload_reservation: Callable[[int], ContextManager[None]] | None = None,
     payload_byte_limit: int = sys.maxsize,
+    content_resources: ExitStack | None = None,
 ) -> dict[str, Any]:
+    """Build the snapshot, optionally keeping new text credit in the caller.
+
+    A content_resources owner must drop snapshot/container/exception aliases
+    before closing its stack. Without it, the existing callback covers helper
+    workspace only, not returned contents or an API consumer's lifetime.
+    """
+    if content_resources is not None:
+        if payload_reservation is None:
+            raise ValueError("snapshot_content_reservation_required")
+        config_source, content_capacity = _snapshot_content_capacity(
+            config_source, device_readback_status, device_fingerprint_sha256, captured_at)
+        if content_capacity > payload_byte_limit:
+            raise PayloadBudgetExceeded("snapshot_content_byte_limit")
+        content_resources.enter_context(payload_reservation(content_capacity))
     settings_hash = compute_settings_file_sha256(
         getattr(config_source, "CONFIG_PATH", None), payload_reservation=payload_reservation,
         payload_byte_limit=payload_byte_limit)

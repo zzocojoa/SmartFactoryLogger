@@ -1608,6 +1608,41 @@ timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/DevProvenanceCaptur
 
 CHECK: 이 개발 환경 provenance 출력 단위의 회귀·제한 모델 검산 완료. ACT: **7.2 in-progress 유지**. [다음 코드 대응표r15](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-next-lifetime-code-map-r15.json)의 최초 경로/시각·설정 strip/lower·반환 digest·manifest 문자열·기본 호출 범위를 이어서 점검한다. 하위21완료·1진행·23대기, 별도A01 불변. 전체 health·F01 시험·빌드/설치·서버/VM·배포·백업·원격 쓰기는 수행하지 않았다. 사용자 AGENTS.md·별도 감사 문서·보호 stash·F01 원본을 보존했다.
 
+## 7.2 추가 — 반환된 설정 스냅샷 내용의 예약 수명 (2026-10-30)
+
+PLAN: 현재 HEAD `4e304f23ba9d351f632793160ff3a19e1e94fe7c`와 Task Master `get_task(7.2)`/`next_task`를 다시 확인했다. 사용자 변경 `AGENTS.md`의 Risk-Based Formal Verification 43줄을 읽고 자원 소유권을 고위험으로 평가했다. [사전 계획·범위](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-snapshot-lifetime-plan-r1.md)에 생성 전 예약, helper 반환 이후 수명, 공유 참조, 일반 오류 정리의 속성을 정했다. 기존 TLC READY를 확인했고 모델 작업 12분·각 checker 60초로 제한했다. 새 설치는 없다.
+
+DO: [스냅샷 생성](../../backend/FacilityData/spot_config_provenance.py#L344)의 해시·strip/lower·UTC 시각 문자열이 반환된 뒤 [sidecar 직렬화](../../backend/FacilityData/repository.py#L2564)까지 남지만 별도 예약이 없었다. native RED에서 **새 내용 24,731바이트 대 예약 0**을 실제 재현했다(`reproduced`). 새 내용의 보수적 용량을 생성 전에 예약하고, 이미 존재하는 설정 문자열은 참조를 고정해 공유한다. [호출자](../../backend/FacilityData/repository.py#L2311)의 ExitStack이 metadata·완료된 오류 프레임 정리까지 예약을 보유한다. 원래 설정·attestation 해시 의미와 CSV 원본은 유지한다.
+
+| 검사 | 실제 결과 |
+|---|---|
+| `test_configuration_snapshot_content_remains_reserved_until_sidecar_release` | RED exit1, 동일 시험 GREEN exit0. 성공한 sidecar의 값·원본 CSV/설정 보존 및 마지막 예약0 확인. |
+| 집중 CHECK | 설정 전체 및 관련 호출 24시험 exit0. 큰 공유/공백/비BMP·Unicode lower 확장·잘못된 시각, 참조 교체, 내용 한도1바이트 부족/정확한 경계, 임의 객체 `__str__` 실행 전 거절, 서로 다른3번 저장 실패 후 프레임/참조 정리·예약 반환을 확인. |
+| 최종 관련 회귀 | **400시험·0 skip·444.079초·exit0**. CSV·설정·provenance·저장/정상 종료 연결 검사. 전체 health나 F01 실행은 아니다. |
+| 정적 검사 | Ruff 변경4파일 exit0, 프로젝트 Mypy14소스 exit0. 설정 모듈 단독 Mypy는 기존 `ConfigParser.optionxform = str`의 method-assign/assignment **2오류·exit1** 유지. 해당 미완료는11.2이며 전체 타입 검사 통과로 쓰지 않는다. |
+| [ConfigurationSnapshotLifetime](../../tla/ConfigurationSnapshotLifetime.tla) | 주 담당자가 최종 바이트를 독립 실행: **16/16 설정·14/14 도달·260상태**, exit0. [변이](../../tla/ConfigurationSnapshotLifetime.mutations) **13/13 탐지**, exit0. |
+
+TLC는 명시한 작은 모델의 상태 전이를 모두 확인한 결과다. 260은 실제 프로그램 실행 횟수가 아니다. 단일 동기 호출·고정 peer 점유량, 원자 예약, 내용/임시/직렬화 각1단위, 일반 정리의 유한 완료와 실행 가능한 단계가 결국 실행된다는 약한 공정성을 가정했다. [13개 반례의 모든 상태 변화](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-snapshot-negative-deltas-r1.txt)를 읽었다. 정확한 변이 trace는 모두 `model-only`; 예약 누락/조기 반환이 나타내는 결함 종류만 native RED에서 재현했다. 전역 원본 할당·동적 peer 경쟁·전체 설정 세대의 원자성·외부 별칭·OOM/BaseException·정리 실패·RSS를 증명하지 않는다.
+
+모델 대응: Freeze/Admit는 `spot_config_provenance.py:78–121,344–369`와 `repository.py:967–983`, 두 Scratch/Build는 settings/fingerprint helper 호출 `369–378`, Return은 `455`, Consume/Serialize/Write는 `repository.py:2311–2312,2564–2595`, Frames/RootsClear/Release는 `2596–2628`이다. 입력 고정·한도·다른 소유자 예약 보존·공유 참조·helper 반환·중복 반환·오류 성공 오판·무한 정리의 각 반례를 이 사건 순서와 대조했다.
+
+용량 산식은 CPython의 plain str·최대4바이트 코드포인트, lower 최대3문자 확장, datetime ISO 문자열 최대32자와 invalid ISO 진단 repr/message의 명시된 보수적 상한을 전제로 한다. 원본 설정 문자열과 고정 상수는 재청구하지 않으며 서로 다른 strip 결과는 별도 내용이다. 이는 실제 메모리/RSS 측정값이 아니다. 산식의 경계·실제 내용·정상 해시를 native로 검사했으며 새 Lean 보편 증명은 추가하지 않았다. 예산 적용 경로의 임의 객체 문자열화는 생성 전 거절한다. `content_resources` 없는 API/offline 호출은 기존 helper workspace 범위만 유지하며 반환 문자열의 CSV 합산 예산을 주장하지 않는다.
+
+CHECK 실패 이력: 첫 추가 검사에서 (1) 비BMP 내용을 JSON으로 escape하는 별도 한도가 더 커 정확한 내용 한도 시험이 그 단계에서 거절됐고 (2) 같은 파일은 수동 복구 상태 때문에 자동 재시도하지 않았다. 내용 경계 시험은 ASCII로 분리하고 Unicode는 다른 검사에 유지했다. 반복 실패는 서로 다른3개 목적지에서 검사하여 기존 수동 복구 차단을 보존했다. 이후 집중24개와 최종400개 통과. 기존 provenance/파서 시험의 정확한 예약 수치에는 새 스냅샷 예약을 합산했으며 원래 보존·거절 assertion은 유지했다.
+
+초기 모델의 튜플 공백 문법 실패와 부모 실행기의 잘못된 `matrix` 인수(exit2)는 검사 통과가 아니며 원로그를 보존했다. 모델 문법을 수정하고 실제 명령 `tlc-matrix`로 실행했다. 부모 matrix r2의 시작/끝 SHA256이 동결한 최종3파일과 모두 일치함을 독립 확인했으므로 그 결과를 사용한다. 모델 변이의 조기 반환은 ledger 차감·refund 기록까지 반영했으며 원래 전이의 의미나 속성은 약화하지 않았다.
+
+재현 명령·원로그·소스/모델 hash·보호 자료 검산은 [이번 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-snapshot-lifetime-verification-r1.json)에 결합했다. native 명령은 같은 폴더 `executed-snapshot-lifetime-regression-r1.ps1`이다. 모델 재검사(`<skill-dir>`는 formal-verify 설치 위치):
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/ConfigurationSnapshotLifetime.matrix
+# SUMMARY 16 of 16 runs passed, 14 of 14 reach checks passed, 260 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/ConfigurationSnapshotLifetime.mutations
+# SUMMARY 13 of 13 mutations detected
+```
+
+ACT: 이번 설정 반환 수명 단위는 검산했지만 **7.2 in-progress 유지**. 최초 metadata의 다른 경로·시각·manifest/오류 등록부 문자열·기본 호출 범위가 남았다. 사용자 AGENTS.md·별도 감사 문서·stash를 보존했고 서버/VM·설치·전체 백업·운영 설정·원격 쓰기는 하지 않았다.
+
 ## 현재 상태
 
-U01·U02·U03·U07 및 7.1 완료. 7.2의 최초·갱신 JSON 선예약·지역 참조 정리·등록/미등록 읽기의 성공·일반적인 잡힌 오류 수명·미종료 핸들 예약과 최종 증거 읽기의 기존 예약 재사용을 검증했다. 공정 이력 fact 해시의 bounded 읽기·실패 후 CSV 보존을 검증했다. 설정 fingerprint의 JSON·UTF8 선예약과 해시 호환성을 검증했다. 설정 원문·decode 두 사본의 선예약·크기 변경 거절·정리도 검증했다. 정규화 캐시의 선예약·DEFAULT 공유·일반 오류 후 정리도 검증했다. 파서 내용·StringIO·일반 오류 프레임의 정리도 검증했다. parser/StringIO 및 진단 문자열의 생성 전 예약·거절 후 생성 방지까지 검증했다. 고정 sentinel 해시는 동일한 상수로 공유해 반복 JSON·UTF-8·hex 생성을 제거했다. 설치본의 bundled provenance 원문·decode·파싱 내용은 읽기 전에 예약하고, 반환된 40자 commit은 호출자의 사용·오류 정리가 끝날 때까지 별도로 예약하는 경계도 검증했다. 개발 환경 Git 출력도 실행 전 641바이트를 예약하고 stdout 전체를 메모리에 보유하지 않으며 HEAD 최대43바이트 읽기·오류 후 정리를 검증했다. 나머지 최초 경로·시각·설정 digest·manifest 문자열의 새 내용/공유 참조·반환 수명과 기본 호출의 예산 범위는 남았다. 하위 단계 완료 21개·진행 1개·대기 23개다. 남은 단계는 진행 중인 7.2를 포함해 24개이며 별도 설정 주기 결함 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`을 따른다. 서버·장비·운영 설정·기존 자료를 변경하지 않았다.
+U01·U02·U03·U07 및 7.1 완료. 7.2는 진행 중이다. 설정 스냅샷의 새 문자열·반환 해시를 생성 전에 예약하고 metadata 사용과 일반 오류 정리가 끝날 때까지 호출자가 보유하도록 수정했다. 관련 회귀 400개·0 skip·exit0, 제한 모델 16설정/14도달·변이13개 탐지를 확인했다. 최초 metadata의 다른 경로·시각·manifest 문자열과 기본 호출의 예산 범위, 7.3 객체/RSS 계측 및 7.4 접수 전 지연 검증은 남았다. 하위21완료·1진행·23대기이며 진행 중 7.2를 포함한24개가 남았다. 별도 A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세 남은 작업은 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
