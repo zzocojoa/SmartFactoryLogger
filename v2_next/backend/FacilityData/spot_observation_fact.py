@@ -22,7 +22,7 @@ from typing import Any, Callable, ContextManager, Iterator, NoReturn, Optional
 from uuid import uuid4
 
 from backend.FacilityData.metadata_publication import MetadataFile
-from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, encode_json_payload, prepare_json_payload
+from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, csv_parser_field_limit, encode_json_payload, prepare_json_payload
 from backend.FacilityData.persistence_payload import csv_record_sizes as _csv_record_sizes
 from backend.FacilityData.spot_low_signal import (
     LOW_SIGNAL_ALARM_BIT,
@@ -1339,6 +1339,152 @@ def build_spot_observation_fact_manifest(
     }
 
 
+def _summary_csv_workspace(record_bytes: int) -> int:
+    # CPython 3.12: a UCS4 field starts at 4096 characters, then doubles.
+    # 8N covers physical-line construction / returned cells. During field
+    # growth the old/new buffers coexist, but the growing field reduces the
+    # other returned contents; that phase is also bounded by 8N + 4P.
+    # The fixed allowance covers small decoder/read windows, not object/RSS
+    # overhead, nested JSON parsing or the retained history/control indexes.
+    capacity = 1 << max(12, (max(1, record_bytes) - 1).bit_length())
+    return 8 * record_bytes + 4 * capacity + 256 * 1024
+
+
+def _summary_csv_record_bytes(raw: Any) -> int:
+    """Size excel logical records without constructing decoded rows.
+
+    Only default DictReader syntax is used here: comma, double quotes,
+    doublequote=True, no escapechar/skipinitialspace, strict=False. Values are
+    still parsed by stdlib csv; this scan only sizes their raw record boundary.
+    """
+    signature = raw.read(3)
+    record = 3 if signature == b"\xef\xbb\xbf" else 0
+    if not record:
+        raw.seek(0)
+    signature = None
+    largest = 0
+    state = 0  # field start / unquoted / quoted / after closing quote
+    pending_cr = False
+    with memoryview(bytearray(FACT_DIGEST_BUFFER_BYTES)) as window:
+        while count := raw.readinto(window):
+            for index in range(count):
+                value = window[index]
+                if pending_cr:
+                    pending_cr = False
+                    if value == 10:
+                        largest = max(largest, record + 1)
+                        record = state = 0
+                        continue
+                    largest = max(largest, record)
+                    record = state = 0
+                record += 1
+                if state == 2:
+                    if value == 34:
+                        state = 3
+                elif value == 13:
+                    pending_cr = True
+                elif value == 10:
+                    largest = max(largest, record)
+                    record = state = 0
+                elif state == 3:
+                    state = 2 if value == 34 else (0 if value == 44 else 1)
+                elif state == 0:
+                    state = 2 if value == 34 else (0 if value == 44 else 1)
+                elif value == 44:
+                    state = 0
+    return max(largest, record)
+
+
+class _SummaryPhysicalLines:
+    def __init__(self, handle: Any, record_bytes: int):
+        self.handle = handle
+        self.remaining = record_bytes
+
+    def __iter__(self) -> _SummaryPhysicalLines:
+        return self
+
+    def __next__(self) -> str:
+        # The +1 detects growth without an unbounded readline. UTF-8 bytes,
+        # not Python characters, consume the preflight record allowance.
+        line = None
+        try:
+            line = self.handle.readline(self.remaining + 1)
+            if not line:
+                raise StopIteration
+            size = len(line.encode("utf-8"))
+            if size > self.remaining:
+                raise csv.Error("SPOT summary CSV record exceeds its preflight workspace")
+            self.remaining -= size
+            return line
+        finally:
+            line = None
+
+
+class _SummaryRecordReader:
+    def __init__(self, reader: Any, lines: _SummaryPhysicalLines, record_bytes: int):
+        self.reader, self.lines, self.record_bytes = reader, lines, record_bytes
+
+    @property
+    def line_num(self) -> int:
+        return self.reader.line_num
+
+    def __next__(self) -> list[str]:
+        # Reset for each C csv record, including blank rows skipped internally
+        # by DictReader. A quoted multiline field consumes one shared allowance.
+        self.lines.remaining = self.record_bytes
+        return next(self.reader)
+
+    def close(self) -> None:
+        # Error tracebacks can retain these wrapper frames. Detach their
+        # content-bearing resources as well as the caller's DictReader link.
+        self.reader = None
+        self.lines.handle = None
+
+
+@contextmanager
+def _summary_fact_reader(
+    path: Path,
+    payload_reservation: Callable[[int, str], ContextManager[int | None]] | None,
+) -> Iterator[Any]:
+    if payload_reservation is None:
+        # Explicit offline compatibility; this is not an owner-budgeted scan.
+        with path.open("r", encoding="utf-8-sig", newline="") as handle:
+            yield csv.DictReader(handle)
+        return
+
+    with path.open("rb", buffering=0) as raw:
+        with payload_reservation(FACT_DIGEST_BUFFER_BYTES + 3, "fact_summary_csv_preflight_byte_limit") as granted:
+            if granted is not None and granted < FACT_DIGEST_BUFFER_BYTES + 3:
+                raise FactPayloadBudgetExceeded("fact_summary_csv_preflight_byte_limit")
+            record_bytes = _summary_csv_record_bytes(raw)
+        raw.seek(0)
+        workspace = _summary_csv_workspace(record_bytes)
+        with payload_reservation(workspace, "fact_summary_csv_byte_limit") as granted:
+            if granted is not None and granted < workspace:
+                raise FactPayloadBudgetExceeded("fact_summary_csv_byte_limit")
+            text = lines = None
+            reader: Any = None
+            try:
+                text = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
+                lines = _SummaryPhysicalLines(text, record_bytes)
+                reader = csv.DictReader(lines)
+                reader.reader = _SummaryRecordReader(reader.reader, lines, record_bytes)
+                with csv_parser_field_limit(max(1, record_bytes)):
+                    yield reader
+            finally:
+                # The caller also owns DictReader until its with exits. Detach
+                # the C reader here, before refunding its field-buffer lease.
+                if reader is not None:
+                    reader.reader.close()
+                    reader.reader = None
+                reader = lines = None
+                try:
+                    if text is not None:
+                        text.close()
+                finally:
+                    text = None
+
+
 def summarize_spot_observation_fact(
     *,
     fact_path: Path,
@@ -1417,51 +1563,56 @@ def summarize_spot_observation_fact(
         flush_distinct_state()
 
         if fact_path.exists() and fact_path.stat().st_size > 0:
-            with fact_path.open("r", encoding="utf-8-sig", newline="") as handle:
-                reader = csv.DictReader(handle)
-                header = list(reader.fieldnames or [])
-                for row in reader:
-                    row_count += 1
-                    key = _text(row.get("spot_observation_key")).strip()
-                    if key:
-                        nonblank_key_count += 1
-                        observation_key_batch.append((key,))
-                    identity = _poll_identity(row, check_key=True)
-                    if identity is not None:
-                        poll_sequence_batch.append(identity)
-                    else:
-                        invalid_identity_count += 1
-                    if (
-                        len(observation_key_batch) >= _MANIFEST_SQL_BATCH_SIZE
-                        or len(poll_sequence_batch) >= _MANIFEST_SQL_BATCH_SIZE
-                    ):
-                        flush_distinct_state()
-                    capture_status_counts[
-                        _text(row.get("diagnostics_capture_status")).strip() or "missing"
-                    ] += 1
-                    binding_status_counts[
-                        _text(row.get("diagnostics_binding_status")).strip() or "missing"
-                    ] += 1
-                    missing_field_counts.update(
-                        parse_diagnostics_missing_fields(
-                            row.get("diagnostics_missing_fields")
+            with _summary_fact_reader(fact_path, payload_reservation) as reader:
+                try:
+                    header = list(reader.fieldnames or [])
+                    for row in reader:
+                        row_count += 1
+                        key = _text(row.get("spot_observation_key")).strip()
+                        if key:
+                            nonblank_key_count += 1
+                            observation_key_batch.append((key,))
+                        identity = _poll_identity(row, check_key=True)
+                        if identity is not None:
+                            poll_sequence_batch.append(identity)
+                        else:
+                            invalid_identity_count += 1
+                        if (
+                            len(observation_key_batch) >= _MANIFEST_SQL_BATCH_SIZE
+                            or len(poll_sequence_batch) >= _MANIFEST_SQL_BATCH_SIZE
+                        ):
+                            flush_distinct_state()
+                        capture_status_counts[
+                            _text(row.get("diagnostics_capture_status")).strip() or "missing"
+                        ] += 1
+                        binding_status_counts[
+                            _text(row.get("diagnostics_binding_status")).strip() or "missing"
+                        ] += 1
+                        missing_field_counts.update(
+                            parse_diagnostics_missing_fields(
+                                row.get("diagnostics_missing_fields")
+                            )
                         )
-                    )
-                    for fact_column in (
-                        SPOT_OBSERVATION_FACT_MANIFEST_DIAGNOSTIC_FIELDS
-                    ):
-                        if _text(row.get(fact_column)).strip():
-                            diagnostic_field_counts[fact_column] += 1
-                    evidence_codes = set(
-                        parse_spot_diagnostic_evidence_codes(
-                            row.get("spot_diagnostic_evidence_codes")
+                        for fact_column in (
+                            SPOT_OBSERVATION_FACT_MANIFEST_DIAGNOSTIC_FIELDS
+                        ):
+                            if _text(row.get(fact_column)).strip():
+                                diagnostic_field_counts[fact_column] += 1
+                        evidence_codes = set(
+                            parse_spot_diagnostic_evidence_codes(
+                                row.get("spot_diagnostic_evidence_codes")
+                            )
                         )
-                    )
-                    provenance = _json_object(row.get("evidence_provenance_json"))
-                    evidence_code_count += len(evidence_codes)
-                    provenance_code_count += len(
-                        evidence_codes.intersection(provenance)
-                    )
+                        provenance = _json_object(row.get("evidence_provenance_json"))
+                        evidence_code_count += len(evidence_codes)
+                        provenance_code_count += len(
+                            evidence_codes.intersection(provenance)
+                        )
+                        row = key = identity = evidence_codes = provenance = None
+                finally:
+                    # These caller roots must be dropped before the helper
+                    # closes its reader and returns the parser reservation.
+                    row = key = identity = evidence_codes = provenance = None
 
         # Parsing is finished. Do not retain the last row, decoded provenance
         # or CSV reader's field buffer through SQL aggregation and hashing.

@@ -1,12 +1,14 @@
 import csv
 import hashlib
+import io
+import itertools
 import json
 import os
 import sys
 import tempfile
 import tracemalloc
 import unittest
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -29,6 +31,211 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_summary_csv_workspace_agrees_with_lean_vectors(self):
+        from backend.FacilityData.spot_observation_fact import _summary_csv_workspace
+
+        # Independent outputs printed by Model/SummaryCsvBudget.lean; large
+        # values are arithmetic-only and never request these allocations.
+        vectors = [(0, 278528), (1, 278536), (2, 278544), (3, 278552), (7, 278584),
+                   (8, 278592), (9, 278600), (4095, 311288), (4096, 311296),
+                   (4097, 327688), (8191, 360440), (8192, 360448), (8193, 393224),
+                   (16383, 458744), (16384, 458752), (16385, 524296),
+                   (65535, 1048568), (65536, 1048576), (65537, 1310728),
+                   (1048575, 12845048), (1048576, 12845056), (1048577, 17039368),
+                   (4294967295, 51539869688), (4294967296, 51539869696),
+                   (4294967297, 68719738888),
+                   (18446744073709551615, 221360928884514881528),
+                   (18446744073709551616, 221360928884514881536),
+                   (18446744073709551617, 295147905179353088008)]
+        self.assertEqual(len(vectors), 28)
+        for size, expected in vectors:
+            with self.subTest(size=size):
+                self.assertEqual(_summary_csv_workspace(size), expected)
+
+    def test_summary_csv_accepts_large_row_and_checks_full_grants(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            size = 1024**2
+            original = b'a,b\r\n"' + b"x" * (size - 10) + "😀".encode("utf-8") + b'",c\r\n'
+            path.write_bytes(original)
+            events, active = [], {}
+
+            @contextmanager
+            def reserve(amount, reason):
+                self.assertLessEqual(sum(active.values()) + amount, 16 * 1024**2)
+                active[reason] = amount
+                events.append((reason, amount))
+                try:
+                    yield amount
+                finally:
+                    active[reason] = 0
+
+            with fact_module._summary_fact_reader(path, reserve) as reader:
+                rows = list(reader)
+            self.assertEqual(rows, [{"a": "x" * (size - 10) + "😀", "b": "c"}])
+            self.assertEqual(events, [("fact_summary_csv_preflight_byte_limit", 4099),
+                                      ("fact_summary_csv_byte_limit", 12845056)])
+            self.assertFalse(any(active.values()))
+            self.assertEqual(path.read_bytes(), original)
+
+            path.write_bytes(b"a,b\nc,d\n")
+            for stage in ("fact_summary_csv_preflight_byte_limit", "fact_summary_csv_byte_limit"):
+                for grant in (0, -1, "short", None, "exact"):
+                    with self.subTest(stage=stage, grant=grant):
+                        calls = []
+
+                        @contextmanager
+                        def partial(amount, reason):
+                            calls.append(reason)
+                            yield (amount if grant == "exact" else amount - 1 if grant == "short" else grant) if reason == stage else amount
+
+                        if grant in (None, "exact"):
+                            with fact_module._summary_fact_reader(path, partial) as reader:
+                                self.assertEqual(list(reader), [{"a": "c", "b": "d"}])
+                        else:
+                            with self.assertRaises(FactPayloadBudgetExceeded) as caught:
+                                with fact_module._summary_fact_reader(path, partial) as reader:
+                                    self.fail("a partial grant reached decoded CSV")
+                            self.assertEqual(caught.exception.reason, stage)
+                        if stage.endswith("preflight_byte_limit") and grant not in (None, "exact"):
+                            self.assertEqual(calls, [stage])
+
+    def test_runtime_summary_csv_matches_default_dialect_boundaries(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        cases = ("".join(parts) for length in range(5)
+                 for parts in itertools.product(('a', ',', '"', '\r', '\n', ' ', '😀'), repeat=length))
+        checked = 0
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            for text in cases:
+                for bom in (False, True):
+                    original = (b"\xef\xbb\xbf" if bom else b"") + text.encode("utf-8")
+                    physical = list(io.StringIO(text, newline=""))
+                    oracle = csv.reader(physical)
+                    offset, maximum = 0, 3 if bom else 0
+                    for _ in oracle:
+                        size = sum(len(line.encode("utf-8")) for line in physical[offset:oracle.line_num])
+                        if offset == 0 and bom:
+                            size += 3
+                        maximum = max(maximum, size)
+                        offset = oracle.line_num
+                    actual = fact_module._summary_csv_record_bytes(io.BytesIO(original))
+                    self.assertEqual(actual, maximum, (text, bom))
+                    path.write_bytes(original)
+                    with fact_module._summary_fact_reader(path, lambda *_: nullcontext()) as reader:
+                        header = reader.fieldnames
+                        rows = list(reader)
+                    expected = csv.DictReader(io.StringIO(text, newline=""))
+                    self.assertEqual((header, rows), (expected.fieldnames, list(expected)), (text, bom))
+                    self.assertEqual(path.read_bytes(), original)
+                    checked += 1
+            self.assertEqual(checked, 5602)
+
+    def test_runtime_summary_csv_detects_growth_and_releases_parser(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            original = b"a,b\r\nc,d\r\n"
+            path.write_bytes(original)
+            active = {}
+            readers = []
+            original_scan = fact_module._summary_csv_record_bytes
+
+            @contextmanager
+            def reserve(size, reason):
+                active[reason] = size
+                try:
+                    yield size
+                finally:
+                    if reason == "fact_summary_csv_byte_limit":
+                        for reader, record_reader in readers:
+                            self.assertIsNone(reader.reader)
+                            self.assertIsNone(record_reader.reader)
+                            self.assertIsNone(record_reader.lines.handle)
+                    active[reason] = 0
+
+            def grow(raw):
+                result = original_scan(raw)
+                with path.open("ab") as handle:
+                    handle.write("😀".encode("utf-8") * 10000)
+                return result
+
+            with patch.object(fact_module, "_summary_csv_record_bytes", grow):
+                with self.assertRaisesRegex(csv.Error, "preflight workspace"):
+                    with fact_module._summary_fact_reader(path, reserve) as reader:
+                        readers.append((reader, reader.reader))
+                        list(reader)
+            self.assertFalse(any(active.values()))
+            self.assertEqual(path.read_bytes(), original + "😀".encode("utf-8") * 10000)
+
+    def test_runtime_summary_reserves_csv_before_decoding_and_refunds_on_error(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        for mode in ("success", "denied", "parse-error"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "fact.csv"
+                with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=SPOT_OBSERVATION_FACT_COLUMNS)
+                    writer.writeheader()
+                    writer.writerow({"spot_observation_key": "budget:1",
+                                     "spot_service_instance_id": "budget", "spot_poll_seq": 1,
+                                     "instrument_info": '한글, "camera"\r\n' + "x" * 7000})
+                original = path.read_bytes()
+                leases, events, readers = {}, [], []
+                original_reader = csv.DictReader
+
+                @contextmanager
+                def reserve(size, reason):
+                    events.append((reason, size))
+                    if reason == "fact_summary_csv_byte_limit" and mode == "denied":
+                        raise FactPayloadBudgetExceeded(reason)
+                    leases[reason] = leases.get(reason, 0) + size
+                    try:
+                        yield size
+                    finally:
+                        if reason == "fact_summary_csv_byte_limit":
+                            self.assertTrue(all(item.reader is None for item in readers),
+                                            "caller still owns the C field buffer when its lease is refunded")
+                            frame = sys._getframe()
+                            try:
+                                while frame and frame.f_code is not fact_module.summarize_spot_observation_fact.__code__:
+                                    frame = frame.f_back
+                                self.assertIsNotNone(frame)
+                                self.assertTrue(all(frame.f_locals.get(name) is None for name in
+                                                    ("row", "key", "identity", "evidence_codes", "provenance")),
+                                                "consumed row roots outlive their workspace lease")
+                            finally:
+                                del frame
+                        leases[reason] -= size
+
+                def observed_reader(*args, **kwargs):
+                    self.assertGreater(leases.get("fact_summary_csv_byte_limit", 0), len(original),
+                                       "CSV decoding started without the parser workspace reservation")
+                    result = original_reader(*args, **kwargs)
+                    readers.append(result)
+                    return result
+
+                with patch.object(fact_module.csv, "DictReader", observed_reader):
+                    if mode == "denied":
+                        with self.assertRaises(FactPayloadBudgetExceeded) as caught:
+                            fact_module.summarize_spot_observation_fact(fact_path=path, payload_reservation=reserve)
+                        self.assertEqual(caught.exception.reason, "fact_summary_csv_byte_limit")
+                    elif mode == "parse-error":
+                        with patch.object(fact_module, "_poll_identity", side_effect=OSError("injected CSV interpretation")):
+                            with self.assertRaisesRegex(OSError, "injected CSV interpretation"):
+                                fact_module.summarize_spot_observation_fact(fact_path=path, payload_reservation=reserve)
+                    else:
+                        result = fact_module.summarize_spot_observation_fact(fact_path=path, payload_reservation=reserve)
+                        self.assertEqual(result["row_count"], 1)
+                        self.assertEqual(result["sha256"], hashlib.sha256(original).hexdigest())
+                self.assertTrue(any(reason == "fact_summary_csv_byte_limit" for reason, _ in events))
+                self.assertFalse(any(leases.values()), leases)
+                self.assertEqual(path.read_bytes(), original)
+
     def test_summary_releases_finished_parse_roots_before_hash_and_on_failure(self):
         from backend.FacilityData import spot_observation_fact as fact_module
 

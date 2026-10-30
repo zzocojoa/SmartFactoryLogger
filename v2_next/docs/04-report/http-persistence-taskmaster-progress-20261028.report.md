@@ -2021,6 +2021,110 @@ $env:SFL_CONFIG_PATH = Join-Path $env:APPDATA 'config.ini'
 
 ACT: [소스·명령·로그·exit·AST/보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-scan-root-release-verification-r1.json)에 연결했다. **7.2는 in-progress**다. 처리 중 parser/JSON/SHA·offline 작업 공간이 아직 남는다. 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
+## 7.2 추가 — 운영 summary CSV 파서 선예약 (2026-10-30)
+
+PLAN: 기준 HEAD `be0756cf8c8470b0bed9c231a5c329d5afe956f4`. 사용자 요청에 따라
+[AGENTS.md](../../AGENTS.md)를 전부 다시 읽고 Git diff의 **Risk-Based Formal Verification 43줄 추가**를 확인했다.
+예약·읽기·오류·정리 순서와 크기 산술이 결합하므로 고위험으로 분류했다.
+[사전 범위·가정·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-csv-plan-r1.md)을 먼저 정하고
+`formal-verify` 스킬을 적용했다. TLC/Lean READY를 실제 확인했으며, 스킬이 요구하는 대상별 agent는
+모델 파일만 수정했다. 각 agent10분·주 담당 검토10분, 명령별60초로 계획했다. Lean 담당자가 컨텍스트 복원 뒤
+약2분 초과를 확인해 추가 모델 검사를 멈춘 사실도 기록한다. 이후 요청한 source 주석만 갱신했고 최종 바이트의
+주 담당자 검사를 별도로 수행했다. 시간 예산을 지켰다고 표현하지 않는다. 이후 실제 성장 버퍼 p와 파일 전체 최대
+용량 P를 연결하는 정리 누락을 검토하고 별도 보완 예산(agent5분·주 담당3분)을 먼저 정했다. 보완은 약4분 안에
+마쳤으며 기존 예산 초과를 소급 변경하지 않는다.
+최종 주 담당 변이 검사는60초 제한에 도달해 exit124/출력 미완료(`NOT VERIFIED`)였다. 추가3분 검토 예산 초과도
+보존한다. 전체9개 변이·속성을 그대로 유지하고 사전 기록한150초 명령/5분 마무리 예산으로 다시 실행해 최종9/9를
+확인했다. 시간초과를 통과로 세거나 느린 검사를 제거하지 않았다.
+
+DO: [runtime summary](../../backend/FacilityData/spot_observation_fact.py#L1488)는 해시 외에는 CSV parser 공간을
+예약하지 않았다. native RED1시험·3부분실패·0.045초·exit1로 재현했다(`reproduced`). 새 helper는 **같은 raw handle**을
+작은 고정 창으로 훑어 가장 큰 논리 CSV 행의 UTF-8 원문 크기 N을 구하고, rewind 후 파서 작업 공간 전체 예약에 성공해야
+텍스트를 읽는다. 사전 검사 예약은4,099바이트(4,096창+3바이트 BOM 확인), 파서 예약은 `8N+4P+262144`이며
+`P=2**max(12,(max(1,N)-1).bit_length())`다. [CPython 3.12.6 CSV reader](https://github.com/python/cpython/blob/v3.12.6/Modules/_csv.c)의
+UCS4 버퍼와 [TextIOWrapper](https://github.com/python/cpython/blob/v3.12.6/Modules/_io/textio.c)의 읽기 단계를 근거로 분리했다.
+고정 codec/read 여유 및 단계별 내용량은 증명의 명시적 가정이며 CPython 내부 전체 할당의 증명이 아니다.
+spool의1MiB 한도를 새 CSV 형식 제한으로 적용하지 않는다. 실제 N에 필요한 공간이 현재 예산에 없으면 읽기 전 거절한다.
+N 이후 성장한 입력은 제한된 `remaining+1` **문자** probe 뒤 UTF-8 **바이트**를 검사해 거절한다.
+변경된 파일의 모든 바이트를 읽기 전에 알아낸다거나 모든 probe가 N바이트 이내라고 주장하지 않는다.
+
+검토 중 caller가 DictReader를 보유해 helper의 지역 참조 정리만으로 C field buffer가 해제되지 않는 문제를 발견했다.
+native cleanup RED1시험·2부분실패·0.051초·exit1로 확인했다(`reproduced`). wrapper의 C reader·text handle 연결과
+caller의 현재 row/key/identity/evidence/provenance를 예약 반환 전에 정리한다. 같은 시험 GREEN0.044초·exit0.
+행 처리 후에도 매번 소비한 지역 참조를 정리하며, header·batch·counter의 공유/보관 내용은 별도 비용으로 유지한다.
+현재 root의 인계 callback은 CSV의 두 예약 reason을 exact로 보존하고 hash만 기존 adaptive reason으로 전달한다.
+거절 시 이전 ID·원본을 보존하는 retry/stop 계약은 유지한다. callback 없는 명시적 offline 경로는 기존 reader를 유지했다.
+
+| 검사 | 결과·한계 |
+|---|---|
+| CSV 문법 대조 | 문자 a/쉼표/따옴표/CR/LF/공백/emoji의 길이0–4 조합과 BOM 유무 **5,602조건**. stdlib 기본 DictReader의 header/짧은·추가 열/빈 행/lenient quote 결과 및 논리 행 크기와 일치. 성장·정리와 함께3시험32.358초·exit0. 모든 길이의 CSV 문법 증명은 아니다. |
+| 공간 경계 | 1MiB 실제 논리 행은12,845,056바이트를 예약해16MiB owner 한도 안에서 읽었다. preflight/parser 각각0·음수·한 바이트 부족·None·정확 grant의10조건과 원본 보존 확인. 큰 값은 할당하지 않는 Lean↔Python 산식28/28 대조와 함께2시험0.124초·exit0. |
+| 세대 인계 | A→B→A의0/1/4095/4096/4097바이트 여유·stop 조건을 유지. 양수 hash 전용 압력은 실제 hash 단계에만 주입하고 CSV 검사를 우회하지 않았다.0여유는 실제 preflight 거절·자동 재시도·stop/원본 보존 검사.1시험6조건2.697초·exit0. |
+| [SummaryCsvWorkspace](../../tla/SummaryCsvWorkspace.tla) | 주 담당 TLC **18/18구성·14/14도달·631상태**, 의도적 오류18/18탐지, 각 exit0. 작은 상태에서 모델 단계의 가능한 순서를 검사한 결과이며631은 실제 실행 횟수가 아니다. |
+| [SummaryCsvBudget](../../lean/Model/SummaryCsvBudget.lean) | 크기 용량·단계별 공간·정확/부족 예약의 **10정리**, 유한 성장 조합54,925개·용량 입력8,194개. 모델의 비음수 임의 정수/명시한 단계 내용량 가정 아래 증명했다. 새 모델25선언을 포함해 기존 Lake 전체 **503선언·sorry0·추가 axiom0**, 의도적 오류9/9탐지, 각 exit0. Python 임의 정밀도 정수와28개 벡터 일치. |
+| 최종 관련 회귀 | **596시험·0 skip·584.133초·exit0**. F01 포함 기존 온도 큐/fact·CSV·이미지·종료·선택 schema/validator 및 provenance. 고유26소스/시험/설정 파일 실행 전후 hash 일치. 전체 health/새 설치본 검사는 아니다. |
+| 정적 검사 | 최종4파일 Ruff exit0. 제품 소스가 동일한 시점의 프로젝트 Mypy14소스 exit0을 사용했다. 이후 변경은 시험 fixture뿐이다. 첫 Mypy의 reader 타입3오류(exit1)는 Any로 lifecycle을 표현해 해소했으며 검증 실패를 PASS로 바꾸지 않았다. |
+
+첫 관련 회귀는596시험·586.779초·오류2·exit1이었다. 두 조건 모두 기존 hash 전용 시험의 ObservedReader에 `seek`가 없었다.
+실제 파일의 나머지 동작을 위임하고 작은 hash 예산을 해시 단계에 한정해 CSV 예약과 분리했다. 실제 hash 읽기의
+4KiB 상한·4095거절·4096정확 승인·현재 root 청구·원본 SHA/bytes·종료 잔량 검사는 유지했다.
+해당1시험0.246초·exit0 뒤 최종 관련 전체를 재실행했다. 이전 인계 hash fixture도 전체 scan에1바이트만 허용하던
+조건이 새 CSV 예약을 막아 양수4조건이 실패했다(1시험14.340초·exit1). 이를 hash 단계로 한정하는 동안
+callback이 CSV reason까지 hash reason으로 바꾸는 점도 native 오류2조건으로 확인해 제품의 reason 전달을 수정했다.
+첫 실패·중간 실패·Starlette 경고·의도적 I/O 오류 출력은 모두 보존한다.
+
+형식 범위: 동기 reader1개·고정 경쟁 점유·행0/1/2/3·N0/1/2/3, 정규화한 scratch2/workspace3,
+정확/부족/예약된 legacy None, 선택한 행의 read/parse/consumer 오류와 이미 닫힌 handle의 close 오류를 검사했다.
+계속 실행 가능한 단계가 결국 실행된다는 weak fairness와 반환하는 유한 I/O를 가정한다. 기존 CSV field-limit RLock의
+협력 사용자도 결국 락을 반환한다고 가정하며, Python 락의 공정성·비협력 reader의 전역 limit 경쟁은 증명하지 않는다.
+TLC는 문법/UTF-8/크기 산술을 직접 검증하지 않는다. Lean은 CPython 단계별 내용 상한을 가정해 산술을 증명한 것이며
+실제 codec 구현·allocator/RSS·공유 index·중첩 JSON·외부 traceback alias·불확실한 close·OOM/BaseException·정지 syscall·
+전체 owner 종료의 보장은 아니다. 관련 실제 동작은 위 native 시험의 범위로 별도 판단한다.
+
+산술 보완은 실제 성장 capacity p와 global P를 구분한다. `p≤capacity(N)`와 기존 성장/고정 여유 가정에서
+실제 성장 단계가 함수가 예약한 전체 Q 안에 든다는 연결을 추가 증명했다. p=P와 p<P를 모두 검사하며 기존 계수/성장
+변이도 새 정리를 실패시킨다. 기존 frozen21항목은 동일하고 이전 record 원문을 보존했다. 새 freeze 기록에는 새 정리와
+기존 미기록 선언/컴파일러 생성 항목3개도 추가돼, record가 정리1항목만 추가됐다고 표현하지 않는다.
+
+주 담당자는 [18개 음성 추적의 전체 상태 변화](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-csv-trace-deltas-main-r1.log)를 읽어 소스에 대조했다.
+04의 무예약 decode와10의 caller C reader 보유는 위 RED에 대응하는 `reproduced`이고, 나머지16개는 `model-only`다.
+OpenRaw/ReserveScan/Scan/DropScratch/RefundScan은 helper의 open·선예약·raw scan·view 정리·환불,
+Seek/ReserveParser/Decode는 rewind·전체 예약·reader 생성, Begin/Physical/Parse는 행 allowance·제한 probe·csv 읽기에 대응한다.
+Consume/DropCaller/Restore/Detach는 caller finally·기존 field limit 복구·C reader 분리,
+CloseText/RefundParser/CloseRaw는 text/raw 정리와 예약 반환·외부 idempotent close다.
+13은 종료 불진행의 stuttering,16은 multiline 도달 제거라 상태 반례가 없다. Lean9개 음성도 모두 `model-only`다.
+모델 최초 변이 실행의 토큰 공백 오류, Lean 최초 증명 전술 오류와 벡터 출력 CP949 해석 오류도 보존했다.
+속성을 약화하거나 원시 실패를 삭제하지 않았다. 소스 읽기는 이전 전체 읽기 hash와 현재 전체 diff/변경 함수 대조를 포함하며
+현재 모듈 전체를 다시 전부 읽은 것처럼 보고하지 않는다.
+
+재검사: [최종 native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-summary-csv-regression-r2.ps1)의 RunName을 새 이름으로 지정한다.
+준비된 환경에서 형식 검사는 다음과 같다. 주 담당자는 같은 명령을 제한된 WSL wrapper로 재실행했다.
+
+```bash
+timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SummaryCsvWorkspace.matrix
+# SUMMARY 18 of 18 runs passed, 14 of 14 reach checks passed, 631 distinct states in total
+timeout 60s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SummaryCsvWorkspace.mutations
+# SUMMARY 18 of 18 mutations detected
+timeout 60s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS: 503 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 150s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/SummaryCsvBudget.mutations
+# SUMMARY 9 of 9 mutations detected
+```
+
+최종 evidence 검산 초안은 실행 중인 자신의 stdout 로그를 빈 상태로 해시한 문제가 있었다. [차이 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-csv-manifest-review-r1.json)과 초안 r1을 보존하고, 실행 중인 감사 stdout를 제외한 r2에서 모든 기록 해시를 다시 대조한다. 처음 감사 helper의 Git 루트 prefix 처리 오류도 원본 script로 보존했다. 제품·시험·모델 바이트나596개 결과의 변경은 아니다.
+
+ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-csv-verification-r2.json)에 연결한다.
+**7.2는 in-progress**다. 이번 runtime summary CSV 공간을 예약했다고 JSON/hex·offline metadata의 임시 비용까지
+완료한 것은 아니다. CSV 원문을 제공하는 realtime reader의 겹치는 내용도 확인 대상으로 남긴다.
+초기 이력 reader/index·등록부·Path·객체/RSS는 기존7.3, 새 raw pass와 field-limit 락의 지연 영향은7.4에서 확인한다.
+추가로 [잘못된 UTF-8의 예외 입력 probe](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-csv-error-input-r1.json)에서
+helper가 quota를 반환한 뒤에도 caller가 받은 UnicodeDecodeError가 입력8,192바이트를 보유함을 확인했다(exit0·원본 hash 불변).
+이것은 detached C buffer/자기 지역 참조와 별도의 **예외 진단 내용 수명**이며7.2의 바로 다음 보완으로 남긴다.
+probe handler 종료 때 예외를 놓았으므로 영구 누출이나 실제 동시 예산 초과를 입증한 것은 아니다.
+따라서 위 일반 오류 시험·모델을 모든 decoder 예외 내용의 해제/예산 증명으로 확대하지 않는다.
+사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 운영 strict 큐 우회 차단에 이어 온도 scan의 완료된 파서·마지막 행 참조를 집계/해시 전에 해제했다. 새 metadata 사본과 입력 파싱·인덱스·오류 등록부의 비용을 구분한 계측을 보존했다. 최초 오류 식별 등록부는 7.3의 기존 보관부 대상이며, 전체 메모리 상한을 검증한 것은 아니다. scan 중 파서·JSON·SHA 임시 내용과 offline 작업 공간 점검은 7.2에 남는다. 이력/등록부·Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 운영 summary CSV의 원문 크기 사전 검사·파서 선예약·행/파서 참조의 반환 전 정리를 연결했다. 관련 596시험과 제한된 순서 모델·산술 증명을 각각 검증했다. 이 결과는 전체 메모리/RSS 상한의 검증이 아니다. decoder 오류가 보유하는 입력·JSON 해석·SHA hex·오프라인 metadata 등 남은 임시 내용 비용은 7.2에 남는다. 초기 이력 읽기/인덱스·등록부·Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

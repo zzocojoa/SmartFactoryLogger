@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 운영 strict 큐 우회 차단에 이어 온도 scan의 완료된 파서·마지막 행 참조를 집계/해시 전에 해제했다. 새 metadata 사본과 입력 파싱·인덱스·오류 등록부의 비용을 구분한 계측을 보존했다. 최초 오류 식별 등록부는 7.3의 기존 보관부 대상이며, 전체 메모리 상한을 검증한 것은 아니다. scan 중 파서·JSON·SHA 임시 내용과 offline 작업 공간 점검은 7.2에 남는다. 이력/등록부·Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 운영 summary CSV의 원문 크기 사전 검사·파서 선예약·행/파서 참조의 반환 전 정리를 연결했다. 관련 596시험과 제한된 순서 모델·산술 증명을 각각 검증했다. 이 결과는 전체 메모리/RSS 상한의 검증이 아니다. decoder 오류가 보유하는 입력·JSON 해석·SHA hex·오프라인 metadata 등 남은 임시 내용 비용은 7.2에 남는다. 초기 이력 읽기/인덱스·등록부·Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

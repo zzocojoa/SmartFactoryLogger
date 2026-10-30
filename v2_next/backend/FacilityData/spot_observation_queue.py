@@ -844,10 +844,11 @@ class SpotObservationQueue:
                 self._state["initialization_manual_recovery"] = writer.initialization_manual_recovery
 
     def _verify_destination_predecessor(self, predecessor: _RetiredFactGeneration) -> bool:
-        def reserve_hash(size: int, _reason: str) -> ContextManager[int]:
+        def reserve_hash(size: int, reason: str) -> ContextManager[int]:
             # A returning destination may already own queued admissions. Hash
             # with any positive free window rather than requiring the full 4KiB.
-            return self._reserve_writer_payload(size, "fact_digest_byte_limit")
+            return self._reserve_writer_payload(
+                size, "fact_digest_byte_limit" if reason == "fact_summary_hash_byte_limit" else reason)
 
         delay = 1.0
         try:

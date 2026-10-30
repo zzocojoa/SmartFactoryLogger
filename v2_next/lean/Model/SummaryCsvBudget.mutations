@@ -1,0 +1,35 @@
+mutation zero bit length for nonzero values
+- def bitLength (n : Nat) : Nat := if n = 0 then 0 else n.log2 + 1
++ def bitLength (n : Nat) : Nat := if n = 0 then 0 else n.log2
+
+mutation lower initial C capacity
+- def capacity (n : Nat) : Nat := 2 ^ max 12 (bitLength (max 1 n - 1))
++ def capacity (n : Nat) : Nat := 2 ^ max 11 (bitLength (max 1 n - 1))
+
+mutation underestimate input and cells coefficient
+- def workspace (n p : Nat) : Nat := 8*n + 4*p + 262144
++ def workspace (n p : Nat) : Nat := 7*n + 4*p + 262144
+
+mutation underestimate UCS4 buffer
+- def workspace (n p : Nat) : Nat := 8*n + 4*p + 262144
++ def workspace (n p : Nat) : Nat := 8*n + 3*p + 262144
+
+mutation lose fixed codec allowance
+- def workspace (n p : Nat) : Nat := 8*n + 4*p + 262144
++ def workspace (n p : Nat) : Nat := 8*n + 4*p + 262143
+
+mutation allow extra growth copy beyond selected phase
+- def growthContents (n previous p : Nat) : Nat := 4*n + 4*previous + 6*p
++ def growthContents (n previous p : Nat) : Nat := 4*n + 4*previous + 7*p
+
+mutation reject exact available quota
+- def admitted (n quota : Nat) : Bool := decide (_summary_csv_workspace n ≤ quota)
++ def admitted (n quota : Nat) : Bool := decide (_summary_csv_workspace n < quota)
+
+mutation admit one byte short
+- def admitted (n quota : Nat) : Bool := decide (_summary_csv_workspace n ≤ quota)
++ def admitted (n quota : Nat) : Bool := decide (_summary_csv_workspace n ≤ quota+1)
+
+mutation remove full growth boundary from bounded search
+-   (List.range 13).flatMap fun n => (List.range 25).flatMap fun p =>
++   (List.range 12).flatMap fun n => (List.range 25).flatMap fun p =>

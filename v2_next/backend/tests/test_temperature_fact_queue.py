@@ -185,9 +185,12 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(path.read_bytes(), original)
 
     async def test_returning_destination_hash_uses_replacement_budget(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
         original_open = Path.open
         original_verify = _RetiredFactGeneration._verified_file_summary
         original_writer = SpotObservationFactWriter
+        original_digest = fact_module._file_sha256_digest
         limit = 16 * 1024**2
         for available, stop_during_wait in ((0, False), (0, True), (1, False), (4095, False),
                                             (4096, False), (4097, False)):
@@ -201,11 +204,25 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
                 current = None
                 entered, verify_go, in_verify = threading.Event(), threading.Event(), threading.Event()
+                in_hash = threading.Event()
                 factory_entered, factory_go = threading.Event(), threading.Event()
                 reads = []
                 wait_entered = threading.Event()
                 waiting_with_exception = []
                 held = 0
+
+                def contended_digest(path, **kwargs):
+                    if available > 0 and in_verify.is_set() and path == paths[0]:
+                        # The CSV scan now legitimately needs its own lease.
+                        # Isolate the artificial 1-byte pressure to the hash
+                        # phase whose adaptive grant this test measures.
+                        with current._reserve_writer_payload(held, "fixture_hash_competitor"):
+                            in_hash.set()
+                            try:
+                                return original_digest(path, **kwargs)
+                            finally:
+                                in_hash.clear()
+                    return original_digest(path, **kwargs)
 
                 def paused_verify(generation, *args, **kwargs):
                     entered.set()
@@ -237,7 +254,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                         return self.stream.__exit__(*args)
 
                     def readinto(self, target):
-                        if in_verify.is_set():
+                        if in_hash.is_set():
                             state = current.snapshot()
                             reads.append((len(target), state["processing_payload_bytes"] - held,
                                           state["budget_pending_bytes"]))
@@ -257,6 +274,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     originals = {path: path.read_bytes() for path in paths}
                     stack.enter_context(patch.object(_RetiredFactGeneration, "_verified_file_summary", paused_verify))
                     stack.enter_context(patch.object(spot_api, "SpotObservationFactWriter", paused_factory))
+                    stack.enter_context(patch.object(fact_module, "_file_sha256_digest", contended_digest))
                     stack.enter_context(patch.object(Path, "open", observed_open))
                     spot_api.config.LOG_PATH = str(paths[0].parent)
                     current = spot_api._get_spot_observation_queue()
@@ -272,7 +290,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
 
                     stack.enter_context(patch.object(current._stop, "wait", observed_wait))
                     held = limit - current.snapshot()["budget_pending_bytes"] - available
-                    with current._reserve_writer_payload(held, "fixture_competing_owner"):
+                    with current._reserve_writer_payload(held if available == 0 else 0, "fixture_competing_owner"):
                         verify_go.set()
                         if available == 0:
                             deadline = time.monotonic() + 2
@@ -282,6 +300,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                                 await asyncio.sleep(.01)
                             state = current.snapshot()
                             self.assertEqual(state["initialization_failure_count"], 1, state)
+                            self.assertEqual(state["last_error_code"], "fact_summary_csv_preflight_byte_limit")
                             self.assertFalse(state["initialization_manual_recovery"], state)
                             self.assertTrue(state["writer_alive"], state)
                             self.assertIsNotNone(state["initialization_next_retry_monotonic"])
@@ -527,7 +546,10 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(path.read_bytes(), content)
 
     async def test_closeout_hash_reads_are_charged_to_current_root(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
         original_open = Path.open
+        original_digest = fact_module._file_sha256_digest
         for retired in (False, True):
             with self.subTest(retired=retired), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
                 paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
@@ -538,10 +560,32 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
                 current = None
                 reads = []
+                hash_phase = threading.Event()
+                hash_free = None
+
+                def observed_digest(path, **kwargs):
+                    # Keep a hash-window test's artificial small budget out of
+                    # the preceding CSV parser phase, which now has a lease.
+                    with ExitStack() as budget:
+                        if hash_free is not None:
+                            budget.enter_context(patch(
+                                "backend.FacilityData.spot_observation_queue.FACT_PENDING_PAYLOAD_BYTE_LIMIT",
+                                17 + hash_free))
+                            budget.enter_context(current._reserve_writer_payload(17, "fixture_peer"))
+                        hash_phase.set()
+                        try:
+                            return original_digest(path, **kwargs)
+                        finally:
+                            self.assertEqual(current.snapshot()["processing_payload_bytes"],
+                                             17 if hash_free is not None else 0)
+                            hash_phase.clear()
 
                 class ObservedReader:
                     def __init__(self, stream):
                         self.stream = stream
+
+                    def __getattr__(self, name):
+                        return getattr(self.stream, name)
 
                     def __enter__(self):
                         return self
@@ -550,11 +594,13 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                         return self.stream.__exit__(*args)
 
                     def read(self, size):
-                        reads.append((size, current.snapshot()["processing_payload_bytes"]))
+                        if hash_phase.is_set():
+                            reads.append((size, current.snapshot()["processing_payload_bytes"]))
                         return self.stream.read(size)
 
                     def readinto(self, target):
-                        reads.append((len(target), current.snapshot()["processing_payload_bytes"]))
+                        if hash_phase.is_set():
+                            reads.append((len(target), current.snapshot()["processing_payload_bytes"]))
                         return self.stream.readinto(target)
 
                 def observed_open(path, mode="r", *args, **kwargs):
@@ -562,6 +608,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     return ObservedReader(stream) if path in paths and mode == "rb" else stream
 
                 try:
+                    stack.enter_context(patch.object(fact_module, "_file_sha256_digest", observed_digest))
                     for seq, path in enumerate(paths if retired else paths[:1], 1):
                         spot_api.config.LOG_PATH = str(path.parent)
                         await spot_api._write_spot_observation_fact_async(observation(seq))
@@ -581,23 +628,21 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(current.snapshot()["processing_payload_bytes"], 0)
                     for free in (4095, 4096):
                         reads.clear()
-                        with patch("backend.FacilityData.spot_observation_queue.FACT_PENDING_PAYLOAD_BYTE_LIMIT",
-                                   17 + free), current._reserve_writer_payload(17, "fixture_peer"):
-                            with patch.object(Path, "open", observed_open):
-                                if free == 4095:
-                                    with self.assertRaisesRegex(FactPayloadBudgetExceeded,
-                                                                "fact_summary_hash_byte_limit"):
-                                        spot_api.get_spot_observation_fact_manifest_summary(
-                                            fact_path=paths[0], allow_offline_rebuild=False)
-                                    self.assertEqual(reads, [], "denial must precede every hash read")
-                                else:
-                                    checked = spot_api.get_spot_observation_fact_manifest_summary(
+                        hash_free = free
+                        with patch.object(Path, "open", observed_open):
+                            if free == 4095:
+                                with self.assertRaisesRegex(FactPayloadBudgetExceeded,
+                                                            "fact_summary_hash_byte_limit"):
+                                    spot_api.get_spot_observation_fact_manifest_summary(
                                         fact_path=paths[0], allow_offline_rebuild=False)
-                                    self.assertEqual(checked["sha256"], summary["sha256"])
-                                    self.assertTrue(reads)
-                                    self.assertTrue(all(size == 4096 and charged == 4113
-                                                        for size, charged in reads), reads)
-                            self.assertEqual(current.snapshot()["processing_payload_bytes"], 17)
+                                self.assertEqual(reads, [], "denial must precede every hash read")
+                            else:
+                                checked = spot_api.get_spot_observation_fact_manifest_summary(
+                                    fact_path=paths[0], allow_offline_rebuild=False)
+                                self.assertEqual(checked["sha256"], summary["sha256"])
+                                self.assertTrue(reads)
+                                self.assertTrue(all(size == 4096 and charged == 4113
+                                                    for size, charged in reads), reads)
                         self.assertEqual(current.snapshot()["budget_pending_bytes"], 0)
                     self.assertEqual(paths[0].read_bytes(), original)
                 finally:
