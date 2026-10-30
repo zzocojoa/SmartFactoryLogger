@@ -2125,6 +2125,81 @@ probe handler 종료 때 예외를 놓았으므로 영구 누출이나 실제 �
 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
 
+## 7.2 추가 — 디코딩 오류 입력의 예약 수명 (2026-10-30)
+
+PLAN: 기준 HEAD `fa3af058c392b140ad3aeaf1808869de602a4f5d`. 이전 턴은 CSV 파서 선예약을 커밋하고596시험과 한정 모델을 검증한 진전이었다.
+현재 소스/보호 파일을 다시 확인하고 [사전 위험·범위·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-decode-plan-r1.md)을 정했다.
+오류 입력과 traceback 참조가 quota보다 오래 살 수 있으므로 고위험으로 평가해 `formal-verify`를 적용했다.
+TLC READY를 다시 확인하고 target agent10분·주 담당10분, 명령90초로 제한했다.
+새 산술식은 없으며 기존 `_summary_csv_workspace` 본문이 기준과 같은 AST임을 대조했다.
+기존 Lean 산술 결과를 새 예외 정리의 증명으로 쓰거나, 새 Lean 검사를 했다고 보고하지 않는다.
+
+DO: [physical reader](../../backend/FacilityData/spot_observation_fact.py#L1408)의 UTF-8 오류는 `.object` 외에
+`.args`와 종료된 codec frame의 input/data/self.buffer가 입력을 붙잡을 수 있었다.
+첫 [2시험 RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-decode-red-r1.log)는0.231초·13실패·exit1이었다.
+12개 입력 조건의 예약 반환 시 도달 가능한 고유 bytes/bytearray 내용은1/16,381/16,384바이트였고,
+반복된 encoding 문자열의 identity 검사도 실패했다(`reproduced`). 동일 object의 여러 참조는 중복 합산하지 않았다.
+이 수치는 선택한 root에서 도달한 내용이며 프로세스 peak·새 할당량·RSS나 영구 누출의 측정이 아니다.
+
+수정은 runtime reader의 `readline`에서 올라오는 `UnicodeDecodeError`에만 적용한다.
+**같은 오류 객체**의 encoding/알려진 UTF-8 이유는 공유 상수로, object와 args 입력은 빈 bytes로 바꾼다.
+chunk-relative start/end와 오류 분류·기존 context/cause를 유지하고, 원본 CSV 보존을 알리는 공유 note를 붙인다.
+`traceback.clear_frames`로 종료된 decoder frame의 지역 참조를 제거한 뒤 원래 오류를 다시 올린다.
+stack의 파일/행/함수 정보는 남지만, 오류 메시지의 원문 바이트 hex와 종료 프레임의 지역 데이터는 보유하지 않는다.
+위치는 전체 파일 offset이 아니라 원래 decoder chunk 위치다. 알 수 없는 주입 이유는 명시적 고정 fallback으로 처리한다.
+임의 사용자 codec의 모든 진단을 그대로 보존한다는 의미는 아니다. 명시적 offline reader와 caller body 오류는 건드리지 않는다.
+파일 복구·원문 수정이나 오류의 성공 전환은 없으며, 기존 helper의 field limit 복구·reader/handle 정리 후에 quota를 반환한다.
+
+| 검사 | 결과·범위 |
+|---|---|
+| UTF-8 재현·정리 | BOM 유무×첫/후속 chunk×invalid start/continuation/truncated의12조건. 같은 객체·encoding·위치·표준 이유·primary context/원인 chain·codec stack과 원본 bytes 보존. 반환 전 decoder 입력0, 반복 진단 상수 공유 확인. 최초 같은2시험 GREEN0.199초·exit0. |
+| 호환성과 실제 caller | offline의 원래 입력·args, caller가 직접 만든 UnicodeDecodeError, 주입한 미지원 이유 fallback, 무관한 read OSError를 구분한다. 실제 closed runtime owner의 파일 bytes만 손상시키고 동일 inode/size/mtime 경계를 유지해도 잘못된 summary를 반환하지 않는다. 입력 사본0·quota0·접수/완료 수 보존·원본 불변. 최종 집중3시험0.315초·exit0. |
+| Native 의도적 누락 | 제품 파일을 바꾸지 않고 메서드 source-copy만 치환했다. 이전 commit의 메서드 복원은 실제 closed caller1실패, object 정리/args 정리/clear_frames 각각 누락은 각12실패·오류0. 검출을 확인한 실행기 exit0이며 내부 unittest 결과는 의도한 실패다. 개별 변이를 별도 process exit1로 실행한 것은 아니다. 새 제품 결함이나 실제 자연 발생 오류 횟수로 세지 않는다. |
+| [SummaryDecodeErrorInput](../../tla/SummaryDecodeErrorInput.tla) | 주 담당 TLC **5/5설정·11/11도달·122상태**, 의도적 오류17/17탐지, 각 exit0. 작은 모델의 단계 순서를 검사한 결과이며122는 실제 실행 횟수가 아니다. |
+| 최종 관련 회귀 | **599시험·0 skip·610.573초·exit0**. F01 포함 기존 온도 큐/fact·CSV·이미지·종료·선택 schema/validator·provenance. 고유26소스/시험/설정 실행 전후 hash 일치. 전체 health·새 설치본·서버 검사는 아니다. |
+| 정적 검사 | 최종3파일 Ruff exit0, 제품 소스가 같은 시점의 프로젝트 Mypy14소스 exit0. 이후 변경은 시험뿐이다. 새 수치 합격 기준이나 운영 설정 변경은 없다. |
+
+native 대조와 원문은 [source-copy controls](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-decode-native-controls-r1.json)에 있다.
+실행 전후 source SHA 일치·원래 메서드 복원을 확인했다. [실제 stdlib 근거](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-decode-stdlib-r1.json)는
+CPython3.12.6 x64의 clear_frames/BufferedIncrementalDecoder/UTF-8-sig decoder 원문과 파일 hash를 기록한다.
+clear_frames가 실행 중인 frame의 RuntimeError를 건너뛰는 동작을 확인했고, 현재 frame의 line 정리와 바깥 handle 정리는 별도로 유지한다.
+catch를 reader leaf에 두어 종료된 decoder frame만 정리하며, 나중에 호출자 body에서 던진 오류나 기존 원인 traceback을 일괄 지우지 않는다.
+
+주 담당자는 [17개 음성 추적 전체의 상태 변화](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-decode-trace-deltas-main-r1.log)를 읽어 source에 대조했다.
+Start는 예약된 read 오류, Encoding/ReasonCache/Object/Args/Note/ClearFrames는 catch의 캐시/입력/프레임 정리,
+Raise/LineFinally는 원래 오류 전파와 active frame 정리, Detach/Close/Refund는 기존 helper 정리/예약 반환,
+Retain은 소비자가 오류를 보관하는 모델 단계다. 17번 close 정체는 stuttering 반례다.
+03/04의 object/args 누락은 native source-copy 대조와 대응한다. clear_frames 전체 누락도 native로 재현했지만
+05–07의 개별 input/data/self.buffer만 남기는 변이는 model-only다. 나머지도 단독 native 재현으로 표시하지 않는다.
+전체 원래 결함은 RED와 실제 caller 대조에서 재현됐으며, 모든 의도적 변이를 현재 제품의 결함으로 표현하지 않는다.
+
+모델 범위는 고정 설정별 반복1/2/3회·inactive frame0/1/2·공유/별도 입력 copy·이유0/1/2/fallback·위치0/1/2다.
+프레임 참조는 union으로 추상화해 frame1/2의 개별 순회 자체를 증명하지 않는다.
+Foreign은 context/cause 보유를 함께 추상화한 확장 경우다. stock decoder의 직접 cause는 native에서 None이며,
+native는 primary context와 그 원인 chain 보존을 별도로 확인했다. 모델의 direct foreign cause를 실제 stock codec의 도달 사실로 세지 않는다.
+원자적 필드 갱신, 정상적으로 반환하는 I/O/정리, 표준 built-in 오류와 clear_frames 동작을 가정한다.
+계속 실행 가능한 단계가 결국 실행된다는 weak fairness 아래 유한 단계를 확인하며 취소 시간 상한의 증명이 아니다.
+입력 크기를 quota가 덮는 산술·CPython 내부 전체·OOM/BaseException·custom codec·정지 I/O·불확실한 close·
+외부가 복사해 보유한 traceback 내용·offline/caller body·전체 RSS는 범위 밖이다.
+초기 모델의 EXCEPT 들여쓰기와 terminal self-loop 누락은 모델 표현 오류였으며 로그를 보존하고 수정했다.
+속성을 약화하거나 원시 실패를 삭제하지 않았다. source는 이전 전체 읽기의 기준 hash와 현재 전체 diff/변경 함수를 대조한 근거를 포함한다.
+
+재검사: [native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-summary-decode-regression-r1.ps1)는 RunName을 새 이름으로 정한다.
+준비된 도구에서는 다음을 사용한다.
+
+```bash
+timeout 90s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SummaryDecodeErrorInput.matrix
+# SUMMARY 5 of 5 runs passed, 11 of 11 reach checks passed, 122 distinct states in total
+timeout 90s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SummaryDecodeErrorInput.mutations
+# SUMMARY 17 of 17 mutations detected
+```
+
+ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-decode-verification-r1.json)에 연결한다.
+**7.2는 in-progress**다. 표준 runtime UTF-8 오류 입력의 보유는 이번 단위로 보완했고 JSON 해석·SHA hex·offline metadata와
+realtime reader의 겹치는 내용은 남는다. 초기 reader/index·등록부/객체/RSS는 기존7.3, 접수 전 지연은7.4로 구분한다.
+사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 운영 summary CSV의 원문 크기 사전 검사·파서 선예약·행/파서 참조의 반환 전 정리를 연결했다. 관련 596시험과 제한된 순서 모델·산술 증명을 각각 검증했다. 이 결과는 전체 메모리/RSS 상한의 검증이 아니다. decoder 오류가 보유하는 입력·JSON 해석·SHA hex·오프라인 metadata 등 남은 임시 내용 비용은 7.2에 남는다. 초기 이력 읽기/인덱스·등록부·Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. runtime CSV의 파서 선예약에 이어 디코딩 오류의 object/args·완료된 디코더 프레임 입력을 예약 반환 전에 정리했다. 동일 오류 객체·chunk 위치·표준 이유·기존 원인 예외와 CSV 원본을 보존하고599개 관련 시험 및 한정 순서 모델을 검증했다. JSON 해석·SHA hex·offline metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 새 raw pass/field-limit 락의 영향은7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

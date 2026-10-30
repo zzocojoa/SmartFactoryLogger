@@ -9,6 +9,7 @@ import sqlite3
 import stat
 import threading
 import time
+import traceback
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 import re
@@ -51,6 +52,15 @@ FACT_SPOOL_RECOVERY_BYTE_LIMIT = 1024**2
 FACT_SPOOL_PENDING_BYTE_LIMIT = 64 * 1024**2
 FACT_SPOOL_SEGMENT_BYTE_LIMIT = 4 * 1024**2
 FACT_DIGEST_BUFFER_BYTES = 4096
+_SUMMARY_UTF8_ENCODING = "utf-8"
+_SUMMARY_UTF8_ERROR_REASONS = {
+    "invalid start byte": "invalid start byte",
+    "invalid continuation byte": "invalid continuation byte",
+    "unexpected end of data": "unexpected end of data",
+}
+_SUMMARY_UTF8_INPUT_RELEASED_NOTE = (
+    "Runtime summary decoder input released; positions refer to its decoder chunk; original CSV retained."
+)
 
 
 class FactPayloadBudgetExceeded(RuntimeError):
@@ -1408,7 +1418,19 @@ class _SummaryPhysicalLines:
         # not Python characters, consume the preflight record allowance.
         line = None
         try:
-            line = self.handle.readline(self.remaining + 1)
+            try:
+                line = self.handle.readline(self.remaining + 1)
+            except UnicodeDecodeError as error:
+                # Keep the same failure and its chunk-relative positions, but
+                # not its input through object, args or completed codec frames
+                # after the parser lease returns. Foreign context is preserved.
+                error.encoding = _SUMMARY_UTF8_ENCODING
+                error.reason = _SUMMARY_UTF8_ERROR_REASONS.get(error.reason, "invalid UTF-8 input")
+                error.object = b""
+                error.args = (error.encoding, b"", error.start, error.end, error.reason)
+                error.add_note(_SUMMARY_UTF8_INPUT_RELEASED_NOTE)
+                traceback.clear_frames(error.__traceback__)
+                raise
             if not line:
                 raise StopIteration
             size = len(line.encode("utf-8"))

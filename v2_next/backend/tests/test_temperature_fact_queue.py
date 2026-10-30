@@ -35,6 +35,49 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_closed_runtime_summary_rejects_invalid_utf8_without_retaining_input(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            path = Path(tmp) / "spot_observation_fact.csv"
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path", "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = None
+            try:
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                current = spot_api._spot_observation_queue
+                await asyncio.to_thread(current._queue.join)
+                self.assertTrue(await asyncio.to_thread(current.close, 3))
+                before = path.stat()
+                original = path.read_bytes()
+                offset = original.index(b"synthetic-A")
+                damaged = original[:offset] + b"\xff" + original[offset + 1:]
+                path.write_bytes(damaged)
+                os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+                after = path.stat()
+                # Reach the byte validator even when the cheap identity stamp
+                # matches; do not patch out the actual generation checks.
+                self.assertEqual((after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns),
+                                 (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns))
+                state = current.snapshot()
+                try:
+                    spot_api.get_spot_observation_fact_manifest_summary(fact_path=path, allow_offline_rebuild=False)
+                except UnicodeDecodeError as error:
+                    self.assertEqual(error.object, b"")
+                    self.assertFalse(any(isinstance(value, bytes) and value for value in error.args))
+                    self.assertEqual(error.reason, "invalid start byte")
+                    self.assertIn("original CSV", " ".join(error.__notes__))
+                else:
+                    self.fail("corrupt bytes were accepted as a validated runtime summary")
+                self.assertEqual(path.read_bytes(), damaged)
+                self.assertEqual(current.snapshot()["budget_pending_bytes"], 0)
+                self.assertEqual(current.snapshot()["processing_payload_bytes"], 0)
+                self.assertEqual((current.snapshot()["accepted_count"], current.snapshot()["completed_count"]),
+                                 (state["accepted_count"], state["completed_count"]))
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 3)
+
     async def test_strict_initialization_rechecks_owner_after_bootstrap(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             path = Path(tmp) / "spot_observation_fact.csv"

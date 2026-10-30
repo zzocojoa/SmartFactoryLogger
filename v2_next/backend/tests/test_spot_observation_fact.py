@@ -31,6 +31,170 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_runtime_decode_error_releases_input_aliases_before_credit_return(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        original_wrapper = io.TextIOWrapper
+        retained = []
+
+        def decoder_input_bytes(error):
+            contents = [error.object, *error.args]
+            trace = error.__traceback__
+            while trace is not None:
+                frame = trace.tb_frame
+                if "codecs" in frame.f_code.co_filename or frame.f_code.co_filename.endswith("utf_8_sig.py"):
+                    contents.extend(frame.f_locals.values())
+                    decoder = frame.f_locals.get("self")
+                    contents.append(getattr(decoder, "buffer", b""))
+                trace = trace.tb_next
+            return sum(len(value) for value in {id(value): value for value in contents
+                                               if isinstance(value, (bytes, bytearray))}.values())
+
+        for bom in (False, True):
+            for late in (False, True):
+                for kind, invalid in (("start", b"\xff" * 10000),
+                                      ("continuation", b"\xe1x" * 5000),
+                                      ("truncated", b"x" * 9999 + b"\xe1")):
+                    with self.subTest(bom=bom, late=late, kind=kind), tempfile.TemporaryDirectory() as tmp:
+                        path = Path(tmp) / "fact.csv"
+                        original = (b"\xef\xbb\xbf" if bom else b"") + b"a,b\r\n" + (
+                            b"v,z\r\n" * (1800 if late else 0)) + invalid
+                        path.write_bytes(original)
+                        observed, exits = [], []
+                        active = 0
+                        primary = RuntimeError("existing primary failure")
+                        primary_cause = ValueError("earlier cause")
+                        primary.__cause__ = primary_cause
+
+                        class ObservedText:
+                            def __init__(self, stream):
+                                self.stream = stream
+
+                            def __getattr__(self, name):
+                                return getattr(self.stream, name)
+
+                            def readline(self, limit):
+                                try:
+                                    return self.stream.readline(limit)
+                                except UnicodeDecodeError as error:
+                                    observed.append((error, error.encoding, error.start, error.end, error.reason,
+                                                     decoder_input_bytes(error)))
+                                    raise
+
+                        @contextmanager
+                        def reserve(size, reason):
+                            nonlocal active
+                            active += size
+                            try:
+                                yield size
+                            finally:
+                                if reason == "fact_summary_csv_byte_limit":
+                                    error = sys.exception()
+                                    self.assertIsInstance(error, UnicodeDecodeError)
+                                    exits.append(decoder_input_bytes(error))
+                                active -= size
+
+                        with patch.object(fact_module.io, "TextIOWrapper",
+                                          side_effect=lambda *args, **kwargs: ObservedText(original_wrapper(*args, **kwargs))):
+                            try:
+                                raise primary
+                            except RuntimeError:
+                                try:
+                                    with fact_module._summary_fact_reader(path, reserve) as reader:
+                                        list(reader)
+                                except UnicodeDecodeError as error:
+                                    self.assertEqual(len(observed), 1)
+                                    before, encoding, start, end, reason, before_bytes = observed[0]
+                                    self.assertIs(error, before)
+                                    self.assertEqual((error.encoding, error.start, error.end, error.reason),
+                                                     (encoding, start, end, reason))
+                                    self.assertIs(error.__context__, primary)
+                                    self.assertIsNone(error.__cause__)
+                                    self.assertIs(primary.__cause__, primary_cause)
+                                    self.assertGreater(before_bytes, 0)
+                                    trace = error.__traceback__
+                                    codec_trace_present = False
+                                    while trace is not None:
+                                        codec_trace_present |= trace.tb_frame.f_code.co_filename.endswith("utf_8_sig.py")
+                                        trace = trace.tb_next
+                                    self.assertTrue(codec_trace_present, "the diagnostic stack was discarded")
+                                    retained.append(error)
+                                else:
+                                    self.fail("invalid UTF-8 was accepted")
+                        self.assertEqual(active, 0)
+                        self.assertEqual(path.read_bytes(), original)
+                        self.assertEqual(exits, [0], "decoder input aliases survived the parser credit return")
+                        self.assertEqual(retained[-1].object, b"")
+                        self.assertEqual(decoder_input_bytes(retained[-1]), 0)
+                        self.assertIn("original CSV", " ".join(retained[-1].__notes__))
+        self.assertEqual(len(retained), 12)
+        self.assertEqual(len({id(error.encoding) for error in retained}), 1)
+        self.assertEqual(len({id(error.__notes__[0]) for error in retained}), 1)
+        for reason in {error.reason for error in retained}:
+            self.assertEqual(len({id(error.reason) for error in retained if error.reason == reason}), 1)
+
+    def test_decode_cleanup_keeps_offline_and_foreign_errors_unchanged(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            original = b"a,b\n\xff,1\n"
+            path.write_bytes(original)
+            try:
+                with fact_module._summary_fact_reader(path, None) as reader:
+                    list(reader)
+            except UnicodeDecodeError as error:
+                self.assertIn(b"\xff", error.object)
+                self.assertEqual(error.args[1], error.object)
+                self.assertFalse(getattr(error, "__notes__", []))
+            else:
+                self.fail("offline reader must still fail on invalid UTF-8")
+            self.assertEqual(path.read_bytes(), original)
+            path.write_bytes(b"a,b\nc,d\n")
+            foreign = UnicodeDecodeError("ascii", b"foreign body input", 1, 2, "caller-defined reason")
+            try:
+                with fact_module._summary_fact_reader(path, lambda *_: nullcontext()) as reader:
+                    raise foreign
+            except UnicodeDecodeError as error:
+                self.assertIs(error, foreign)
+                self.assertEqual(error.object, b"foreign body input")
+                self.assertEqual(error.args, ("ascii", b"foreign body input", 1, 2, "caller-defined reason"))
+                self.assertFalse(getattr(error, "__notes__", []))
+            else:
+                self.fail("caller error was swallowed")
+
+            original_wrapper = io.TextIOWrapper
+
+            class FailingText:
+                def __init__(self, stream, error):
+                    self.stream, self.error = stream, error
+
+                def readline(self, _limit):
+                    raise self.error
+
+                def close(self):
+                    self.stream.close()
+
+            failures = (UnicodeDecodeError("utf-8", b"x" * 10000, 9, 10, "custom reason " * 1000),
+                        OSError("unrelated read error"))
+            for failure in failures:
+                with self.subTest(failure=type(failure).__name__):
+                    with patch.object(fact_module.io, "TextIOWrapper", side_effect=lambda *args, **kwargs:
+                                      FailingText(original_wrapper(*args, **kwargs), failure)):
+                        try:
+                            with fact_module._summary_fact_reader(path, lambda *_: nullcontext()) as reader:
+                                list(reader)
+                        except Exception as error:
+                            self.assertIs(error, failure)
+                            if isinstance(error, UnicodeDecodeError):
+                                self.assertEqual((error.object, error.start, error.end, error.reason),
+                                                 (b"", 9, 10, "invalid UTF-8 input"))
+                            else:
+                                self.assertEqual(error.args, ("unrelated read error",))
+                                self.assertFalse(getattr(error, "__notes__", []))
+                        else:
+                            self.fail("the injected reader error was swallowed")
+
     def test_summary_csv_workspace_agrees_with_lean_vectors(self):
         from backend.FacilityData.spot_observation_fact import _summary_csv_workspace
 

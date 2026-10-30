@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. 운영 summary CSV의 원문 크기 사전 검사·파서 선예약·행/파서 참조의 반환 전 정리를 연결했다. 관련 596시험과 제한된 순서 모델·산술 증명을 각각 검증했다. 이 결과는 전체 메모리/RSS 상한의 검증이 아니다. decoder 오류가 보유하는 입력·JSON 해석·SHA hex·오프라인 metadata 등 남은 임시 내용 비용은 7.2에 남는다. 초기 이력 읽기/인덱스·등록부·Path·객체/RSS는 7.3, 접수 전 지연은 7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-10-30 현재: **하위 단계 완료 21개·진행 1개·대기 23개**. 7.1 완료, 7.2 진행 중이다. runtime CSV의 파서 선예약에 이어 디코딩 오류의 object/args·완료된 디코더 프레임 입력을 예약 반환 전에 정리했다. 동일 오류 객체·chunk 위치·표준 이유·기존 원인 예외와 CSV 원본을 보존하고599개 관련 시험 및 한정 순서 모델을 검증했다. JSON 해석·SHA hex·offline metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 새 raw pass/field-limit 락의 영향은7.4로 구분한다. 현재 근거와 남은 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`
