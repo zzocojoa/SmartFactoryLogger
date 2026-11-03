@@ -1,0 +1,17 @@
+spec ManifestReaderBudgetRetry.tla
+check INVARIANTS TypeOK LockOrder NoStaleSourceAdoption AtomicFailureIntent NoOldRecovery FailureHistoryLatched
+check PROPERTIES AllRequestsReturn RecoveryAfterSpace
+reach ReaderDenied | base
+reach LatestIntentQueued | latest-old
+reach ChangedSourceRefused | change-generation
+reach BackoffCapped | cap
+reach VerifiedReplacement | base
+run base | Calls=1 MaxRetries=1 OldStage=FALSE Change="none"
+run latest-old | Calls=2 MaxRetries=1 OldStage=TRUE Change="none"
+run cap | Calls=1 MaxRetries=5 OldStage=FALSE Change="none"
+run no-extra-retry | Calls=1 MaxRetries=0 OldStage=FALSE Change="none"
+run change-generation | Calls=2 MaxRetries=1 OldStage=FALSE Change="generation"
+run change-object | Calls=2 MaxRetries=1 OldStage=FALSE Change="object"
+run change-identity | Calls=2 MaxRetries=1 OldStage=FALSE Change="identity"
+run change-bytes | Calls=2 MaxRetries=1 OldStage=FALSE Change="bytes"
+run change-sha | Calls=2 MaxRetries=1 OldStage=FALSE Change="sha"

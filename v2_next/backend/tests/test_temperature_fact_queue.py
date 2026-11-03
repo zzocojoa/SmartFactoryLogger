@@ -35,6 +35,74 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_realtime_refresh_reserves_admitted_csv_cells_with_registered_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp,ExitStack() as stack:
+            for name in ('_spot_observation_queue','_spot_observation_queue_path','_spot_observation_fact_writer'):
+                stack.enter_context(patch.object(spot_api,name,None))
+            stack.enter_context(patch.object(spot_api.config,'LOG_PATH',tmp))
+            stack.enter_context(patch.object(spot_api.config,'SPOT_OBSERVATION_FACT_ENABLED',True))
+            owner=service=None
+            try:
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                owner=spot_api._spot_observation_queue
+                await asyncio.to_thread(owner._queue.join)
+                self.assertTrue(await asyncio.to_thread(owner.close,3))
+                service=CSVLoggerService(require_runtime_manifest_state=True)
+                service.fallback_log_dir=Path(tmp)
+                service.apply_config(log_path=Path(tmp),auto_save=True,csv_v1_enabled=False,
+                                     csv_v2_enabled=True,csv_v2_sidecar_enabled=True)
+                service.start()
+                data=FactoryData(Time='2026-11-03T12:00:00.000',Status='Running',Press=30.0,Spot=500.0,
+                                 Product_No_operator='6'*(2*1024**2),Mold_No_operator='1',
+                                 spot_observation_key='synthetic-A:1')
+                self.assertEqual(service.enqueue_detailed(data)['status'],'ACCEPTED')
+                del data
+                deadline=time.monotonic()+15
+                while service.get_runtime_state()['pending_event_count']:
+                    self.assertLess(time.monotonic(),deadline,service.get_runtime_state())
+                    await asyncio.sleep(.01)
+                paths=list(Path(tmp).glob('Factory_Integrated_Log*.csv'))
+                self.assertEqual(len(paths),1)
+                csv_path=paths[0]
+                metadata=csv_path.with_suffix('.metadata.json')
+                self.assertTrue(metadata.exists(),service.get_runtime_state())
+                key=service._csv_sidecar_generations[csv_path],metadata
+                self.assertIn(key,service._csv_sidecar_receipts)
+                original_csv,original_fact=csv_path.read_bytes(),owner.destination_path.read_bytes()
+                reader_class=csv.DictReader
+                observed=[]
+
+                class ObservedReader(reader_class):
+                    def __init__(self,f,*args,**kwargs):
+                        self.realtime=(getattr(f,'name',None) or
+                                       getattr(getattr(f,'handle',None),'name',None))==str(csv_path)
+                        super().__init__(f,*args,**kwargs)
+                    def __next__(self):
+                        row=super().__next__()
+                        if self.realtime:
+                            cells=len(row.get('Product_No_operator',''))
+                            with service._runtime_lock:
+                                credit=service._pending_source_payload_bytes+service._pending_processing_payload_bytes
+                            observed.append((cells,credit,owner.snapshot()['budget_pending_bytes']))
+                        return row
+
+                with patch.object(csv,'DictReader',ObservedReader):
+                    result=service.refresh_spot_observation_fact_manifest_for_csv(csv_path)
+                print('REALTIME_CONTENT_BOUNDARY='+json.dumps(observed),flush=True)
+                self.assertEqual(result,metadata)
+                self.assertTrue(observed)
+                self.assertEqual(observed[0][0],2*1024**2)
+                self.assertEqual(csv_path.read_bytes(),original_csv)
+                self.assertEqual(owner.destination_path.read_bytes(),original_fact)
+                self.assertTrue(all(cells<=credit for cells,credit,_ in observed),
+                                'returned realtime cell contents alone exceed active CSV credit')
+            finally:
+                if service is not None and service.running:
+                    await asyncio.to_thread(service.stop,timeout_sec=5)
+                if owner is not None:
+                    await asyncio.to_thread(owner.close,3)
+
+
     async def test_closed_summary_reserves_temporary_hash_and_returns_captured_string(self):
         from backend.FacilityData import spot_observation_fact as fact_module
 
@@ -1176,7 +1244,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
 
                 def open_file(path, mode="r", *args, **kwargs):
                     handle = original_open(path, mode, *args, **kwargs)
-                    target = ((boundary == "csv_read" and path == csv_path and mode == "r")
+                    target = ((boundary == "csv_read" and path == csv_path and mode in ("r", "rb"))
                               or (boundary == "metadata_write" and mode in ("w", "x", "r+")
                                   and path == metadata_path.with_name(metadata_path.name + ".tmp")))
                     return SwitchOnClose(handle) if target and not switched else handle

@@ -2370,6 +2370,117 @@ ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/
 **7.2는 in-progress**다. standalone/offline SHA 출력·metadata·realtime reader의 중첩 내용은 남는다.
 
 
+
+## 7.2 추가 — realtime CSV reader 예약·정리와 최신 요청 재시도 (2026-11-03)
+
+기준 HEAD는 `c12a7ee94f001d1ecc5bc94a5b397b02ed5560ff`다. **7.2의 부분 구현·검증이며 전체 완료가 아니다.**
+실제 strict CSV service에서 2MiB 제품번호가 접수·저장되고 등록된 metadata가 존재하는 경로를 재현했다.
+반환된 제품번호 내용만2,097,152바이트인데 당시 CSV 총 예약은243,677바이트였다.
+SPOT 예약0은 별도 owner의 값이며 CSV 여유가 아니다. 원본 CSV·fact는 변하지 않았다.
+이는 입력이 큰 실제 접수 경로에서 **재현됨(`reproduced`)**이며 RSS 초과·데이터 손상을 확정한 결과가 아니다.
+
+[CSV 서비스](../../backend/FacilityData/repository.py#L1707)는 기존 bounded CSV helper를 재사용하고
+CSV64MiB 예산을 전체 소비자 범위 동안 유지한다. EOF만으로 C 파서 필드 버퍼의 예약을 돌려주지 않는다.
+완료된 오류 프레임·헤더·C reader·마지막 행의 참조를 정리한 뒤 반환한다. 마지막 행의 sequence만 해석하는 기존 동작,
+0·이전 행의 잘못된 sequence·빈 CSV·잘못된 마지막 행·Unicode/multiline·디코딩 오류의 호환성도 검사했다.
+SPOT16MiB root는 별개이며 두 예산을 합쳐 여유로 쓰지 않는다. 기존 문자 크기 산식은 변경하지 않았다.
+
+기존 staging-budget 회귀가 새 reader 거절 단계에서 최신 갱신 이유를 잃고 이전 이유를 게시하는 오류를 드러냈다.
+generation·정확한 receipt 객체·파일 identity·예상 크기·SHA가 모두 같은 등록 원본일 때만 실패와 최신 요청을 함께 기록한다.
+기존 due worker가 유입 없이 재시도하며, 요청이 남아 있으면 예전 staged snapshot으로 대신 복구하지 않는다.
+이 과정의 첫 수정은 nonreentrant runtime Lock을 재획득해 로컬 시험을 멈추게 했다. 해당 시험 프로세스만 식별·중단한
+[기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-reader-deadlock-r1.json)을 보존했다.
+기존 잠금 내부 본문을 private locked helper로 그대로 분리했고 AST 동일성을 검사했다.
+새 GuardedLock 시험은 같은 실수를 무한 대기 대신 assertion으로 탐지한다. 운영 프로세스를 중단한 것이 아니다.
+
+### 실제 코드 검사
+
+- native RED1개·1.453초·실패1·exit1 → 최소 예약 수정 후 GREEN1개·1.859초·exit0.
+  당시 CSV 예약은34,064,109바이트였고 원본 CSV·fact가 같았다. 이 호출의 동기 처리 지연을 poll 성능 통과로 해석하지 않는다.
+- 새 수명 시험과 최신 요청·5가지 source guard 시험, EOF/조기 반환/일반 오류/정확한 한도/1바이트 부족,
+  반환 후 reader shell의 header/C reader 분리, 디코딩 오류, 마지막 행 해석을 확인했다.
+- 실제 코드 사본의 보호를 제거한 native 음성 제어8개를 모두 탐지했다. 예약·완료 프레임·헤더·fallback 행·최신 이유·SHA guard·잠금 재획득·중첩 필드 제한을
+  제거/변경한 사본에서 예상 assertion 실패를 확인했고 오류0, 원본 소스 hash 불변이었다. 제품 코드의 새로운 결함8개라는 뜻은 아니다.
+- 최신 관련 native 회귀는 **625개·0 skip·553.214초·실패1·exit1**이다(624개 통과). F01 포함,35개 관련 소스의 실행 전후 hash 일치.
+  대상은 이전620개 관련 실행에 실제 CSV/owner 재현1개와 CSV service 경계4개를 더한 범위이며 전체 health가 아니다.
+- Ruff 제품/시험3파일 exit0, 프로젝트 기본 Mypy14소스 exit0. 최종 제품 소스에서 검사했다.
+  변경하지 않은 diagnostics/config 직접 Mypy의 기존 오류3/2개는11.2에 유지하며 이번에 반복 실행하지 않았다.
+- 최초 기존 집중 검사7개 중 실패2개는 바이너리 읽기로 바뀐 파일 교체 주입의 r/rb 대응과 최신 이유 손실이었다.
+  전자는 주입 경로만 r/rb에 맞췄고 거절 assertion을 유지했다. 후자는 제품을 수정했다.
+  중간 fixture mode 오류·활성 probe128바이트를 reader 누출로 오해한 assertion·native 음성 제어의 field-limit 부수 오류도
+  로그에 보존했다. 마지막 검사는 probe의 독립 예약과 reader 예약을 구분하고 stop 뒤 총 예약0을 요구한다.
+
+### 전체 회귀에서 확인한 추가 경계
+
+첫 전체 관련 실행은624개·541.290초·실패1/오류1·exit1이었다. 큰200,000행 CSV의 안쪽 offline fact reader가
+바깥의 작은 record field-limit를 상속받아 초기화되지 않았다. 바깥 bounded record 검사와 예약은 유지하면서,
+소비자 범위에는 기존64MiB field-limit를 중첩해 복원했다. 실제 대용량 검산은1개·18.573초·exit0으로 다시 통과했고
+작은 바깥 CSV 안에서 더 큰 offline 필드를 읽는 native 제어도 추가했다. 모델의 override는 이 같은 스레드의
+두 중첩 RLock 범위를 한 구간으로 추상화한다. 수치 field-limit 호환성은 native 시험으로 확인하며 새 모델 정리로 주장하지 않는다.
+
+다른 실패는 약4MiB 단일 필드가 저장된 뒤 읽기 workspace67,375,320바이트와 기존 점유244,568바이트가
+CSV64MiB 예산에 들어오지 않은 경우다. 한도를 올리거나 정상 종료로 표시하지 않았다. 기존 joined metadata 시험은
+원래 목적의 접수/조합 메모리 계측을 위해 sidecar를 명시적으로 끄고, 새 별도 시험은 동일한 큰 입력의 접수·저장 후
+종료 실패·finalized=false·manifest-refresh-failed·실패 이력·producer/첫 sample 식별·원본 CSV 보존을 요구한다.
+이는 큰 접수 입력이 항상 최종 읽기 예산에도 들어간다는 보장이 없다는 제한이다. 이 한계는7.2의 최종 범위 검토에 남긴다.
+처음 추가 fixture에서 실제 receipt에 없는 sample_seq를 참조한 오류도 보존하고 producer_seq/instance와 저장 sample을 따로 대조하도록 수정했다.
+
+재실행 r2는625개·560.721초·오류1·exit1이었다. 수정한 두 경계는 통과했지만 기존
+`test_busy_image_file_does_not_hold_csv_startup`의 opening.result(timeout=.5)에서 TimeoutError가 났다.
+제품·원래 시험·시간 제한을 변경하지 않은 집중5회는0.504초·exit0이었다. 직접 원인은 확정하지 않았으며
+원래 실패 기록을 보존한다. 현재 source hash 그대로 전체 관련 검사를 다시 실행해 최종 결과를 아래에 연결한다.
+세 번째 전체 실행은625개·553.214초·실패1·exit1이었다. 기존
+`test_control_and_partial_lifespan_cleanup_overlap_without_mixing_receipts`가 기대_exit(0) 대신_exit(2)를 기록했다.
+원래 제품/시험/시간 제한을 바꾸지 않은 진단 집중20회는4.997초·실패0·오류0이었고, 새 CSV reader 호출0도 확인했다.
+직접 원인은 여전히 미확정이며 선택된 집중 통과로 전체 실패를 PASS로 바꾸지 않는다.
+추가 전체 반복은 중단하고 아래 결과를 실제 실패로 유지한다. 최종 health/11.2에서 두 실패 이력을 확인해야 한다.
+
+### 위험 평가와 형식 검증
+
+자원 소유권·중첩 예산·정리 순서·실패/재시도/잠금은 높은 위험이다. 상태 모델은 테스트가 고정한 실행 외의 작은 순서 조합을 검사한다.
+AGENTS.md의 새 지침과 `agent-formal-verify` 스킬에 따라 도구 READY를 확인하고 대상별 agent를 사용했다.
+동일 파일·운영 상태 변경은 병렬로 하지 않았다. WSL 검사는512MiB heap·명령별90초로 직렬 실행했고 주 담당자가 최종 파일을 다시 검사했다.
+reader의 초기10분이 전체 소스 읽기에 소요돼10분을 한 번 연장한 사실은 실행 계획 보완 기록에 남겼다.
+
+TLC의 통과는 **명시된 작은 설정에서 모델에 표현한 순서를 전부 조사해 위반을 찾지 못했다**는 뜻이다.
+상태 수는 실제 프로그램 시험 횟수가 아니다. mutation은 모델 사본에 의도한 오류를 심어 검사가 실패할 수 있음을 확인한다.
+
+| 모델 | 코드에서 확인한 속성과 경계 | 최종 결과 |
+|---|---|---|
+| [RealtimeCsvReaderScope](../../tla/RealtimeCsvReaderScope.tla) | 선택된 Calls/Rows0–3, 고정 다른 CSV 점유, scan/parser 거절, 읽기·decode·소비자·변환 오류, 조기 반환·EOF·반복. 생성 전 예약, 전체 소비자 범위 과금, header/C buffer/행/완료 프레임 정리 뒤 한 번 반환, 같은 오류·문맥/순서 유지. 소비자가 결국 반환할 때 정리가 끝난다는 조건부 속성. | 16/16 설정·10/10 도달 조건·520상태, mutation14/14; root 재실행 각각 exit0 |
+| [ManifestReaderBudgetRetry](../../tla/ManifestReaderBudgetRetry.tla) | 요청1–2개·실패0/1/5회·기존 stage 유무·5가지 원본 변경. U→R 잠금, 원본 검증, 실패/요청의 원자 게시, 최신 serial 이유, 예전 stage 제외, 이력 유지,30초 backoff 상한. 여유 회복 뒤 유입 없이 복구. | 9/9 설정·5/5 도달 조건·1,356상태, mutation13/13; root 재실행 각각 exit0 |
+
+각 도달 조건의 선택 설정·최단 길이는 root matrix 로그, 전체 반례 상태는 보존된 negative 로그와 검산 manifest에 한 번 연결한다.
+주 담당자가 모든 축약 상태를 읽고 source 이벤트와 대조했다. reader의14개·retry의13개 반례는 **의도한 model-only 제어**다.
+실제 예약 누락·중간 코드의 잠금 재획득·최신 이유 손실은 native 재현/회귀 근거로 따로 구분한다.
+5가지 receipt 변경은 native 주입이며, pending 접수 뒤 임의 재바인딩을 허용하는 실제 호출자가 있다는 주장은 하지 않는다.
+처음 CRLF 때문에 spec/script 경로를 못 찾았던 negative 수집은 runner 오류로 보존하고, 실제 반례로 세지 않았다.
+새 LF 수집의27개 로그에서 invariant 위반 또는 deadlock과 예상 checker exit1을 확인했다.
+
+기존 CSV workspace 산식의 충분성은 별도 산술 증명의 **외부 가정**으로 재사용했다. 새 Lean 증명은 없다.
+표준 정리의 반환·자원 해제, 실행 가능한 담당자가 결국 실행된다는 fairness와 한정 요청/여유 회복을 가정한다.
+임의 외부 body/header 복사·보유, OOM/BaseException, custom codec, close 불확실성, 임의 동시 요청 순서,
+SQLite/index/객체·RSS·전체 종료 프로토콜은 이번 모델로 증명하지 않는다. 자세한 가정·소스 hash는 모델 header에 있다.
+
+재검사 명령에서 `<skill-dir>`은 설치된 formal-verify 스킬 경로, `<repo>`는 이 저장소의 절대경로다.
+
+```bash
+bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/RealtimeCsvReaderScope.matrix
+# SUMMARY 16 of 16 runs passed, 10 of 10 reach checks passed, 520 distinct states in total
+python3 <skill-dir>/scripts/mutate.py <repo>/tla/RealtimeCsvReaderScope.mutations
+# SUMMARY 14 of 14 mutations detected
+bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/ManifestReaderBudgetRetry.matrix
+# SUMMARY 9 of 9 runs passed, 5 of 5 reach checks passed, 1356 distinct states in total
+python3 <skill-dir>/scripts/mutate.py <repo>/tla/ManifestReaderBudgetRetry.mutations
+# SUMMARY 13 of 13 mutations detected
+```
+
+native 전체 명령과 격리 환경은 [실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-realtime-reader-regression-r3.ps1),
+전체 로그·exit·소스·형식 모델·반례·기존 보호 파일은 [이번 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-reader-verification-r4.json)에 연결한다.
+[호출 분류](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-reader-caller-scope-r2.md)에서 운영 strict 경로와 explicit offline 도구를 구분했다.
+사용자 AGENTS.md·별도 감사 문서·6개 stash·F01·기존 형식 모델을 보존했다. 서버·VM·설치·배포·전체 백업은 하지 않았다.
+**7.2는 in-progress**다. 다음 수정 대상은 접수는 되지만 최종 읽기 workspace가64MiB를 넘는 단일 필드 경계다. 원본 보존·실패 판정만으로 이 입력의 정상 마감까지 해결한 것으로 보지 않는다. 운영 metadata 중첩·반복 실패 근거의 최종 대조도 남으며 offline 도구를 운영 예산 약속으로 확대하지 않는다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. runtime summary 진단 JSON에 이어 종료/과거 구간 검산의 SHA 문자열을 생성 전에 예약하고, 비교·오류 정리 후 반환한다. 실제 파일은 다시 읽어 검산하고 반환 SHA는 이미 보유한 문자열을 재사용한다. 관련 회귀620개와 한정 순서 모델을 검증했다. standalone/offline SHA 출력·metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 실제 접수된 큰 realtime CSV를 읽는 동안의 파서·헤더·행 내용 예약과 일반 오류 정리 수명을 보완했다. 읽기 예산 부족 시 같은 등록 원본의 최신 갱신 이유를 보존하고 유입 없이 재시도한다. 최신 관련 회귀는625개 중624개 통과·1개 실패(exit1)이며 한정 상태 모델2개는 통과했다. 약4MiB 단일 필드의 접수 예산과 최종 읽기 예산 불일치 처리, 운영 metadata 중첩·반복 실패 근거의 최종 대조는7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

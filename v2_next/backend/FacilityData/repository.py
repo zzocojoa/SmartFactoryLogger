@@ -62,6 +62,7 @@ from backend.FacilityData.spot_observation_fact import (
     build_spot_observation_fact_manifest,
     build_spot_observation_key,
     parse_spot_diagnostic_evidence_codes,
+    _summary_fact_reader,
 )
 from backend.FacilityData.spot_config_provenance import build_spot_configuration_snapshot
 from backend.FacilityData.spot_image_fact import (
@@ -1702,6 +1703,23 @@ class CSVLoggerService:
                     or any(path == metadata_path and state["manual_recovery_required"]
                            for (_, path), state in self._csv_sidecar_pending.items()))
 
+    @contextmanager
+    def _manifest_csv_reader(self, csv_path: Path) -> Iterator[Any]:
+        # Keep the bounded CSV workspace through the whole consumer scope:
+        # iteration ending alone does not release DictReader's C field buffer.
+        with _summary_fact_reader(csv_path, lambda size, _reason: self._reserve_csv_output(size)) as reader, \
+                csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT):
+            try:
+                yield reader
+            except Exception as error:
+                traceback.clear_frames(error.__traceback__)
+                raise
+            finally:
+                # The caller may still hold this DictReader object. Detach its
+                # header contents before the inner helper drops its C reader.
+                reader.fieldnames = None
+                reader = None
+
     def refresh_spot_observation_fact_manifest_for_csv(
         self,
         csv_path: Path,
@@ -1712,6 +1730,10 @@ class CSVLoggerService:
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
             return None
         with ExitStack() as resources:
+            with self._runtime_lock:
+                source_generation = self._csv_sidecar_generations.get(csv_path)
+                source_receipt = (self._csv_sidecar_receipts.get((source_generation, metadata_path))
+                                  if source_generation is not None else None)
             try:
                 payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
                     csv_path, _CSVSidecarUpdateRequest("refresh", closeout_reason), resources=resources)
@@ -1743,11 +1765,11 @@ class CSVLoggerService:
                     raise RuntimeError(
                         "SPOT observation fact runtime summary is unavailable"
                     )
-                with csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT), csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
+                with self._manifest_csv_reader(csv_path) as reader:
                     runtime_summary = (
                         spot_api_module.get_spot_observation_fact_manifest_summary(
                             fact_path=fact_path,
-                            realtime_rows=csv.DictReader(handle),
+                            realtime_rows=reader,
                             allow_offline_rebuild=not self._require_runtime_manifest_state,
                         )
                     )
@@ -1765,6 +1787,20 @@ class CSVLoggerService:
                         summary=runtime_summary,
                     )
             except Exception as exc:
+                if isinstance(exc, CSVOutputBudgetExceeded) and source_receipt is not None and source_generation is not None:
+                    # Reader pressure happens after the metadata read, before
+                    # staging can retain this intent. Retry only against that
+                    # same registered source; never borrow a newer receipt.
+                    with self._csv_sidecar_update_lock, self._runtime_lock:
+                        if (self._csv_sidecar_generations.get(csv_path) == source_generation
+                                and self._csv_sidecar_receipts.get((source_generation, metadata_path)) is source_receipt
+                                and source_receipt.created_identity == metadata_stamp[:2]
+                                and source_receipt.expected_bytes == metadata_stamp[2]
+                                and source_receipt.expected_sha256 == metadata_hash):
+                            self._record_csv_sidecar_write_failure_locked(
+                                csv_path, metadata_path, exc, generation=source_generation, recovering=True)
+                            source_receipt.update_request = _CSVSidecarUpdateRequest("refresh", closeout_reason)
+                            source_receipt.next_check_at = time.monotonic() + source_receipt.retry_delay
                 self.logger.warning(
                     "Failed to build refreshed CSV v2 observation fact manifest: %s",
                     exc,
@@ -1781,17 +1817,20 @@ class CSVLoggerService:
                 and not self._require_runtime_manifest_state
             ):
                 try:
-                    with csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT), csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
+                    with self._manifest_csv_reader(csv_path) as reader:
                         final_row: Optional[dict[str, str]] = None
-                        for final_row in csv.DictReader(handle):
-                            pass
-                    if final_row is not None:
-                        final_persisted_sample_seq = int(final_row["sample_seq"])
-                        persisted_at = datetime.fromtimestamp(
-                            csv_path.stat().st_mtime,
-                            timezone.utc,
-                        ).isoformat().replace("+00:00", "Z")
-                except (KeyError, OSError, TypeError, ValueError):
+                        try:
+                            for final_row in reader:
+                                pass
+                            if final_row is not None:
+                                final_persisted_sample_seq = int(final_row["sample_seq"])
+                                persisted_at = datetime.fromtimestamp(
+                                    csv_path.stat().st_mtime,
+                                    timezone.utc,
+                                ).isoformat().replace("+00:00", "Z")
+                        finally:
+                            final_row = None
+                except (KeyError, OSError, TypeError, ValueError, CSVOutputBudgetExceeded):
                     final_persisted_sample_seq = None
                     persisted_at = None
             if final_persisted_sample_seq is None or persisted_at is None:
@@ -2696,27 +2735,36 @@ class CSVLoggerService:
     ) -> None:
         sidecar_path = csv_path.with_suffix(".metadata.json")
         with self._runtime_lock:
-            generation = self._csv_sidecar_generations.get(csv_path) if generation is None else generation
-            if generation is None:
-                return  # Offline metadata without an admitted output has no generation proof.
-            key = generation, sidecar_path
-            state = self._csv_sidecar_pending.get(key)
-            if state is None:
-                state = {
-                    "config_generation": generation,
-                    "destination_key": hashlib.sha256(str(sidecar_path.parent).encode("utf-8")).hexdigest(),
-                    "required_file_key": hashlib.sha256(str(sidecar_path).encode("utf-8")).hexdigest(),
-                    "oldest_pending_monotonic": time.monotonic(), "clock_domain": clock_domain_id(),
-                    "failure_count": 0, "manual_recovery_required": False,
-                }
-                self._csv_sidecar_pending[key] = state
-            if not recovering and (generation, sidecar_path) in self._csv_sidecar_recovery:
-                # A refresh/suppression failure is a different intent. Do not
-                # publish an older initial snapshot as recovery of that update.
-                state["manual_recovery_required"] = True
-            state.update(last_error=type(exc).__name__, failure_count=state["failure_count"] + 1)
-            self._csv_sidecar_write_failure_count += 1
-            self._runtime_write_failure_observed = True
+            self._record_csv_sidecar_write_failure_locked(
+                csv_path, sidecar_path, exc, generation=generation, recovering=recovering)
+
+    def _record_csv_sidecar_write_failure_locked(
+        self, csv_path: Path, sidecar_path: Path, exc: Exception, *,
+        generation: Optional[int] = None, recovering: bool = False,
+    ) -> None:
+        # The caller owns the non-reentrant runtime lock. This also lets a
+        # reader failure validate its receipt and queue its intent atomically.
+        generation = self._csv_sidecar_generations.get(csv_path) if generation is None else generation
+        if generation is None:
+            return  # Offline metadata without an admitted output has no generation proof.
+        key = generation, sidecar_path
+        state = self._csv_sidecar_pending.get(key)
+        if state is None:
+            state = {
+                "config_generation": generation,
+                "destination_key": hashlib.sha256(str(sidecar_path.parent).encode("utf-8")).hexdigest(),
+                "required_file_key": hashlib.sha256(str(sidecar_path).encode("utf-8")).hexdigest(),
+                "oldest_pending_monotonic": time.monotonic(), "clock_domain": clock_domain_id(),
+                "failure_count": 0, "manual_recovery_required": False,
+            }
+            self._csv_sidecar_pending[key] = state
+        if not recovering and (generation, sidecar_path) in self._csv_sidecar_recovery:
+            # A refresh/suppression failure is a different intent. Do not
+            # publish an older initial snapshot as recovery of that update.
+            state["manual_recovery_required"] = True
+        state.update(last_error=type(exc).__name__, failure_count=state["failure_count"] + 1)
+        self._csv_sidecar_write_failure_count += 1
+        self._runtime_write_failure_observed = True
 
     @staticmethod
     def _sidecar_file_identity(info: os.stat_result) -> tuple[int, int]:

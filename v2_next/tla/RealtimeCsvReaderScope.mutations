@@ -1,0 +1,87 @@
+mutation read one row beyond admitted rows
+detects TypeOK
+only rows3
+- /\ h.pc = "consume" /\ h.reads < Rows /\ h.reads < StopAfter
++ /\ h.pc = "consume" /\ h.reads <= Rows /\ h.reads <= StopAfter
+
+mutation borrow existing metadata charge
+detects Budget
+only rows3
+- Init == /\ charged = Other
++ Init == /\ charged = 0
+
+mutation allocate reader before owned grant
+detects AdmittedBeforeAllocation
+only rows3
+- THEN /\ charged' = charged + Q
+-          /\ h' = [h EXCEPT !.parserCredit = Q, !.parserLeases = @+1,
+-                   !.granted = TRUE, !.pc = "construct"]
++ THEN /\ charged' = charged
++          /\ h' = [h EXCEPT !.parserCredit = 0,
++                   !.granted = FALSE, !.pc = "construct"]
+
+mutation keep completed consumer row frame
+detects NoUnchargedContents
+only body
+- /\ h' = [h EXCEPT !.childRow = 0, !.pc = "detachHeader"] /\ UNCHANGED charged
++ /\ h' = [h EXCEPT !.pc = "detachHeader"] /\ UNCHANGED charged
+
+mutation wrap same failure in a new error
+detects SameError
+only read
+- !.raised = h.error,
++ !.raised = "replacementError",
+
+mutation reverse realtime row delivery
+detects Ordered
+only rows3
+- !.delivered = Append(@, h.reads+1), !.pc = "body"]
++ !.delivered = Append(@, Rows-h.reads), !.pc = "body"]
+
+mutation forget field limit restoration before refund
+detects CleanupOrder
+only rows3
+- /\ h' = [h EXCEPT !.override = FALSE, !.pc = "detachC"] /\ UNCHANGED charged
++ /\ h' = [h EXCEPT !.pc = "detachC"] /\ UNCHANGED charged
+
+mutation retain header alias on caller held DictReader
+detects DetachedRetainedReader
+only rows3
+- /\ h' = [h EXCEPT !.headerAliases = @ \ {h.call}, !.pc = "restore"] /\ UNCHANGED charged
++ /\ h' = [h EXCEPT !.pc = "restore"] /\ UNCHANGED charged
+
+mutation refund parser twice
+detects RefundOnce
+only rows3
+- !.parserRefunds = @+1,
++ !.parserRefunds = @+2,
+
+mutation cleanup hangs after consumer exit
+detects ConditionalCleanup
+only rows3
+- ClearFrames == /\ h.pc = "clearFrames"
++ ClearFrames == /\ h.pc = "neverClearFrames"
+
+mutation refund at EOF before consumer scope cleanup
+detects NoUnchargedContents
+only rows3
+- !.eof = TRUE, !.pc = IF Caller = "fallback" THEN "interpret" ELSE "scopeExit"]
++ !.eof = TRUE, !.pc = IF Caller = "fallback" THEN "interpret" ELSE "refundParser"]
+
+mutation retain C field buffer after refund
+detects NoUnchargedContents
+only rows3
+- /\ h' = [h EXCEPT !.cBuffers = @ \ {h.call}, !.pc = "closeText"] /\ UNCHANGED charged
++ /\ h' = [h EXCEPT !.pc = "closeText"] /\ UNCHANGED charged
+
+mutation retain fallback active final row after refund
+detects NoUnchargedContents
+only fallback
+- /\ h' = [h EXCEPT !.activeRow = 0, !.pc = "clearFrames"] /\ UNCHANGED charged
++ /\ h' = [h EXCEPT !.pc = "clearFrames"] /\ UNCHANGED charged
+
+mutation replace preserved foreign error context
+detects SameError
+only read
+- !.raisedContext = h.context, !.pc = "between"] /\ UNCHANGED charged
++ !.raisedContext = "replacementContext", !.pc = "between"] /\ UNCHANGED charged

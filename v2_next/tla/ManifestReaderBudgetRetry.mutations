@@ -1,0 +1,80 @@
+mutation reader handler calls public recorder and self-acquires nonreentrant runtime lock
+detects AllRequestsReturn
+only base
+- RecordFailure == /\ rpc = "record" /\ rlock = "caller"
++ RecordFailure == /\ rpc = "record" /\ rlock = "none"
+
+mutation failure records but loses queued intent
+detects AtomicFailureIntent
+only base
+- /\ request' = IF ValidSource THEN call ELSE request
++ /\ request' = request
+
+mutation failure history reset after verified publication
+detects FailureHistoryLatched
+only base
+- /\ UNCHANGED <<requester, chosen, ulock, latest, history, environment, staleAdopted>>
++ /\ failures' = 0
++ /\ UNCHANGED <<requester, chosen, ulock, latest, denialEvents, retries, delay, due, environment, staleAdopted>>
+
+mutation accept changed generation
+detects NoStaleSourceAdoption
+only change-generation
+- ValidSource == SourceMatches
++ ValidSource == TRUE
+
+mutation accept different receipt object
+detects NoStaleSourceAdoption
+only change-object
+- ValidSource == SourceMatches
++ ValidSource == TRUE
+
+mutation accept changed created identity
+detects NoStaleSourceAdoption
+only change-identity
+- ValidSource == SourceMatches
++ ValidSource == TRUE
+
+mutation accept changed expected byte count
+detects NoStaleSourceAdoption
+only change-bytes
+- ValidSource == SourceMatches
++ ValidSource == TRUE
+
+mutation accept changed expected SHA
+detects NoStaleSourceAdoption
+only change-sha
+- ValidSource == SourceMatches
++ ValidSource == TRUE
+
+mutation publish obsolete reason instead of latest selected request
+detects NoOldRecovery
+only latest-old
+- /\ chosen' = request
++ /\ chosen' = IF request > 0 THEN 1 ELSE 0
+
+mutation recover old staged snapshot despite a queued newer intent
+detects NoOldRecovery
+only latest-old
+- OldPublish == /\ wpc = "old" /\ rlock = "none"
+-               /\ request = 0
++ OldPublish == /\ wpc \in {"old", "retry"} /\ rlock = "none"
++               /\ oldStage
+
+mutation retry never publishes after occupancy releases
+detects RecoveryAfterSpace
+only base
+- WorkerLock == /\ wpc = "idle" /\ ulock = "none"
++ WorkerLock == /\ wpc = "idle" /\ ulock = "none" /\ request = 0
+
+mutation runtime acquisition does not own update lock
+detects LockOrder
+only base
+- /\ ulock' = "caller" /\ rpc' = "runtimeLock"
++ /\ ulock' = "none" /\ rpc' = "runtimeLock"
+
+mutation backoff exceeds thirty second cap
+detects TypeOK
+only cap
+- NextDelay == IF delay * 2 > 30 THEN 30 ELSE delay * 2
++ NextDelay == delay * 2

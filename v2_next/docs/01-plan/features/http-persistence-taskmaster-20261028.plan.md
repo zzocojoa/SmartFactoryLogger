@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-03 현재: **하위 단계 완료21개·진행1개·대기23개**. 7.1 완료, 7.2 진행 중이다. runtime summary 진단 JSON에 이어 종료/과거 구간 검산의 SHA 문자열을 생성 전에 예약하고, 비교·오류 정리 후 반환한다. 실제 파일은 다시 읽어 검산하고 반환 SHA는 이미 보유한 문자열을 재사용한다. 관련 회귀620개와 한정 순서 모델을 검증했다. standalone/offline SHA 출력·metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 결과·제한·다음 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-03 현재: **하위 단계 완료21개·진행1개·대기23개**. 7.1 완료, 7.2 진행 중이다. 실제 접수된 큰 realtime CSV를 읽는 동안의 파서·헤더·행 내용 예약과 일반 오류 정리 수명을 보완했다. 읽기 예산 부족 시 같은 등록 원본의 최신 갱신 이유를 보존하고 유입 없이 재시도한다. 최신 관련 회귀는625개 중624개 통과·1개 실패(exit1)이며 한정 상태 모델2개는 통과했다. 약4MiB 단일 필드의 접수 예산과 최종 읽기 예산 불일치 처리, 운영 metadata 중첩·반복 실패 근거의 최종 대조는7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 결과·제한·다음 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

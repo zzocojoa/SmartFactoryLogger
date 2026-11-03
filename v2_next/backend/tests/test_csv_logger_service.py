@@ -70,6 +70,325 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_manifest_csv_reader_owns_contents_through_consumer_and_cleanup(self) -> None:
+        from backend.FacilityData import spot_observation_fact as fact_module
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, False)
+            path = tmp_dir / "realtime.csv"
+            header = "diagnostic-😀" * 1024
+            with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([header, "sample_seq"])
+                writer.writerow(["x" * 131072, "bad-earlier-sequence"])
+                writer.writerow(["y" * 262144, "2"])
+            original = path.read_bytes()
+            workspace = fact_module._summary_csv_workspace(fact_module._summary_csv_record_bytes(io.BytesIO(original)))
+            previous_limit = csv.field_size_limit()
+            for mode in ("complete", "early", "error"):
+                with self.subTest(mode=mode), service._reserve_csv_output(17):
+                    injected = OSError("injected consumer failure")
+                    held = []
+
+                    def consume(reader):
+                        total = 0
+                        for row in reader:
+                            value = row[header]
+                            self.assertGreaterEqual(service._pending_processing_payload_bytes, workspace + 17)
+                            total += len(value)
+                            if mode == "error":
+                                raise injected
+                            if mode == "early":
+                                return total
+                        return total
+
+                    try:
+                        with service._manifest_csv_reader(path) as reader:
+                            held.append(reader)
+                            actual = consume(reader)
+                            self.assertEqual(actual, 131072 if mode == "early" else 393216)
+                            self.assertEqual(service._pending_processing_payload_bytes, workspace + 17,
+                                             "EOF must not refund a still-owned CSV field buffer")
+                    except OSError as error:
+                        self.assertEqual(mode, "error")
+                        self.assertIs(error, injected)
+                        trace = error.__traceback__
+                        while trace:
+                            if trace.tb_frame.f_code.co_name == "consume":
+                                self.assertIsNone(trace.tb_frame.f_locals.get("row"))
+                                self.assertIsNone(trace.tb_frame.f_locals.get("value"))
+                            trace = trace.tb_next
+                    else:
+                        self.assertNotEqual(mode, "error")
+                    self.assertEqual(service._pending_processing_payload_bytes, 17)
+                    self.assertEqual(len(held), 1)
+                    self.assertIsNone(held[0].reader)
+                    self.assertIsNone(held[0]._fieldnames)
+                    self.assertEqual(csv.field_size_limit(), previous_limit)
+                    self.assertEqual(path.read_bytes(), original)
+
+            mode = "complete"
+            limit = service.get_runtime_state()["pending_payload_byte_limit"]
+            for free in (workspace - 1, workspace):
+                with self.subTest(free=free), service._reserve_csv_output(limit - free):
+                    entered = []
+                    if free < workspace:
+                        with self.assertRaises(CSVOutputBudgetExceeded):
+                            with service._manifest_csv_reader(path):
+                                entered.append(True)
+                        self.assertEqual(entered, [])
+                    else:
+                        with service._manifest_csv_reader(path) as reader:
+                            self.assertEqual(consume(reader), 393216)
+                    self.assertEqual(service._pending_processing_payload_bytes, limit - free)
+            self.assertEqual(service._pending_processing_payload_bytes, 0)
+            self.assertEqual(csv.field_size_limit(), previous_limit)
+            self.assertEqual(path.read_bytes(), original)
+
+            small = tmp_dir / "small.csv"
+            small.write_text("sample_seq\n1\n", encoding="utf-8")
+            nested = tmp_dir / "offline-fact.csv"
+            nested.write_text("diagnostic\n" + "x" * 4096 + "\n", encoding="utf-8")
+            with service._manifest_csv_reader(small) as reader:
+                list(reader)
+                self.assertGreaterEqual(csv.field_size_limit(), 4096,
+                                        "a small outer record must not narrow a nested offline reader")
+                with fact_module._summary_fact_reader(nested, None) as fact_reader:
+                    self.assertEqual(next(fact_reader)["diagnostic"], "x" * 4096)
+            self.assertEqual(csv.field_size_limit(), previous_limit)
+            self.assertEqual(service._pending_processing_payload_bytes, 0)
+
+    def test_manifest_csv_reader_decode_and_last_sample_compatibility(self) -> None:
+        from backend.FacilityData import spot_observation_fact as fact_module
+        from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, False)
+            path = tmp_dir / "invalid.csv"
+            original = b"sample_seq,Product_No_operator\n1,\xff\n"
+            path.write_bytes(original)
+            previous_limit = csv.field_size_limit()
+            with self.assertRaises(UnicodeDecodeError) as caught:
+                with service._manifest_csv_reader(path) as reader:
+                    list(reader)
+            self.assertEqual(caught.exception.object, b"")
+            self.assertEqual(service._pending_processing_payload_bytes, 0)
+            self.assertEqual(csv.field_size_limit(), previous_limit)
+            self.assertEqual(path.read_bytes(), original)
+
+            writer = SpotObservationFactWriter(tmp_dir / "spot_observation_fact.csv")
+            self.assertTrue(writer.ensure_initialized())
+            with self.closed_runtime_fact_owner(writer):
+                for sequences, final in ((["bad-earlier", "3"], 3), (["3", "bad-last"], None), ([], None), (["0"], 0)):
+                    with self.subTest(sequences=sequences):
+                        path = tmp_dir / "realtime.csv"
+                        with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                            output = csv.writer(handle)
+                            output.writerow(["sample_seq", "Product_No_operator", "spot_observation_key"])
+                            for sequence in sequences:
+                                output.writerow([sequence, "6" * 4096 + "😀\n", ""])
+                        original = path.read_bytes()
+                        metadata = path.with_suffix(".metadata.json")
+                        metadata.write_text("{}", encoding="utf-8")
+                        workspace = fact_module._summary_csv_workspace(
+                            fact_module._summary_csv_record_bytes(io.BytesIO(original)))
+                        reserve = service._reserve_csv_output
+                        parser_refunds = []
+
+                        @contextmanager
+                        def observed_reservation(size, **kwargs):
+                            with reserve(size, **kwargs):
+                                try:
+                                    yield
+                                finally:
+                                    if size == workspace:
+                                        frame = sys._getframe()
+                                        try:
+                                            while frame and frame.f_code.co_name != "refresh_spot_observation_fact_manifest_for_csv":
+                                                frame = frame.f_back
+                                            self.assertIsNotNone(frame)
+                                            self.assertIsNone(frame.f_locals.get("final_row"))
+                                            reader = frame.f_locals["reader"]
+                                            self.assertIsNone(reader.reader)
+                                            self.assertIsNone(reader._fieldnames)
+                                            parser_refunds.append(True)
+                                        finally:
+                                            del frame
+
+                        with patch.object(service, "_reserve_csv_output", observed_reservation):
+                            result = service.refresh_spot_observation_fact_manifest_for_csv(path)
+                        self.assertEqual(result, metadata if final is not None else None)
+                        if final is not None:
+                            self.assertEqual(json.loads(metadata.read_text())["csv_closeout"]["final_persisted_sample_seq"], final)
+                        else:
+                            self.assertEqual(metadata.read_bytes(), b"{}")
+                        self.assertEqual(parser_refunds, [True, True], "realtime join and fallback both own bounded readers")
+                        self.assertEqual(service._pending_processing_payload_bytes, 0)
+                        self.assertEqual(csv.field_size_limit(), previous_limit)
+                        self.assertEqual(path.read_bytes(), original)
+
+    def test_manifest_csv_reader_oversized_admitted_row_preserves_failed_closeout(self) -> None:
+        from backend.FacilityData import spot_observation_fact as fact_module
+        from backend.FacilityData.persistence_payload import csv_parser_field_limit
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            fields = ["product_" + "X" * (2 * 1024**2), "mold_" + "Y" * (2 * 1024**2)]
+            data = self.create_data("2026-03-09T07:20:25.000", 30.0)
+            data.operator_metadata_missing_fields = fields
+            service.start()
+            try:
+                receipt = service.enqueue_detailed(data)
+                self.assertEqual(receipt["status"], "ACCEPTED")
+                deadline = time.monotonic() + 10
+                while service.get_runtime_state()["pending_event_count"]:
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(.01)
+                path, = self.list_v2_files(tmp_dir)
+                original = path.read_bytes()
+                workspace = fact_module._summary_csv_workspace(
+                    fact_module._summary_csv_record_bytes(io.BytesIO(original)))
+                self.assertGreater(workspace, service.get_runtime_state()["pending_payload_byte_limit"])
+                self.assertFalse(service.stop(timeout_sec=30), "an oversized read cannot claim complete closeout")
+                state = service.get_runtime_state()
+                self.assertGreaterEqual(state["csv_sidecar_write_failure_count"], 1)
+                self.assertEqual(state["pending_payload_bytes"], 0)
+                metadata = json.loads(path.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+                self.assertFalse(metadata["spot_observation_fact_closeout"]["finalized"])
+                self.assertEqual(metadata["spot_observation_fact_closeout"]["reason"], "manifest-refresh-failed")
+                self.assertEqual(path.read_bytes(), original)
+                with csv_parser_field_limit(len(original)):
+                    rows = self.read_rows(path)
+                self.assertEqual(len(rows), 2)
+                self.assertEqual(receipt["producer_seq"], 1)
+                self.assertEqual(rows[1][rows[0].index("sample_seq")], "1")
+                self.assertEqual(rows[1][rows[0].index("logger_service_instance_id")], receipt["producer_instance_id"])
+                self.assertEqual(rows[1][rows[0].index("operator_metadata_missing_fields")], ",".join(fields))
+            finally:
+                if service.running:
+                    service.stop(timeout_sec=30)
+
+    def test_manifest_csv_reader_budget_failure_retries_latest_registered_request(self) -> None:
+        from dataclasses import replace
+        from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        with self.create_temp_dir() as tmp_dir:
+            writer = SpotObservationFactWriter(tmp_dir / "spot_observation_fact.csv")
+            self.assertTrue(writer.ensure_initialized())
+            with self.closed_runtime_fact_owner(writer):
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                service.start()
+                try:
+                    self.assertEqual(service.enqueue_detailed(
+                        self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 5
+                    while service.get_runtime_state()["pending_event_count"]:
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(.01)
+                    path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
+                    metadata = path.with_suffix(".metadata.json")
+                    original_csv, original_metadata = path.read_bytes(), metadata.read_bytes()
+                    original_fact = writer.output_path.read_bytes()
+                    original_reader = service._manifest_csv_reader
+                    change_source = None
+
+                    @contextmanager
+                    def pressured_reader(csv_path):
+                        if change_source is not None:
+                            change_source()
+                        state = service.get_runtime_state()
+                        free = state["pending_payload_byte_limit"] - state["pending_payload_bytes"]
+                        with service._reserve_csv_output(free):
+                            with original_reader(csv_path) as reader:
+                                yield reader
+
+                    class GuardedLock:
+                        def __init__(self, lock):
+                            self.lock, self.owner = lock, None
+
+                        def __enter__(inner):
+                            self.assertNotEqual(inner.owner, threading.get_ident(), "non-reentrant runtime lock acquired twice")
+                            inner.lock.acquire()
+                            inner.owner = threading.get_ident()
+                            return inner
+
+                        def __exit__(inner, *_):
+                            inner.owner = None
+                            inner.lock.release()
+
+                    with service._csv_sidecar_update_lock:
+                        guard = GuardedLock(service._runtime_lock)
+                        with patch.object(service, "_runtime_lock", guard), \
+                                patch.object(service, "_manifest_csv_reader", pressured_reader):
+                            for reason in ("older-reader-pressure", "latest-reader-pressure"):
+                                self.assertIsNone(service.refresh_spot_observation_fact_manifest_for_csv(
+                                    path, closeout_reason=reason))
+                                state = service.get_runtime_state()
+                                pending, = state["csv_sidecar_pending"]
+                                self.assertEqual(pending["last_error"], CSVOutputBudgetExceeded.__name__)
+                                self.assertFalse(pending["manual_recovery_required"])
+                                self.assertEqual(state["pending_payload_bytes"], state["csv_probe_workspace_bytes"])
+                                key = state["csv_config_generation"], metadata
+                                self.assertEqual(service._csv_sidecar_receipts[key].update_request.reason, reason)
+                                self.assertEqual(metadata.read_bytes(), original_metadata)
+                            failures = service.get_runtime_state()["csv_sidecar_write_failure_count"]
+                            for changed in ("generation", "object", "identity", "bytes", "sha"):
+                                with self.subTest(changed=changed):
+                                    original_receipt = service._csv_sidecar_receipts[key]
+                                    saved = replace(original_receipt)
+
+                                    def replace_source():
+                                        with service._runtime_lock:
+                                            if changed == "generation":
+                                                service._csv_sidecar_generations[path] = key[0] + 1
+                                            elif changed == "object":
+                                                service._csv_sidecar_receipts[key] = replace(original_receipt)
+                                            elif changed == "identity":
+                                                device, file_id = original_receipt.created_identity
+                                                original_receipt.created_identity = device, file_id + 1
+                                            elif changed == "bytes":
+                                                original_receipt.expected_bytes += 1
+                                            else:
+                                                original_receipt.expected_sha256 = "0" * 64
+
+                                    change_source = replace_source
+                                    try:
+                                        self.assertIsNone(service.refresh_spot_observation_fact_manifest_for_csv(
+                                            path, closeout_reason="stale-source-request"))
+                                        self.assertEqual(service.get_runtime_state()["csv_sidecar_write_failure_count"], failures)
+                                        self.assertEqual(service._csv_sidecar_receipts[key].update_request.reason,
+                                                         "latest-reader-pressure")
+                                        self.assertEqual(metadata.read_bytes(), original_metadata)
+                                    finally:
+                                        with service._runtime_lock:
+                                            service._csv_sidecar_generations[path] = key[0]
+                                            service._csv_sidecar_receipts[key] = original_receipt
+                                            original_receipt.created_identity = saved.created_identity
+                                            original_receipt.expected_bytes = saved.expected_bytes
+                                            original_receipt.expected_sha256 = saved.expected_sha256
+                                        change_source = None
+                    deadline = time.monotonic() + 6
+                    while service.get_runtime_state()["csv_sidecar_pending"]:
+                        self.assertLess(time.monotonic(), deadline, service.get_runtime_state())
+                        time.sleep(.01)
+                    published = json.loads(metadata.read_text(encoding="utf-8"))
+                    self.assertEqual(published["csv_closeout"]["closeout_reason"], "latest-reader-pressure")
+                    self.assertGreaterEqual(service.get_runtime_state()["csv_sidecar_write_failure_count"], 2)
+                    recovered = service.get_runtime_state()
+                    self.assertEqual(recovered["pending_payload_bytes"], recovered["csv_probe_workspace_bytes"],
+                                     "reader credit must be returned while an independent CSV probe may be active")
+                    self.assertEqual(path.read_bytes(), original_csv)
+                    self.assertEqual(writer.output_path.read_bytes(), original_fact)
+                    self.assertFalse(service.stop(timeout_sec=5), "recovery must preserve failure history")
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                finally:
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
     @contextmanager
     def closed_runtime_fact_owner(self, writer):
         from backend.FacilityData.drivers import spot_api
@@ -9262,6 +9581,9 @@ raise AssertionError('The actual retirement boundary was not reached')
         self.addCleanup(csv.field_size_limit, previous_field_limit)
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v2_enabled=True)
+            # This test measures admission/join ownership, not the separate
+            # closeout reader's workspace limit (covered explicitly above).
+            service.apply_config(csv_v2_sidecar_enabled=False)
             data = self.create_data("2026-03-09T07:20:25.000", 30.0)
             fields = ["product_" + "X" * (2 * 1024**2), "mold_" + "Y" * (2 * 1024**2)]
             data.operator_metadata_missing_fields = fields
