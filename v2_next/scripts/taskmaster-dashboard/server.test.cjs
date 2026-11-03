@@ -94,7 +94,11 @@ test('latest scope evidence requires an actual matching native log hash',async t
   const manifest=path.join(f.root,'verification-r1.json');fs.writeFileSync(manifest,JSON.stringify({native,scope:'one selected unit'}));
   fs.writeFileSync(path.join(f.root,'regression-r2.log'),log);
   fs.writeFileSync(path.join(f.root,f.files.progress),`## 7.2 current\n[proof](${manifest.replaceAll('\\','/')})\n## 현재 상태`);
+  const progressTime=new Date('2026-11-04T02:00:00Z');
+  fs.utimesSync(path.join(f.root,f.files.progress),progressTime,progressTime);
   let state=await (await fetch(f.url+'/api/state')).json();assert.equal(state.evidence.status,'verified');assert.equal(state.evidence.native.tests,3);
+  assert.equal(state.activityUpdatedAt,progressTime.toISOString());
+  assert.notEqual(state.activityUpdatedAt,state.evidence.native.completedAt,'new activity must not inherit an older test timestamp');
   fs.appendFileSync(path.join(f.root,'regression-r2.log'),'changed');
   state=await (await fetch(f.url+'/api/state')).json();assert.equal(state.evidence.status,'unconfirmed');assert.equal(state.evidence.native,null);
 });

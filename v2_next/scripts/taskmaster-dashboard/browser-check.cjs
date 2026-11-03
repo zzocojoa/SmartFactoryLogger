@@ -20,7 +20,9 @@ const {createServer}=require('./server.cjs');
     const url=`http://127.0.0.1:${server.address().port}`;
     const state=await (await fetch(url+'/api/state')).json();
     assert.equal(state.schema,'sfl-taskmaster-dashboard-v1');
-    browser=await chromium.launch({headless:true});
+    // The host's headless GPU path can omit painted content from captures.
+    // Software rendering keeps these review screenshots reproducible.
+    browser=await chromium.launch({headless:true,args:['--disable-gpu']});
     const page=await browser.newPage({viewport:{width:1540,height:1080},deviceScaleFactor:1});
     page.on('pageerror',error=>errors.push(error.message));
     page.on('request',req=>{if(!req.url().startsWith(url+'/'))external.push(req.url());});
@@ -39,6 +41,7 @@ const {createServer}=require('./server.cjs');
       assert.ok(!(await page.locator('#evidence').innerText()).includes('개 시험'));
     }
     await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
+    assert.ok((await page.locator('#activity-date').innerText()).includes('문서 갱신'));
     const checked=await page.locator('#checked').innerText();
     await page.waitForTimeout(5300);assert.notEqual(await page.locator('#checked').innerText(),checked,'polling should actually refresh');
     const docChange={...state,revision:'docs-only-ui-probe',nextAction:'문서만 바뀐 다음 조치 자동 반영'};

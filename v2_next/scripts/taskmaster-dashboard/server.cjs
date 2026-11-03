@@ -169,10 +169,11 @@ function snapshot(repoRoot,evidenceRoot,readGit=gitInfo) {
   const next=text.remaining.match(/\*\*바로 다음 작업:\*\*([^\n]+)/)?.[1]?.trim()||null;
   const latestTitle=[...text.progress.matchAll(/^## (.+)$/gm)].filter(m=>m[1]!=='현재 상태').at(-1)?.[1]||null;
   const taskSource=path.join(repoRoot,SOURCES.tasks), git=readGit(repoRoot);
+  const activityUpdatedAt=fs.statSync(path.join(repoRoot,SOURCES.progress)).mtime.toISOString();
   return {schema:'sfl-taskmaster-dashboard-v1',observedAt:new Date().toISOString(),repoRoot,tag:'master',
-    revision:digest(JSON.stringify({text,git})),
+    revision:digest(JSON.stringify({text,git,activityUpdatedAt})),
     git,counts,phases,tasks,current:subs.filter(s=>s.status==='in-progress'),nextAction:next,
-    latestTitle,evidence:latestEvidence(text.progress,evidenceRoot),
+    latestTitle,activityUpdatedAt,evidence:latestEvidence(text.progress,evidenceRoot),
     separateIssues:text.remaining.includes('A01')?[{id:'A01',title:'설정 주기 불일치',status:'별도 감사 항목',note:'Task Master 하위 단계 집계에 포함되지 않습니다. 미완료 목록에서 관리합니다.'}]:[],
     source:{file:SOURCES.tasks,sha256:digest(text.tasks),updatedAt:fs.statSync(taskSource).mtime.toISOString()},
     documents:Object.entries(SOURCES).filter(([key])=>key!=='tasks').map(([id,file])=>({id,file,url:`/document/${id}`}))};
