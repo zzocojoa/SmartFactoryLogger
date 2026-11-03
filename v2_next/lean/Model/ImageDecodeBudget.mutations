@@ -1,0 +1,39 @@
+mutation omit a requested text copy
+- def jsonBudget (bytes chars width copies : Nat) : Nat := bytes + copies * (chars * width)
++ def jsonBudget (bytes chars width copies : Nat) : Nat := bytes + 1 * (chars * width)
+
+mutation omit UTF8 bytes from early lower bound
+- def earlyReject (n copies limit : Nat) : Bool := decide ((copies + 1) * (n + 2) > limit)
++ def earlyReject (n copies limit : Nat) : Bool := decide (copies * (n + 2) > limit)
+
+mutation reject exact early boundary
+- def earlyReject (n copies limit : Nat) : Bool := decide ((copies + 1) * (n + 2) > limit)
++ def earlyReject (n copies limit : Nat) : Bool := decide ((copies + 1) * (n + 2) >= limit)
+
+mutation omit copies from Unicode lower bound
+-   decide ((1 + copies * width) * (n + 2) > limit)
++   decide ((1 + width) * (n + 2) > limit)
+
+mutation sum per-event capacities instead of sharing maximum
+- def decodePool (a b : Nat) : Nat := max a b
++ def decodePool (a b : Nat) : Nat := a + b
+
+mutation charge full decoder again rather than incremental maximum
+- def poolDelta (pool demand : Nat) : Nat := max pool demand - pool
++ def poolDelta (pool demand : Nat) : Nat := pool + demand - pool
+
+mutation subtract new demand rather than the old pool
+- def poolDelta (pool demand : Nat) : Nat := max pool demand - pool
++ def poolDelta (pool demand : Nat) : Nat := max pool demand - demand
+
+mutation omit existing decode capacity from preflight allowance
+- def prepareCapacity (free pool : Nat) : Nat := free + pool
++ def prepareCapacity (free pool : Nat) : Nat := free
+
+mutation retain serialization credit after publication
+-   charged - serial + admissionIncrement bytes pool demand
++   charged + admissionIncrement bytes pool demand
+
+mutation refund the entire pool although smaller owners remain
+- def shrinkRefund (old new : Nat) : Nat := old - new
++ def shrinkRefund (old new : Nat) : Nat := old

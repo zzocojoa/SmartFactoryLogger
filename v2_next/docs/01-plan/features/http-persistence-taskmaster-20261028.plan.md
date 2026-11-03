@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-03 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 실제0.5초/3초 poll·1초flush와 독립 PLCService를 계측하고, 불가능한 큰 문자열의 거절 전 반복 검사를 최소 수정했다. 65MiB 거절 경계의 tick 밀림은 해소됐으나 저장 가능한32MiB 이미지 접수의 지연과 독립 이미지 작업50MiB의 loop 지연·decode 예산 실패가 남는다. 관련 회귀344개를두 실행의ID로 대조했고, 전체 Lean645개 선언·새 모델 의도적 오류5개·native벡터21개를 확인했다. 전체U05/health/설치본 검증 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 상세는 [7.4 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-03 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 이미지 접수 시 단일 writer의 최대 decode 공간을 공유 예약하고 재시도·완료·제한된 append 대여까지 보완했다. 실제50MiB 입력은 접수 전에 같은ID로 거절되며0.3435ms·tick 밀림0회·worker 실패0회를 확인했다. 저장 가능한32MiB는 이미지8개가 저장됐지만664.2888ms·tick 밀림2회로 CPU 준비 지연이 남는다. 관련295개 회귀와 새2개 벡터 시험, 전체Lean693선언·TLC15설정/93,268상태·의도적 오류30개를 확인했다. 전체U05/health/설치본 완료는 아니며 U04/U06/U08/U09·별도A01도 남는다. 상세는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

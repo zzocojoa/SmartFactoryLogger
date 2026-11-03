@@ -430,6 +430,14 @@ _spot_image_capture_dropped_invalid_count = 0
 _spot_image_capture_pending_payload_bytes = 0
 _spot_image_capture_pending_stages: Dict[int, _ImageCapturePendingStage] = {}
 _spot_image_workspace_stages: Dict[object, _ImageCapturePendingStage] = {}
+# One writer decodes at a time. Book the largest unfinished decode once,
+# including a capture retained for retry, before promising its admission.
+_spot_image_decode_reservations: Dict[int, int] = {}
+_spot_image_decode_capacity_bytes = 0
+_SPOT_IMAGE_DECODE_CAPACITY_TOKEN = object()
+_spot_image_decode_active_token: Optional[int] = None
+_spot_image_decode_retained_bytes = 0
+_spot_image_decode_borrowed_bytes = 0
 _spot_image_capture_failure_count = 0
 _spot_image_capture_recovery: Optional[_SpotImageCaptureEvent] = None
 _spot_image_capture_retry_at: Optional[float] = None
@@ -750,21 +758,33 @@ def _spot_image_capture_config_signature() -> tuple[Path, Path, int, float]:
 def _reserve_image_writer_payload(
     size: int, reason: str, sink_id: str, destination: Path, generation: int,
 ) -> Iterator[None]:
-    global _spot_image_capture_pending_payload_bytes
+    global _spot_image_capture_pending_payload_bytes, _spot_image_decode_borrowed_bytes
     destination_key = _image_destination_key(destination)
     token = object()
     with _spot_image_capture_lock:
-        if _spot_image_capture_pending_payload_bytes + size > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT:
+        borrowed = 0
+        if (reason == "image_fact_append_byte_limit"
+                and threading.current_thread() is _spot_image_capture_thread
+                and _spot_image_decode_active_token in _spot_image_decode_reservations):
+            # This append scope releases its formatting buffers before it
+            # returns. Reader/probe leases can outlive a failed close and must
+            # retain their independent full reservation instead.
+            borrowed = min(size, max(0, _spot_image_decode_capacity_bytes
+                                     - _spot_image_decode_retained_bytes - _spot_image_decode_borrowed_bytes))
+        charged = size - borrowed
+        if _spot_image_capture_pending_payload_bytes + charged > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT:
             raise PayloadBudgetExceeded(reason)
-        _spot_image_capture_pending_payload_bytes += size
+        _spot_image_decode_borrowed_bytes += borrowed
+        _spot_image_capture_pending_payload_bytes += charged
         _spot_image_workspace_stages[token] = _ImageCapturePendingStage(
-            time.monotonic(), clock_domain_id(), generation, ((sink_id, destination_key),), size)
+            time.monotonic(), clock_domain_id(), generation, ((sink_id, destination_key),), charged)
     try:
         yield
     finally:
         with _spot_image_capture_lock:
             _spot_image_workspace_stages.pop(token)
-            _spot_image_capture_pending_payload_bytes -= size
+            _spot_image_capture_pending_payload_bytes -= charged
+            _spot_image_decode_borrowed_bytes -= borrowed
 
 
 def _image_probe_manual_recovery_required() -> bool:
@@ -945,6 +965,7 @@ def _spot_image_capture_worker() -> None:
     global _spot_image_capture_last_error_at, _spot_image_capture_last_error_code, _spot_image_capture_last_error_message
     global _spot_image_capture_last_write_at, _spot_image_capture_written_count
     global _spot_image_capture_pending_payload_bytes
+    global _spot_image_decode_active_token, _spot_image_decode_retained_bytes
     global _spot_image_capture_recovery, _spot_image_capture_retry_at, _spot_image_capture_retry_delay
     global _spot_image_capture_retry_error_count, _spot_image_capture_recovered_count
     global _spot_image_initialization_retry_at, _spot_image_initialization_retry_delay
@@ -1033,22 +1054,35 @@ def _spot_image_capture_worker() -> None:
                     text_bytes = event.snapshot_text_storage_bytes or 4 * len(event.observation_snapshot)
                     required = 2 * text_bytes
                     with _spot_image_capture_lock:
-                        if _spot_image_capture_pending_payload_bytes + required > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT:
-                            raise PayloadBudgetExceeded
-                        _spot_image_capture_pending_payload_bytes += required
-                        processing_bytes = required
+                        reserved_decode = _spot_image_decode_reservations.get(id(event))
+                        if reserved_decode is not None:
+                            if reserved_decode != required or required > _spot_image_decode_capacity_bytes:
+                                raise RuntimeError("Image decode capacity lost its admission binding")
+                        else:
+                            # Legacy direct events did not reserve a decode lease.
+                            if _spot_image_capture_pending_payload_bytes + required > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT:
+                                raise PayloadBudgetExceeded
+                            _spot_image_capture_pending_payload_bytes += required
+                            processing_bytes = required
                         admitted_stage = _spot_image_capture_pending_stages.get(id(event))
-                        if admitted_stage is not None:
+                        if admitted_stage is not None and reserved_decode is None:
                             _spot_image_workspace_stages[id(event)] = replace(admitted_stage, payload_bytes=required)
                     decoded_snapshot = json.loads(event.observation_snapshot)
                     retained = decoded_string_bytes(decoded_snapshot)
                     if retained > required:
                         raise RuntimeError("Image snapshot exceeded its decode bound")
-                    with _spot_image_capture_lock:
-                        _spot_image_capture_pending_payload_bytes -= processing_bytes - retained
-                        processing_bytes = retained
-                        if admitted_stage is not None:
-                            _spot_image_workspace_stages[id(event)] = replace(admitted_stage, payload_bytes=retained)
+                    if reserved_decode is None:
+                        with _spot_image_capture_lock:
+                            _spot_image_capture_pending_payload_bytes -= processing_bytes - retained
+                            processing_bytes = retained
+                            if admitted_stage is not None:
+                                _spot_image_workspace_stages[id(event)] = replace(admitted_stage, payload_bytes=retained)
+                    else:
+                        with _spot_image_capture_lock:
+                            _spot_image_decode_active_token = id(event)
+                            _spot_image_decode_retained_bytes = retained
+                    # A registered lease stays at its full peak through retry;
+                    # another producer cannot spend capacity this owner needs.
                 else:
                     decoded_snapshot = event.observation_snapshot
                 failure_stage = "write_capture"
@@ -1090,9 +1124,16 @@ def _spot_image_capture_worker() -> None:
                 # transition. Shutdown can therefore never observe a recorded
                 # failure while the same capture still appears unfinished.
                 with _spot_image_capture_lock:
+                    if _spot_image_decode_active_token == event_token:
+                        if _spot_image_decode_borrowed_bytes:
+                            raise RuntimeError("Image append reservation escaped its capture")
+                        _spot_image_decode_active_token = None
+                        _spot_image_decode_retained_bytes = 0
                     _spot_image_workspace_stages.pop(event_token, None)
                     if not retain_for_retry:
                         _spot_image_capture_pending_stages.pop(event_token, None)
+                        _spot_image_decode_reservations.pop(event_token, None)
+                        _sync_image_decode_capacity_locked()
                     # Remove the stage before this object's id can be reused
                     # by a producer, and release payload before its budget.
                     del event
@@ -1179,6 +1220,21 @@ def _image_destination_key(path: Path) -> str:
     return hashlib.sha256(os.fsencode(os.path.normcase(os.path.abspath(path)))).hexdigest()
 
 
+def _sync_image_decode_capacity_locked() -> None:
+    """Keep one capacity lease bound to its original unfinished capture."""
+    global _spot_image_capture_pending_payload_bytes, _spot_image_decode_capacity_bytes
+    if _spot_image_decode_reservations:
+        token = max(_spot_image_decode_reservations, key=_spot_image_decode_reservations.__getitem__)
+        capacity = _spot_image_decode_reservations[token]
+        _spot_image_workspace_stages[_SPOT_IMAGE_DECODE_CAPACITY_TOKEN] = replace(
+            _spot_image_capture_pending_stages[token], payload_bytes=capacity)
+    else:
+        capacity = 0
+        _spot_image_workspace_stages.pop(_SPOT_IMAGE_DECODE_CAPACITY_TOKEN, None)
+    _spot_image_capture_pending_payload_bytes += capacity - _spot_image_decode_capacity_bytes
+    _spot_image_decode_capacity_bytes = capacity
+
+
 def _image_pending_destinations_locked() -> list[Dict[str, Any]]:
     destinations: Dict[tuple[int, str, str], Dict[str, Any]] = {}
     stages: list[tuple[object, _ImageCapturePendingStage, bool]] = [
@@ -1260,6 +1316,7 @@ def _image_shutdown_status_locked() -> Dict[str, Any]:
         "dropped_payload_limit_count": _spot_image_capture_dropped_payload_limit_count,
         "dropped_invalid_count": _spot_image_capture_dropped_invalid_count,
         "pending_payload_bytes": _spot_image_capture_pending_payload_bytes,
+        "pending_decode_capacity_bytes": _spot_image_decode_capacity_bytes,
         "oldest_pending_monotonic": oldest,
         "stage_due_monotonic": oldest,
         "clock_domain": clock_domain_id() if timing_known else None,
@@ -1397,6 +1454,8 @@ def _reset_spot_image_capture_state_for_tests() -> None:
     global _spot_image_capture_dropped_oversize_count, _spot_image_capture_dropped_queue_full_count
     global _spot_image_capture_dropped_pending_limit_count
     global _spot_image_capture_dropped_payload_limit_count, _spot_image_capture_pending_payload_bytes
+    global _spot_image_decode_capacity_bytes, _spot_image_decode_active_token
+    global _spot_image_decode_retained_bytes, _spot_image_decode_borrowed_bytes
     global _spot_image_capture_dropped_invalid_count
     global _spot_image_capture_failure_count, _spot_image_capture_last_enqueue_at, _spot_image_capture_last_write_at
     global _spot_image_capture_last_error_at, _spot_image_capture_last_error_code, _spot_image_capture_last_error_message
@@ -1432,6 +1491,11 @@ def _reset_spot_image_capture_state_for_tests() -> None:
         _spot_image_capture_pending_payload_bytes = 0
         _spot_image_capture_pending_stages.clear()
         _spot_image_workspace_stages.clear()
+        _spot_image_decode_reservations.clear()
+        _spot_image_decode_capacity_bytes = 0
+        _spot_image_decode_active_token = None
+        _spot_image_decode_retained_bytes = 0
+        _spot_image_decode_borrowed_bytes = 0
         _spot_image_capture_failure_count = 0
         _spot_image_capture_retry_at = None
         _spot_image_capture_retry_delay = 1.0
@@ -1587,6 +1651,7 @@ def get_spot_image_capture_health(*, wait_for_manifest: bool = True) -> Dict[str
             "dropped_payload_limit_count": _spot_image_capture_dropped_payload_limit_count,
             "dropped_invalid_count": _spot_image_capture_dropped_invalid_count,
             "pending_payload_bytes": _spot_image_capture_pending_payload_bytes,
+            "pending_decode_capacity_bytes": _spot_image_decode_capacity_bytes,
             "pending_payload_byte_limit": _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT,
             "failure_count": _spot_image_capture_failure_count,
             "pending_recovery": int(_spot_image_capture_recovery is not None),
@@ -1826,13 +1891,14 @@ def _enqueue_spot_image_capture_locked(
             _spot_image_capture_dropped_pending_limit_count += 1
             return ImageCaptureAdmissionResult("REJECTED_LIMIT", "pending_item_limit", capture_id)
         available = _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT - _spot_image_capture_pending_payload_bytes
+        decode_capacity = _spot_image_decode_capacity_bytes
     reserved_bytes = transferred_bytes = 0
     prepared_snapshot = snapshot_payload = event = None
     try:
         workspace = text_bytes = 0
         if snapshot is not None:
             prepared_snapshot, payload_bound, characters, width = prepare_json_payload(
-                snapshot, available - len(image_bytes),
+                snapshot, available - len(image_bytes) + decode_capacity, text_copies=2,
             )
             text_bytes = characters * width
             # Preflight uses spaced JSON, an upper bound for the existing
@@ -1870,6 +1936,16 @@ def _enqueue_spot_image_capture_locked(
             if _image_probe_manual_recovery_required():
                 _spot_image_capture_dropped_count += 1
                 return ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_probe_manual_recovery", capture_id)
+            decode_required = 2 * text_bytes
+            decode_delta = max(0, decode_required - _spot_image_decode_capacity_bytes)
+            if (_spot_image_capture_pending_payload_bytes - reserved_bytes + payload_size + decode_delta
+                    > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT):
+                raise PayloadBudgetExceeded
+            # Encoding temporaries are gone. Transfer their credit to the
+            # retained event before booking any incremental decode capacity.
+            prepared_snapshot = None
+            _spot_image_capture_pending_payload_bytes -= reserved_bytes - payload_size
+            reserved_bytes = payload_size
             try:
                 _SPOT_IMAGE_CAPTURE_QUEUE.put_nowait(event)
             except queue.Full:
@@ -1882,9 +1958,15 @@ def _enqueue_spot_image_capture_locked(
             _spot_image_capture_pending_stages[id(event)] = _ImageCapturePendingStage(
                 admitted_monotonic, clock_domain_id(), _spot_image_storage_generation,
                 (("image_fact", fact_key), ("image_jpeg", jpeg_key)), payload_size)
+            if decode_required:
+                _spot_image_decode_reservations[id(event)] = decode_required
+                _sync_image_decode_capacity_locked()
             _spot_image_capture_enqueued_count += 1
             _spot_image_capture_last_enqueue_at = time.time()
             _spot_image_capture_last_enqueue_monotonic = admitted_monotonic
+            # The worker may finish as soon as this lock is released. Leave
+            # the queued owner, not producer-frame aliases, holding its bytes.
+            prepared_snapshot = snapshot_payload = event = None
     except PayloadBudgetExceeded:
         with _spot_image_capture_lock:
             _spot_image_capture_dropped_count += 1

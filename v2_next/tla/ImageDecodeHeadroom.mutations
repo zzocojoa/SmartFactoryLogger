@@ -1,0 +1,136 @@
+mutation invalid terminal disposition
+detects TypeOK
+only ample
+- ![i].status=IF @="accepted" THEN @ ELSE "rejected"]
++ ![i].status=IF @="accepted" THEN @ ELSE "invalid"]
+
+mutation omit event payload refund
+detects Conservation
+only ample
+- /\ charged'=charged-Base(w.id)+PoolFor(nextOrder)-pool
++ /\ charged'=charged+PoolFor(nextOrder)-pool
+
+mutation publish before final capacity check
+detects BudgetBound
+only capacity-short
+- ELSE IF charged-p[i].credit+Base(i)+PoolFor(Append(order,i))-pool<=Capacity
++ ELSE IF TRUE
+
+mutation sum decode capacities instead of share maximum
+detects PoolShared
+only ample
+- Max(a,b) == IF a>=b THEN a ELSE b
++ Max(a,b) == a+b
+
+mutation release promised capacity on retry
+detects DecodeReserved
+only ample
+- Retry == /\ w.pc="writeDone" /\ ~w.retried /\ ~closed /\ w.writeOK
+-          /\ w'=[w EXCEPT !.pc="retry",!.live=FALSE,!.retained=0,!.retried=TRUE]
+-          /\ UNCHANGED <<book,p,peer,mutex,configOwner,ending>>
++ Retry == /\ w.pc="writeDone" /\ ~w.retried /\ ~closed /\ w.writeOK
++          /\ w'=[w EXCEPT !.pc="retry",!.live=FALSE,!.retained=0,!.retried=TRUE]
++          /\ pool'=0
++          /\ UNCHANGED <<order,q,accepted,completed,failed,charged,poolOwner,poolBinding,p,peer,mutex,configOwner,ending>>
+
+mutation relabel original capacity binding
+detects BindingPreserved
+only ample
+- /\ poolBinding'=FirstMaximum(Append(order,i))
++ /\ poolBinding'=0
+
+mutation forget pending ownership on retry
+detects Ownership
+only ample
+- Retry == /\ w.pc="writeDone" /\ ~w.retried /\ ~closed /\ w.writeOK
+-          /\ w'=[w EXCEPT !.pc="retry",!.live=FALSE,!.retained=0,!.retried=TRUE]
+-          /\ UNCHANGED <<book,p,peer,mutex,configOwner,ending>>
++ Retry == /\ w.pc="writeDone" /\ ~w.retried /\ ~closed /\ w.writeOK
++          /\ w'=[w EXCEPT !.pc="retry",!.live=FALSE,!.retained=0,!.retried=TRUE]
++          /\ order'=Remove(order,w.id)
++          /\ UNCHANGED <<q,accepted,completed,failed,charged,pool,poolOwner,poolBinding,p,peer,mutex,configOwner,ending>>
+
+mutation ignore closed admission gate
+detects NoLateAdmission
+only ample
+-               /\ IF closed
++               /\ IF FALSE
+
+mutation claim clean shutdown with retained retry owner
+detects CleanHonest
+only ample
+- /\ clean'=(Items(order)={} /\ charged=0 /\ ~w.live)
++ /\ clean'=TRUE
+
+mutation never finish independent workspace release
+detects Progress
+only ample
+- PeerRelease == /\ peer.pc="release" /\ mutex=5
+-                /\ charged'=charged-peer.held /\ peer'=[pc|->"done",held|->0] /\ mutex'=0
++ PeerRelease == /\ peer.pc="release" /\ mutex=5
++                /\ charged'=charged-peer.held /\ peer'=[pc|->"held",held|->0] /\ mutex'=0
+
+mutation charge registered decoder a second time
+detects Conservation
+only ample
+- Decode == /\ w.pc="decodeLocked" /\ mutex=3
+-           /\ w'=[w EXCEPT !.pc="decoding",!.live=TRUE,!.retained=Demand(w.id)] /\ mutex'=0
+-           /\ UNCHANGED <<book,p,peer,configOwner,ending>>
++ Decode == /\ w.pc="decodeLocked" /\ mutex=3
++           /\ w'=[w EXCEPT !.pc="decoding",!.live=TRUE,!.retained=Demand(w.id)] /\ mutex'=0
++           /\ charged'=charged+Demand(w.id)
++           /\ UNCHANGED <<order,q,accepted,completed,failed,pool,poolOwner,poolBinding,p,peer,configOwner,ending>>
+
+mutation omit newly promised decode delta
+detects Conservation
+only ample
+- /\ charged'=charged-p[i].credit+Base(i)+PoolFor(Append(order,i))-pool
++ /\ charged'=charged-p[i].credit+Base(i)
+
+mutation release producer credit while its payload alias is live
+detects ProducerCopiesOwned
+only ample
+- ![i].credit=0,![i].status="accepted",![i].live=FALSE,![i].pc="drop"]
++ ![i].credit=0,![i].status="accepted",![i].pc="drop"]
+
+mutation borrow capacity still occupied by decoded strings
+detects BorrowCapacity
+only append-fresh
+- borrow==IF Demand(w.id)>0 THEN Min(AppendSize,pool-w.retained-w.borrowed) ELSE 0
++ borrow==IF Demand(w.id)>0 THEN Min(AppendSize,pool) ELSE 0
+
+mutation charge the whole append as well as borrowing it
+detects AppendSplit
+only ample
+- fresh==AppendSize-borrow
++ fresh==AppendSize
+
+mutation retain borrowed amount after lexical append exit
+detects BorrowLifetime
+only ample
+- w'=[w EXCEPT !.pc="writeDone",!.borrowed=0,!.appendCredit=0]
++ w'=[w EXCEPT !.pc="writeDone",!.appendCredit=0]
+
+mutation forget fresh append refund
+detects Conservation
+only append-fresh
+- /\ charged'=charged-w.appendCredit
++ /\ charged'=charged
+
+mutation refund borrowed pool amount as new credit
+detects Conservation
+only append-fresh
+- /\ charged'=charged-w.appendCredit
++ /\ charged'=charged-w.borrowed
+
+mutation allow an unrelated reader workspace to borrow the pool
+detects Conservation
+only ample
+- /\ charged'=charged+PeerSize /\ peer'=[pc|->"held",held|->PeerSize]
++ /\ charged'=charged+Max(0,PeerSize-pool) /\ peer'=[pc|->"held",held|->PeerSize]
+
+mutation borrow on unregistered no-snapshot event
+detects UnregisteredNoBorrow
+only mixed-no-decode
+- borrow==IF Demand(w.id)>0 THEN Min(AppendSize,pool-w.retained-w.borrowed) ELSE 0
++ borrow==Min(AppendSize,pool-w.retained-w.borrowed)

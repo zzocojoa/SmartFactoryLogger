@@ -5,6 +5,7 @@ import csv
 from contextlib import ExitStack
 import hashlib
 import io
+import inspect
 import json
 import logging
 import os
@@ -981,7 +982,206 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
         self.assertEqual([row['spot_image_linked_observation_key'] for row in rows],
                          ['budget-fixture:1', 'budget-fixture:2', 'budget-fixture:4'])
 
-    def test_image_decode_budget_failure_preserves_capture_identity(self):
+    def test_capture_admission_rejects_unaffordable_decode_before_serialization(self):
+        self.stack.enter_context(patch.object(spot, '_SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT', 5 * 1024**2))
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        snapshot = {'spot_service_instance_id': 'decode-admission', 'spot_poll_seq': 1,
+                    'spot_last_poll_completed_at': '2026-09-29T00:00:01Z',
+                    'diagnostic_text': 'x' * (2 * 1024**2)}
+        image = io.BytesIO()
+        Image.new('RGB', (2, 2), (4, 5, 6)).save(image, format='JPEG')
+        capture_id = 'spotimg_20260929T000001000000Z_' + 'b' * 32
+        with patch.object(spot, '_spot_temperature_snapshot', snapshot), \
+             patch.object(spot, 'encode_json_payload', side_effect=AssertionError('impossible decode was encoded')):
+            receipt = spot._maybe_enqueue_spot_image_capture(
+                image_bytes=image.getvalue(), captured_at=1790640001.,
+                image_url='http://synthetic.invalid/image.jpg', source='test', capture_id=capture_id,
+                image_age_ms=0)
+        self.assertEqual((receipt.status, receipt.reason, receipt.capture_id),
+                         ('REJECTED_LIMIT', 'pending_byte_limit', capture_id))
+        state = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual((state['enqueued_count'], state['failure_count'], state['pending_payload_bytes']), (0, 0, 0))
+        self.assertEqual(state['dropped_payload_limit_count'], 1)
+
+    def test_shared_decode_pool_matches_lean_increment_vectors(self):
+        # ImageDecodeBudget.lean POOL_VECTOR deltas/increments, exercised on
+        # the real accounting helper before its caller's capacity guard. The
+        # last comparison checks that resulting charge against each quota;
+        # it is not evidence of an actual enqueue for over-budget inputs.
+        vectors = [
+            (4, 0, 8, 11, 8, 12, False), (4, 0, 8, 12, 8, 12, True), (4, 0, 8, 13, 8, 12, True),
+            (4, 16, 8, 3, 0, 4, False), (4, 16, 8, 4, 0, 4, True), (4, 16, 8, 5, 0, 4, True),
+            (4, 3, 8, 8, 5, 9, False), (4, 3, 8, 9, 5, 9, True), (4, 3, 8, 10, 5, 9, True),
+            (0, 0, 0, 0, 0, 0, True),
+            (52428800, 0, 104857600, 134217728, 104857600, 157286400, False),
+            (1048576, 67108864, 33554432, 1048576, 0, 1048576, True),
+        ]
+        for payload, pool, demand, free, delta, increment, allowed in vectors:
+            with self.subTest(payload=payload, pool=pool, demand=demand, free=free), ExitStack() as patches:
+                first = spot._ImageCapturePendingStage(1., 'vector-clock', 1, (('image_fact', 'first'),), 0)
+                second = spot._ImageCapturePendingStage(2., 'vector-clock', 2, (('image_fact', 'second'),), payload)
+                stages = {1: first, 2: second}
+                demands = {1: pool, 2: demand}
+                for name, value in {'_spot_image_capture_pending_payload_bytes': pool + payload,
+                                    '_spot_image_decode_capacity_bytes': pool,
+                                    '_spot_image_capture_pending_stages': stages,
+                                    '_spot_image_decode_reservations': demands,
+                                    '_spot_image_workspace_stages': {}}.items():
+                    patches.enter_context(patch.object(spot, name, value))
+                with spot._spot_image_capture_lock:
+                    spot._sync_image_decode_capacity_locked()
+                self.assertEqual(spot._spot_image_decode_capacity_bytes - pool, delta)
+                self.assertEqual(spot._spot_image_capture_pending_payload_bytes - pool, increment)
+                self.assertEqual(spot._spot_image_capture_pending_payload_bytes <= pool + free, allowed)
+                self.assertEqual(spot._spot_image_workspace_stages[spot._SPOT_IMAGE_DECODE_CAPACITY_TOKEN].payload_bytes,
+                                 max(pool, demand))
+
+    def test_image_publication_drops_producer_payload_aliases_before_unlock(self):
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        original = spot._spot_image_capture_lock
+        checked = []
+        testcase = self
+
+        class PublicationLock:
+            def __enter__(self):
+                original.acquire()
+                return self
+
+            def __exit__(self, *args):
+                frame = inspect.currentframe().f_back
+                try:
+                    if (frame.f_code.co_name == '_enqueue_spot_image_capture_locked'
+                            and frame.f_locals.get('transferred_bytes', 0)):
+                        for name in ('prepared_snapshot', 'snapshot_payload', 'event'):
+                            testcase.assertIsNone(frame.f_locals[name], f'producer retained {name} after handoff')
+                        checked.append(True)
+                finally:
+                    del frame
+                    original.release()
+
+            def __getattr__(self, name):
+                return getattr(original, name)
+
+        snapshot = {'spot_service_instance_id': 'alias-fixture', 'spot_poll_seq': 1, 'text': 'x' * 4096}
+        with patch.object(spot, '_spot_image_capture_lock', PublicationLock()), \
+             patch.object(spot, '_spot_temperature_snapshot', snapshot):
+            self.assertTrue(self.enqueue().accepted)
+            self.assertTrue(spot.flush_spot_image_capture_queue(3))
+        self.assertTrue(checked)
+        self.assertEqual(spot.get_spot_image_capture_shutdown_status()['pending_payload_bytes'], 0)
+
+    def test_image_decode_capacity_is_shared_and_shrinks_with_its_owner(self):
+        limit = 17 * 1024**2
+        self.stack.enter_context(patch.object(spot, '_SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT', limit))
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        entered = [threading.Event(), threading.Event()]
+        release = [threading.Event(), threading.Event()]
+        self.releases.extend(release)
+        writes = []
+
+        def blocked(path, data):
+            if path.is_relative_to(self.root / 'images'):
+                index = len(writes)
+                writes.append(path)
+                entered[index].set()
+                if not release[index].wait(10):
+                    raise RuntimeError('decode capacity test was not released')
+            return self.write_bytes(path, data)
+
+        demands = []
+        with patch.object(Path, 'write_bytes', blocked):
+            for index, length in enumerate((4 * 1024**2, 2 * 1024**2)):
+                snapshot = {'spot_service_instance_id': 'decode-capacity', 'spot_poll_seq': index + 1,
+                            'diagnostic_text': 'x' * length}
+                demands.append(2 * len(json.dumps(snapshot, ensure_ascii=False)))
+                with patch.object(spot, '_spot_temperature_snapshot', snapshot):
+                    self.assertTrue(self.enqueue().accepted)
+                if index == 0:
+                    self.assertTrue(entered[0].wait(3))
+            pending = spot.get_spot_image_capture_shutdown_status()
+            self.assertEqual(pending['pending_decode_capacity_bytes'], max(demands))
+            self.assertEqual(pending['unfinished_tasks'], 2)
+            base = pending['pending_capture_payload_bytes']
+            self.assertLessEqual(base + max(demands), limit)
+            self.assertGreater(base + sum(demands), limit, 'fixture must distinguish max from per-event reservations')
+            self.assertEqual(pending['pending_payload_bytes'], base + max(demands))
+            pool = spot._spot_image_workspace_stages[spot._SPOT_IMAGE_DECODE_CAPACITY_TOKEN]
+            first, second = list(spot._spot_image_capture_pending_stages.values())
+            self.assertEqual((pool.admitted_monotonic, pool.destinations),
+                             (first.admitted_monotonic, first.destinations))
+            release[0].set()
+            self.assertTrue(entered[1].wait(3))
+            smaller = spot.get_spot_image_capture_shutdown_status()
+            self.assertEqual(smaller['pending_decode_capacity_bytes'], demands[1])
+            self.assertEqual(smaller['pending_payload_bytes'],
+                             smaller['pending_capture_payload_bytes'] + demands[1])
+            pool = spot._spot_image_workspace_stages[spot._SPOT_IMAGE_DECODE_CAPACITY_TOKEN]
+            self.assertEqual((pool.admitted_monotonic, pool.destinations),
+                             (second.admitted_monotonic, second.destinations))
+            release[1].set()
+            self.assertTrue(spot.flush_spot_image_capture_queue(3))
+        final = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual((final['written_count'], final['failure_count'],
+                          final['pending_payload_bytes'], final['pending_decode_capacity_bytes']), (2, 0, 0, 0))
+        self.assertEqual(spot._spot_image_decode_reservations, {})
+
+    def test_image_fact_append_uses_decode_slack_while_other_work_fills_budget(self):
+        self.stack.enter_context(patch.object(spot, '_SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT', 12 * 1024**2))
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        snapshot = {'spot_service_instance_id': 'decode-slack', 'spot_poll_seq': 1,
+                    'diagnostic_text': 'x' * (2 * 1024**2)}
+        entered, release = self.block_write()
+        with patch.object(spot, '_spot_temperature_snapshot', snapshot):
+            self.assertTrue(self.enqueue().accepted)
+        self.assertTrue(entered.wait(3))
+        pending = spot.get_spot_image_capture_shutdown_status()
+        room = pending['pending_payload_byte_limit'] - pending['pending_payload_bytes']
+        with spot._reserve_image_writer_payload(room, 'independent-test-workspace', 'image_fact',
+                                               self.root / 'independent.csv', 99):
+            self.assertEqual(spot.get_spot_image_capture_shutdown_status()['pending_payload_bytes'],
+                             pending['pending_payload_byte_limit'])
+            release.set()
+            self.assertTrue(spot.flush_spot_image_capture_queue(3))
+            final = spot.get_spot_image_capture_shutdown_status()
+            self.assertEqual((final['written_count'], final['failure_count']), (1, 0))
+            self.assertEqual(final['pending_payload_bytes'], room)
+        self.assertEqual(spot.get_spot_image_capture_shutdown_status()['pending_payload_bytes'], 0)
+
+    def test_image_decode_capacity_survives_retry_until_original_capture_finishes(self):
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        snapshot = {'spot_service_instance_id': 'decode-retry', 'spot_poll_seq': 1,
+                    'diagnostic_text': 'x' * (64 * 1024)}
+        demand = 2 * len(json.dumps(snapshot, ensure_ascii=False))
+        attempts = []
+
+        def fail_once(path, data):
+            if path.is_relative_to(self.root / 'images'):
+                attempts.append(path)
+                if len(attempts) == 1:
+                    raise PermissionError(13, 'temporary decode-capacity write failure')
+            return self.write_bytes(path, data)
+
+        with patch.object(Path, 'write_bytes', fail_once), patch.object(spot, '_spot_temperature_snapshot', snapshot):
+            self.assertTrue(self.enqueue().accepted)
+            deadline = time.monotonic() + 3
+            while time.monotonic() < deadline:
+                pending = spot.get_spot_image_capture_shutdown_status()
+                if pending['retry_error_count']:
+                    break
+                time.sleep(.01)
+            self.assertEqual(pending['pending_recovery'], 1)
+            self.assertEqual(pending['pending_decode_capacity_bytes'], demand)
+            token = id(spot._spot_image_capture_recovery)
+            self.assertEqual(spot._spot_image_decode_reservations, {token: demand})
+            self.assertEqual(pending['pending_payload_bytes'], pending['pending_capture_payload_bytes'] + demand)
+            self.assertTrue(spot.flush_spot_image_capture_queue(4))
+        final = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual((final['written_count'], final['failure_count'], final['retry_error_count'],
+                          final['pending_payload_bytes'], final['pending_decode_capacity_bytes']), (1, 0, 1, 0, 0))
+        self.assertEqual(attempts[0], attempts[1])
+        self.assertEqual(spot._spot_image_decode_reservations, {})
+
+    def test_legacy_unreserved_image_decode_failure_preserves_capture_identity(self):
         self.stack.enter_context(patch.object(spot, '_SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT', 5 * 1024**2))
         self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
         snapshot = {'spot_service_instance_id': 'decode-limit', 'spot_poll_seq': 1,
@@ -991,17 +1191,23 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
         Image.new('RGB', (2, 2), (4, 5, 6)).save(data, format='JPEG')
         jpeg = data.getvalue()
         with patch.object(spot, '_spot_temperature_snapshot', snapshot), self.assertLogs('spot_control', 'WARNING') as logs:
-            receipt = spot._maybe_enqueue_spot_image_capture(
-                image_bytes=jpeg, captured_at=1790640001., image_url='http://synthetic.invalid/image.jpg',
-                source='test', capture_id='original-decode-limit-capture',
-            )
-            self.assertTrue(receipt.accepted)
+            # Older direct events had no admission decode-capacity lease.
+            payload = json.dumps(snapshot, ensure_ascii=False).encode('utf-8')
+            event = spot._SpotImageCaptureEvent(
+                jpeg, 1790640001., 'http://synthetic.invalid/image.jpg', 'test', 0, None, payload,
+                reserved_payload_bytes=len(jpeg) + len(payload), capture_id='original-decode-limit-capture',
+                snapshot_text_storage_bytes=len(payload))
+            with spot._spot_image_capture_lock:
+                spot._spot_image_capture_pending_payload_bytes += event.reserved_payload_bytes
+                spot._spot_image_capture_enqueued_count += 1
+                spot._SPOT_IMAGE_CAPTURE_QUEUE.put_nowait(event)
+            spot._start_spot_image_capture_worker()
             self.assertTrue(spot.flush_spot_image_capture_queue(3))
             self.assertTrue(spot.stop_spot_image_capture_writer(3))
         failures = [json.loads(record.getMessage().split('SPOT image capture writer failed ', 1)[1])
                     for record in logs.records if record.getMessage().startswith('SPOT image capture writer failed ')]
         self.assertEqual(len(failures), 1)
-        self.assertEqual(failures[0]['capture_id'], receipt.capture_id)
+        self.assertEqual(failures[0]['capture_id'], event.capture_id)
         self.assertEqual(failures[0]['image_sha256'], hashlib.sha256(jpeg).hexdigest())
         self.assertEqual(failures[0]['reason'], 'snapshot_decode_byte_limit')
         failed = spot.get_spot_image_capture_shutdown_status()

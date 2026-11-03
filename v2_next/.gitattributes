@@ -12,3 +12,7 @@ docs/V2/05_운영_배포/codex_app_parallel_thread_operating_rules.md -text whit
 docs/V2/05_운영_배포/server_validation_path_policy.md -text whitespace=trailing-space,space-before-tab,cr-at-eol
 scripts/field-v1028/* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 scripts/test_approved_disabled_low_signal.ps1 -text whitespace=trailing-space,space-before-tab,cr-at-eol
+
+# Preserve checked model bytes; the Linux matrix helper requires its current LF.
+lean/Model/ImageDecodeBudget.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
+tla/ImageDecodeHeadroom.* -text whitespace=trailing-space,space-before-tab,cr-at-eol

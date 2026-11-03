@@ -2864,6 +2864,90 @@ r8의 실패는 quota 실행에서 정상 close를 기대한 하네스 기대 �
 `python3 <skill-dir>/scripts/mutate.py <absolute-lean-project>/Model/StringPreflightLowerBound.mutations` → `SUMMARY 5 of 5 mutations detected`.
 독립 이미지 지연과 decode 예산 실패가 남아 **7.4/U05를 done으로 올리지 않았고 U04 착수도 아직 하지 않았다.**
 
+## 7.4 진행 — decode 공간의 공유 예약 보완·큰 정상 입력의 CPU 지연 미해결 (2026-11-03)
+
+이번 기준은 `a84bb6ab5fab9c27b24c9020a32335cf62687b16` 위 작업트리다.
+`spot_api.py` SHA256은 `98537cd0b0dff0803217639a863fe5a67ed3985d764a156201a960560f6674ee`이며,
+모든 변경 소스·시험·모델·실행 로그는 아래 검산 JSON과 결합했다. **7.4는 계속in-progress**다.
+
+### 고친 원인과 소유권
+
+앞선50MiB 사례는 접수의 JSON 생성 비용과 worker의 추가decode 비용을 따로 판단해,
+같은128MiB 제한에서 ACCEPTED 뒤 `snapshot_decode_byte_limit`로 실패했다.
+`prepare_json_payload`에 내부 `text_copies` 인자(기본1)를 추가하고, 이미지에는2를 전달한다.
+bytes+두 text 사본의 한도를 재귀·Unicode·초기 하한 검사에 동일하게 적용한다. 반환 bytes/문자수/폭 계약과 기존 기본1은 유지한다.
+
+새 등록부는 미완료 capture의 `2*text_bytes` 수요를 원래 event ID에 연결한다.
+단일 writer이므로 **모든 수요의 합이 아니라 최댓값 하나**를 논리 용량으로 예약한다.
+접수는 직렬화 credit을 실제 event bytes로 이관하고 새 최대값의 증가분까지 검사한 뒤 같은 lock 안에서 게시한다.
+worker는 등록된 공간을 다시 청구하지 않는다. retry에는 원래ID·stage·최대 공간을 유지하고,
+성공/최종실패에는 event 제거와 최대값 축소·환급·task_done을 함께 처리한다.
+logical capacity lease이며 RSS/실제 할당량을 뜻하지 않는다. 원래128MiB·128항목 한도와 수집 주기는 바꾸지 않았다.
+
+예약 공간은 원래 최대 수요 capture의 설정세대·목적지·접수시각에 한 번만 연결한다.
+실제 writer의 nonescaping fact-append만 decoded 문자열이 사용하지 않는 공간을 빌리고 부족분을 새로 청구한다.
+대여량은 context 종료까지 고정하며 전체 사본 정리 후 반납한다. 다른 thread·reader·probe는 빌리지 않으며
+닫기 불확실 reader의 장기 lease는 기존처럼 독립 전액 예약으로 보존한다.
+공간을 빌린 context가 capture 밖으로 나가면 정상 마감을 진행하지 않는다.
+게시 성공 경로는 생산자 frame의 payload/event 별칭도 lock 해제 전에 없애 worker의 즉시 완료와 충돌하지 않게 했다.
+
+이 변경은 큐 소유권·retry·환급·세대 binding을 다뤄 고위험으로 평가했다.
+Count/sentinel/TTL·CSV 전환/시퀀스·저장 파일 형식·승인 장비 설정은 변경하지 않았다.
+새 TLA 모델은 명시적 mutex·두 producer·한 writer·독립 workspace·종료를 다룬다.
+산술 모델은 문자열 copies·최대 공유분 증가/축소를 다루며 상태 모델을 대신하지 않는다.
+
+### 실제 재현·회귀와 남은 실패
+
+| 실제 시간 조건 | 결과 | 판정 범위 |
+|---|---|---|
+| 별도 실제 이미지/온도 task,50MiB metadata | 이미지 접수0.3435ms, 온도8회, tick 밀림0, 이미지 접수전 한도거절1·worker 실패0 | 앞선 접수후 decode 실패를 사전 거절로 교정. 같은 취득ID 보존. 정상 이미지 저장 PASS가 아님 |
+| 실제0.5초 poll+독립0.2초 PLCService,3/4번째32MiB metadata | 온도8회, 이미지8개 실제 저장, 이미지 접수최대664.2888ms, tick 밀림2회 | **FAIL_TICK_REPHASE 유지**. 저장 성공과 수집 일정 실패를 구분 |
+
+두 실행은 F01 hash를 검사한 합성 HTTP 응답이며 현장 장비 접속 시험이 아니다.
+두 번째 입력의 원래 CLI `model_characters=0`은 고정 초기값이다. 스크립트가3/4번째 응답에서32MiB로 바꾸므로
+실제 시험 조건은 스크립트 hash와 `runtime-large32-r1`의 관측·ID/bytes 근거로 연결했다.
+요청 시계나 sleep을 가속하지 않았다. 원래 fact 거절 이력과 false close는 보존했고 정리된 thread/잔량0으로 정상 저장 판정을 대체하지 않았다.
+이전50MiB worker 실패,65MiB 지연,32MiB 실패 로그는 그대로 남긴다.
+
+native 회귀295개(exit0,94.176초,skip0)에 새 벡터 시험2개(exit0,1.548초,skip0)를 추가했다.
+두 새 메서드만 제외한 파일 bytes가 첫295개 실행 당시 hash와 같음을 재구성으로 확인해297개의 범위를 결합했다.
+하나의297개 unittest 실행으로 표현하지 않는다. 기본copies1·재귀copies2·같은 ID 거절·공유max/축소·retry·가득 찬 예산에서 append·legacy 미등록 실패·게시 별칭 정리를 포함한다.
+Ruff 변경4파일, 프로젝트 Mypy14파일, `git diff --check`는 exit0이다.
+
+최대공유 시험의 첫 작은 quota fixture는 decode가 아니라 고정 fact-append workspace 때문에 실패했다.
+원래 로그를 보존하고 실제 append 공간을 남기는17MiB fixture로 바꿔 max 공유와 per-event 합의 차이를 검사했다.
+별도로 다른 작업이 남은 공간을 가득 채운 RED에서 append가 중복 청구되는 실제 실패를 재현한 뒤,
+범위를 append lexical context로 한정한 대여를 적용해 GREEN을 확인했다. reader/probe 대여로 통과시키지 않았다.
+
+### 형식 검증과 실제 코드 대조
+
+| 근거 | 주 담당자 최종 결과 | 가정·제한 |
+|---|---|---|
+|ImageDecodeBudget + 전체 Lean|693개 선언, 미완성 증명·추가 공리 없음,exit0|새 모델48개 선언. bytes/문자>=길이+2·폭>=1·두 decode 사본 상한·임의 정밀도 정수. encoder 내부/RSS/시간 증명이 아님|
+|ImageDecodeHeadroom TLC|15/15설정·12/12도달·93,268상태,exit0|두 항목,slot1/2/128·단일 writer·유한 지역 처리/한 번 retry. 실제 실행 횟수가 아님|
+|의도적 오류|Lean10/10·TLA20/20탐지,exit0|복사 누락·합/최대 혼동·중복 청구·환급 누락·닫힌 접수·별칭·reader/미등록 대여 오류 등|
+|실제 Python 대조|JSON18벡터·pool 증가분12벡터 일치|JSON은 실제 preflight. pool은 실제 회계 helper와 quota 경계 대조이며 임의 scalar 입력의 실제 enqueue 증거가 아님|
+
+pool은 decode 공간을 보장한다. 임의 fact-write allocation 성공이나 미등록/no-snapshot capture가 다른 항목의 공간을 빌릴 수 있다는 보장은 아니다.
+close 불확실 reader의 수명·임의 escaping context·MemoryError/인터프리터 중단·allocator/RSS·모든 실제 스케줄러 조건도 이 모델의 보장이 아니다.
+`clean`은 모델의 용량/소유권 반환이며 제품 `writes_drained`·전체 QA PASS가 아니다.
+초기 모델의 문법 입력 문제와 mixed zero/nonzero 대여 guard 누락은 모델 전용으로 분류·수정하고 해당 의도적 오류 검사를 추가했다.
+이번 새 모델 두 묶음만 `.gitattributes`의 `-text`로 검증 당시 바이트를 고정했다. `git check-attr text`로6파일의 변환 금지를 확인하고 Linux helper가 읽는 matrix의 실제LF도 확인했다. Lean/고정 명제 파일에는 검증된CRLF가 있어 일괄LF 가정을 취소했으며, 모델·고정 증거의 바이트는 바꾸지 않았다.
+
+- [검산 JSON·실제 명령·전체 로그·현재 실패·소스 hash](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-decode-headroom-r1/regression-r1/verification.json)
+- [기존295개와 새2개 소스 결합](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-decode-headroom-r1/source-coverage-bridge.json)
+- [공유 예약·소유권 상태 모델](../../tla/ImageDecodeHeadroom.tla) · [행렬](../../tla/ImageDecodeHeadroom.matrix) · [의도적 오류](../../tla/ImageDecodeHeadroom.mutations)
+- [복사/증분 산술 모델](../../lean/Model/ImageDecodeBudget.lean) · [고정 명제](../../lean/Model/ImageDecodeBudget.statements) · [의도적 오류](../../lean/Model/ImageDecodeBudget.mutations)
+
+재검사: `bash <skill-dir>/scripts/tlc-matrix.sh <absolute-model-matrix>` → `SUMMARY 15 of 15 runs passed,12 of 12 reach checks passed,93268 distinct states`;
+`bash <skill-dir>/scripts/lean-check.sh <absolute-lean-project>` → `PASS ...693 declarations checked`;
+각 `.mutations`에 `python3 <skill-dir>/scripts/mutate.py <absolute-model-mutations>` → Lean10/10,TLA20/20.
+
+**다음은 큰 정상 입력의 CPU 준비/encode를 shared loop 밖으로 옮기는 경계다.**
+현재 전체 접수가 PERSISTENCE_CONFIG_LOCK 안에 있어 단순 `to_thread`만으로는 poll의 같은 lock 대기를 없애지 못한다.
+관측/설정 snapshot binding·bounded 준비 작업·취소 후 남은 producer·quota 소유권·종료 drain을 유지하는 변경이 필요하다.
+32MiB 실패를 남긴 채7.4/U05를 완료 처리하거나 U04로 넘어가지 않았다. 서버/VM/설치·전체 백업·master 통합은 하지 않았다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 실제0.5초/3초 poll·1초flush와 독립 PLCService를 계측하고, 불가능한 큰 문자열의 거절 전 반복 검사를 최소 수정했다. 65MiB 거절 경계의 tick 밀림은 해소됐으나 저장 가능한32MiB 이미지 접수의 지연과 독립 이미지 작업50MiB의 loop 지연·decode 예산 실패가 남는다. 관련 회귀344개를두 실행의ID로 대조했고, 전체 Lean645개 선언·새 모델 의도적 오류5개·native벡터21개를 확인했다. 전체U05/health/설치본 검증 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 별도A01은 집계 밖이다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 이미지 접수 시 단일 writer의 최대 decode 공간을 공유 예약하고 재시도·완료·제한된 append 대여까지 보완했다. 실제50MiB 입력은 접수 전에 같은ID로 거절되며0.3435ms·tick 밀림0회·worker 실패0회를 확인했다. 저장 가능한32MiB는 이미지8개가 저장됐지만664.2888ms·tick 밀림2회로 CPU 준비 지연이 남는다. 관련295개 회귀와 새2개 벡터 시험, 전체Lean693선언·TLC15설정/93,268상태·의도적 오류30개를 확인했다. 전체U05/health/설치본 완료는 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 별도A01은 집계 밖이다.

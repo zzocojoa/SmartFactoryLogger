@@ -758,6 +758,54 @@ class SpotConfigProvenanceTests(unittest.TestCase):
                     del prepared
                 del value
 
+    def test_json_preflight_counts_requested_text_copies_at_exact_budget(self) -> None:
+        values = ["", "plain", "온도🙂", "é\n\t\\\"", ["a", {"wide": "값🙂"}],
+                  {"nested": [True, 2, None], "controls": "".join(map(chr, range(32)))}]
+        for copies in (1, 2):
+            for ensure_ascii in (False, True):
+                for value in values:
+                    with self.subTest(copies=copies, ensure_ascii=ensure_ascii, value=value):
+                        rendered = json.dumps(value, ensure_ascii=ensure_ascii)
+                        highest = max(map(ord, rendered), default=0)
+                        width = 4 if highest > 0xffff else 2 if highest > 0xff else 1
+                        byte_count, characters = len(rendered.encode("utf-8")), len(rendered)
+                        limit = byte_count + copies * characters * width
+                        prepared, size, chars, actual_width = prepare_json_payload(
+                            value, limit, ensure_ascii=ensure_ascii, text_copies=copies)
+                        self.assertEqual((size, chars, actual_width), (byte_count, characters, width))
+                        self.assertEqual(json.dumps(prepared, ensure_ascii=ensure_ascii), rendered)
+                        with self.assertRaises(PayloadBudgetExceeded):
+                            prepare_json_payload(value, limit - 1, ensure_ascii=ensure_ascii,
+                                                 text_copies=copies)
+        for invalid in (0, -1, 1.5):
+            with self.assertRaises(ValueError):
+                prepare_json_payload("", 100, text_copies=invalid)
+
+    def test_json_preflight_matches_lean_decode_copy_vectors(self) -> None:
+        # ImageDecodeBudget.lean JSON_VECTOR outputs; Python int / Lean Nat.
+        vectors = [
+            (0, 1, 1, 3, True), (0, 1, 1, 4, False), (0, 1, 1, 5, False),
+            (0, 1, 2, 5, True), (0, 1, 2, 6, False), (0, 1, 2, 7, False),
+            (31, 2, 2, 226, True), (31, 2, 2, 227, False), (31, 2, 2, 228, False),
+            (129, 4, 2, 1565, True), (129, 4, 2, 1566, False), (129, 4, 2, 1567, False),
+            (65536, 1, 1, 131075, True), (65536, 1, 1, 131076, False), (65536, 1, 1, 131077, False),
+            (52428800, 1, 2, 157286405, True), (52428800, 1, 2, 157286406, False),
+            (52428800, 1, 2, 157286407, False),
+        ]
+        for length, width, copies, limit, rejected in vectors:
+            with self.subTest(length=length, width=width, copies=copies, limit=limit):
+                value = {1: 'x', 2: '한', 4: '🙂'}[width] * length
+                if rejected:
+                    with self.assertRaises(PayloadBudgetExceeded):
+                        prepare_json_payload(value, limit, text_copies=copies)
+                else:
+                    prepared, size, characters, actual_width = prepare_json_payload(value, limit, text_copies=copies)
+                    rendered = json.dumps(value, ensure_ascii=False)
+                    self.assertEqual((size, characters, actual_width),
+                                     (len(rendered.encode('utf-8')), len(rendered), width))
+                    del prepared, rendered
+                del value
+
     def test_fingerprint_workspace_preserves_bytes_and_clears_error_copies(self) -> None:
         shared = "온도🙂\ud800\n" * 1000
         payload = {"a": shared, "b": shared}

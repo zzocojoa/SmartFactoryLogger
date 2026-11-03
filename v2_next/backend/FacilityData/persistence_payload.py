@@ -94,25 +94,29 @@ def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
 def prepare_json_payload(
     value: Any, limit: int, parents: set[int] | None = None, *,
     indent: int | None = None, allow_nan: bool = False, ensure_ascii: bool = False, _depth: int = 0,
+    text_copies: int = 1,
 ) -> tuple[Any, int, int, int]:
     """Detach containers and size UTF-8 bytes plus Python text character storage.
 
     Immutable source strings are shared, not copied. Container/object overhead
     is separate from the serialized-payload budget. Match json.dumps defaults
     with ensure_ascii=False unless requested. Optional nonnegative indentation includes every
-    nested line's padding without rendering the aggregate JSON string.
+    nested line's padding without rendering the aggregate JSON string. A caller
+    may include multiple simultaneous text copies, such as JSON decoding.
     """
     if limit < 0:
         raise PayloadBudgetExceeded
     if indent is not None and (not isinstance(indent, int) or indent < 0):
         raise ValueError("JSON preflight indent must be a nonnegative integer")
+    if not isinstance(text_copies, int) or text_copies < 1:
+        raise ValueError("JSON preflight text copies must be a positive integer")
     result: Any
     char_width = 1
     if isinstance(value, str):
-        # Even unescaped ASCII needs both UTF-8 bytes and a text copy, each
-        # including two quotes. Reject this lower bound before scanning a
+        # Even unescaped ASCII needs UTF-8 bytes and the requested text copies,
+        # each including two quotes. Reject this lower bound before scanning a
         # large string for Unicode widths or escape characters.
-        if 2 * (len(value) + 2) > limit:
+        if (text_copies + 1) * (len(value) + 2) > limit:
             raise PayloadBudgetExceeded
         size = len(value)
         if ensure_ascii:
@@ -123,7 +127,7 @@ def prepare_json_payload(
         elif not value.isascii():
             highest = ord(max(value))
             char_width = 4 if highest > 0xFFFF else 2 if highest > 0xFF else 1
-            if (len(value) + 2) * (1 + char_width) > limit:
+            if (len(value) + 2) * (1 + text_copies * char_width) > limit:
                 raise PayloadBudgetExceeded
             size = 0
             for char in value:
@@ -157,19 +161,19 @@ def prepare_json_payload(
                     key_text = key if isinstance(key, str) else json.dumps(key, allow_nan=allow_nan)
                     _, key_size, key_chars, key_width = prepare_json_payload(
                         key_text, limit, parents, indent=indent, allow_nan=allow_nan,
-                        ensure_ascii=ensure_ascii, _depth=_depth + 1)
+                        ensure_ascii=ensure_ascii, _depth=_depth + 1, text_copies=text_copies)
                     separator = 2 + (2 if index else 0)
                     size += key_size + separator
                     characters += key_chars + separator
                     char_width = max(char_width, key_width)
                     detached, item_size, item_chars, item_width = prepare_json_payload(
                         item, limit, parents, indent=indent, allow_nan=allow_nan,
-                        ensure_ascii=ensure_ascii, _depth=_depth + 1)
+                        ensure_ascii=ensure_ascii, _depth=_depth + 1, text_copies=text_copies)
                     result[key] = detached
                     size += item_size
                     characters += item_chars
                     char_width = max(char_width, item_width)
-                    if size + characters * char_width > limit:
+                    if size + text_copies * characters * char_width > limit:
                         raise PayloadBudgetExceeded
             else:
                 result = []
@@ -178,12 +182,12 @@ def prepare_json_payload(
                     characters += 2 if index else 0
                     detached, item_size, item_chars, item_width = prepare_json_payload(
                         item, limit, parents, indent=indent, allow_nan=allow_nan,
-                        ensure_ascii=ensure_ascii, _depth=_depth + 1)
+                        ensure_ascii=ensure_ascii, _depth=_depth + 1, text_copies=text_copies)
                     result.append(detached)
                     size += item_size
                     characters += item_chars
                     char_width = max(char_width, item_width)
-                    if size + characters * char_width > limit:
+                    if size + text_copies * characters * char_width > limit:
                         raise PayloadBudgetExceeded
         finally:
             parents.remove(identity)
@@ -195,7 +199,7 @@ def prepare_json_payload(
             characters += padding
     else:
         raise TypeError("Unsupported JSON value")
-    if size + characters * char_width > limit:
+    if size + text_copies * characters * char_width > limit:
         raise PayloadBudgetExceeded
     return result, size, characters, char_width
 

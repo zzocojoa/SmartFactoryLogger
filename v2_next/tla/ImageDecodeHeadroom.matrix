@@ -1,0 +1,30 @@
+spec ImageDecodeHeadroom.tla
+check INVARIANTS TypeOK Conservation BudgetBound PoolShared DecodeReserved BindingPreserved Ownership NoLateAdmission CleanHonest ProducerCopiesOwned BorrowCapacity AppendSplit BorrowLifetime UnregisteredNoBorrow
+check PROPERTIES Progress
+reach BorrowedAtCapacity | append-pool-only
+reach AppendPoolOnly | append-pool-only
+reach AppendFreshCharge | append-fresh
+reach ClosedAppend | ample
+reach BorrowReturnedOnRetry | ample
+reach SharedPending | ample
+reach RetryHeld | ample
+reach StoppedPending | ample
+reach CleanReleased | ample
+reach PoolShrunk | ample
+reach ClosedRejected | closed
+reach EncodingHeld | ample
+run ample | Capacity=8 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run sharing-exact | Capacity=6 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=0 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run capacity-short | Capacity=4 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run slot-one | Capacity=8 Slots=1 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run shipped-count | Capacity=8 Slots=128 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run closed | Capacity=8 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=TRUE
+run no-decode | Capacity=8 Slots=2 BA=1 BB=1 DA=0 DB=0 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=0 RetB=0 AppendSize=2 InitiallyClosed=FALSE
+run equal-demands | Capacity=8 Slots=2 BA=1 BB=1 DA=2 DB=2 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run reverse-demands | Capacity=8 Slots=2 BA=1 BB=1 DA=2 DB=4 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run preflight | Capacity=8 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={1} FailMode="preflight" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run encode | Capacity=8 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={1} FailMode="encode" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run full | Capacity=8 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={1} FailMode="full" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run append-pool-only | Capacity=6 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=0 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=2 InitiallyClosed=FALSE
+run append-fresh | Capacity=8 Slots=2 BA=1 BB=1 DA=4 DB=2 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=1 RetB=1 AppendSize=4 InitiallyClosed=FALSE
+run mixed-no-decode | Capacity=8 Slots=2 BA=1 BB=1 DA=0 DB=4 SA=2 SB=2 PeerSize=1 FailAt={} FailMode="none" RetA=0 RetB=1 AppendSize=2 InitiallyClosed=FALSE
