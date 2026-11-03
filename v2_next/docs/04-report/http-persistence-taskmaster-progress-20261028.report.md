@@ -2948,6 +2948,75 @@ close 불확실 reader의 수명·임의 escaping context·MemoryError/인터프
 관측/설정 snapshot binding·bounded 준비 작업·취소 후 남은 producer·quota 소유권·종료 drain을 유지하는 변경이 필요하다.
 32MiB 실패를 남긴 채7.4/U05를 완료 처리하거나 U04로 넘어가지 않았다. 서버/VM/설치·전체 백업·master 통합은 하지 않았다.
 
+## 7.4 진행 — 설정·관측 결합과 준비 소유권 분리, CPU 지연 미해결 (2026-11-03)
+
+큰 JSON의 준비·encode를 `PERSISTENCE_CONFIG_LOCK` 밖으로 분리했다. 취득 당시의 이미지·관측·writer signature·설정 세대를 먼저 결합하고,
+준비 중 설정이 A→B로 바뀌어도 A 자료는 A로 저장하며 현재 B 활성화를 되돌리지 않는다.
+이 단계는 **동기 호출 안의 잠금/소유권 분리**다. 실제 이미지 갱신 coroutine의 CPU 처리를 비동기화한 변경은 아니다.
+검증한 `spot_api.py` SHA256은 `390cada78f8c0fefda0990119de5ddef00bdadef83cef44878cfa8e8a20cab61`이다.
+
+준비 작업은 바이트 계산 전부터 기존128개 한도의 슬롯과 목적지별 stage를 보유한다. 직렬화 공간을 예약·반환하고 게시 시 큐로 원자적으로 이관한다.
+종료 중인 접수·최소 간격·미완료 건수·실제 byte/decode 증가분을 게시 직전에 다시 확인한다.
+준비 토큰이나 예약 byte가 남으면 writer stop과 `writes_drained`를 성공으로 표시하지 않는다.
+새 실행 시작도 남은 준비가 있으면 거절하되, 정상 실행 중인 poll의 중복 start 요청은 기존처럼 무동작으로 처리한다.
+새 입력 상한·수집 간격·CSV 형식·공정/Count/sentinel/TTL·장비 설정은 변경하지 않았다.
+
+### 실제 코드 검사와 시간 계측
+
+기존 코드에 preflight 장벽을 넣은 실제 thread 시험3개에서 설정 잠금 유지·준비 중 조기 drain·준비 직렬화를 RED로 확인했다.
+이 강제 동시 호출 경계는 비동기 이동 전에 필요한 보호를 검사하며, 운영 서버에서 같은 종료 사고가 발생했다는 뜻은 아니다.
+수정 후 A/B 목적지의 실제 JPEG·원래 관측·세대, 두 준비의 최소 간격 재검사, 기존 슬롯 보유·새 시작 차단,
+encoding 예약 중 종료·환급을 검사했다. 정상 중복 start까지 막은 초기 보호 조건도 RED로 고정한 뒤 위치를 바로잡았다.
+기존 별칭 해제 시험은 새 함수 이름에 연결했다.
+
+최종 관련 회귀는 **한 번의302개 unittest 실행**,94.327초·exit0·skip0이며 실행 전후 소스 hash가 일치했다.
+Ruff 변경2파일·프로젝트 Mypy14파일·`git diff --check`도 exit0이다. 전체 health·설치본 검증은 이번 범위가 아니다.
+
+별도 실제 이미지/온도 task의32MiB 합성 metadata 시험에서는 이미지1개 저장·worker 실패0·예약 반환·thread 종료를 확인했다.
+그러나 **동기 접수566.6494ms, 세 번째 온도 요청의 예정 시각 대비 지각 약172ms**로 CPU 지연이 남았다.
+tick 재설정은0회였으므로, 원시 결과의 `OBSERVED_ACCEPTED_NO_REPHASE`를 시간 합격으로 해석하지 않는다.
+실제 요청 간격과 예정/실제 요청 시각을 추가 대조했다. Windows monotonic 시계 해상도는15.625ms라 172ms를 그보다 정밀한 값으로 확대하지 않는다.
+F01 hash를 확인한 합성 HTTP·실제 시계 시험이며 실제 센서 수신 보장이 아니다. 온도 fact의 큰 metadata 거절8회와 false close는 그대로 보존했다.
+
+### 제한된 형식 검사
+
+| 대상 | 주 담당자 최종 결과 | 범위와 가정 |
+|---|---|---|
+|ImageAdmissionBinding|TLC12/12설정·14/14도달·1,326,416상태,exit0|호출자2·writer1,시도0/1/3/5·슬롯1/2/128. 설정/관측 경쟁은3시도,5시도는 고정 설정/관측|
+|같은 모델의 의도적 오류|17/17탐지,exit0|결합 덮어쓰기·닫힌 접수·슬롯/byte 초과·간격 누락·잘못된 clean·별칭·환급·오류 후 게시·종료 후 A 활성화 회귀|
+
+이 상태 수는 실제 실행 횟수가 아니다. 모델은 조건이 허용되는 작업이 결국 실행되고 지역 준비가 끝난다고 가정한다.
+간격 시계는0/1 임계값의 동등한 상태로 정규화했으며 절대 시간·GIL·RSS의 증명이 아니다.
+일정한 추상 byte 비용을 사용하고 실제 JSON/decode 산술은 변경하지 않은 기존 별도 증명·벡터로 분리한다.
+공개한 snapshot 내부를 외부에서 변경하지 않는다는 가정과 MemoryError·프로세스 중단·파일 저장/retention/probe·async 취소/재시작의 제외 범위를 모델 header에 명시했다.
+새 비동기 수명은 이 모델로 검증하지 않았다. 이 전제 밖의 실제 파일·시간·원래 API 동작은 회귀와 후속 계측이 필요하다.
+기존의 모든5시도 설정/관측 교차 조합은 완료하지 못해 `NOT VERIFIED`다. 3시도의 경쟁과5시도 경계를 구분해 보존했다.
+탐색 중 구문·종료 stutter와 오류 주입의 `lateAccepted` 괄호 문제는 model-only였다. 원래 속성이나 실패 사례를 약화하지 않고 수정했다.
+최종 모델3파일은 실제LF를 유지하고 `.gitattributes -text`로 검증 바이트를 보존한다.
+
+### 검사 환경 오류와 자료 보존
+
+초기 시스템 Python 호출은 자식 프로세스의 FastAPI 부재로65개 중1개가 실패했다.
+이어 실행한 비격리302개 호출은 개발 PC의 실제 설정(`spot_observation_fact_enabled=True`)과 AppData가 섞여11실패·8오류를 보였다.
+이를 제품 수정의 GREEN으로 바꾸지 않았다. 프로젝트 `.venv`·분리된 AppData/설정·MOCK·dotenv 차단·외부 PYTHONPATH 제거를 명시한 뒤302개를 통과했고,
+정상 중복 start 보완 후 같은 범위를 다시 통과했다. 원래 실패 로그와 모든 실행 receipt를 보존한다.
+비격리 실행 시간대의 개발 AppData 파일24개를 읽기 전용으로 목록·hash 확인했다(생성 시각이 해당 구간인22개 포함).
+사전 hash가 없어 영향 바이트 전체나 과거 내용의 보존 여부를 확정하지 못한다. 기존 journal/manifest를 잘라내거나 삭제·덮어쓰기·이동하지 않았다.
+이 자료를 실제 생산 관측 또는 출시 근거로 차용하지 않는다. 서버 데이터의 검사/변경을 수행한 기록이 아니다.
+
+- [최종 소스·302개 로그·모델/의도적 오류·시간 한계 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-image-binding-r1/regression-r3/verification.json)
+- [현재 시간 계측 해석](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-image-binding-r1/timing-analysis.json)
+- [비격리 개발 시험 출력 영향 후보·제한](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-image-binding-r1/nonisolated-development-output-followup.json)
+- [상태 모델](../../tla/ImageAdmissionBinding.tla) · [설정 행렬](../../tla/ImageAdmissionBinding.matrix) · [의도적 오류](../../tla/ImageAdmissionBinding.mutations)
+
+재검사: `TLC_WORKERS=1 timeout 60s bash <skill-dir>/scripts/tlc-matrix.sh <absolute-matrix> <label>`를12개 label에 순차 적용해12/12·도달14/14·총1,326,416상태;
+`TLC_WORKERS=1 timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-mutations>` → `SUMMARY 17 of 17 mutations detected`.
+Windows/WSL의 실제 실행기·명령·label별 전체 로그·종료 코드는 위 검산 JSON에 연결했다.
+
+**다음 작업은 분리한 결합 정보를 유지하는 bounded 비동기 준비와 취소·종료·재시작 소유권이다.**
+그 후 실제0.5초/3초poll·1초flush의 예정 시각과 실제 발송·수신을 확인한다. 단순 no-rephase나 저장 성공으로7.4를 완료하지 않는다.
+U04로 이동하거나 서버/VM/설치·전체 백업·master 통합을 실행하지 않았다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 이미지 접수 시 단일 writer의 최대 decode 공간을 공유 예약하고 재시도·완료·제한된 append 대여까지 보완했다. 실제50MiB 입력은 접수 전에 같은ID로 거절되며0.3435ms·tick 밀림0회·worker 실패0회를 확인했다. 저장 가능한32MiB는 이미지8개가 저장됐지만664.2888ms·tick 밀림2회로 CPU 준비 지연이 남는다. 관련295개 회귀와 새2개 벡터 시험, 전체Lean693선언·TLC15설정/93,268상태·의도적 오류30개를 확인했다. 전체U05/health/설치본 완료는 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 별도A01은 집계 밖이다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 설정·관측 결합과 준비 슬롯/예약·종료 보호를 분리했고 관련302개 회귀·TLC12설정/14도달/1,326,416상태·의도적 오류17개를 확인했다. 큰 이미지 CPU 준비는 아직 shared loop에서 동기 실행되며32MiB에서566.6494ms·온도 요청 지각 약172ms를 확인했다. bounded 비동기 준비·취소/종료/재시작 수명과 최종 시간 계측이 남는다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

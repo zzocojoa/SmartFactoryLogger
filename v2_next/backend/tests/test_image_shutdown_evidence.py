@@ -1003,6 +1003,232 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
         self.assertEqual((state['enqueued_count'], state['failure_count'], state['pending_payload_bytes']), (0, 0, 0))
         self.assertEqual(state['dropped_payload_limit_count'], 1)
 
+    def test_preparing_capture_releases_config_lock_and_keeps_original_binding(self):
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        snapshot_a = {'spot_service_instance_id': 'binding', 'spot_poll_seq': 1,
+                      'spot_last_poll_completed_at': '2026-09-29T00:00:01Z'}
+        self.stack.enter_context(patch.object(spot, '_spot_temperature_snapshot', snapshot_a))
+        entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        prepare = spot.prepare_json_payload
+        results, errors = [], []
+
+        def held_prepare(value, *args, **kwargs):
+            if value.get('spot_poll_seq') == 1:
+                entered.set()
+                if not release.wait(5):
+                    raise RuntimeError('preparation not released')
+            return prepare(value, *args, **kwargs)
+
+        def capture():
+            try:
+                results.append(self.enqueue())
+            except BaseException as error:
+                errors.append(error)
+
+        with patch.object(spot, '_start_spot_image_capture_worker'), \
+             patch.object(spot, 'prepare_json_payload', held_prepare):
+            spot._activate_spot_image_storage()
+            generation_a = spot._spot_image_storage_generation
+            caller = threading.Thread(target=capture)
+            self.controllers.append(caller)
+            caller.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                acquired = spot.config.PERSISTENCE_CONFIG_LOCK.acquire(timeout=.3)
+                try:
+                    if acquired:
+                        spot.config.LOG_PATH = str(self.root / 'B')
+                        with spot._spot_temperature_snapshot_lock:
+                            spot._spot_temperature_snapshot = {**snapshot_a, 'spot_poll_seq': 2}
+                        spot._activate_spot_image_storage()
+                        activation_b = spot._spot_image_storage_activation
+                        generation_b = spot._spot_image_storage_generation
+                finally:
+                    if acquired:
+                        spot.config.PERSISTENCE_CONFIG_LOCK.release()
+            finally:
+                release.set()
+                caller.join(3)
+            self.assertFalse(caller.is_alive())
+            self.assertTrue(acquired, 'JSON preparation held the config publisher lock')
+            self.assertEqual(errors, [])
+            self.assertTrue(results[0].accepted)
+            self.assertTrue(self.enqueue().accepted)
+            with spot._SPOT_IMAGE_CAPTURE_QUEUE.mutex:
+                event_a, event_b = list(spot._SPOT_IMAGE_CAPTURE_QUEUE.queue)
+            self.assertEqual(json.loads(event_a.observation_snapshot)['spot_poll_seq'], 1)
+            self.assertEqual(json.loads(event_b.observation_snapshot)['spot_poll_seq'], 2)
+            self.assertEqual(event_a.writer_signature[0], self.root)
+            self.assertEqual(event_b.writer_signature[0], self.root / 'B')
+            self.assertEqual(spot._spot_image_capture_pending_stages[id(event_a)].config_generation, generation_a)
+            self.assertEqual(spot._spot_image_capture_pending_stages[id(event_b)].config_generation, generation_b)
+            self.assertEqual(spot._spot_image_storage_activation, activation_b)
+            self.assertEqual(spot._spot_image_storage_generation, generation_b)
+        spot._start_spot_image_capture_worker()
+        self.assertTrue(spot.flush_spot_image_capture_queue(3))
+        self.assertEqual(len(list((self.root / 'images').rglob('*.jpg'))), 1)
+        self.assertEqual(len(list((self.root / 'B' / 'images').rglob('*.jpg'))), 1)
+
+    def test_shutdown_cannot_report_drained_while_preflight_is_still_owned(self):
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        self.stack.enter_context(patch.object(spot, '_spot_temperature_snapshot', {'spot_poll_seq': 1}))
+        entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        prepare = spot.prepare_json_payload
+        results = []
+
+        def held_prepare(*args, **kwargs):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError('preparation not released')
+            return prepare(*args, **kwargs)
+
+        with patch.object(spot, 'prepare_json_payload', held_prepare):
+            caller = threading.Thread(target=lambda: results.append(self.enqueue()))
+            self.controllers.append(caller)
+            caller.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                stopped = spot.stop_spot_image_capture_for_shutdown(.01)
+                during = spot.get_spot_image_capture_shutdown_status()
+            finally:
+                release.set()
+                caller.join(3)
+        self.assertFalse(caller.is_alive())
+        self.assertFalse(stopped, 'preflight producer was reported stopped')
+        self.assertFalse(during['writes_drained'], 'preflight producer was reported drained')
+        self.assertEqual(during['preparing_capture_count'], 1)
+        self.assertEqual(results[0].status, 'REJECTED_CLOSED')
+        self.assertTrue(spot.stop_spot_image_capture_for_shutdown(.1))
+        final = spot.get_spot_image_capture_shutdown_status()
+        self.assertTrue(final['writes_drained'])
+        self.assertEqual(final['pending_payload_bytes'], 0)
+        self.assertEqual(final['preparing_capture_count'], 0)
+
+    def test_overlapping_preparations_recheck_minimum_interval_at_publication(self):
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_MIN_INTERVAL_SEC', 60.))
+        self.stack.enter_context(patch.object(spot, '_spot_temperature_snapshot', {'spot_poll_seq': 1}))
+        both_entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        prepare = spot.prepare_json_payload
+        count_lock = threading.Lock()
+        entered = 0
+        results = []
+
+        def held_prepare(*args, **kwargs):
+            nonlocal entered
+            with count_lock:
+                entered += 1
+                if entered == 2:
+                    both_entered.set()
+            if not release.wait(5):
+                raise RuntimeError('preparations not released')
+            return prepare(*args, **kwargs)
+
+        with patch.object(spot, '_start_spot_image_capture_worker'), \
+             patch.object(spot, 'prepare_json_payload', held_prepare):
+            callers = [threading.Thread(target=lambda: results.append(self.enqueue())) for _ in range(2)]
+            self.controllers.extend(callers)
+            for caller in callers:
+                caller.start()
+            try:
+                overlapped = both_entered.wait(.5)
+            finally:
+                release.set()
+                for caller in callers:
+                    caller.join(3)
+            self.assertTrue(all(not caller.is_alive() for caller in callers))
+            self.assertTrue(overlapped, 'preparation was serialized under the configuration lock')
+            self.assertEqual(sorted(result.status for result in results), ['ACCEPTED', 'DISABLED'])
+            self.assertEqual(next(result.reason for result in results if not result.accepted), 'policy_skipped_interval')
+            self.assertEqual(spot._SPOT_IMAGE_CAPTURE_QUEUE.unfinished_tasks, 1)
+        spot._start_spot_image_capture_worker()
+        self.assertTrue(spot.flush_spot_image_capture_queue(3))
+        self.assertEqual(spot.get_spot_image_capture_shutdown_status()['pending_payload_bytes'], 0)
+
+    def test_preparation_owns_existing_item_slot_and_prevents_restart(self):
+        self.stack.enter_context(patch.object(spot, '_SPOT_IMAGE_CAPTURE_QUEUE_MAX', 1))
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        self.stack.enter_context(patch.object(spot, '_spot_temperature_snapshot', {'spot_poll_seq': 1}))
+        entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        prepare = spot.prepare_json_payload
+        results = []
+
+        def held_prepare(*args, **kwargs):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError('preparation not released')
+            return prepare(*args, **kwargs)
+
+        with patch.object(spot, 'prepare_json_payload', held_prepare):
+            caller = threading.Thread(target=lambda: results.append(self.enqueue()))
+            self.controllers.append(caller)
+            caller.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                denied = self.enqueue()
+                self.assertEqual((denied.status, denied.reason), ('REJECTED_LIMIT', 'pending_item_limit'))
+                state = spot.get_spot_image_capture_shutdown_status()
+                self.assertEqual((state['preparing_capture_count'], state['unfinished_tasks']), (1, 0))
+                with self.assertRaisesRegex(RuntimeError, 'image preparation shutdown is incomplete'):
+                    self.loop.run_until_complete(spot._start_spot_poll_loop())
+                # A request to start an already healthy run remains a no-op;
+                # only creation of a new run must wait for old preparation.
+                running = self.loop.create_future()
+                try:
+                    with patch.object(spot, '_spot_poll_task', running), \
+                         patch.object(spot, '_spot_poll_running', True):
+                        self.loop.run_until_complete(spot._start_spot_poll_loop())
+                finally:
+                    running.cancel()
+            finally:
+                release.set()
+                caller.join(3)
+        self.assertFalse(caller.is_alive())
+        self.assertTrue(results[0].accepted)
+        self.assertTrue(spot.flush_spot_image_capture_queue(3))
+        self.assertEqual(spot.get_spot_image_capture_shutdown_status()['preparing_capture_count'], 0)
+
+    def test_shutdown_retains_encoding_workspace_until_preparer_returns(self):
+        self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
+        self.stack.enter_context(patch.object(spot, '_spot_temperature_snapshot', {'diagnostic': 'x' * 1024}))
+        entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        encode = spot.encode_json_payload
+        results = []
+
+        def held_encode(*args, **kwargs):
+            entered.set()
+            if not release.wait(5):
+                raise RuntimeError('encoding not released')
+            return encode(*args, **kwargs)
+
+        with patch.object(spot, 'encode_json_payload', held_encode):
+            caller = threading.Thread(target=lambda: results.append(self.enqueue()))
+            self.controllers.append(caller)
+            caller.start()
+            try:
+                self.assertTrue(entered.wait(2))
+                self.assertFalse(spot.stop_spot_image_capture_for_shutdown(.01))
+                during = spot.get_spot_image_capture_shutdown_status()
+                self.assertGreater(during['pending_payload_bytes'], 0)
+                self.assertEqual(during['pending_payload_bytes'], during['pending_workspace_payload_bytes'])
+                self.assertEqual(during['preparing_capture_count'], 1)
+                self.assertFalse(during['writes_drained'])
+            finally:
+                release.set()
+                caller.join(3)
+        self.assertFalse(caller.is_alive())
+        self.assertEqual(results[0].status, 'REJECTED_CLOSED')
+        self.assertTrue(spot.stop_spot_image_capture_for_shutdown(.1))
+        final = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual(final['pending_payload_bytes'], 0)
+        self.assertEqual(final['pending_workspace_payload_bytes'], 0)
+        self.assertEqual(final['preparing_capture_count'], 0)
+
     def test_shared_decode_pool_matches_lean_increment_vectors(self):
         # ImageDecodeBudget.lean POOL_VECTOR deltas/increments, exercised on
         # the real accounting helper before its caller's capacity guard. The
@@ -1050,7 +1276,7 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
             def __exit__(self, *args):
                 frame = inspect.currentframe().f_back
                 try:
-                    if (frame.f_code.co_name == '_enqueue_spot_image_capture_locked'
+                    if (frame.f_code.co_name == '_enqueue_bound_spot_image_capture'
                             and frame.f_locals.get('transferred_bytes', 0)):
                         for name in ('prepared_snapshot', 'snapshot_payload', 'event'):
                             testcase.assertIsNone(frame.f_locals[name], f'producer retained {name} after handoff')

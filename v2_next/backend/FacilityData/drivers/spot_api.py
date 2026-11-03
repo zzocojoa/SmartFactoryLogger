@@ -394,6 +394,14 @@ class _ImageCapturePendingStage:
     payload_bytes: int
 
 
+@dataclass(frozen=True)
+class _ImageCaptureAdmissionBinding:
+    capture: _SpotImageCaptureEvent
+    min_interval_sec: float
+    stage: _ImageCapturePendingStage
+    token: object
+
+
 _SPOT_IMAGE_CAPTURE_QUEUE_MAX = 128
 _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT = 128 * 1024**2
 _SPOT_IMAGE_CAPTURE_QUEUE: queue.Queue[_SpotImageCaptureEvent] = queue.Queue(maxsize=_SPOT_IMAGE_CAPTURE_QUEUE_MAX)
@@ -430,6 +438,7 @@ _spot_image_capture_dropped_invalid_count = 0
 _spot_image_capture_pending_payload_bytes = 0
 _spot_image_capture_pending_stages: Dict[int, _ImageCapturePendingStage] = {}
 _spot_image_workspace_stages: Dict[object, _ImageCapturePendingStage] = {}
+_spot_image_capture_preparations: set[object] = set()
 # One writer decodes at a time. Book the largest unfinished decode once,
 # including a capture retained for retry, before promising its admission.
 _spot_image_decode_reservations: Dict[int, int] = {}
@@ -1207,7 +1216,9 @@ def stop_spot_image_capture_writer(timeout_sec: float = 2.0) -> bool:
     thread = _spot_image_capture_thread
     if thread is not None and thread.is_alive():
         thread.join(timeout=max(0.0, timeout_sec))
-    return (not _SPOT_IMAGE_MANIFEST_INITIALIZATION_REQUESTED.is_set()
+    with _spot_image_capture_lock:
+        preparation_drained = not _spot_image_capture_preparations and _spot_image_capture_pending_payload_bytes == 0
+    return (preparation_drained and not _SPOT_IMAGE_MANIFEST_INITIALIZATION_REQUESTED.is_set()
             and not _SPOT_IMAGE_MANIFEST_INITIALIZATION_FAILED.is_set()
             and not _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.is_set()
             and not _image_probe_manual_recovery_required()
@@ -1285,6 +1296,7 @@ def _image_shutdown_status_locked() -> Dict[str, Any]:
     oldest = min((stage.admitted_monotonic for stage in stages), default=None) if timing_known else None
     writes_drained = (bool(baseline) and blocked and stopping and not alive and queued == 0
                       and unfinished == 0 and accounting and not initialization_pending
+                      and not _spot_image_capture_preparations and _spot_image_capture_pending_payload_bytes == 0
                       and not owner_release_failed and not probe_manual_recovery)
     return {
         "shutdown_id": baseline.get("shutdown_id"),
@@ -1299,6 +1311,7 @@ def _image_shutdown_status_locked() -> Dict[str, Any]:
         "queue_size": queued,
         "unfinished_tasks": unfinished,
         "inflight_count": unfinished - queued,
+        "preparing_capture_count": len(_spot_image_capture_preparations),
         "enqueue_disabled": blocked,
         "stop_requested": stopping,
         "enqueued_count": _spot_image_capture_enqueued_count,
@@ -1491,6 +1504,7 @@ def _reset_spot_image_capture_state_for_tests() -> None:
         _spot_image_capture_pending_payload_bytes = 0
         _spot_image_capture_pending_stages.clear()
         _spot_image_workspace_stages.clear()
+        _spot_image_capture_preparations.clear()
         _spot_image_decode_reservations.clear()
         _spot_image_decode_capacity_bytes = 0
         _spot_image_decode_active_token = None
@@ -1636,6 +1650,7 @@ def get_spot_image_capture_health(*, wait_for_manifest: bool = True) -> Dict[str
             "queue_capacity": _SPOT_IMAGE_CAPTURE_QUEUE_MAX,
             "pending_capture_count": (_spot_image_capture_enqueued_count
                                       - _spot_image_capture_written_count - _spot_image_capture_failure_count),
+            "preparing_capture_count": len(_spot_image_capture_preparations),
             "enqueued_count": _spot_image_capture_enqueued_count,
             "written_count": _spot_image_capture_written_count,
             "fact_row_count": fact_row_count,
@@ -1823,17 +1838,52 @@ def _maybe_enqueue_spot_image_capture(
     image_age_ms: Optional[float] = None,
     capture_id: Optional[str] = None,
 ) -> ImageCaptureAdmissionResult:
-    # The publisher holds the same lock only while swapping prepared values.
-    # Capture policy, limits, and writer settings therefore belong to one state.
+    # Bind one acquisition while settings are stable. JSON scanning/encoding
+    # must not hold the lock needed by temperature polling or config publication.
     with config.PERSISTENCE_CONFIG_LOCK:
-        return _enqueue_spot_image_capture_locked(
+        binding = _bind_spot_image_capture_admission_locked(
             image_bytes=image_bytes, captured_at=captured_at, image_url=image_url,
             source=source, image_age_ms=image_age_ms,
             capture_id=capture_id,
         )
+    if isinstance(binding, ImageCaptureAdmissionResult):
+        return binding
+    try:
+        return _enqueue_bound_spot_image_capture(binding)
+    finally:
+        with _spot_image_capture_lock:
+            _spot_image_capture_preparations.discard(binding.token)
+            _spot_image_workspace_stages.pop(binding.token, None)
 
 
-def _enqueue_spot_image_capture_locked(
+def _check_image_admission_locked(
+    min_interval_sec: float, capture_id: Optional[str], *, include_preparations: bool,
+) -> Optional[ImageCaptureAdmissionResult]:
+    """Account lock held. Recheck eligibility immediately before publication."""
+    global _spot_image_capture_dropped_count, _spot_image_capture_dropped_queue_full_count
+    global _spot_image_capture_dropped_pending_limit_count
+    if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set():
+        return ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id)
+    if _image_probe_manual_recovery_required():
+        _spot_image_capture_dropped_count += 1
+        return ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_probe_manual_recovery", capture_id)
+    if (min_interval_sec > 0.0 and _spot_image_capture_last_enqueue_monotonic is not None
+            and time.monotonic() - _spot_image_capture_last_enqueue_monotonic < min_interval_sec):
+        return ImageCaptureAdmissionResult("DISABLED", "policy_skipped_interval", capture_id)
+    with _SPOT_IMAGE_CAPTURE_QUEUE.mutex:
+        pending = _SPOT_IMAGE_CAPTURE_QUEUE.unfinished_tasks
+        queued = len(_SPOT_IMAGE_CAPTURE_QUEUE.queue)
+    if pending + (len(_spot_image_capture_preparations) if include_preparations else 0) >= _SPOT_IMAGE_CAPTURE_QUEUE_MAX:
+        _spot_image_capture_dropped_count += 1
+        if queued >= _SPOT_IMAGE_CAPTURE_QUEUE.maxsize:
+            _spot_image_capture_dropped_queue_full_count += 1
+            return ImageCaptureAdmissionResult("REJECTED_FULL", "queue_full", capture_id)
+        _spot_image_capture_dropped_pending_limit_count += 1
+        return ImageCaptureAdmissionResult("REJECTED_LIMIT", "pending_item_limit", capture_id)
+    return None
+
+
+def _bind_spot_image_capture_admission_locked(
     *,
     image_bytes: bytes,
     captured_at: float,
@@ -1841,14 +1891,8 @@ def _enqueue_spot_image_capture_locked(
     source: str,
     image_age_ms: Optional[float],
     capture_id: Optional[str],
-) -> ImageCaptureAdmissionResult:
-    global _spot_image_capture_dropped_count, _spot_image_capture_enqueued_count, _spot_image_capture_last_enqueue_at
-    global _spot_image_capture_dropped_oversize_count, _spot_image_capture_dropped_queue_full_count
-    global _spot_image_capture_dropped_pending_limit_count
-    global _spot_image_capture_dropped_payload_limit_count, _spot_image_capture_pending_payload_bytes
-    global _spot_image_capture_dropped_invalid_count
-    global _spot_image_capture_last_error_at, _spot_image_capture_last_error_code, _spot_image_capture_last_error_message
-    global _spot_image_capture_last_enqueue_monotonic
+) -> _ImageCaptureAdmissionBinding | ImageCaptureAdmissionResult:
+    global _spot_image_capture_dropped_count, _spot_image_capture_dropped_oversize_count
     if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set():
         return ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id)
     mode = _spot_image_capture_mode()
@@ -1868,28 +1912,43 @@ def _enqueue_spot_image_capture_locked(
     if not _should_enqueue_spot_image_capture(mode, snapshot):
         return ImageCaptureAdmissionResult("DISABLED", "policy_skipped_mode", capture_id)
     min_interval_sec = max(0.0, float(getattr(config, "SPOT_IMAGE_CAPTURE_MIN_INTERVAL_SEC", 1.0) or 0.0))
-    monotonic_now = time.monotonic()
+    signature = _spot_image_capture_config_signature()
+    fact_key = _image_destination_key(signature[0] / SPOT_IMAGE_FACT_FILENAME)
+    try:
+        day = datetime.fromtimestamp(captured_at, timezone.utc)
+        jpeg_key = _image_destination_key(signature[1] / day.strftime('%Y/%m/%d'))
+    except (ValueError, OverflowError, OSError):
+        jpeg_key = ""  # Invalid legacy timestamp remains unknown until the writer rejects it.
+    capture = _SpotImageCaptureEvent(
+        image_bytes=bytes(image_bytes), captured_at=captured_at, source_url=image_url,
+        source=source, image_age_ms=image_age_ms, link_checked_at=link_checked_at,
+        observation_snapshot=snapshot, writer_signature=signature, capture_id=capture_id,
+    )
     with _spot_image_capture_lock:
-        if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set():
-            return ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id)
-        if _image_probe_manual_recovery_required():
-            _spot_image_capture_dropped_count += 1
-            return ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_probe_manual_recovery", capture_id)
-        if (min_interval_sec > 0.0 and _spot_image_capture_last_enqueue_monotonic is not None
-                and monotonic_now - _spot_image_capture_last_enqueue_monotonic < min_interval_sec):
-            return ImageCaptureAdmissionResult("DISABLED", "policy_skipped_interval", capture_id)
-        # The single writer owns a dequeued capture until task_done. Include it
-        # in admission rather than freeing its reservation at queue.get().
-        with _SPOT_IMAGE_CAPTURE_QUEUE.mutex:
-            pending = _SPOT_IMAGE_CAPTURE_QUEUE.unfinished_tasks
-            queued = len(_SPOT_IMAGE_CAPTURE_QUEUE.queue)
-        if pending >= _SPOT_IMAGE_CAPTURE_QUEUE_MAX:
-            _spot_image_capture_dropped_count += 1
-            if queued >= _SPOT_IMAGE_CAPTURE_QUEUE.maxsize:
-                _spot_image_capture_dropped_queue_full_count += 1
-                return ImageCaptureAdmissionResult("REJECTED_FULL", "queue_full", capture_id)
-            _spot_image_capture_dropped_pending_limit_count += 1
-            return ImageCaptureAdmissionResult("REJECTED_LIMIT", "pending_item_limit", capture_id)
+        rejected = _check_image_admission_locked(min_interval_sec, capture_id, include_preparations=True)
+        if rejected is not None:
+            return rejected
+        _bind_spot_image_activation_locked((mode, signature))
+        stage = _ImageCapturePendingStage(
+            time.monotonic(), clock_domain_id(), _spot_image_storage_generation,
+            (("image_fact", fact_key), ("image_jpeg", jpeg_key)), 0)
+        token = object()
+        _spot_image_capture_preparations.add(token)
+        _spot_image_workspace_stages[token] = stage
+    return _ImageCaptureAdmissionBinding(capture, min_interval_sec, stage, token)
+
+
+def _enqueue_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) -> ImageCaptureAdmissionResult:
+    global _spot_image_capture_dropped_count, _spot_image_capture_enqueued_count, _spot_image_capture_last_enqueue_at
+    global _spot_image_capture_dropped_queue_full_count
+    global _spot_image_capture_dropped_payload_limit_count, _spot_image_capture_pending_payload_bytes
+    global _spot_image_capture_dropped_invalid_count
+    global _spot_image_capture_last_error_at, _spot_image_capture_last_error_code, _spot_image_capture_last_error_message
+    global _spot_image_capture_last_enqueue_monotonic
+    image_bytes = binding.capture.image_bytes
+    snapshot = binding.capture.observation_snapshot
+    capture_id = binding.capture.capture_id
+    with _spot_image_capture_lock:
         available = _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT - _spot_image_capture_pending_payload_bytes
         decode_capacity = _spot_image_decode_capacity_bytes
     reserved_bytes = transferred_bytes = 0
@@ -1910,32 +1969,22 @@ def _enqueue_spot_image_capture_locked(
                 raise PayloadBudgetExceeded
             _spot_image_capture_pending_payload_bytes += required
             reserved_bytes = required
+            _spot_image_workspace_stages[binding.token] = replace(binding.stage, payload_bytes=required)
         # No image-accounting lock is held during JSON traversal or encoding.
         if prepared_snapshot is not None:
             snapshot_payload = encode_json_payload(prepared_snapshot, sort_keys=True, compact=True)
             if len(snapshot_payload) > payload_bound:
                 raise ValueError("Image snapshot exceeded its preflight bound")
         payload_size = len(image_bytes) + (len(snapshot_payload) if snapshot_payload is not None else 0)
-        signature = _spot_image_capture_config_signature()
-        fact_key = _image_destination_key(signature[0] / SPOT_IMAGE_FACT_FILENAME)
-        try:
-            day = datetime.fromtimestamp(captured_at, timezone.utc)
-            jpeg_key = _image_destination_key(signature[1] / day.strftime('%Y/%m/%d'))
-        except (ValueError, OverflowError, OSError):
-            jpeg_key = ""  # Invalid legacy timestamp remains unknown until the writer rejects it.
-        event = _SpotImageCaptureEvent(
-            image_bytes=bytes(image_bytes), captured_at=captured_at, source_url=image_url,
-            source=source, image_age_ms=image_age_ms, link_checked_at=link_checked_at,
+        event = replace(
+            binding.capture,
             observation_snapshot=snapshot_payload, reserved_payload_bytes=payload_size,
-            writer_signature=signature, capture_id=capture_id,
             snapshot_text_storage_bytes=text_bytes,
         )
         with _spot_image_capture_lock:
-            if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set():
-                return ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id)
-            if _image_probe_manual_recovery_required():
-                _spot_image_capture_dropped_count += 1
-                return ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_probe_manual_recovery", capture_id)
+            rejected = _check_image_admission_locked(binding.min_interval_sec, capture_id, include_preparations=False)
+            if rejected is not None:
+                return rejected
             decode_required = 2 * text_bytes
             decode_delta = max(0, decode_required - _spot_image_decode_capacity_bytes)
             if (_spot_image_capture_pending_payload_bytes - reserved_bytes + payload_size + decode_delta
@@ -1946,6 +1995,7 @@ def _enqueue_spot_image_capture_locked(
             prepared_snapshot = None
             _spot_image_capture_pending_payload_bytes -= reserved_bytes - payload_size
             reserved_bytes = payload_size
+            _spot_image_workspace_stages[binding.token] = replace(binding.stage, payload_bytes=payload_size)
             try:
                 _SPOT_IMAGE_CAPTURE_QUEUE.put_nowait(event)
             except queue.Full:
@@ -1954,10 +2004,12 @@ def _enqueue_spot_image_capture_locked(
                 return ImageCaptureAdmissionResult("REJECTED_FULL", "queue_full", capture_id)
             transferred_bytes = payload_size
             admitted_monotonic = time.monotonic()
-            _bind_spot_image_activation_locked((mode, signature))
-            _spot_image_capture_pending_stages[id(event)] = _ImageCapturePendingStage(
-                admitted_monotonic, clock_domain_id(), _spot_image_storage_generation,
-                (("image_fact", fact_key), ("image_jpeg", jpeg_key)), payload_size)
+            # Preparation can overlap a later config publication. Preserve this
+            # acquisition's generation without reverting the current activation.
+            _spot_image_capture_pending_stages[id(event)] = replace(
+                binding.stage, admitted_monotonic=admitted_monotonic, payload_bytes=payload_size)
+            _spot_image_capture_preparations.remove(binding.token)
+            _spot_image_workspace_stages.pop(binding.token, None)
             if decode_required:
                 _spot_image_decode_reservations[id(event)] = decode_required
                 _sync_image_decode_capacity_locked()
@@ -1988,6 +2040,8 @@ def _enqueue_spot_image_capture_locked(
         if reserved_bytes:
             with _spot_image_capture_lock:
                 _spot_image_capture_pending_payload_bytes -= reserved_bytes - transferred_bytes
+                if binding.token in _spot_image_capture_preparations:
+                    _spot_image_workspace_stages[binding.token] = binding.stage
     _start_spot_image_capture_worker()
     return ImageCaptureAdmissionResult("ACCEPTED", None, capture_id)
 
@@ -4728,6 +4782,9 @@ async def _start_spot_poll_loop(
         if not _spot_poll_running:
             raise RuntimeError("SPOT polling shutdown is incomplete")
         return
+    with _spot_image_capture_lock:
+        if _spot_image_capture_preparations:
+            raise RuntimeError("SPOT image preparation shutdown is incomplete")
     if _spot_diagnostics_task is not None or _internal_temperature_task is not None:
         # Late completion does not reap an old generation's task or evidence.
         # Only explicit stop may clear these references before a fresh start.

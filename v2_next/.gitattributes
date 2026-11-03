@@ -16,3 +16,4 @@ scripts/test_approved_disabled_low_signal.ps1 -text whitespace=trailing-space,sp
 # Preserve checked model bytes; the Linux matrix helper requires its current LF.
 lean/Model/ImageDecodeBudget.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/ImageDecodeHeadroom.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
+tla/ImageAdmissionBinding.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
