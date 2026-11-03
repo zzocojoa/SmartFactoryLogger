@@ -73,7 +73,8 @@ from backend.FacilityData.spot_observation_fact import (
 from backend.FacilityData.spot_config_provenance import build_spot_configuration_snapshot
 from backend.FacilityData.spot_image_fact import SPOT_IMAGE_FACT_FILENAME, SpotImageCaptureWriter
 from backend.FacilityData.persistence_payload import (
-    PayloadBudgetExceeded, decoded_string_bytes, encode_json_payload, prepare_json_payload,
+    PayloadBudgetExceeded, decoded_string_bytes, encode_image_snapshot_payload,
+    image_snapshot_encoding_workspace, prepare_json_payload,
 )
 from backend.FacilityData.persistence_pressure import StoragePressureMonitor, StoragePressureSample
 from backend.FacilityData.temperature_state import (
@@ -2028,9 +2029,7 @@ def _enqueue_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) ->
                 snapshot, available - len(image_bytes) + decode_capacity, text_copies=2,
             )
             text_bytes = characters * width
-            # Preflight uses spaced JSON, an upper bound for the existing
-            # compact/sorted wire bytes. Joining chunks owns two text copies.
-            workspace = max(2 * text_bytes, text_bytes + payload_bound)
+            workspace = image_snapshot_encoding_workspace(payload_bound, characters, width)
         required = len(image_bytes) + workspace
         with _spot_image_capture_lock:
             if _spot_image_capture_pending_payload_bytes + required > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT:
@@ -2040,7 +2039,7 @@ def _enqueue_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) ->
             _spot_image_workspace_stages[binding.token] = replace(binding.stage, payload_bytes=required)
         # No image-accounting lock is held during JSON traversal or encoding.
         if prepared_snapshot is not None:
-            snapshot_payload = encode_json_payload(prepared_snapshot, sort_keys=True, compact=True)
+            snapshot_payload = encode_image_snapshot_payload(prepared_snapshot)
             if len(snapshot_payload) > payload_bound:
                 raise ValueError("Image snapshot exceeded its preflight bound")
         payload_size = len(image_bytes) + (len(snapshot_payload) if snapshot_payload is not None else 0)

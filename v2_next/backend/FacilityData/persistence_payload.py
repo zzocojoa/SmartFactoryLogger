@@ -68,6 +68,95 @@ def encode_json_payload(value: Any, *, sort_keys: bool = False, compact: bool = 
     return "".join(chain(encoder.iterencode(value), ("\n",) if newline else ())).encode("utf-8")
 
 
+_IMAGE_JSON_CHUNK_CHARACTERS = 4 * 1024
+
+
+def image_snapshot_encoding_workspace(payload_bytes: int, characters: int, width: int) -> int:
+    """Reserve the old workspace plus bounded fragments and the final byte join.
+
+    Byte chunks and the joined immutable output may coexist. While producing a
+    chunk, two source slices, two escaped strings and one UTF-8 fragment cover
+    assignment/encoding overlap. Converted scalar-key text is bounded by the
+    aggregate preflight text. Container and object headers remain separate.
+    The spaced preflight bounds the compact output and every fragment.
+    """
+    if payload_bytes < 0 or characters < 0 or width < 1:
+        raise ValueError("Invalid image JSON workspace dimensions")
+    text_bytes = characters * width
+    chunk_characters = min(characters, _IMAGE_JSON_CHUNK_CHARACTERS)
+    source_slice = min(text_bytes, chunk_characters * width)
+    escaped_text = min(text_bytes, (6 * chunk_characters + 2) * width)
+    encoded_fragment = min(payload_bytes, 6 * chunk_characters + 2)
+    return max(2 * text_bytes, text_bytes + payload_bytes, 2 * payload_bytes,
+               payload_bytes + text_bytes + 2 * source_slice + 2 * escaped_text + encoded_fragment)
+
+
+def _image_json_string_chunks(value: str) -> Iterator[bytes]:
+    yield b'"'
+    for start in range(0, len(value), _IMAGE_JSON_CHUNK_CHARACTERS):
+        source = value[start:start + _IMAGE_JSON_CHUNK_CHARACTERS]
+        escaped = json.encoder.encode_basestring(source)
+        yield escaped[1:-1].encode('utf-8')
+    yield b'"'
+
+
+def _image_json_container_items(value: dict | list | tuple) -> Iterator[tuple[bool, Any]]:
+    if isinstance(value, dict):
+        for index, (key, item) in enumerate(sorted(value.items())):
+            if index:
+                yield False, b','
+            if not isinstance(key, str):
+                if key is not None and not isinstance(key, (bool, int, float)):
+                    raise TypeError("Unsupported JSON object key")
+                key = json.dumps(key, allow_nan=False)
+            yield True, key
+            yield False, b':'
+            yield True, item
+        yield False, b'}'
+    else:
+        for index, item in enumerate(value):
+            if index:
+                yield False, b','
+            yield True, item
+        yield False, b']'
+
+
+def encode_image_snapshot_payload(value: Any) -> bytes:
+    """Encode a preflighted image snapshot as the existing compact/sorted JSON.
+
+    Strings are escaped and UTF-8 encoded in bounded pieces, including keys.
+    Traversal uses explicit depth frames; it never builds an aggregate text
+    string or drops fields. The caller reserves the workspace above first.
+    """
+    def chunks() -> Iterator[bytes]:
+        frames: list[tuple[Iterator[tuple[bool, Any]], int | None]] = [(iter(((True, value),)), None)]
+        parents: set[int] = set()
+        while frames:
+            try:
+                is_value, item = next(frames[-1][0])
+            except StopIteration:
+                _, identity = frames.pop()
+                if identity is not None:
+                    parents.remove(identity)
+                continue
+            if not is_value:
+                yield item
+            elif isinstance(item, str):
+                yield from _image_json_string_chunks(item)
+            elif isinstance(item, (dict, list, tuple)):
+                identity = id(item)
+                if identity in parents:
+                    raise ValueError("Circular JSON payload")
+                parents.add(identity)
+                yield b'{' if isinstance(item, dict) else b'['
+                frames.append((_image_json_container_items(item), identity))
+            elif item is None or isinstance(item, (bool, int, float)):
+                yield json.dumps(item, allow_nan=False).encode('utf-8')
+            else:
+                raise TypeError("Unsupported JSON value")
+    return b''.join(chunks())
+
+
 def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
     """Count JSON string contents, sharing repeated references once.
 

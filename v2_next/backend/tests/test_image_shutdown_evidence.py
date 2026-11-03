@@ -992,7 +992,7 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
         Image.new('RGB', (2, 2), (4, 5, 6)).save(image, format='JPEG')
         capture_id = 'spotimg_20260929T000001000000Z_' + 'b' * 32
         with patch.object(spot, '_spot_temperature_snapshot', snapshot), \
-             patch.object(spot, 'encode_json_payload', side_effect=AssertionError('impossible decode was encoded')):
+             patch.object(spot, 'encode_image_snapshot_payload', side_effect=AssertionError('impossible decode was encoded')):
             receipt = spot._maybe_enqueue_spot_image_capture(
                 image_bytes=image.getvalue(), captured_at=1790640001.,
                 image_url='http://synthetic.invalid/image.jpg', source='test', capture_id=capture_id,
@@ -1197,7 +1197,7 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
         self.stack.enter_context(patch.object(spot, '_spot_temperature_snapshot', {'diagnostic': 'x' * 1024}))
         entered, release = threading.Event(), threading.Event()
         self.releases.append(release)
-        encode = spot.encode_json_payload
+        encode = spot.encode_image_snapshot_payload
         results = []
 
         def held_encode(*args, **kwargs):
@@ -1206,7 +1206,7 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
                 raise RuntimeError('encoding not released')
             return encode(*args, **kwargs)
 
-        with patch.object(spot, 'encode_json_payload', held_encode):
+        with patch.object(spot, 'encode_image_snapshot_payload', held_encode):
             caller = threading.Thread(target=lambda: results.append(self.enqueue()))
             self.controllers.append(caller)
             caller.start()

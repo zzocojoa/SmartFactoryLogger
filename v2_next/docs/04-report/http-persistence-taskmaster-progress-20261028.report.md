@@ -3088,8 +3088,86 @@ worker 작업은 재사용되는 executor OS thread의 전체 수명이 아니�
 `TLC_WORKERS=1 timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-mutations>` →`SUMMARY 16 of 16 mutations detected`.
 실제Windows/WSL 실행기·명령·label별 로그·종료 코드·예산 변경·소스 hash는 위 검산에 연결했다.
 
+## 7.4 진행 — 이미지 snapshot 조각 인코딩·예약 검증, 최종 시간 조건 미완료 (2026-11-04)
+
+이미지 연결 snapshot의 문자열·key를4096 codepoint씩 JSON 이스케이프·UTF-8 변환하고 마지막에 불변 bytes로 합친다.
+전체 필드와 기존 `ensure_ascii=False/allow_nan=False/sort_keys=True/compact` 바이트를 유지한다. 거대한 aggregate text를 한 번에 UTF-8 변환하지 않는다.
+조각 크기는 처리 단위이며 입력 상한이 아니다. 전체128MiB 예산·원래JPEG 한도·설정/관측 binding·한 개의 비동기 준비와 취소/종료 보호는 유지한다.
+기존 공용 `encode_json_payload`와 CSV/온도 경로는 그대로이며, 이미지 전용 helper와 예약 계산만 연결했다.
+최종 `persistence_payload.py` SHA256은 `70af0b84ca6af84d806869d8415f5a11e198e9300edaff3a0e239443908bfbd0`,
+`spot_api.py`는 `8900bc08d5d016509de02a0e9802bb22710a59e620bda982e52a009ac4da5b38`다.
+
+새 작업 공간은 기존 floor에 UTF-8 조각 합계와 최종 bytes의 공존, 두 source slice·두 escaped text·새 encoded fragment 및 변환 key text를 포함한다.
+`image_snapshot_encoding_workspace`로 계산한 뒤 기존 account lock에서 먼저 예약한다. 공간이 부족하면 인코딩 전에 사유 있는 한도 거절을 반환한다.
+접수 후에는 실제 bytes와 기존 공유 decode pool로 이관하며 취소·실패·종료 때의 기존 반환/보존 동작을 유지한다.
+이 논리 payload 계산은 Python 컨테이너/header·전체RSS의 상한이 아니다.
+
+### RED·회귀 및 정상 수집 경계
+
+실제 이미지 접수의 문자열 encoder를 관찰한 RED에서 단일 호출이2,097,152자/196,608자를 받는 것을 확인했다.
+처음 RED의 임의 capture ID는 정리 시 writer 오류도 만들었으므로 자동 생성 ID로 시험 fixture를 수정했다. 해당 오류를 제품 수정의 근거로 삼지 않았다.
+수정 후 실제 접수의 bounded 문자열 호출과 전체 canonical bytes를 대조했다. 독립 helper 검사에서는 ASCII·Latin1·한글·비BMP·escape,
+긴 key·4095/4096/4097 및 이전16384 경계·중첩/공유 구조·scalar key 등314개 사례의 바이트가 같았다.
+잘못된 타입·숫자·surrogate·순환의 오류 분류도 유지했다. 예약 바로 아래/같음, 인코딩 전 예약과 한도 거절·반환을 실제 account에서 검사했다.
+
+초기16384자 구현의314개 확대 회귀는1실패·2오류였다. 두 오류는 옛 encoder 이름을 patch하던 시험 연결이었다.
+실패는7MiB에서 두 번째1.5MiBJPEG+768KiB연결 snapshot을 거절한 것으로, 거친 조각의 보수적 작업 공간 증가가 원인이었다.
+시험 예산·입력·기대값을 늘리지 않고 처리 조각만4096으로 줄여 원래2capture접수/3번째거절/완료후재접수 경계를 복원했다.
+과거 실패와16384자 시간 관찰은 보존하며 최종4096 결과로 덮지 않는다.
+
+최종 현재 소스의 관련 **315개 unittest·94.367초·skip0·exit0**, 실행 전후6파일 hash 일치를 확인했다.
+Ruff 변경5파일·프로젝트 Mypy14소스·`persistence_payload.py` 직접 Mypy1소스도 exit0이다.
+모두 시험용 AppData/설정·MOCK·프로젝트 `.venv`·dotenv 차단·PYTHONPATH 제거를 적용했다. 전체health·설치본 검사는 이번 범위가 아니다.
+
+### 예약 산술의 조건부 증명
+
+| 대상 | 주 담당자 최종 결과 | 범위 |
+|---|---|---|
+|ImageSnapshotEncodingBudget|전체Lean프로젝트729선언 검사·새target36선언,exit0; 제한 입력147,492개·Python벡터37/37대조|Python 비음수 arbitrary-precision int와 Lean Nat. 실제4095/4096/4097 및 기존16384 경계를 유지|
+|같은 모델의 의도적 오류|17/17탐지,exit0|누락한 UTF-8 prefix/key/사본·잘못된 min/max·경계 오차·부족한 예약의 승인 등을 복사한 모델에서 탐지|
+
+Lean은 명시된 native live-size 전제 아래 조각 생성·최종 join·scalar token의 공간이 예약을 넘지 않음을 증명했다.
+전체729선언은 과거 모델도 포함하며729개 제품 시험 또는729개의 독립 새 속성을 뜻하지 않는다.
+문자열 조각의 source/escaped/UTF-8 크기와 prefix·key text 합계가 preflight bound 안에 든다는 가정을 header에 명시했다.
+scalar 분기는 같은 `json.dumps` token의 text/bytes 합계를 별도로 다루고 문자열의6*C+2 한도를 강요하지 않는다.
+정확한 UTF-8/JSON 내용·slicing 종료·stdlib 내부 추가 임시 할당·allocator·header·GIL·시간·이벤트 순서를 직접 증명한 결과는 아니다.
+해당 내용과 예약 순서는 native 검사에 연결하며 숫자의 렌더링 시간 제한도 증명하지 않았다.
+
+실제16384→4096 코드 변경을 근거로 다시 동결했고 안전 명제·기존147,492입력과25벡터는 유지하며12경계 벡터를 추가했다.
+scalar peak 정리 한 개는 기존35개 동결 기록을 바꾸지 않고 추가했다. 기존T+B 항은 max(2T,2B)에 지배되므로 의미 없는 그 항의 삭제를 탐지했다고 주장하지 않는다.
+17번째 심각한 workspace 축소는 선행 정리에서 탐지됐으며 새 scalar 정리 자체의 진단명이 출력됐다고 부르지 않는다.
+탐색 중 Lean 예약어를 사용한 초안 parse 오류는 model-only였고 freeze 전에 고쳤다. 검증한 모델3개 raw bytes는 `.gitattributes -text`로 보존한다.
+이 단계는 순차 예약 산술 변경이며 비동기 handover 상태 전이는 바꾸지 않았다. 기존TLA 결과를 새 수치·내용 검증의 대체 근거로 쓰지 않는다.
+
+### 최종4096자 구현의 시간 관찰
+
+| poll / metadata / 이미지 위상 | 예정 대비 최대 요청 지각 | 실제 최대 요청 간격 |
+|---|---|---|
+|0.5초 / 작은 입력 / 0.45초|약16ms|522.5391ms|
+|0.5초 / 32MiB / 0.45초|약31ms|533.4431ms|
+|0.5초 / 32MiB / 0.03초|약32ms|508.9099ms|
+|0.5초 / 50MiB / 0.45초|약15ms|507.7479ms|
+|3초 / 32MiB / 2.95초|약16ms|3013.9401ms|
+
+앞선125/78ms보다 줄었지만 각 실행은8요청·작은JPEG1취득의 합성 HTTP/F01·실제시계 관찰이다. 최종 source2파일 hash와 실행 후 hash가 일치했다.
+50MiB는 인코딩 전 한도 거절이며 큰 정상 입력의 대체 성공이 아니다.32/50MiB의 온도fact 거절8회와 false close는 유지한다.
+작은 입력은8fact를 접수했다.32MiB에서는 이미지1개 저장·worker 실패0·논리 예약 반환·loop 종료 뒤 잔여 thread0을 확인했으나 전체 저장 QA나 시간 합격으로 올리지 않는다.
+모든 실행의 tick 재설정은0회이며 이 값만으로 실제 발송이 제때였다고 판정하지 않는다. Windows monotonic 해상도15.625ms를 고려하고8건에서 새p99/SLO를 정하지 않는다.
+
+별도 profiling에서는 문자열 encoder8,307호출의 최대 입력4096자를 확인했다. 그러나 해당 호출의 관찰된 wall span 최대56.5958ms도 남겼다.
+입력 길이가 제한됐다는 사실은 호출 시간 상한의 증명이 아니다. 전체 `json.loads` 약32.1889ms와 preflight의32MiB `count` 약9.51ms도 남는다.
+C/profile span은 스케줄링·중첩 영향을 포함하며 `bytes.join` span에는 Python 조각 generator 실행도 들어간다. 합산하거나 연속 GIL 점유 시간으로 해석하지 않는다.
+1초CSV증거flush를 포함한 최종 위상과 새bytechunk/list/frame·기존Task/예외 참조 비용은 아직 미검증이다.
+
+- [최종315개 로그·소스·산술/변이·현재 시간 관찰 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-chunked-encoding-r1/regression-r2/verification.json)
+- [예약 산술 모델](../../lean/Model/ImageSnapshotEncodingBudget.lean) · [동결 명제](../../lean/Model/ImageSnapshotEncodingBudget.statements) · [의도적 오류](../../lean/Model/ImageSnapshotEncodingBudget.mutations)
+
+재검사: `timeout 120s bash <skill-dir>/scripts/lean-check.sh <absolute-lean-project>` →`PASS ...729 declarations checked, no unfinished proof (sorry), no added axiom`;
+`timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-mutations>` →`SUMMARY 17 of 17 mutations detected`.
+실제Windows/WSL 실행기·전체 로그·종료 코드·source hash·37개 native 대조는 위 검산에 연결했다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 실제 이미지 CPU 준비의 thread 이동·한 개의 Task 소유권·취소/종료 제한 시간·재시작 경계를 검증했다.
-관련309개 회귀와 제한된 상태 모델이 통과했지만0.5초poll/32MiB입력에서 요청 지각 최대125ms가 남는다. 큰 문자열 처리·새 참조 비용과 최종poll/CSV증거flush 위상 검증을 이어간다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 이미지 연결 snapshot의 전체 canonical bytes·조각 인코딩과 예약을 검증했고 관련315개 회귀·조건부 산술 증명을 확인했다.
+그러나0.5초poll/32MiB입력의 요청 지각31/32ms가 남는다. 큰 문자열 preflight/decode·Unicode 경계·새 객체 비용과 최종poll/CSV증거flush 위상을 이어서 검증한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

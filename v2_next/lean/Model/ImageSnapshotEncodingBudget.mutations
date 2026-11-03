@@ -1,0 +1,70 @@
+mutation lose the accumulated UTF8 prefix from the fragment peak
+-   bytes + textBytes chars width + 2 * sourceSlice chars width +
++   0 + textBytes chars width + 2 * sourceSlice chars width +
+
+mutation lose converted scalar-key text from the fragment peak
+-   bytes + textBytes chars width + 2 * sourceSlice chars width +
++   bytes + 0 + 2 * sourceSlice chars width +
+
+mutation keep only one source slice during assignment
+-   bytes + textBytes chars width + 2 * sourceSlice chars width +
++   bytes + textBytes chars width + 1 * sourceSlice chars width +
+
+mutation keep only one escaped string during assignment
+-     2 * escapedText chars width + encodedFragment bytes chars
++     1 * escapedText chars width + encodedFragment bytes chars
+
+mutation omit the newly encoded UTF8 fragment
+-     2 * escapedText chars width + encodedFragment bytes chars
++     2 * escapedText chars width + 0
+
+mutation lose the old two-text workspace floor
+-   max (max (2 * textBytes chars width) (textBytes chars width + bytes))
++   max (max (1 * textBytes chars width) (textBytes chars width + bytes))
+
+mutation lose final chunk-list and joined-bytes coexistence
+-     (max (2 * bytes) (fragmentPeak bytes chars width))
++     (max (1 * bytes) (fragmentPeak bytes chars width))
+
+mutation choose the smaller overall workspace
+-   max (max (2 * textBytes chars width) (textBytes chars width + bytes))
++   min (max (2 * textBytes chars width) (textBytes chars width + bytes))
+
+mutation use max for the source slice cap
+-   min (textBytes chars width) (chunkCharacters chars * width)
++   max (textBytes chars width) (chunkCharacters chars * width)
+
+mutation use max for the escaped string cap
+-   min (textBytes chars width) ((6 * chunkCharacters chars + 2) * width)
++   max (textBytes chars width) ((6 * chunkCharacters chars + 2) * width)
+
+mutation use max for the UTF8 fragment cap
+- def encodedFragment (bytes chars : Nat) : Nat := min bytes (6 * chunkCharacters chars + 2)
++ def encodedFragment (bytes chars : Nat) : Nat := max bytes (6 * chunkCharacters chars + 2)
+
+mutation use max for chunk characters
+- def chunkCharacters (chars : Nat) : Nat := min chars chunkSize
++ def chunkCharacters (chars : Nat) : Nat := max chars chunkSize
+
+mutation omit one quote from the escaped string bound
+-   min (textBytes chars width) ((6 * chunkCharacters chars + 2) * width)
++   min (textBytes chars width) ((6 * chunkCharacters chars + 1) * width)
+
+mutation transpose the production chunk boundary by one
+- def chunkSize : Nat := 4096
++ def chunkSize : Nat := 4095
+
+mutation reject exactly sufficient reservation
+-   decide (image_snapshot_encoding_workspace bytes chars width <= quota)
++   decide (image_snapshot_encoding_workspace bytes chars width < quota)
+
+mutation accept a reservation short by one
+-   decide (image_snapshot_encoding_workspace bytes chars width <= quota)
++   decide (image_snapshot_encoding_workspace bytes chars width <= quota + 1)
+
+mutation omit all UTF8 output space from the whole workspace
+- def image_snapshot_encoding_workspace (bytes chars width : Nat) : Nat :=
+-   max (max (2 * textBytes chars width) (textBytes chars width + bytes))
+-     (max (2 * bytes) (fragmentPeak bytes chars width))
++ def image_snapshot_encoding_workspace (bytes chars width : Nat) : Nat :=
++   textBytes chars width

@@ -6535,6 +6535,73 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request_mock.await_count, 1)
         self.assertFalse(spot_api.get_spot_diagnostics()["image_accepting_requests"])
 
+    def test_image_snapshot_encoding_chunks_large_strings_without_changing_bytes(self):
+        for blob in ('x' * (2 * 1024 * 1024), '\u00e9\uac00\U0001f600\\"\n' * 32768):
+            with self.subTest(unicode=not blob.isascii()), tempfile.TemporaryDirectory() as directory:
+                self.configure_image_capture(Path(directory))
+                snapshot = {'spot_poll_seq': 1, 'configuration_blob': blob,
+                            'spot_poll_status': 'success', 'spot_raw_validity': 'valid_temperature'}
+                spot_api._spot_temperature_snapshot = snapshot
+                expected = json.dumps(snapshot, ensure_ascii=False, allow_nan=False,
+                                      sort_keys=True, separators=(',', ':')).encode('utf-8')
+                lengths = []
+                original = json.encoder.encode_basestring
+                def observe(value):
+                    lengths.append(len(value))
+                    return original(value)
+                try:
+                    with patch.object(json.encoder, 'encode_basestring', observe), \
+                         patch.object(spot_api, '_start_spot_image_capture_worker'):
+                        result = spot_api._maybe_enqueue_spot_image_capture(
+                            image_bytes=_jpeg_bytes('chunks'), captured_at=time.time(),
+                            image_url='http://spot.local/image.jpg', source='test')
+                        self.assertEqual(result.status, 'ACCEPTED')
+                        with spot_api._SPOT_IMAGE_CAPTURE_QUEUE.mutex:
+                            event, = spot_api._SPOT_IMAGE_CAPTURE_QUEUE.queue
+                        self.assertEqual(event.observation_snapshot, expected)
+                        self.assertTrue(lengths)
+                        self.assertLessEqual(max(lengths), 65536, 'one JSON string operation monopolizes the worker')
+                finally:
+                    spot_api._start_spot_image_capture_worker()
+                    self.assertTrue(spot_api.flush_spot_image_capture_queue(3))
+                    self.assertTrue(spot_api.stop_spot_image_capture_writer(3))
+
+    def test_image_snapshot_workspace_is_reserved_before_chunk_encoding(self):
+        from backend.FacilityData.persistence_payload import image_snapshot_encoding_workspace
+        snapshot = {'spot_poll_seq': 1, 'configuration_blob': 'é' * 8}
+        _, byte_bound, characters, width = spot_api.prepare_json_payload(snapshot, 1024 * 1024, text_copies=2)
+        jpeg = _jpeg_bytes('workspace')
+        required = len(jpeg) + image_snapshot_encoding_workspace(byte_bound, characters, width)
+        for budget in (required - 1, required):
+            with self.subTest(budget=budget), tempfile.TemporaryDirectory() as directory:
+                self.configure_image_capture(Path(directory))
+                spot_api._spot_temperature_snapshot = snapshot
+                original = spot_api.encode_image_snapshot_payload
+                seen = []
+                def encode(value):
+                    state = spot_api.get_spot_image_capture_shutdown_status()
+                    seen.append(state['pending_workspace_payload_bytes'])
+                    return original(value)
+                try:
+                    with patch.object(spot_api, '_SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT', budget), \
+                         patch.object(spot_api, '_start_spot_image_capture_worker'), \
+                         patch.object(spot_api, '_request_spot_image_manifest_initialization'), \
+                         patch.object(spot_api, 'encode_image_snapshot_payload', encode):
+                        result = spot_api._maybe_enqueue_spot_image_capture(
+                            image_bytes=jpeg, captured_at=time.time(),
+                            image_url='http://spot.local/image.jpg', source='test')
+                        if budget < required:
+                            self.assertEqual((result.status, result.reason), ('REJECTED_LIMIT', 'pending_byte_limit'))
+                            self.assertEqual(seen, [])
+                            self.assertEqual(spot_api.get_spot_image_capture_shutdown_status()['pending_payload_bytes'], 0)
+                        else:
+                            self.assertEqual(result.status, 'ACCEPTED')
+                            self.assertEqual(seen, [required])
+                finally:
+                    spot_api._start_spot_image_capture_worker()
+                    self.assertTrue(spot_api.flush_spot_image_capture_queue(3))
+                    self.assertTrue(spot_api.stop_spot_image_capture_writer(3))
+
     def hold_image_preflight(self):
         entered, release = threading.Event(), threading.Event()
         loop_thread = threading.get_ident()
@@ -6684,7 +6751,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             spot_api._spot_temperature_snapshot = {
                 'spot_poll_seq': 1, 'spot_poll_status': 'success', 'spot_raw_validity': 'valid_temperature'}
             with patch.object(spot_api, '_request_spot_image', return_value=_jpeg_bytes('prepare-error')), \
-                 patch.object(spot_api, 'encode_json_payload', side_effect=RuntimeError('unexpected preparation error')):
+                 patch.object(spot_api, 'encode_image_snapshot_payload', side_effect=RuntimeError('unexpected preparation error')):
                 caller = asyncio.create_task(spot_api.fetch_image_async())
                 with self.assertRaisesRegex(RuntimeError, 'unexpected preparation error'):
                     await caller
