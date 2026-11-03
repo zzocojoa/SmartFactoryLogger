@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-03 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. decode 공유 예약에 이어 설정·관측 결합과 준비 슬롯/byte·종료 보호를 분리했다. 관련302개 회귀, TLC12설정·14도달·1,326,416상태와 의도적 오류17개를 확인했다. CPU 준비는 아직 shared loop에서 동기 실행되며32MiB에서566.6494ms·온도 요청 지각 약172ms를 확인했다. bounded 비동기 준비·취소/종료/재시작 소유권과 실제0.5초/3초poll·1초flush 시간 계측이 남는다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 상세와 검사 환경 오류·자료 보존은 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-03 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 취득 당시 설정·관측을 유지하며 이미지 CPU 준비를 별도 thread로 이동했고, 한 개의 준비 작업·취소/종료 제한 시간·재시작 소유권을 검증했다. 최종 관련309개 회귀와 제한된 상태 모델·의도적 오류 검사를 확인했다. 그러나0.5초poll/32MiB입력에서 실제 온도 요청 지각 최대125ms가 남아 큰 문자열의 개별 encode/decode 처리 보완과 최종0.5초/3초poll·1초CSV증거flush 위상 검증이 필요하다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 범위·실행 결과·형식 검사 한계는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

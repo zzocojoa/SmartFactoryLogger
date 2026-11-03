@@ -370,6 +370,9 @@ class ImageCaptureAdmissionResult:
         return self.status == "ACCEPTED"
 
 
+_img_capture_preparation_task: Optional[asyncio.Task[ImageCaptureAdmissionResult]] = None
+
+
 @dataclass(frozen=True)
 class _SpotImageCaptureEvent:
     image_bytes: bytes
@@ -1536,6 +1539,7 @@ def _reset_spot_image_capture_state_for_tests() -> None:
 
 def _reset_spot_image_request_state_for_tests() -> None:
     global _img_fetch_lock, _img_cache_entry, _img_refresh_task, _img_accepting_requests, _img_last_source
+    global _img_capture_preparation_task
     global _img_downstream_request_count, _img_upstream_request_count, _img_cache_hit_count
     global _img_http_dispatch_count, _img_storage_suppressed_task_count
     global _img_last_http_dispatch_monotonic, _img_last_http_dispatch_url
@@ -1547,6 +1551,14 @@ def _reset_spot_image_request_state_for_tests() -> None:
     global _img_last_error, _img_failure_count, _img_last_error_code, _img_last_error_message
     global _img_last_success_at
 
+    preparation = _img_capture_preparation_task
+    if preparation is not None:
+        with _spot_image_capture_lock:
+            if not preparation.done() or _spot_image_capture_preparations:
+                raise RuntimeError("Cannot reset live SPOT image preparation")
+        if not preparation.cancelled():
+            preparation.exception()
+    _img_capture_preparation_task = None
     refresh_task = _img_refresh_task
     if refresh_task is not None and not refresh_task.done():
         refresh_task.cancel()
@@ -1848,12 +1860,68 @@ def _maybe_enqueue_spot_image_capture(
         )
     if isinstance(binding, ImageCaptureAdmissionResult):
         return binding
+    return _complete_bound_spot_image_capture(binding)
+
+
+def _release_spot_image_preparation(binding: _ImageCaptureAdmissionBinding) -> None:
+    with _spot_image_capture_lock:
+        _spot_image_capture_preparations.discard(binding.token)
+        _spot_image_workspace_stages.pop(binding.token, None)
+
+
+def _complete_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) -> ImageCaptureAdmissionResult:
+    # This finally belongs to the actual worker, not a cancelled async waiter.
     try:
         return _enqueue_bound_spot_image_capture(binding)
     finally:
+        _release_spot_image_preparation(binding)
+
+
+async def _run_spot_image_preparation(binding: _ImageCaptureAdmissionBinding) -> ImageCaptureAdmissionResult:
+    try:
+        return await asyncio.to_thread(_complete_bound_spot_image_capture, binding)
+    except Exception:
+        # Executor dispatch may fail before the worker enters its finally.
+        # A worker exception reaches here only after its own cleanup returned.
+        # Cancellation is deliberately excluded: it does not stop thread work.
+        _release_spot_image_preparation(binding)
+        raise
+
+
+async def _maybe_enqueue_spot_image_capture_async(
+    *, image_bytes: bytes, captured_at: float, image_url: str, source: str,
+    image_age_ms: Optional[float] = None, capture_id: Optional[str] = None,
+) -> ImageCaptureAdmissionResult:
+    global _img_capture_preparation_task, _spot_image_capture_dropped_count
+    if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set():
+        return ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id)
+    if _img_capture_preparation_task is not None:
         with _spot_image_capture_lock:
-            _spot_image_capture_preparations.discard(binding.token)
-            _spot_image_workspace_stages.pop(binding.token, None)
+            _spot_image_capture_dropped_count += 1
+        return ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_preparation_pending", capture_id)
+    # No await between acquisition binding and publication of the owned task.
+    # At most one async preparation is submitted, including unreaped failures.
+    with config.PERSISTENCE_CONFIG_LOCK:
+        binding = _bind_spot_image_capture_admission_locked(
+            image_bytes=image_bytes, captured_at=captured_at, image_url=image_url,
+            source=source, image_age_ms=image_age_ms, capture_id=capture_id)
+    if isinstance(binding, ImageCaptureAdmissionResult):
+        return binding
+    coroutine = _run_spot_image_preparation(binding)
+    try:
+        preparation = asyncio.create_task(coroutine)
+    except BaseException:
+        coroutine.close()
+        _release_spot_image_preparation(binding)
+        raise
+    _img_capture_preparation_task = preparation
+    preparation.add_done_callback(_consume_spot_image_refresh_result)
+    result = await asyncio.shield(preparation)
+    # Cancellation/exception retains the handle, even if it finishes later.
+    # Only a successful awaited result or explicit stop may reap that work.
+    if _img_capture_preparation_task is preparation:
+        _img_capture_preparation_task = None
+    return result
 
 
 def _check_image_admission_locked(
@@ -3875,6 +3943,7 @@ def get_spot_diagnostics() -> Dict[str, Any]:
     cache_entry = _img_cache_entry
     cache_age_ms = _spot_image_cache_age_ms(cache_entry) if cache_entry is not None else None
     refresh_task = _img_refresh_task
+    preparation_task = _img_capture_preparation_task
     try:
         configured_image_url: Optional[str] = _resolve_spot_image_url()
     except SpotImageConfigError:
@@ -3913,6 +3982,9 @@ def get_spot_diagnostics() -> Dict[str, Any]:
         "image_cache_age_ms": cache_age_ms,
         "image_refresh_in_flight": bool(refresh_task is not None and not refresh_task.done()),
         "image_accepting_requests": bool(_img_accepting_requests),
+        "image_preparation_pending": preparation_task is not None,
+        "image_preparation_in_flight": bool(
+            preparation_task is not None and not preparation_task.done()),
         "image_downstream_request_count": int(_img_downstream_request_count),
         "image_snapshot_downstream_request_count": int(
             _img_snapshot_downstream_request_count
@@ -4465,7 +4537,7 @@ def _request_spot_http_response_sync(
     )
 
 
-def _consume_spot_image_refresh_result(task: asyncio.Task[_SpotImageCacheEntry]) -> None:
+def _consume_spot_image_refresh_result(task: asyncio.Future[Any]) -> None:
     if task.cancelled():
         return
     try:
@@ -4512,7 +4584,7 @@ async def _refresh_spot_image_cache(
     _img_refresh_success_count += 1
     _img_last_upstream_completed_at = captured_at_epoch
     _record_image_success()
-    admission = _maybe_enqueue_spot_image_capture(
+    admission = await _maybe_enqueue_spot_image_capture_async(
         image_bytes=entry.image_bytes,
         captured_at=entry.captured_at_epoch,
         image_url=image_url,
@@ -4649,30 +4721,39 @@ async def fetch_image_async(
 async def _stop_spot_image_refresh_for_shutdown(
     timeout_sec: float = _SPOT_IMAGE_REFRESH_SHUTDOWN_TIMEOUT_SEC,
 ) -> bool:
-    global _img_accepting_requests, _img_refresh_task
+    global _img_accepting_requests, _img_refresh_task, _img_capture_preparation_task
 
     _img_accepting_requests = False
     refresh_task = _img_refresh_task
-    if refresh_task is None:
-        return True
-    if not refresh_task.done():
-        try:
-            await asyncio.wait_for(asyncio.shield(refresh_task), timeout=max(0.0, timeout_sec))
-        except asyncio.TimeoutError:
-            _logger.warning(
-                "SPOT image refresh exceeded the shutdown timeout and will be cancelled",
-                extra={"code": "spot-image-refresh-shutdown-timeout"},
-            )
-            refresh_task.cancel()
-            await asyncio.gather(refresh_task, return_exceptions=True)
-        except SpotImageFetchError:
-            pass
-        except asyncio.CancelledError:
-            refresh_task.cancel()
-            await asyncio.gather(refresh_task, return_exceptions=True)
-            raise
-    _img_refresh_task = None
-    return refresh_task.done()
+    preparation = _img_capture_preparation_task
+    owned = {task for task in (refresh_task, preparation) if task is not None}
+    if owned:
+        # wait does not cancel the shared refresh or its actual CPU worker when
+        # this controller is cancelled or the grace interval expires.
+        await asyncio.wait(owned, timeout=max(0.0, timeout_sec))
+    preparation = _img_capture_preparation_task
+    if refresh_task is not None and not refresh_task.done() and preparation is None:
+        refresh_task.cancel()  # Network-only refresh has no preparation to orphan.
+        await asyncio.wait({refresh_task}, timeout=0)
+    owned = {task for task in (refresh_task, preparation) if task is not None}
+    if any(not task.done() for task in owned):
+        return False
+    with _spot_image_capture_lock:
+        if _spot_image_capture_preparations:
+            return False
+    for task in owned:
+        if task.cancelled():
+            if task is preparation:
+                return False
+            continue
+        error = task.exception()
+        if error is not None and (task is preparation or not isinstance(error, SpotImageFetchError)):
+            return False
+    if _img_refresh_task is refresh_task:
+        _img_refresh_task = None
+    if _img_capture_preparation_task is preparation:
+        _img_capture_preparation_task = None
+    return True
 
 # --- Temperature and diagnostics polling ---
 _spot_poll_task: Optional[asyncio.Task] = None
@@ -4782,6 +4863,10 @@ async def _start_spot_poll_loop(
         if not _spot_poll_running:
             raise RuntimeError("SPOT polling shutdown is incomplete")
         return
+    if _img_capture_preparation_task is not None:
+        raise RuntimeError("SPOT image preparation shutdown is incomplete")
+    if _img_refresh_task is not None:
+        raise RuntimeError("SPOT image refresh shutdown is incomplete")
     with _spot_image_capture_lock:
         if _spot_image_capture_preparations:
             raise RuntimeError("SPOT image preparation shutdown is incomplete")

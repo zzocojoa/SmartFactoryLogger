@@ -1,0 +1,184 @@
+mutation invalid task state
+detects TypeOK
+only single
+- /\ w'=[id|->i,pc|->"scheduled"] /\ held'=held\cup{i}
++ /\ w'=[id|->i,pc|->"invalid"] /\ held'=held\cup{i}
+
+mutation allow new preparation over existing owner
+detects OnePreparation
+only three
+- ELSE IF g.pref#0
++ ELSE IF FALSE
+
+mutation callback forgets owned handle
+detects OwnerHandle
+only single
+- Callback(i) == /\ i\in callbacks /\ callbacks'=callbacks\{i} /\ consumed'=consumed\cup{i}
+-                /\ UNCHANGED <<owner,s,configuration,observation,waiterCancelled,refreshCancelled,
+-                               stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
++ Callback(i) == /\ i\in callbacks /\ callbacks'=callbacks\{i} /\ consumed'=consumed\cup{i}
++                /\ g'=[g EXCEPT !.pref=0]
++                /\ UNCHANGED <<r,w,held,activeOps,created,submitted,finished,settled,errors,bound,used,s,configuration,observation,waiterCancelled,refreshCancelled,
++                               stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
+
+mutation downstream cancellation releases owner
+detects OutstandingOwned
+only single
+- CancelWaiter == /\ ~waiterCancelled /\ r.pc\in{"network","await"}
+-                 /\ waiterCancelled'=TRUE
+-                 /\ UNCHANGED <<owner,s,callbacks,consumed,configuration,observation,refreshCancelled,
+-                                stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
++ CancelWaiter == /\ ~waiterCancelled /\ r.pc\in{"network","await"}
++                 /\ waiterCancelled'=TRUE /\ g'=[g EXCEPT !.pref=0,!.unreaped={}]
++                 /\ UNCHANGED <<r,w,held,activeOps,created,submitted,finished,settled,errors,bound,used,s,callbacks,consumed,configuration,observation,refreshCancelled,
++                                stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
+
+mutation worker start releases obligation prematurely
+detects WorkerOwnsCleanup
+only single
+- WorkerStart == /\ w.pc="queued" /\ w'=[w EXCEPT !.pc="running"]
+-                /\ UNCHANGED <<g,r,held,activeOps,created,submitted,finished,settled,errors,bound,used,s,audit>>
++ WorkerStart == /\ w.pc="queued" /\ w'=[w EXCEPT !.pc="running"] /\ held'={}
++                /\ UNCHANGED <<g,r,activeOps,created,submitted,finished,settled,errors,bound,used,s,audit>>
+
+mutation task reports settlement before physical finally
+detects ActualCompletion
+only single
+- Dispatch == /\ w.pc="scheduled"
+-             /\ LET i==w.id IN
+-                /\ IF i\in DispatchFailAt
+-                   THEN /\ w'=[w EXCEPT !.pc="error"] /\ held'=held\{i}
+-                        /\ settled'=settled\cup{i} /\ errors'=errors\cup{i}
+-                        /\ callbacks'=callbacks\cup{i}
+-                        /\ UNCHANGED <<submitted,activeOps,used>>
+-                   ELSE /\ w'=[w EXCEPT !.pc="queued"] /\ submitted'=submitted\cup{i}
+-                        /\ activeOps'=activeOps\cup{i} /\ used'=[used EXCEPT ![i]=bound[i]]
+-                        /\ UNCHANGED <<held,settled,errors,callbacks>>
+-             /\ UNCHANGED <<g,r,created,finished,bound,s,consumed,configuration,observation,
+-                            waiterCancelled,refreshCancelled,stopCancelled,freshTested,badFresh,
+-                            refusedFresh,creationFailed,busyRejected,history>>
++ Dispatch == /\ w.pc="scheduled"
++             /\ LET i==w.id IN
++                /\ IF i\in DispatchFailAt
++                   THEN /\ w'=[w EXCEPT !.pc="error"] /\ held'=held\{i}
++                        /\ settled'=settled\cup{i} /\ errors'=errors\cup{i}
++                        /\ callbacks'=callbacks\cup{i}
++                        /\ UNCHANGED <<submitted,activeOps,used>>
++                   ELSE /\ w'=[w EXCEPT !.pc="queued"] /\ submitted'=submitted\cup{i} /\ settled'=settled\cup{i}
++                        /\ activeOps'=activeOps\cup{i} /\ used'=[used EXCEPT ![i]=bound[i]]
++                        /\ UNCHANGED <<held,errors,callbacks>>
++             /\ UNCHANGED <<g,r,created,finished,bound,s,consumed,configuration,observation,
++                            waiterCancelled,refreshCancelled,stopCancelled,freshTested,badFresh,
++                            refusedFresh,creationFailed,busyRejected,history>>
+
+mutation worker rebinds input after dispatch
+detects BindingPinned
+only single
+- /\ activeOps'=activeOps\cup{i} /\ used'=[used EXCEPT ![i]=bound[i]]
++ /\ activeOps'=activeOps\cup{i} /\ used'=[used EXCEPT ![i]=[id|->i,configuration|->configuration,observation|->observation]]
+
+mutation consume exception then silently reap failure
+detects ErrorHeld
+only worker-error
+- Callback(i) == /\ i\in callbacks /\ callbacks'=callbacks\{i} /\ consumed'=consumed\cup{i}
+-                /\ UNCHANGED <<owner,s,configuration,observation,waiterCancelled,refreshCancelled,
+-                               stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
++ Callback(i) == /\ i\in callbacks /\ callbacks'=callbacks\{i} /\ consumed'=consumed\cup{i}
++                /\ g'=[g EXCEPT !.pref=0,!.unreaped={}]
++                /\ UNCHANGED <<r,w,held,activeOps,created,submitted,finished,settled,errors,bound,used,s,configuration,observation,waiterCancelled,refreshCancelled,
++                               stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
+
+mutation timeout reported clean
+detects CleanHonest
+only single
+- !.pc="done",!.res=IF good THEN "true" ELSE "false"]
++ !.pc="done",!.res="true"]
+
+mutation fresh start ignores prep handle
+detects FreshGuarded
+only single
+- LET allowed==g.pref=0 /\ g.rref=0 /\ held={}
++ LET allowed==g.rref=0
+
+mutation waiter cancellation propagates to refresh
+detects WaiterShielded
+only single
+- CancelWaiter == /\ ~waiterCancelled /\ r.pc\in{"network","await"}
+-                 /\ waiterCancelled'=TRUE
+-                 /\ UNCHANGED <<owner,s,callbacks,consumed,configuration,observation,refreshCancelled,
+-                                stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
++ CancelWaiter == /\ ~waiterCancelled /\ r.pc\in{"network","await"}
++                 /\ waiterCancelled'=TRUE /\ r'=[r EXCEPT !.pc="cancelled"]
++                 /\ UNCHANGED <<g,w,held,activeOps,created,submitted,finished,settled,errors,bound,used,s,callbacks,consumed,configuration,observation,refreshCancelled,
++                                stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
+
+mutation refresh cancellation drops worker obligation
+detects RefreshShielded
+only single
+- CancelRefresh == /\ ~refreshCancelled /\ r.pc\in{"network","await"}
+-                  /\ refreshCancelled'=TRUE
+-                  /\ r'=[r EXCEPT !.cancelRequested=TRUE,
+-                                   !.pc=IF r.pc="await" \/ CooperativeCancel THEN "cancelled" ELSE @]
+-                  /\ callbacks'=(IF r.pc="await" \/ CooperativeCancel THEN callbacks\cup{r.id} ELSE callbacks)
+-                  /\ UNCHANGED <<g,w,held,activeOps,created,submitted,finished,settled,errors,bound,used,s,
+-                                 consumed,configuration,observation,waiterCancelled,stopCancelled,
+-                                 freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
++ CancelRefresh == /\ ~refreshCancelled /\ r.pc\in{"network","await"}
++                  /\ refreshCancelled'=TRUE /\ held'={}
++                  /\ r'=[r EXCEPT !.cancelRequested=TRUE,
++                                   !.pc=IF r.pc="await" \/ CooperativeCancel THEN "cancelled" ELSE @]
++                  /\ callbacks'=(IF r.pc="await" \/ CooperativeCancel THEN callbacks\cup{r.id} ELSE callbacks)
++                  /\ UNCHANGED <<g,w,activeOps,created,submitted,finished,settled,errors,bound,used,s,
++                                 consumed,configuration,observation,waiterCancelled,stopCancelled,
++                                 freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
+
+mutation stop cancellation propagates to worker
+detects StopShielded
+only single
+- CancelStop == /\ ~stopCancelled /\ s.pc\in{"wait","yield","decide"}
+-               /\ stopCancelled'=TRUE /\ s'=[s EXCEPT !.pc="done",!.res="cancelled"]
+-               /\ history'=Append(history,"cancelled")
+-               /\ UNCHANGED <<owner,callbacks,consumed,configuration,observation,waiterCancelled,
+-                              refreshCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected>>
++ CancelStop == /\ ~stopCancelled /\ s.pc\in{"wait","yield","decide"}
++               /\ stopCancelled'=TRUE /\ held'={} /\ s'=[s EXCEPT !.pc="done",!.res="cancelled"]
++               /\ history'=Append(history,"cancelled")
++               /\ UNCHANGED <<g,r,w,activeOps,created,submitted,finished,settled,errors,bound,used,callbacks,consumed,configuration,observation,waiterCancelled,
++                              refreshCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected>>
+
+mutation lose task completion notification
+detects PreparationProgress
+only single
+- NotifyTask == /\ w.pc\in{"notifyOk","notifyError"}
+-               /\ w'=[w EXCEPT !.pc=IF w.pc="notifyOk" THEN "ok" ELSE "error"]
+-               /\ settled'=settled\cup{w.id} /\ callbacks'=callbacks\cup{w.id}
+-               /\ errors'=(IF w.pc="notifyError" THEN errors\cup{w.id} ELSE errors)
+-               /\ UNCHANGED <<g,r,held,activeOps,created,submitted,finished,bound,used,s,
+-                              consumed,configuration,observation,waiterCancelled,refreshCancelled,
+-                              stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
++ NotifyTask == /\ w.pc\in{"notifyOk","notifyError"}
++               /\ UNCHANGED vars
+
+mutation stop restarts wait forever
+detects StopReturns
+only stalled-network
+- /\ s'=[s EXCEPT !.lp=g.pref,!.pc="yield"]
++ /\ s'=[s EXCEPT !.lp=g.pref,!.pc="wait",!.expired=FALSE]
+
+mutation declare task settled without completing its Task
+detects TaskSettlementExact
+only single
+- NotifyTask == /\ w.pc\in{"notifyOk","notifyError"}
+-               /\ w'=[w EXCEPT !.pc=IF w.pc="notifyOk" THEN "ok" ELSE "error"]
+-               /\ settled'=settled\cup{w.id} /\ callbacks'=callbacks\cup{w.id}
+-               /\ errors'=(IF w.pc="notifyError" THEN errors\cup{w.id} ELSE errors)
+-               /\ UNCHANGED <<g,r,held,activeOps,created,submitted,finished,bound,used,s,
+-                              consumed,configuration,observation,waiterCancelled,refreshCancelled,
+-                              stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>
++ NotifyTask == /\ w.pc\in{"notifyOk","notifyError"}
++               /\ w'=[w EXCEPT !.pc=IF w.pc="notifyOk" THEN "notifyOk" ELSE "notifyError"]
++               /\ settled'=settled\cup{w.id} /\ callbacks'=callbacks\cup{w.id}
++               /\ errors'=(IF w.pc="notifyError" THEN errors\cup{w.id} ELSE errors)
++               /\ UNCHANGED <<g,r,held,activeOps,created,submitted,finished,bound,used,s,
++                              consumed,configuration,observation,waiterCancelled,refreshCancelled,
++                              stopCancelled,freshTested,badFresh,refusedFresh,creationFailed,busyRejected,history>>

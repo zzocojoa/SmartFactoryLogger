@@ -6228,7 +6228,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(spot_api, "_request_spot_image", side_effect=request_image) as request_mock,
-            patch.object(spot_api, "_maybe_enqueue_spot_image_capture") as enqueue_mock,
+            patch.object(spot_api, "_maybe_enqueue_spot_image_capture_async") as enqueue_mock,
         ):
             results = await asyncio.gather(
                 *(spot_api.fetch_image_async() for _ in range(20))
@@ -6534,6 +6534,223 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stopped_context.exception.code, "shutdown")
         self.assertEqual(request_mock.await_count, 1)
         self.assertFalse(spot_api.get_spot_diagnostics()["image_accepting_requests"])
+
+    def hold_image_preflight(self):
+        entered, release = threading.Event(), threading.Event()
+        loop_thread = threading.get_ident()
+        threads = []
+        prepare = spot_api.prepare_json_payload
+
+        def held(*args, **kwargs):
+            threads.append(threading.get_ident())
+            entered.set()
+            # The RED implementation runs here on the loop; do not deadlock it.
+            if threading.get_ident() != loop_thread and not release.wait(5):
+                raise RuntimeError('test preparation was not released')
+            return prepare(*args, **kwargs)
+        return entered, release, threads, patch.object(spot_api, 'prepare_json_payload', held)
+
+    async def test_image_preparation_runs_off_loop_and_keeps_acquisition_binding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.configure_image_capture(root)
+            spot_api.config.SPOT_IP = 'spot.local'
+            spot_api._spot_temperature_snapshot = {
+                'spot_service_instance_id': 'async-binding', 'spot_poll_seq': 1,
+                'spot_last_poll_completed_at': '2026-09-29T00:00:01Z',
+                'spot_poll_status': 'success', 'spot_raw_validity': 'valid_temperature',
+            }
+            entered, release, threads, hold = self.hold_image_preflight()
+            with hold, patch.object(spot_api, '_request_spot_image', return_value=_jpeg_bytes('async-binding')), \
+                 patch.object(spot_api, '_start_spot_image_capture_worker'), \
+                 patch.object(spot_api, '_request_spot_image_manifest_initialization'):
+                caller = asyncio.create_task(spot_api.fetch_image_async())
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    self.assertNotIn(threading.get_ident(), threads, 'JSON preparation blocked the event loop')
+                    self.assertFalse(caller.done())
+                    capture_id = spot_api._img_cache_entry.capture_id
+                    generation = spot_api._spot_image_storage_generation
+                    with spot_api.config.PERSISTENCE_CONFIG_LOCK:
+                        spot_api.config.LOG_PATH = root / 'B'
+                        with spot_api._spot_temperature_snapshot_lock:
+                            spot_api._spot_temperature_snapshot = {
+                                **spot_api._spot_temperature_snapshot, 'spot_poll_seq': 2,
+                            }
+                        spot_api._activate_spot_image_storage()
+                    release.set()
+                    await caller
+                    with spot_api._SPOT_IMAGE_CAPTURE_QUEUE.mutex:
+                        event, = spot_api._SPOT_IMAGE_CAPTURE_QUEUE.queue
+                    self.assertEqual(event.capture_id, capture_id)
+                    self.assertEqual(event.writer_signature[0], root)
+                    self.assertEqual(json.loads(event.observation_snapshot)['spot_poll_seq'], 1)
+                    self.assertEqual(spot_api._spot_image_capture_pending_stages[id(event)].config_generation, generation)
+                    self.assertEqual(spot_api._spot_image_storage_activation[1][0], root / 'B')
+                finally:
+                    release.set()
+                    await asyncio.gather(caller, return_exceptions=True)
+                    await spot_api._stop_spot_image_refresh_for_shutdown(.5)
+            spot_api._start_spot_image_capture_worker()
+            self.assertTrue(spot_api.flush_spot_image_capture_queue(3))
+            self.assertTrue(spot_api.stop_spot_image_capture_writer(3))
+            self.assertEqual(len(list((root / 'spot_images').rglob('*.jpg'))), 1)
+            self.assertEqual(spot_api.get_spot_image_capture_shutdown_status()['pending_payload_bytes'], 0)
+
+    async def test_image_preparation_survives_waiter_cancel_and_shutdown_timeout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.configure_image_capture(Path(directory))
+            spot_api.config.SPOT_IP = 'spot.local'
+            spot_api._spot_temperature_snapshot = {
+                'spot_poll_seq': 1, 'spot_poll_status': 'success', 'spot_raw_validity': 'valid_temperature'}
+            entered, release, threads, hold = self.hold_image_preflight()
+            with hold, patch.object(spot_api, '_request_spot_image', return_value=_jpeg_bytes('cancel-waiter')):
+                caller = asyncio.create_task(spot_api.fetch_image_async())
+                refresh = None
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    self.assertNotIn(threading.get_ident(), threads)
+                    refresh = spot_api._img_refresh_task
+                    caller.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await caller
+                    self.assertFalse(await spot_api._stop_spot_image_refresh_for_shutdown(.01))
+                    self.assertIs(spot_api._img_refresh_task, refresh)
+                    self.assertFalse(refresh.done())
+                    self.assertTrue(spot_api.get_spot_diagnostics()['image_preparation_pending'])
+                    self.assertEqual(spot_api.get_spot_image_capture_shutdown_status()['preparing_capture_count'], 1)
+                    with self.assertRaises(spot_api.SpotImageFetchError):
+                        await spot_api.fetch_image_async()
+                    release.set()
+                    await asyncio.wait_for(asyncio.shield(refresh), 2)
+                    self.assertTrue(await spot_api._stop_spot_image_refresh_for_shutdown(.5))
+                    self.assertFalse(spot_api.get_spot_diagnostics()['image_preparation_pending'])
+                finally:
+                    release.set()
+                    await asyncio.gather(caller, *([refresh] if refresh else []), return_exceptions=True)
+                    await spot_api._stop_spot_image_refresh_for_shutdown(.5)
+                    spot_api.stop_spot_image_capture_writer(3)
+            self.assertTrue(spot_api.flush_spot_image_capture_queue(3))
+
+    async def test_cancelled_refresh_or_stop_retains_owned_preparation_until_explicit_reap(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.configure_image_capture(Path(directory))
+            spot_api.config.SPOT_IP = 'spot.local'
+            spot_api._spot_temperature_snapshot = {
+                'spot_poll_seq': 1, 'spot_poll_status': 'success', 'spot_raw_validity': 'valid_temperature'}
+            entered, release, threads, hold = self.hold_image_preflight()
+            with hold, patch.object(spot_api, '_request_spot_image', return_value=_jpeg_bytes('cancel-controller')):
+                caller = asyncio.create_task(spot_api.fetch_image_async())
+                refresh = stopping = None
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    self.assertNotIn(threading.get_ident(), threads)
+                    refresh = spot_api._img_refresh_task
+                    stopping = asyncio.create_task(spot_api._stop_spot_image_refresh_for_shutdown(1))
+                    await asyncio.sleep(0)
+                    stopping.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await stopping
+                    refresh.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await caller
+                    owned = spot_api._img_capture_preparation_task
+                    self.assertIsNotNone(owned)
+                    self.assertFalse(owned.done())
+                    self.assertFalse(await spot_api._stop_spot_image_refresh_for_shutdown(.01))
+                    denied = await spot_api._maybe_enqueue_spot_image_capture_async(
+                        image_bytes=_jpeg_bytes('other'), captured_at=time.time(), image_url='http://spot.local/image.jpg',
+                        source='test', capture_id='another-acquisition')
+                    self.assertEqual((denied.status, denied.reason), ('REJECTED_UNAVAILABLE', 'image_preparation_pending'))
+                    self.assertEqual(spot_api.get_spot_image_capture_shutdown_status()['preparing_capture_count'], 1)
+                    release.set()
+                    await asyncio.wait_for(asyncio.shield(owned), 2)
+                    self.assertIs(spot_api._img_capture_preparation_task, owned)
+                    with self.assertRaisesRegex(RuntimeError, 'image preparation shutdown is incomplete'):
+                        await spot_api._start_spot_poll_loop()
+                    self.assertTrue(await spot_api._stop_spot_image_refresh_for_shutdown(.5))
+                    self.assertIsNone(spot_api._img_capture_preparation_task)
+                finally:
+                    release.set()
+                    await asyncio.gather(caller, *([refresh] if refresh else []), *([stopping] if stopping else []), return_exceptions=True)
+                    await spot_api._stop_spot_image_refresh_for_shutdown(.5)
+                    spot_api.stop_spot_image_capture_writer(3)
+            self.assertTrue(spot_api.flush_spot_image_capture_queue(3))
+
+    async def test_failed_image_preparation_cannot_be_reaped_as_success(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.configure_image_capture(Path(directory))
+            spot_api.config.SPOT_IP = 'spot.local'
+            spot_api._spot_temperature_snapshot = {
+                'spot_poll_seq': 1, 'spot_poll_status': 'success', 'spot_raw_validity': 'valid_temperature'}
+            with patch.object(spot_api, '_request_spot_image', return_value=_jpeg_bytes('prepare-error')), \
+                 patch.object(spot_api, 'encode_json_payload', side_effect=RuntimeError('unexpected preparation error')):
+                caller = asyncio.create_task(spot_api.fetch_image_async())
+                with self.assertRaisesRegex(RuntimeError, 'unexpected preparation error'):
+                    await caller
+                self.assertFalse(await spot_api._stop_spot_image_refresh_for_shutdown(.01))
+                self.assertEqual(spot_api.get_spot_image_capture_shutdown_status()['preparing_capture_count'], 0)
+                self.assertEqual(spot_api.get_spot_image_capture_shutdown_status()['pending_payload_bytes'], 0)
+                with self.assertRaisesRegex(RuntimeError, 'image preparation shutdown is incomplete'):
+                    await spot_api._start_spot_poll_loop()
+
+    async def test_image_preparation_dispatch_failure_releases_binding_but_keeps_error_handle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.configure_image_capture(Path(directory))
+            spot_api._spot_temperature_snapshot = {'spot_poll_seq': 1}
+            with patch.object(spot_api.asyncio, 'to_thread', side_effect=RuntimeError('executor unavailable')):
+                with self.assertRaisesRegex(RuntimeError, 'executor unavailable'):
+                    await spot_api._maybe_enqueue_spot_image_capture_async(
+                        image_bytes=_jpeg_bytes('dispatch-error'), captured_at=time.time(),
+                        image_url='http://spot.local/image.jpg', source='test', capture_id='dispatch-error')
+            self.assertIsNotNone(spot_api._img_capture_preparation_task)
+            self.assertTrue(spot_api._img_capture_preparation_task.done())
+            state = spot_api.get_spot_image_capture_shutdown_status()
+            self.assertEqual((state['preparing_capture_count'], state['pending_payload_bytes'], state['unfinished_tasks']), (0, 0, 0))
+            self.assertFalse(await spot_api._stop_spot_image_refresh_for_shutdown(.01))
+
+    async def test_image_preparation_task_creation_failure_returns_unsubmitted_binding(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.configure_image_capture(Path(directory))
+            spot_api._spot_temperature_snapshot = {'spot_poll_seq': 1}
+            with patch.object(spot_api.asyncio, 'create_task', side_effect=RuntimeError('task creation failed')):
+                with self.assertRaisesRegex(RuntimeError, 'task creation failed'):
+                    await spot_api._maybe_enqueue_spot_image_capture_async(
+                        image_bytes=_jpeg_bytes('create-error'), captured_at=time.time(),
+                        image_url='http://spot.local/image.jpg', source='test', capture_id='create-error')
+            self.assertIsNone(spot_api._img_capture_preparation_task)
+            state = spot_api.get_spot_image_capture_shutdown_status()
+            self.assertEqual((state['preparing_capture_count'], state['pending_payload_bytes'], state['unfinished_tasks']), (0, 0, 0))
+
+    async def test_network_cancellation_cleanup_is_bounded_and_retains_refresh_handle(self):
+        spot_api.config.SPOT_IP = 'spot.local'
+        entered, release = asyncio.Event(), asyncio.Event()
+        async def request(*args, **kwargs):
+            entered.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                await release.wait()
+                raise
+        with patch.object(spot_api, '_request_spot_image', side_effect=request):
+            caller = asyncio.create_task(spot_api.fetch_image_async())
+            try:
+                await entered.wait()
+                refresh = spot_api._img_refresh_task
+                stopped = await asyncio.wait_for(spot_api._stop_spot_image_refresh_for_shutdown(.01), .5)
+                self.assertFalse(stopped)
+                self.assertIs(spot_api._img_refresh_task, refresh)
+                self.assertFalse(refresh.done())
+                with self.assertRaisesRegex(RuntimeError, 'image refresh shutdown is incomplete'):
+                    await spot_api._start_spot_poll_loop()
+                release.set()
+                with self.assertRaises(asyncio.CancelledError):
+                    await caller
+                self.assertTrue(await spot_api._stop_spot_image_refresh_for_shutdown(.1))
+            finally:
+                release.set()
+                await asyncio.gather(caller, return_exceptions=True)
+                await spot_api._stop_spot_image_refresh_for_shutdown(.1)
 
     async def test_guarded_transport_routes_background_requests_by_kind(self) -> None:
         transport = FakeSpotHttpTransport()
