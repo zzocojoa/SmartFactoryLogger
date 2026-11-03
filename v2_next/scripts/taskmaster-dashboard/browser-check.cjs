@@ -28,6 +28,7 @@ const {createServer}=require('./server.cjs');
     assert.equal(await page.locator('#phases .phase').count(),5);
     assert.ok((await page.locator('#stats').innerText()).includes(String(state.counts.done)));
     assert.ok((await page.locator('#detail').innerText()).includes(state.current[0].title));
+    if(state.git.worktree?.tracked+state.git.worktree?.untracked>0)assert.ok((await page.locator('#worktree').innerText()).includes('커밋 전 변경:'));
     if(state.nextAction)assert.ok((await page.locator('#next').innerText()).includes(state.nextAction));
     await page.locator('#evidence-details summary').click();
     if(state.evidence.scope)assert.ok((await page.locator('#evidence-details').innerText()).includes(state.evidence.scope));
@@ -46,6 +47,12 @@ const {createServer}=require('./server.cjs');
     await page.waitForFunction(()=>document.getElementById('next').textContent.includes('문서만 바뀐 다음 조치 자동 반영'));
     await page.unroute('**/api/state');await page.locator('#refresh').click();
     if(state.nextAction)await page.waitForFunction(value=>document.getElementById('next').textContent.includes(value),state.nextAction);
+    const cleanGit={...state,revision:'git-only-ui-probe',git:{...state.git,worktree:{tracked:0,untracked:0}}};
+    await page.route('**/api/state',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(cleanGit)}));
+    await page.locator('#refresh').click();
+    await page.waitForFunction(()=>document.getElementById('worktree').textContent.includes('커밋 전 변경 없음'));
+    await page.unroute('**/api/state');await page.locator('#refresh').click();
+    await page.waitForFunction(revision=>data.revision===revision,state.revision);
     await page.locator('#phases [data-phase="U04"]').click();
     assert.equal(await page.locator('#rows tr').count(),state.tasks.find(t=>t.id==='8').subtasks.length);
     await page.locator('#rows [data-task="8.4"]').click();
@@ -75,7 +82,7 @@ const {createServer}=require('./server.cjs');
     const doc=await browser.newPage();await doc.goto(url+'/document/remaining');assert.ok((await doc.locator('pre').innerText()).includes('U05'));
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(hash(),before);
     const result={status:'PASS',url,counts:state.counts,current:state.current.map(t=>t.id),evidence:state.evidence.status,
-      checks:['actual state and current task','evidence scope and remaining limitations','document-only next action refresh','five phase navigation','task detail and dependencies','search and status filter',
+      checks:['actual state and current task','evidence scope and remaining limitations','document-only next action refresh','Git-only worktree refresh','five phase navigation','task detail and dependencies','search and status filter',
         'completed work view','5-second polling','503 stale state and recovery','1540px and390px layouts','source documents','no external requests/page errors','task source unchanged'],
       sourceSha256:before,output};
     fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));

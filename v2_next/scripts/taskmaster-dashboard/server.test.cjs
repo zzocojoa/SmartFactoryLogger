@@ -6,10 +6,11 @@ const os=require('node:os');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const http=require('node:http');
+const {execFileSync}=require('node:child_process');
 const {createServer}=require('./server.cjs');
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 
-async function fixture(t) {
+async function fixture(t,realGit=false) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'sfl-task-dashboard-'));
   t.after(()=>{
     const resolved=fs.realpathSync(root), temp=fs.realpathSync(os.tmpdir());
@@ -25,7 +26,7 @@ async function fixture(t) {
     const name=path.join(root,file);fs.mkdirSync(path.dirname(name),{recursive:true});
     fs.writeFileSync(name,key==='tasks'?JSON.stringify({master:{tasks}}):key==='remaining'?'A01\n**바로 다음 작업:** 실제 근거 대조':key==='progress'?'## 7.1 이전 기록\n## 현재 상태':'<script>window.attack=true</script>');
   }
-  const server=createServer({repoRoot:root,evidenceRoot:root,readGit:()=>({branch:'test-branch',commit:'a'.repeat(40)})});
+  const server=createServer({repoRoot:root,evidenceRoot:root,readGit:realGit?undefined:()=>({branch:'test-branch',commit:'a'.repeat(40)})});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>new Promise(resolve=>server.close(resolve)));
   return {root,tasks,files,url:`http://127.0.0.1:${server.address().port}`,server};
@@ -53,6 +54,25 @@ test('invalid or missing source returns503 rather than a synthetic pass',async t
   const f=await fixture(t);fs.writeFileSync(path.join(f.root,f.files.tasks),'{broken');
   const bad=await fetch(f.url+'/api/state');assert.equal(bad.status,503);assert.equal((await bad.json()).error,'SOURCE_UNAVAILABLE');
   fs.unlinkSync(path.join(f.root,f.files.tasks));assert.equal((await fetch(f.url+'/api/state')).status,503);
+});
+test('Git-only changes refresh the view without changing Task Master or implying completion',async t=>{
+  const f=await fixture(t,true);
+  const git=args=>execFileSync('git',args,{cwd:f.root,windowsHide:true,encoding:'utf8',stdio:'pipe',
+    env:{...process.env,GIT_CONFIG_GLOBAL:path.join(f.root,'nonexistent-global-config'),GIT_CONFIG_NOSYSTEM:'1',GIT_TERMINAL_PROMPT:'0'}}).trim();
+  git(['init','-q']);git(['add','.']);
+  git(['-c','user.name=Dashboard QA','-c','user.email=dashboard-qa@example.invalid','-c','commit.gpgsign=false','commit','-qm','temporary dashboard fixture']);
+  const first=await (await fetch(f.url+'/api/state')).json();
+  assert.deepEqual(first.git.worktree,{tracked:0,untracked:0});
+  fs.writeFileSync(path.join(f.root,'pending-work.txt'),'not a completed task');
+  const pending=await (await fetch(f.url+'/api/state')).json();
+  assert.deepEqual(pending.git.worktree,{tracked:0,untracked:1});
+  assert.notEqual(pending.revision,first.revision,'Git changes alone must refresh the dashboard');
+  assert.equal(pending.git.commit,first.git.commit);assert.equal(pending.source.sha256,first.source.sha256);
+  assert.deepEqual(pending.counts,first.counts);
+  fs.appendFileSync(path.join(f.root,f.files.plan),'\nwork in progress');
+  const modified=await (await fetch(f.url+'/api/state')).json();
+  assert.deepEqual(modified.git.worktree,{tracked:1,untracked:1});
+  assert.equal(modified.source.sha256,first.source.sha256);
 });
 test('read-only routes refuse mutations, arbitrary files and foreign origins',async t=>{
   const f=await fixture(t), before=fs.readFileSync(path.join(f.root,f.files.tasks));
