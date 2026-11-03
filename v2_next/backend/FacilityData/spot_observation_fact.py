@@ -1360,6 +1360,20 @@ def _summary_csv_workspace(record_bytes: int) -> int:
     return 8 * record_bytes + 4 * capacity + 256 * 1024
 
 
+def _realtime_csv_workspace(record_bytes: int, header_bytes: int, *, ascii_only: bool) -> int:
+    # This consumer also retains its header and previous row while next() runs.
+    # ASCII is enforced on raw chunks before decoding, not merely preflighted.
+    capacity = 1 << max(12, (max(1, record_bytes) - 1).bit_length())
+    if ascii_only:
+        # Physical-line construction or current/previous returned contents,
+        # plus the header and the full old/new UCS4 growth buffers.
+        return 3 * record_bytes + header_bytes + 6 * capacity + 256 * 1024
+    # The generic physical/parse phase has three four-byte record contents.
+    # During growth, prefix+current<=N and actual p<=2*current bound 6p
+    # together with the prefix by 4N+4p. Header contents remain independent.
+    return 12 * record_bytes + 4 * header_bytes + 4 * capacity + 256 * 1024
+
+
 def _summary_json_workspace(record_bytes: int, array_chars: int, provenance_chars: int) -> int:
     # Reuse the CSV lease's 4N beyond returned cells and the C field buffer.
     # CPython's JSON UnicodeWriter may hold two 1.5x character buffers on
@@ -1405,6 +1419,10 @@ def _summary_diagnostic_counts(
 
 
 def _summary_csv_record_bytes(raw: Any) -> int:
+    return _summary_csv_record_profile(raw)[0]
+
+
+def _summary_csv_record_profile(raw: Any) -> tuple[int, int, bool, bool]:
     """Size excel logical records without constructing decoded rows.
 
     Only default DictReader syntax is used here: comma, double quotes,
@@ -1412,24 +1430,32 @@ def _summary_csv_record_bytes(raw: Any) -> int:
     still parsed by stdlib csv; this scan only sizes their raw record boundary.
     """
     signature = raw.read(3)
-    record = 3 if signature == b"\xef\xbb\xbf" else 0
+    has_bom = signature == b"\xef\xbb\xbf"
+    record = 3 if has_bom else 0
     if not record:
         raw.seek(0)
     signature = None
     largest = 0
+    header = None
+    ascii_only = True
     state = 0  # field start / unquoted / quoted / after closing quote
     pending_cr = False
     with memoryview(bytearray(FACT_DIGEST_BUFFER_BYTES)) as window:
         while count := raw.readinto(window):
             for index in range(count):
                 value = window[index]
+                ascii_only = ascii_only and value < 128
                 if pending_cr:
                     pending_cr = False
                     if value == 10:
                         largest = max(largest, record + 1)
+                        if header is None:
+                            header = record + 1
                         record = state = 0
                         continue
                     largest = max(largest, record)
+                    if header is None:
+                        header = record
                     record = state = 0
                 record += 1
                 if state == 2:
@@ -1439,6 +1465,8 @@ def _summary_csv_record_bytes(raw: Any) -> int:
                     pending_cr = True
                 elif value == 10:
                     largest = max(largest, record)
+                    if header is None:
+                        header = record
                     record = state = 0
                 elif state == 3:
                     state = 2 if value == 34 else (0 if value == 44 else 1)
@@ -1446,7 +1474,43 @@ def _summary_csv_record_bytes(raw: Any) -> int:
                     state = 2 if value == 34 else (0 if value == 44 else 1)
                 elif value == 44:
                     state = 0
-    return max(largest, record)
+    return max(largest, record), record if header is None else header, ascii_only, has_bom
+
+
+class _SummaryAsciiRaw(io.RawIOBase):
+    """Reject a changed ASCII/BOM profile before any raw chunk is decoded."""
+
+    def __init__(self, raw: Any, has_bom: bool):
+        self.raw = raw
+        self.name = getattr(raw, "name", None)
+        self.prefix_remaining = 3 if has_bom else 0
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, target: Any) -> int:
+        if self.closed:
+            raise ValueError("read of closed CSV profile guard")
+        count = self.raw.readinto(target) or 0
+        if not count and self.prefix_remaining:
+            raise csv.Error("CSV ASCII profile BOM changed after preflight")
+        with memoryview(target).cast("B") as view:
+            prefix = min(count, self.prefix_remaining)
+            for index in range(prefix):
+                if view[index] != b"\xef\xbb\xbf"[3 - self.prefix_remaining + index]:
+                    raise csv.Error("CSV ASCII profile BOM changed after preflight")
+            self.prefix_remaining -= prefix
+            if any(value > 127 for value in view[prefix:count]):
+                raise csv.Error("CSV ASCII profile changed after preflight")
+        return count
+
+    def close(self) -> None:
+        try:
+            if self.raw is not None:
+                self.raw.close()
+        finally:
+            self.raw = None
+            super().close()
 
 
 class _SummaryPhysicalLines:
@@ -1487,8 +1551,10 @@ class _SummaryPhysicalLines:
 
 
 class _SummaryRecordReader:
-    def __init__(self, reader: Any, lines: _SummaryPhysicalLines, record_bytes: int):
+    def __init__(self, reader: Any, lines: _SummaryPhysicalLines, record_bytes: int,
+                 *, first_record_bytes: int | None = None):
         self.reader, self.lines, self.record_bytes = reader, lines, record_bytes
+        self.first_record_bytes = first_record_bytes
 
     @property
     def line_num(self) -> int:
@@ -1497,7 +1563,8 @@ class _SummaryRecordReader:
     def __next__(self) -> list[str]:
         # Reset for each C csv record, including blank rows skipped internally
         # by DictReader. A quoted multiline field consumes one shared allowance.
-        self.lines.remaining = self.record_bytes
+        self.lines.remaining = self.record_bytes if self.first_record_bytes is None else self.first_record_bytes
+        self.first_record_bytes = None
         return next(self.reader)
 
     def close(self) -> None:
@@ -1511,6 +1578,7 @@ class _SummaryRecordReader:
 def _summary_fact_reader(
     path: Path,
     payload_reservation: Callable[[int, str], ContextManager[int | None]] | None,
+    *, retain_consumer_row: bool = False,
 ) -> Iterator[Any]:
     if payload_reservation is None:
         # Explicit offline compatibility; this is not an owner-budgeted scan.
@@ -1522,21 +1590,36 @@ def _summary_fact_reader(
         with payload_reservation(FACT_DIGEST_BUFFER_BYTES + 3, "fact_summary_csv_preflight_byte_limit") as granted:
             if granted is not None and granted < FACT_DIGEST_BUFFER_BYTES + 3:
                 raise FactPayloadBudgetExceeded("fact_summary_csv_preflight_byte_limit")
-            record_bytes = _summary_csv_record_bytes(raw)
+            if retain_consumer_row:
+                record_bytes, header_bytes, ascii_only, has_bom = _summary_csv_record_profile(raw)
+            else:
+                record_bytes = _summary_csv_record_bytes(raw)
+                header_bytes, ascii_only, has_bom = 0, False, False
         raw.seek(0)
-        workspace = _summary_csv_workspace(record_bytes)
+        workspace = (_realtime_csv_workspace(record_bytes, header_bytes, ascii_only=ascii_only)
+                     if retain_consumer_row else _summary_csv_workspace(record_bytes))
         with payload_reservation(workspace, "fact_summary_csv_byte_limit") as granted:
             if granted is not None and granted < workspace:
                 raise FactPayloadBudgetExceeded("fact_summary_csv_byte_limit")
-            text = lines = None
+            text = lines = transport = None
             reader: Any = None
             try:
-                text = io.TextIOWrapper(raw, encoding="utf-8-sig", newline="")
+                if ascii_only:
+                    transport = io.BufferedReader(_SummaryAsciiRaw(raw, has_bom), buffer_size=io.DEFAULT_BUFFER_SIZE)
+                text = io.TextIOWrapper(transport if transport is not None else raw, encoding="utf-8-sig", newline="")
                 lines = _SummaryPhysicalLines(text, record_bytes)
                 reader = csv.DictReader(lines)
-                reader.reader = _SummaryRecordReader(reader.reader, lines, record_bytes)
+                reader.reader = _SummaryRecordReader(
+                    reader.reader, lines, record_bytes,
+                    first_record_bytes=header_bytes if retain_consumer_row else None)
                 with csv_parser_field_limit(max(1, record_bytes)):
                     yield reader
+            except Exception as error:
+                if retain_consumer_row:
+                    # Entry failures can precede the repository consumer's
+                    # error handler; drop completed constructor/read roots too.
+                    traceback.clear_frames(error.__traceback__)
+                raise
             finally:
                 # The caller also owns DictReader until its with exits. Detach
                 # the C reader here, before refunding its field-buffer lease.
@@ -1548,7 +1631,11 @@ def _summary_fact_reader(
                     if text is not None:
                         text.close()
                 finally:
-                    text = None
+                    try:
+                        if transport is not None:
+                            transport.close()
+                    finally:
+                        text = transport = None
 
 
 def summarize_spot_observation_fact(

@@ -1,0 +1,55 @@
+mutation omit ASCII previous consumer row
+-   if ascii_only then 3 * record_bytes + header_bytes + 6 * capacity + fixedAllowance
++   if ascii_only then 2 * record_bytes + header_bytes + 6 * capacity + fixedAllowance
+
+mutation omit generic previous consumer row
+-   else 12 * record_bytes + 4 * header_bytes + 4 * capacity + fixedAllowance
++   else 8 * record_bytes + 4 * header_bytes + 4 * capacity + fixedAllowance
+
+mutation omit retained ASCII header
+-   if ascii_only then 3 * record_bytes + header_bytes + 6 * capacity + fixedAllowance
++   if ascii_only then 3 * record_bytes + 0 * header_bytes + 6 * capacity + fixedAllowance
+
+mutation underestimate retained generic header width
+-   else 12 * record_bytes + 4 * header_bytes + 4 * capacity + fixedAllowance
++   else 12 * record_bytes + 3 * header_bytes + 4 * capacity + fixedAllowance
+
+mutation underestimate ASCII old and new C growth buffers
+-   if ascii_only then 3 * record_bytes + header_bytes + 6 * capacity + fixedAllowance
++   if ascii_only then 3 * record_bytes + header_bytes + 5 * capacity + fixedAllowance
+
+mutation omit part of steady ASCII UCS4 buffer
+-   if ascii_only then 3 * record_bytes + header_bytes + 6 * capacity + fixedAllowance
++   if ascii_only then 3 * record_bytes + header_bytes + 3 * capacity + fixedAllowance
+
+mutation underestimate generic UCS4 C buffer
+-   else 12 * record_bytes + 4 * header_bytes + 4 * capacity + fixedAllowance
++   else 12 * record_bytes + 4 * header_bytes + 3 * capacity + fixedAllowance
+
+mutation drop one byte of fixed codec allowance
+- def fixedAllowance : Nat := 256 * 1024
++ def fixedAllowance : Nat := 256 * 1024 - 1
+
+mutation lower initial C capacity
+-   2 ^ max 12 (SummaryCsvBudget.bitLength (max 1 record_bytes - 1))
++   2 ^ max 11 (SummaryCsvBudget.bitLength (max 1 record_bytes - 1))
+
+mutation round power of two record capacity upward
+-   2 ^ max 12 (SummaryCsvBudget.bitLength (max 1 record_bytes - 1))
++   2 ^ max 12 (SummaryCsvBudget.bitLength (max 1 record_bytes))
+
+mutation round non-power-of-two record capacity downward
+-   2 ^ max 12 (SummaryCsvBudget.bitLength (max 1 record_bytes - 1))
++   2 ^ max 12 (SummaryCsvBudget.bitLength (max 1 record_bytes - 1) - 1)
+
+mutation reject exact available quota
+-   decide (_realtime_csv_workspace n h ascii_only ≤ quota)
++   decide (_realtime_csv_workspace n h ascii_only < quota)
+
+mutation admit one byte short
+-   decide (_realtime_csv_workspace n h ascii_only ≤ quota)
++   decide (_realtime_csv_workspace n h ascii_only ≤ quota+1)
+
+mutation remove full growth boundary from bounded search
+-   (List.range 9).flatMap fun n => (List.range (n+1)).flatMap fun h =>
++   (List.range 8).flatMap fun n => (List.range (n+1)).flatMap fun h =>

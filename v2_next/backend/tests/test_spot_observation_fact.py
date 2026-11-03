@@ -31,6 +31,242 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_realtime_csv_profile_workspace_agrees_with_lean_vectors(self):
+        from backend.FacilityData.spot_observation_fact import _realtime_csv_workspace
+
+        # Printed by the independently checked RealtimeCsvProfileBudget model.
+        # N=0/1 retain duplicate H choices: 120 comparisons, 114 unique inputs.
+        vectors = [
+            (0, 0, False, 278528),
+            (0, 0, True, 286720),
+            (0, 0, False, 278528),
+            (0, 0, True, 286720),
+            (0, 0, False, 278528),
+            (0, 0, True, 286720),
+            (1, 0, False, 278540),
+            (1, 0, True, 286723),
+            (1, 1, False, 278544),
+            (1, 1, True, 286724),
+            (1, 1, False, 278544),
+            (1, 1, True, 286724),
+            (4095, 0, False, 327668),
+            (4095, 0, True, 299005),
+            (4095, 17, False, 327736),
+            (4095, 17, True, 299022),
+            (4095, 4095, False, 344048),
+            (4095, 4095, True, 303100),
+            (4096, 0, False, 327680),
+            (4096, 0, True, 299008),
+            (4096, 17, False, 327748),
+            (4096, 17, True, 299025),
+            (4096, 4096, False, 344064),
+            (4096, 4096, True, 303104),
+            (4097, 0, False, 344076),
+            (4097, 0, True, 323587),
+            (4097, 17, False, 344144),
+            (4097, 17, True, 323604),
+            (4097, 4097, False, 360464),
+            (4097, 4097, True, 327684),
+            (8191, 0, False, 393204),
+            (8191, 0, True, 335869),
+            (8191, 17, False, 393272),
+            (8191, 17, True, 335886),
+            (8191, 8191, False, 425968),
+            (8191, 8191, True, 344060),
+            (8192, 0, False, 393216),
+            (8192, 0, True, 335872),
+            (8192, 17, False, 393284),
+            (8192, 17, True, 335889),
+            (8192, 8192, False, 425984),
+            (8192, 8192, True, 344064),
+            (8193, 0, False, 425996),
+            (8193, 0, True, 385027),
+            (8193, 17, False, 426064),
+            (8193, 17, True, 385044),
+            (8193, 8193, False, 458768),
+            (8193, 8193, True, 393220),
+            (1048575, 0, False, 17039348),
+            (1048575, 0, True, 9699325),
+            (1048575, 17, False, 17039416),
+            (1048575, 17, True, 9699342),
+            (1048575, 1048575, False, 21233648),
+            (1048575, 1048575, True, 10747900),
+            (1048576, 0, False, 17039360),
+            (1048576, 0, True, 9699328),
+            (1048576, 17, False, 17039428),
+            (1048576, 17, True, 9699345),
+            (1048576, 1048576, False, 21233664),
+            (1048576, 1048576, True, 10747904),
+            (1048577, 0, False, 21233676),
+            (1048577, 0, True, 15990787),
+            (1048577, 17, False, 21233744),
+            (1048577, 17, True, 15990804),
+            (1048577, 1048577, False, 25427984),
+            (1048577, 1048577, True, 17039364),
+            (4194303, 0, False, 67370996),
+            (4194303, 0, True, 38010877),
+            (4194303, 17, False, 67371064),
+            (4194303, 17, True, 38010894),
+            (4194303, 4194303, False, 84148208),
+            (4194303, 4194303, True, 42205180),
+            (4194304, 0, False, 67371008),
+            (4194304, 0, True, 38010880),
+            (4194304, 17, False, 67371076),
+            (4194304, 17, True, 38010897),
+            (4194304, 4194304, False, 84148224),
+            (4194304, 4194304, True, 42205184),
+            (4194305, 0, False, 84148236),
+            (4194305, 0, True, 63176707),
+            (4194305, 17, False, 84148304),
+            (4194305, 17, True, 63176724),
+            (4194305, 4194305, False, 100925456),
+            (4194305, 4194305, True, 67371012),
+            (4294967295, 0, False, 68719738868),
+            (4294967295, 0, True, 38654967805),
+            (4294967295, 17, False, 68719738936),
+            (4294967295, 17, True, 38654967822),
+            (4294967295, 4294967295, False, 85899608048),
+            (4294967295, 4294967295, True, 42949935100),
+            (4294967296, 0, False, 68719738880),
+            (4294967296, 0, True, 38654967808),
+            (4294967296, 17, False, 68719738948),
+            (4294967296, 17, True, 38654967825),
+            (4294967296, 4294967296, False, 85899608064),
+            (4294967296, 4294967296, True, 42949935104),
+            (4294967297, 0, False, 85899608076),
+            (4294967297, 0, True, 64424771587),
+            (4294967297, 17, False, 85899608144),
+            (4294967297, 17, True, 64424771604),
+            (4294967297, 4294967297, False, 103079477264),
+            (4294967297, 4294967297, True, 68719738884),
+            (18446744073709551615, 0, False, 295147905179353087988),
+            (18446744073709551615, 0, True, 166020696663386226685),
+            (18446744073709551615, 17, False, 295147905179353088056),
+            (18446744073709551615, 17, True, 166020696663386226702),
+            (18446744073709551615, 18446744073709551615, False, 368934881474191294448),
+            (18446744073709551615, 18446744073709551615, True, 184467440737095778300),
+            (18446744073709551616, 0, False, 295147905179353088000),
+            (18446744073709551616, 0, True, 166020696663386226688),
+            (18446744073709551616, 17, False, 295147905179353088068),
+            (18446744073709551616, 17, True, 166020696663386226705),
+            (18446744073709551616, 18446744073709551616, False, 368934881474191294464),
+            (18446744073709551616, 18446744073709551616, True, 184467440737095778304),
+            (18446744073709551617, 0, False, 368934881474191294476),
+            (18446744073709551617, 0, True, 276701161105643536387),
+            (18446744073709551617, 17, False, 368934881474191294544),
+            (18446744073709551617, 17, True, 276701161105643536404),
+            (18446744073709551617, 18446744073709551617, False, 442721857769029500944),
+            (18446744073709551617, 18446744073709551617, True, 295147905179353088004),
+        ]
+        self.assertEqual(len(vectors), 120)
+        self.assertEqual(len({(n, h, ascii_only) for n, h, ascii_only, _ in vectors}), 114)
+        for size, header, ascii_only, expected in vectors:
+            with self.subTest(N=size, H=header, ASCII=ascii_only):
+                self.assertEqual(_realtime_csv_workspace(size, header, ascii_only=ascii_only), expected)
+
+    def test_realtime_csv_profile_matches_csv_oracle_across_raw_chunks(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        sources = [b"", b"\xef\xbb\xbf", b"\n1,2\n", b'a,b\n"unclosed\nrow',
+                   b'a,b\n"a"suffix,b\r\n', b'a,b\r\n"a""b",x\r\n', b'a\r',
+                   b'"header\nmultiline",value\r\nx,y\r\n', b"\xef\xbb\xbf\n1,2\n",
+                   '"헤더🙂\r\n다음",value\n1,2\n'.encode("utf-8")]
+        for newline in ("\n", "\r", "\r\n"):
+            for fields in (("plain", "x" * 4097), ("😀", "line\nquoted\"value"), ("\x00", "é\r\nx")):
+                stream = io.StringIO(newline="")
+                writer = csv.writer(stream, lineterminator=newline)
+                writer.writerow(["sample_seq", "value"])
+                writer.writerow([1, fields[0]])
+                writer.writerow([2, fields[1]])
+                sources.extend((stream.getvalue().encode("utf-8"), b"\xef\xbb\xbf" + stream.getvalue().encode("utf-8")))
+
+        class Chunked(io.BytesIO):
+            def __init__(self, value, chunk):
+                super().__init__(value)
+                self.chunk = chunk
+
+            def readinto(self, target):
+                with memoryview(target) as view:
+                    return super().readinto(view[:min(len(view), self.chunk)])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "profile.csv"
+            for original in sources:
+                decoded = original.decode("utf-8-sig")
+                text = io.StringIO(decoded, newline="")
+                native = csv.reader(text)
+                lengths, previous = [], 0
+                for _ in native:
+                    position = text.tell()
+                    lengths.append(len(decoded[previous:position].encode("utf-8")))
+                    previous = position
+                bom = original.startswith(b"\xef\xbb\xbf")
+                if lengths:
+                    lengths[0] += 3 if bom else 0
+                else:
+                    lengths = [len(original)]
+                expected = max(lengths), lengths[0], decoded.isascii(), bom
+                for chunk in (1, 2, 3, 7, 8192):
+                    with self.subTest(original=original[:70], chunk=chunk):
+                        self.assertEqual(fact_module._summary_csv_record_profile(Chunked(original, chunk)), expected)
+                        self.assertEqual(fact_module._summary_csv_record_bytes(Chunked(original, chunk)), expected[0])
+                path.write_bytes(original)
+                with fact_module._summary_fact_reader(path, lambda *_: nullcontext(), retain_consumer_row=True) as reader:
+                    self.assertEqual(list(reader), list(csv.DictReader(io.StringIO(decoded, newline=""))))
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_realtime_ascii_guard_rejects_changed_profile_before_decode(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        base = b"name\n" + b"x" * 8192 + b"\n"
+        cases = ((base, base.replace(b"xxxx", "😀".encode(), 1)),
+                 (base, base[:-5] + "😀".encode() + base[-1:]),
+                 (base, base.replace(b"name", "😀".encode(), 1)),
+                 (b"a\n" + b"x" * 4096 + b"\n", b"longer-header\n" + b"x" * 4096 + b"\n"),
+                 (base, base + b"y" * 16384 + b"\n"),
+                 (b"\xef\xbb\xbf" + base, b"abc" + base),
+                 (b"\xef\xbb\xbf" + base, b"\xef\xbb"))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "changed.csv"
+            for original, changed in cases:
+                with self.subTest(changed=changed[:30]):
+                    path.write_bytes(original)
+                    active = 0
+
+                    @contextmanager
+                    def reserve(size, reason):
+                        nonlocal active
+                        active += size
+                        try:
+                            if reason == "fact_summary_csv_byte_limit":
+                                path.write_bytes(changed)
+                            yield None
+                        finally:
+                            active -= size
+
+                    with self.assertRaises(csv.Error):
+                        with fact_module._summary_fact_reader(path, reserve, retain_consumer_row=True) as reader:
+                            list(reader)
+                    self.assertEqual(active, 0)
+                    self.assertEqual(path.read_bytes(), changed)
+
+        for bom in (False, True):
+            original = (b"\xef\xbb\xbf" if bom else b"") + b"header\r\nvalue\r\n"
+            for chunk in (1, 2, 3, 7, 8192):
+                with self.subTest(bom=bom, chunk=chunk):
+                    raw = io.BytesIO(original)
+                    # Feed the guard one small target at a time, including BOM splits.
+                    guard = fact_module._SummaryAsciiRaw(raw, bom)
+                    result = bytearray()
+                    target = bytearray(chunk)
+                    while count := guard.readinto(target):
+                        result.extend(target[:count])
+                    self.assertEqual(result, original)
+                    guard.close()
+                    self.assertTrue(raw.closed)
+                    self.assertTrue(guard.closed)
+                    self.assertIsNone(guard.raw)
+
     def test_summary_sha_comparison_grants_and_error_cleanup(self):
         from backend.FacilityData import spot_observation_fact as fact_module
 

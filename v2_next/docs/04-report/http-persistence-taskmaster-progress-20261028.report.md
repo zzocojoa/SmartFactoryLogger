@@ -2481,6 +2481,86 @@ native 전체 명령과 격리 환경은 [실행기](C:/Users/user/Desktop/Smart
 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01·기존 형식 모델을 보존했다. 서버·VM·설치·배포·전체 백업은 하지 않았다.
 **7.2는 in-progress**다. 다음 수정 대상은 접수는 되지만 최종 읽기 workspace가64MiB를 넘는 단일 필드 경계다. 원본 보존·실패 판정만으로 이 입력의 정상 마감까지 해결한 것으로 보지 않는다. 운영 metadata 중첩·반복 실패 근거의 최종 대조도 남으며 offline 도구를 운영 예산 약속으로 확대하지 않는다.
 
+
+## 7.2 추가 — realtime CSV 내용 프로파일과 큰 입력 정상 마감 (2026-11-03)
+
+기준 HEAD `84b07c75f77205e49c3c2f09984817d61105cde2`. 앞선 reader 단위는 커밋·검증으로 진전이 있었고,
+이번 단위는 그때 확인한 **접수·저장된 약4MiB 항목의 정상 마감 실패**를 보완한다. **7.2 전체 완료는 아니다.**
+
+### 실제 변경과 native 대조
+
+- [_realtime_csv_workspace](../../backend/FacilityData/spot_observation_fact.py#L1363)는 소비자가 유지하는 헤더·이전 행을 포함한다.
+  원문 최대 record N·첫 header H·ASCII/BOM을 작은 raw 창으로 확인한다. ASCII는 `3N+H+6P+262144`,
+  일반 경로는 `12N+4H+4P+262144`이며 P는 기존4096부터의2배 capacity다. 기본 summary 산식과 offline API는 유지한다.
+- [_SummaryAsciiRaw](../../backend/FacilityData/spot_observation_fact.py#L1480)는 매 raw 청크의 ASCII/기대 BOM을
+  **TextIO 디코딩 전** 재검사한다. 사전 확인 값만 신뢰하지 않으며 첫 청크 이후의 변경도 거절한다.
+  첫 record는 H, 이후는 N으로 제한해 헤더가 N 안에서 커지는 변경도 막는다. 원본 파일을 고치지 않는다.
+- [_summary_fact_reader](../../backend/FacilityData/spot_observation_fact.py#L1578)는 retained 소비자만 이 프로파일을 사용한다.
+  full grant 확인 뒤 parser/transport를 구성하고, 생성이 outer yield 전에 실패한 경우도 완료 프레임과 transport를
+  정리한 뒤 예산을 반환한다. EOF 이후 소비자 범위·필드 제한 복원·기존 generation/retry 계약은 유지한다.
+- [단일 입력 RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-profile-red-r1.log)는
+  1시험·1.747초·실패1·exit1, 같은 입력 GREEN은1시험·2.031초·exit0이었다. 원문 전체·producer/sample ID·CSV
+  bytes를 보존했고 finalized=true·실패 이력0·종료 후 잔량0이었다. 기존 한도·입력 필드·저장 형식·수집 주기는 바꾸지 않았다.
+- [선택 입력 관찰](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-profile-boundary-observed-r1.log)은
+  N=4,194,843/H=1,663, reader 예약63,179,984B, 다른 CSV 점유를 포함한 최대 예약63,424,561B였다.
+  기존64MiB=67,108,864B 안이다. 이전 summary 산식67,375,320B와 구분하며 실제 RSS 측정값으로 표현하지 않는다.
+- native differential은28개 CSV 원문·raw chunk1/2/3/7/8192 cap에서 stdlib 결과·N/H·ASCII/BOM을 대조했다.
+  empty/BOM-only·blank header·CR/LF/CRLF·quoted multiline·lenient quote·Unicode/NUL을 포함한다.
+  변경된 ASCII/Unicode·뒤쪽8193 offset·BOM·헤더/본문 증가를 거절하고 정상/조기/consumer·raw·constructor 오류,
+  exact/short quota에서 **반환 직전** 닫힘·참조 해제·필드 제한 복원·원문 불변을 확인했다.
+- [native source-copy controls](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-profile-native-controls-r2.json)
+  9개와 [첫 청크만 검사하는 추가 제어](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-profile-late-chunk-native-control-r1.json)
+  1개 모두 기대 assertion을 탐지했다(오류0). 초기 제어는 unittest가 catch 뒤 traceback을 지우는 탓에 생성자 프레임 보유를
+  놓쳤다. 제품을 변경하지 않고 **예산 반환 직전 검사**로 보강한 뒤 원래 제어를 탐지했다. 초기 MISSED 로그도 보존한다.
+
+### 위험 평가·형식 검증
+
+AGENTS.md를 다시 읽고43줄의 Risk-Based Formal Verification 추가를 확인했다. 공유 예산·프로파일 확인 후 파일 변경·
+헤더/이전 행 수명·생성 실패 정리를 **고위험**으로 평가했다. Count/sentinel/TTL/cursor·공정 상태는 변경하지 않았다.
+[사전 계획](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-profile-plan-r1.md)의 예비10분은
+시작 전 brief에서 agent/root 각20분으로 교정했고, TLA의 추가 경계/추적 검사에 한 번10분을 연장했다.
+도구 READY(TLC1.7.4·Lean4.34.1), 대상별 agent, 직렬 WSL 슬롯, 명령별90초/512MiB(TLC)·150초(Lean)를 적용했다.
+주 담당자는 최종 파일과 모든23개 음성 추적의 상태 변화·소스 대응을 읽고 독립 재검사했다.
+
+| 형식 대상 | 주 담당자 최종 결과와 범위 |
+|---|---|
+| [RealtimeCsvAsciiProfile](../../tla/RealtimeCsvAsciiProfile.tla) | **30/30설정·21/21도달·1,283상태·exit0**, 의도적 오류**23/23탐지·exit0**. 전액 예약→청크/BOM 검사→decode→H/N 전달→완료 프레임/행/헤더/C buffer/transport 정리→한 번 반환, 원문·오류 identity/context·조건부 종료를 검사했다. |
+| [RealtimeCsvProfileBudget](../../lean/Model/RealtimeCsvProfileBudget.lean) | statement를 증명 전에 동결하고 정리9개를 확인했다. 전체 Lean 프로젝트는**556선언·미완성 증명/추가 axiom 없음·exit0**, 의도적 오류**14/14탐지·exit0**. bounded search34,425 tuple에 반례0이며 가정 아래 산식 부등식은 임의의 Nat에 대한 증명이다. |
+| [Python과 Lean 수치 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-profile-vector-provenance-r2.json) | 0/1,4096±1,8192±1,1MiB/4MiB/2³²/2⁶⁴±1의 **120회·114고유 입력**이 정확히 일치한다. 큰 수를 실제 행으로 할당한 시험은 아니다. |
+
+TLA는 N≥3/H>0, Calls0/1/3·Rows0/1/3·Chunk1/2/3의 선택 설정이며 Rows0은 header-only다. 실제 empty/BOM-only와
+복잡한 CSV 문법은 native가 담당한다. codec read-ahead와 H+1 probe는 H를 넘을 수 있으며 **전달된 헤더 H/본문 N**만
+이 모델의 길이 속성이다. 정상 반환하는 I/O·close와 completed-frame clear, helper weak fairness·소비자 반환을 가정한다.
+Lean의 문자열 폭·이전 행·C growth·고정 codec/probe allowance≤262144는 명시적 가정이다.
+CPython3.12.6 C source를 대조했지만 이 내부 할당 동작이나 allocator/RSS 전체를 증명한 것은 아니다.
+SQL/key/index·임의 외부 사본·OOM/BaseException·불확실 close·전체 owner pipeline·JSON 비용은 이 두 모델의 범위 밖이다.
+
+[23개 음성 경로·596상태 대응표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/realtime-profile-agent-20261103-143513-0374/negative-state-source-map-final-r2.tsv)를 보존했다.
+모두 **model-only deliberate controls**이며 native source-copy 제어와의 의미상 대응을 별도 기록했다.
+첫 청크의 read-ahead에만 변경 바이트가 있던 초기 matrix의 누락을 발견해 뒤쪽 청크 설정과23번째 제어를 추가했다.
+초기 모델의 문법/초기화 오류와 Lean의 reserved binder freeze 실패도 제품 반례로 세지 않는다.
+처음 native vector 생성의 JavaScript 정수 정밀도 문제와 감사 parser가 첫 Lean info-prefix 행을 놓친 실패도 보존했다.
+최종 대조는 Python 정수로120행을 비교했으며 statement/속성을 약화하지 않았다.
+
+재검사에 사용한 실제 인수·전체 로그·exit·전후 source hash는
+[주 담당자 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/run-realtime-profile-formal-main-r2.ps1)에 있다.
+재현 시 `tlc-matrix <repo>/tla/RealtimeCsvAsciiProfile.matrix`, `mutate <repo>/tla/RealtimeCsvAsciiProfile.mutations`,
+`lean-check <repo>/lean`, `mutate <repo>/lean/Model/RealtimeCsvProfileBudget.mutations`를 준비된 formal wrapper에 전달한다.
+배포된 스킬 파일은 수정하지 않았다. 모델 통과가 기존 회귀·코드 검토를 대신하지 않는다.
+
+### 최종 관련 회귀와 남은 범위
+
+[최종 native 명령](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-realtime-profile-regression-r1.ps1)은
+**629시험·0 skip·542.413초·exit0**이다. F01을 포함하고35개 소스/시험/설정의 실행 전후/current hash를 대조했다.
+최종 Ruff4파일·같은 제품 바이트의 프로젝트 Mypy14소스도 exit0이다. 전체 health·설치·현장 성능 검사는 아니다.
+이전625개 회귀에서 발생한 startup0.5초 TimeoutError와 control/lifespan exit2는 원인 미확정이며11.1/11.2에 유지한다.
+이번 통과를 그 두 오류의 수정 증거로 사용하지 않는다. 제품 timeout이나 기존 시험 기준을 완화하지 않았다.
+
+ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-realtime-profile-verification-r1.json)에 연결한다.
+사용자 AGENTS.md·별도 감사 문서·6개 stash·F01과 이전 FAIL/INCOMPLETE를 보존했다.
+**7.2는 in-progress**다. 다른 입력 크기/Unicode의 접수·마감 비용 계약과 운영 metadata 중첩·반복 실패 근거의 최종 대조가
+다음 작업이다. 초기 이력/index·객체/RSS는7.3, 접수 전/scan/field-limit 지연은7.4다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 실제 접수된 큰 realtime CSV를 읽는 동안의 파서·헤더·행 내용 예약과 일반 오류 정리 수명을 보완했다. 읽기 예산 부족 시 같은 등록 원본의 최신 갱신 이유를 보존하고 유입 없이 재시도한다. 최신 관련 회귀는625개 중624개 통과·1개 실패(exit1)이며 한정 상태 모델2개는 통과했다. 약4MiB 단일 필드의 접수 예산과 최종 읽기 예산 불일치 처리, 운영 metadata 중첩·반복 실패 근거의 최종 대조는7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 약4MiB의 접수·저장된 ASCII 항목은 원본과 ID를 유지한 채 기존 CSV64MiB 예산 안에서 정상 마감하도록 보완했다. 일반 Unicode 경로와 소비자 헤더·이전 행의 비용을 구분하고, 사전 확인 뒤 바뀐 원문은 디코딩 전 청크별로 검사한다. 최종 관련 회귀629개·0 skip·542.413초·exit0, 한정 상태 모델과 조건부 산술 증명은 통과했다. 이전625개 회귀의 startup 시간 초과·control/lifespan 종료 실패 원인은 미확정으로11.1/11.2에 보존한다. 운영 metadata 중첩·반복 실패 요구의 최종 대조와 다른 입력 크기의 접수/마감 계약은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

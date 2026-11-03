@@ -1707,7 +1707,8 @@ class CSVLoggerService:
     def _manifest_csv_reader(self, csv_path: Path) -> Iterator[Any]:
         # Keep the bounded CSV workspace through the whole consumer scope:
         # iteration ending alone does not release DictReader's C field buffer.
-        with _summary_fact_reader(csv_path, lambda size, _reason: self._reserve_csv_output(size)) as reader, \
+        with _summary_fact_reader(csv_path, lambda size, _reason: self._reserve_csv_output(size),
+                                  retain_consumer_row=True) as reader, \
                 csv_parser_field_limit(CSV_PENDING_PAYLOAD_BYTE_LIMIT):
             try:
                 yield reader
