@@ -3380,9 +3380,64 @@ caller 원본·설정/관찰 overhead를 포함하는 tracemalloc/native peak와
 - 제품 queue SHA256: `3b8940a81854eaf15a5c8c80b6990d025601de21f3cf178724edac7749c058b3`.
 - [대시보드 실행·연동 방법](../../scripts/taskmaster-dashboard/README.md): Task Master와 이 수행 기록·최신 검증 로그를5초마다 읽는다. 조회 자체가 작업 상태나 제품 판정을 변경하지 않는다.
 
+## 7.4 진행 — 대기열·이미지 전체 decode 메모리 관찰, CSV 크기 계약 불일치 확인 (2026-11-04)
+
+제품 소스는 `b69cd7f0`에서 변경하지 않았다. 앞선726개 회귀·231벡터·조건부 모델의 소스 hash가 동일해 재사용하고,
+메모리 관찰만 새로 **18회·추적ON/OFF 9쌍** 수행했다. 앞선6회와 중복 합산하지 않는다.
+
+|선택한 객체/시점|중복 제거 graph 바이트|tracemalloc peak 바이트|관찰 결과|
+|---|---:|---:|---|
+|작은 준비 대기1건|14,706|175,758|ON/OFF 각1건 저장·정상close|
+|작은 준비 대기16건|51,544|175,770|ON/OFF 각16건 저장·정상close|
+|작은 준비 대기256건|617,817|696,097|ON/OFF 각256건 저장·정상close|
+|2Mi Latin1 문자 원본1개를7건이 공유|2,127,464|2,159,769|ON5접수/2거절·false close, OFF7접수/정상close|
+|서로 다른2Mi Latin1 문자 원본7개|14,710,718|18,932,924|ON/OFF 각7건 저장·정상close|
+|작은 이미지 snapshot 인코딩 직후|8,891|2,382,109|실제async 준비·JPEG/fact1건 저장·정상종료|
+|32MiB ASCII snapshot 인코딩 직후|67,117,755|103,585,317|원본/완성bytes·Task/Future/frame 포함, ON/OFF 각각저장·정상종료|
+|작은 이미지 snapshot 전체JSON 해석 직후|7,027|2,382,109|ON/OFF 각각저장·정상종료|
+|32MiB ASCII snapshot 전체JSON 해석 직후|100,670,364|136,142,726|원본/직렬화bytes/해석문자열 포함, ON/OFF 각각저장·정상종료|
+
+graph는 명시한 container와 shallow 객체를 ID로 중복 제거한 값이고, caller의 원본·setup/관찰 overhead를 포함한
+tracemalloc/native 표본과 범위가 다르다. 원본의 반복 참조를 실제 사본7개로 잘못 세지 않는다.
+32MiB 인코딩의 문자열 조각은8,239개·최대4,096바이트·조각별 gross 객체 크기 합33,826,595바이트였다.
+이 합은 조각별 크기의 누계이며 동시 점유 peak가 아니다. `bytes.join` 내부 목록은 직접 순회하지 않았고 Python 할당 peak에 포함된다.
+이 CPython 실행의 인코딩 동결 시점에 선택된 Task는384바이트, Future288바이트, frame840바이트였다.
+해석 시점에는 준비 Task가 이미 회수되어 선택된 Task192바이트·frame384바이트였으며, 일반 객체 크기 상한으로 확대하지 않는다.
+
+별도 Windows 대상PID의5ms 명목 표본·추적ON/OFF·원래 입력 규모/graph·접수/거절/실제CSV행/실패ID·예약 반환·작업 종료를 독립 대조했다.
+이미지8회는원래JPEG bytes/hash와취득ID·저장1건·실패0·잔여thread/예약0을 확인했다. 동결은 소유 작업의 두 경계를 관찰하기 위한 것으로 시간 시험이 아니다.
+실행기 입력·임시 관찰 객체·Python/native allocator·누락 가능한 표본 사이 순간 peak가 있으므로 전체 앱/RSS/벽시계 보장은 아니다.
+큰 공유 입력 ON/OFF의 저장 결과가 다르다는 사실도 보존한다. 추적기가 실행 비용·순서를 바꾸므로 성공 실적으로 합산하거나 동일 저장 결과로 해석하지 않는다.
+
+### 앞선 관찰 실패의 분류
+
+`measure-pending-r1.py`는 접수된 모든 항목이 반드시 저장된다고 가정했다. 그러나 기존
+`test_decode_budget_failure_records_admitted_identity`와 `test_processing_and_disk_failures_are_counted_separately`는
+합산 압력에서 명시적인 후속 decode 실패와 정상close 차단을 검사한다.
+R2 관찰은 실제 저장ID와 실패ID가 겹치지 않고 합이 접수ID와 같으며, 거절ID까지 전체 입력과 대응하는지 대조한다.
+실패/거절이 있으면 `product_storage_success=false`와 false close를 그대로 유지한다. 기존 strict 회귀·시간 제한·제품 정책은 변경하지 않았다.
+R1의 실패 로그와 당시 최종counter 누락은 보존하며, 이번 관찰만으로 당시 실패 건수를 추정하지 않는다.
+
+이미지 첫 R1 도우미는 writer가 허용하지 않는 취득ID를 사용해 저장에 실패했다. R2는 관리형 `spotimg_TIMESTAMP_UUID` ID로 고쳤다.
+같은 크기·동결 지점·저장/종료 assertion을 유지했으며 이 fixture 수정을 제품 수정으로 부르지 않는다. 원래 실패도 보존한다.
+
+### 별개인 CSV 설명 파일의 생성·마감 크기 계약
+
+3초 Latin1 관찰은 온도fact8건 저장·정상close였지만 CSV 마감은 실패했다.
+실제 metadata는 **4,217,878바이트**다. 초기 `_write_v2_sidecar`는64MiB 공유 작업 공간 안에서 이 파일을 생성했지만,
+`_stage_csv_sidecar_update`·`_record_csv_metadata_commit`·기존 파일 등록과 독립 검증기는
+`TRACE_SEGMENT_BYTE_LIMIT`를 사용한다. 이 상수는 **1,048,576바이트(1MiB)**다.
+처음 만든 파일과 종료 갱신/검증에 허용하는 크기가 불일치하며, 실제 `metadata_update_exceeds_readback_limit`와 연결됐다.
+이는0.5초 관찰의 fact 쓰기 실패1건의 원인을 대신 설명하지 않는다. 그 실패ID/구체 원인은 별도로 확인해야 한다.
+설명 파일을 잘라내거나 새 임의 한도로 우회하지 않고 생성·갱신·검증 계약과 예약을 맞추는 재현/수정이 다음 단계다.
+
+- [18회 관찰·대응ID·동일 소스/이전 회귀 재사용·CSV 크기 원인 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-fact-preflight-snapshot-r1/regression-wide-r1/verification-memory-r2.json)
+- SHA256: `433075ec5f7d7df9b9029848dc2eae89c85d924cfed5472f875ff8e3b6d87cf0`.
+- 위험 평가: 제품 큐/저장/종료/Count/sentinel/TTL/커서의 구현은 바꾸지 않았다. 새 형식 모델을 실행하지 않고 동일 소스의 기존 모델 근거를 재사용했다. 새 도우미는 기록된 원본·대상PID·실제파일/ID/마감 상태를 다시 읽어 검산했다. 전체health·설치본·현장 시험으로 확대하지 않는다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 오래된 여유 예산의 잘못된 거절 한 경계를726개 관련 회귀·231벡터·조건부 모델로 확인했다.
-최종14회 관찰은 tick재설정0이지만 최대0.607초 간격·실제 공유 예산 거절·큰 입력의 쓰기/CSV 마감 실패가 남는다.
-이미지 전체decode·큰 대기열/Task/frame 메모리 비용도 미완료다. 기존 RED·FAIL과 모든 이전 측정값을 보존한다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 대기열·이미지 인코딩/전체decode의 선택한 메모리 비용은 새18회/9쌍으로 확인했다.
+큰 CSV 설명 파일의 생성/마감1MiB 계약 불일치, 앞선 공유 예산 거절과0.5초fact 쓰기 실패의 원인/마감은 남는다.
+최종14회 시간 관찰의 tick재설정0·최대0.607초 간격과 모든 이전 실패/측정값은 보존한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.
