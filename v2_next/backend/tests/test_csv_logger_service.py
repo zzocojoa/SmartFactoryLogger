@@ -70,7 +70,116 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_manifest_csv_reader_mixed_width_rows_keep_independent_storage_bounds(self) -> None:
+        for wide_fields in (["é😀"], ["😀" * (3 * 1024**2 // 4)] * 2):
+            with self.subTest(wide_characters=sum(map(len, wide_fields))):
+                self._assert_manifest_mixed_width_contents(wide_fields)
+
+    def _assert_manifest_mixed_width_contents(self, wide_fields) -> None:
+        from backend.FacilityData.persistence_payload import csv_parser_field_limit
+
+        with self.create_temp_dir() as tmp_dir:
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            fields_by_row = [["product_" + "X" * (2 * 1024**2), "mold_" + "Y" * (2 * 1024**2)], wide_fields]
+            receipts = []
+            service.start()
+            try:
+                for fields in fields_by_row:
+                    data = self.create_data("2026-03-09T07:20:25.000", 30.0)
+                    data.operator_metadata_missing_fields = fields
+                    receipt = service.enqueue_detailed(data)
+                    self.assertEqual(receipt["status"], "ACCEPTED")
+                    receipts.append(receipt)
+                    deadline = time.monotonic() + 10
+                    while service.get_runtime_state()["pending_event_count"]:
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(.01)
+                path, = self.list_v2_files(tmp_dir)
+                original = path.read_bytes()
+                self.assertTrue(service.stop(timeout_sec=30), "different records must not multiply each other's bounds")
+                self.assertEqual(path.read_bytes(), original)
+                state = service.get_runtime_state()
+                self.assertEqual(state["csv_sidecar_write_failure_count"], 0)
+                self.assertEqual(state["pending_payload_bytes"], 0)
+                with csv_parser_field_limit(len(original)), path.open(encoding="utf-8-sig", newline="") as handle:
+                    rows = list(csv.DictReader(handle))
+                self.assertEqual(len(rows), 2)
+                for index, row in enumerate(rows):
+                    self.assertEqual(row["sample_seq"], str(index + 1))
+                    self.assertEqual(row["logger_service_instance_id"], receipts[index]["producer_instance_id"])
+                    self.assertEqual(row["operator_metadata_missing_fields"], ",".join(fields_by_row[index]))
+                metadata = json.loads(path.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+                self.assertTrue(metadata["csv_closeout"]["finalized"])
+                self.assertEqual(metadata["csv_closeout"]["final_persisted_sample_seq"], 2)
+            finally:
+                service.stop()
+
+    def test_manifest_csv_reader_wide_admitted_rows_close_with_original_contents(self) -> None:
+        from backend.FacilityData.persistence_payload import csv_parser_field_limit
+
+        for character, count in (("é", 1024**2), ("😀", 1024**2 // 2)):
+            with self.subTest(character=character), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=True)
+                fields = ["product_" + character * count, "mold_" + character * count]
+                data = self.create_data("2026-03-09T07:20:25.000", 30.0)
+                data.operator_metadata_missing_fields = fields
+                service.start()
+                try:
+                    receipt = service.enqueue_detailed(data)
+                    self.assertEqual(receipt["status"], "ACCEPTED")
+                    deadline = time.monotonic() + 10
+                    while service.get_runtime_state()["pending_event_count"]:
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(.01)
+                    path, = self.list_v2_files(tmp_dir)
+                    original = path.read_bytes()
+                    limit = service.get_runtime_state()["pending_payload_byte_limit"]
+                    reserve, peaks = service._reserve_csv_output, []
+
+                    @contextmanager
+                    def observed(amount):
+                        with reserve(amount):
+                            pending = service.get_runtime_state()["pending_payload_bytes"]
+                            self.assertLessEqual(pending, limit)
+                            peaks.append(pending)
+                            yield
+
+                    with patch.object(service, "_reserve_csv_output", observed):
+                        self.assertTrue(service.stop(timeout_sec=30),
+                                        "an admitted stored Unicode row must finish within the owner budget")
+                    self.assertTrue(peaks)
+                    state = service.get_runtime_state()
+                    self.assertEqual(state["csv_sidecar_write_failure_count"], 0)
+                    self.assertEqual(state["pending_payload_bytes"], 0)
+                    metadata = json.loads(path.with_suffix(".metadata.json").read_text(encoding="utf-8"))
+                    self.assertTrue(metadata["csv_closeout"]["finalized"])
+                    self.assertEqual(metadata["csv_closeout"]["final_persisted_sample_seq"], 1)
+                    self.assertEqual(path.read_bytes(), original)
+                    with csv_parser_field_limit(len(original)):
+                        rows = self.read_rows(path)
+                    self.assertEqual(len(rows), 2)
+                    self.assertEqual(receipt["producer_seq"], 1)
+                    self.assertEqual(rows[1][rows[0].index("sample_seq")], "1")
+                    self.assertEqual(rows[1][rows[0].index("logger_service_instance_id")], receipt["producer_instance_id"])
+                    self.assertEqual(rows[1][rows[0].index("operator_metadata_missing_fields")], ",".join(fields))
+                finally:
+                    service.stop()
+
     def test_manifest_csv_reader_ascii_transport_cleanup_and_quota(self) -> None:
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        self._assert_manifest_csv_transport_cleanup(
+            b"sample_seq,value\r\n1," + b"x" * 20000 + b"\r\n2,last\r\n", fact_module._SummaryAsciiRaw)
+
+    def test_manifest_csv_reader_utf8_transport_cleanup_and_quota(self) -> None:
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        self._assert_manifest_csv_transport_cleanup(
+            ("sample_seq,value\r\n1," + "xé😀" * 10000 + "\r\n2,last\r\n").encode(), fact_module._SummaryUtf8Raw)
+
+    def _assert_manifest_csv_transport_cleanup(self, original, guard_type) -> None:
         import weakref
         from backend.FacilityData import spot_observation_fact as fact_module
         from backend.FacilityData.repository import CSVOutputBudgetExceeded
@@ -78,13 +187,14 @@ class CSVLoggerServiceTests(unittest.TestCase):
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, False)
             path = tmp_dir / "ascii.csv"
-            original = b"sample_seq,value\r\n1," + b"x" * 20000 + b"\r\n2,last\r\n"
             path.write_bytes(original)
             size, header_size, ascii_only, _ = fact_module._summary_csv_record_profile(io.BytesIO(original))
-            workspace = fact_module._realtime_csv_workspace(size, header_size, ascii_only=ascii_only)
+            profile = fact_module._summary_csv_utf8_profile(io.BytesIO(original)) if not ascii_only else None
+            workspace = (fact_module._realtime_utf8_csv_workspace(profile[0], profile[3], profile[4], profile[5]) if profile is not None else
+                         fact_module._realtime_csv_workspace(size, header_size, ascii_only=ascii_only))
             limit = service.get_runtime_state()["pending_payload_byte_limit"]
             previous_limit = csv.field_size_limit()
-            original_guard, original_buffer = fact_module._SummaryAsciiRaw, io.BufferedReader
+            original_guard, original_buffer = guard_type, io.BufferedReader
             original_text = io.TextIOWrapper
             for mode in ("normal", "early", "consumer-error", "raw-error", "constructor-error", "exact", "short"):
                 with self.subTest(mode=mode):
@@ -131,13 +241,14 @@ class CSVLoggerServiceTests(unittest.TestCase):
                             finally:
                                 if amount == workspace:
                                     self.assertTrue(all(guard.closed and guard.raw is None for guard in guards))
+                                    self.assertTrue(all(getattr(guard, "decoder", None) is None for guard in guards))
                                     self.assertTrue(all(reference() is None for reference in buffers),
                                                     "transport contents survived until quota refund")
 
                     peer = limit - workspace + (1 if mode == "short" else 0) if mode in ("exact", "short") else 0
                     with service._reserve_csv_output(peer), \
                             patch.object(service, "_reserve_csv_output", checked_reservation), \
-                            patch.object(fact_module, "_SummaryAsciiRaw", TrackingGuard), \
+                            patch.object(fact_module, guard_type.__name__, TrackingGuard), \
                             patch.object(fact_module.io, "BufferedReader", buffered), \
                             patch.object(fact_module.io, "TextIOWrapper", text):
                         if mode == "short":
@@ -158,6 +269,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         self.assertEqual(service._pending_processing_payload_bytes, peer)
                     self.assertEqual(service._pending_processing_payload_bytes, 0)
                     self.assertTrue(all(guard.closed and guard.raw is None for guard in guards))
+                    self.assertTrue(all(getattr(guard, "decoder", None) is None for guard in guards))
                     self.assertTrue(all(reference() is None for reference in buffers),
                                     "a constructor/read traceback kept the buffered transport after refund")
                     self.assertEqual(csv.field_size_limit(), previous_limit)
@@ -177,8 +289,8 @@ class CSVLoggerServiceTests(unittest.TestCase):
                 writer.writerow(["x" * 131072, "bad-earlier-sequence"])
                 writer.writerow(["y" * 262144, "2"])
             original = path.read_bytes()
-            size, header_size, ascii_only, _ = fact_module._summary_csv_record_profile(io.BytesIO(original))
-            workspace = fact_module._realtime_csv_workspace(size, header_size, ascii_only=ascii_only)
+            profile = fact_module._summary_csv_utf8_profile(io.BytesIO(original))
+            workspace = fact_module._realtime_utf8_csv_workspace(profile[0], profile[3], profile[4], profile[5])
             previous_limit = csv.field_size_limit()
             for mode in ("complete", "early", "error"):
                 with self.subTest(mode=mode), service._reserve_csv_output(17):
@@ -286,7 +398,9 @@ class CSVLoggerServiceTests(unittest.TestCase):
                         metadata = path.with_suffix(".metadata.json")
                         metadata.write_text("{}", encoding="utf-8")
                         size, header_size, ascii_only, _ = fact_module._summary_csv_record_profile(io.BytesIO(original))
-                        workspace = fact_module._realtime_csv_workspace(size, header_size, ascii_only=ascii_only)
+                        profile = fact_module._summary_csv_utf8_profile(io.BytesIO(original)) if not ascii_only else None
+                        workspace = (fact_module._realtime_utf8_csv_workspace(profile[0], profile[3], profile[4], profile[5]) if profile is not None else
+                                     fact_module._realtime_csv_workspace(size, header_size, ascii_only=ascii_only))
                         reserve = service._reserve_csv_output
                         parser_refunds = []
 

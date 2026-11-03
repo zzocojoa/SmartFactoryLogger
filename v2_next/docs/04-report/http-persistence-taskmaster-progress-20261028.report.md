@@ -2561,6 +2561,110 @@ ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/
 **7.2는 in-progress**다. 다른 입력 크기/Unicode의 접수·마감 비용 계약과 운영 metadata 중첩·반복 실패 근거의 최종 대조가
 다음 작업이다. 초기 이력/index·객체/RSS는7.3, 접수 전/scan/field-limit 지연은7.4다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
+
+## 7.2 추가 — Unicode·혼합 CSV의 메모리 예약과 정상 마감 (2026-11-03)
+
+기준 HEAD `a46a241d1c8def2718b9651a4dd410695b4d9b0f`. AGENTS.md의 새 **Risk-Based Formal Verification43줄**을
+다시 읽고 적용했다. 이번 실제 수정은 이 단위에 한정되며 **7.2 전체 완료·서버 적용은 아니다.**
+
+### 재현과 수정
+
+- [초기 RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-red-r1.log)는
+  raw약4MiB Latin1/비BMP 행이 접수·저장된 뒤 기존 reader 예약84,161,344B가 CSV64MiB를 넘는 정상 마감 실패다.
+  기본64MiB 설정에서 **reproduced(실제 코드 재현)**이며1시험·2실패·3.617초·exit1이다.
+  처음 Unicode 수정은 혼합 행의 무관한 최댓값을 결합하는 과다 예약이 남았다.
+  [mixed RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-mixed-records-r1.json)와
+  [mixed-large RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-mixed-large-records-r2.json)를 보존하고 산식을 재구성했다.
+- [_realtime_utf8_csv_workspace](../../backend/FacilityData/spot_observation_fact.py#L1378)는
+  `Q=M+max(2M+4P(L),G)+MH+262144`다. L은 최대 논리 record 문자 수, M은 각 record의 문자 수×그 record의
+  Unicode 폭의 최댓값, MH는 헤더 내용, G는 record별 `2*storage+6*P(chars)`의 최댓값이다. P는4096부터2배 capacity다.
+  이전 행·헤더·현재 내용·유지된 C buffer와 실제 buffer 성장 시 동시 보유 내용을 구분한다.
+  전체 파일의 최대 문자 폭을 관계없는 가장 긴 행에 곱하지 않는다.
+- [_SummaryUtf8Records](../../backend/FacilityData/spot_observation_fact.py#L1527)는 문자열을 보유하지 않는 scalar lexer다.
+  64KiB scratch를 먼저 예약한 작은 UTF8 decode 창으로 사전 확인하며, 실제 raw guard도 동일 lexer로
+  first-MH/later-M 및 prefix 성장비용≤G를 **TextIO에 raw bytes를 넘기기 전** 확인한다. 전체 폭·raw H/N·문자 HC/L
+  검사도 유지한다. UTF8 바이트 수는8192문자씩 계산해 다른 전체 행 사본을 만들지 않는다.
+- 프로파일 이후 width/밀도/헤더/본문/G가 바뀌면 명시적으로 거절하고 원본을 보존한다. BOM·분리 codepoint,
+  quoted multiline·CR/LF/CRLF·lenient quote·NUL·무효 UTF8 fallback은 stdlib 대조에 포함한다.
+  scratch/main exact·short·deny, 정상/조기/본문·raw·생성자 오류와 **예산 반환 직전** decoder/window/transport 참조
+  해제를 검사했다. 기존 한도·필드·저장 형식·generation/retry·수집 주기는 변경하지 않았다.
+
+### 실제 owner 입력과 오류 탐지
+
+[최종12개 조합](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-envelope-matrix-r1.json)은
+ASCII약4MiB와 wide raw4/5/6/6.5/6.75/7MiB를 양 순서로 접수·저장한다. 모두 ID1/2·전체 내용 보존,
+정상 종료·pending0·실패0이었다. 최대 예약66,571,851B로 기존67,108,864B 안이다.
+mixed6MiB의 Q는65,278,698B다. 이는 payload 내용 예약이며 RSS 측정값은 아니다.
+
+[더 큰8개 조합](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-envelope-edge-matrix-r2.json)은
+wide raw7.25/7.5/7.75/8MiB의 **데이터 저장 전 출력 예산 실패**다. pending0·기존 원문 불변·같은 ID의
+`csv_output_byte_limit` 실패를 보존하며 정상 통과로 세지 않는다. 12개 정상과8개 실패를 합쳐20개 정상이라고 하지 않는다.
+
+실제 소스 사본의 의도적 오류17개를 모두 assertion으로 탐지했다(최종 오류0).
+처음 r1의 일곱 번째 제어는50 assertion과예상된csv.Error1이 함께 발생해 실행기의 무오류 조건을 충족하지 못했다.
+제품·검증 속성을 바꾸지 않고 해당 제어를 사전 profile assertion이 있는 기존 cached-capacity 시험에 연결했다.
+앞선6개 결과는 재사용하고 남은11개만 r2로 수행했다. 초기 실패 로그도 보존한다.
+근거: [r1 부분 결과](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-native-controls-run-r1.log),
+[r2 결과](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-native-controls-r2.json).
+
+### 위험 평가와 형식 검증
+
+공유 예산·decoder/행/헤더/버퍼 소유 수명·사전 확인 후 파일 변경·예외 정리를 **고위험**으로 평가했다.
+TLA는 순서·자원 반환, Lean은 행별 동시 보유 산식과 scalar capacity를 검증하므로 서로 보완한다.
+큐·CSV 전환·Count/sentinel/TTL·공정 상태·이력 cursor는 이번 단위에서 변경하지 않았다.
+도구 READY(TLC jar pin1.7.4/실제 TLC2.19, Lean4.34.1), 대상별 모델 담당·주 담당자 독립 검사를 적용했다.
+프로토타입은 native 반례 때문에 실제 제품이 바뀐 뒤 근거와 함께 다시 동결했고, 이전 모델/실패 로그를 보존했다.
+WSL은 직렬, TLC90초·512MiB/명령, Lean150초/명령이다. 시간 예산과 연장은 사전 brief/r3에 기록했다.
+
+| 대상 | 주 담당자 최종 검증 결과·의미 |
+|---|---|
+| [UnicodeCsvReaderScope](../../tla/UnicodeCsvReaderScope.tla) | **44/44설정·30/30도달·3,657상태·exit0**. 선택한 작은 설정에서 모델 단계의 가능한 순서를 검사했다. 예산 허가 전 할당 금지·prefix 검사 전 decode 금지·논리 record 한계·원문/ID/오류 보존·정리 후 한 번 반환·조건부 종료를 확인했다. 실제 실행3,657회의 뜻이 아니다. 의도적 모델 오류**38/38탐지·exit0**. |
+| [UnicodeCsvBudget](../../lean/Model/UnicodeCsvBudget.lean) | 가정 아래 임의 Nat에 대한22개 정리를 검증했다. 전체 프로젝트 **629선언·미완성 증명/추가 axiom 없음·exit0**, 의도적 오류**21/21탐지·exit0**. bounded search는 envelope1,782/prefix2,916 tuple에 반례0이다. |
+| [Python 대조·전체 반례 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-traces-vectors-main-r1.json) | 최종 root Lean 출력과 native fixture가 **541회/339고유 입력+scalar20단계** 일치한다. Python 무제한 정수/Lean Nat로2⁶⁴+1까지 포함하며 큰 행을 할당한 시험은 아니다. 음성38개·1,872상태를 원래 로그에서 복원해 source map과225고유 전이 사전에 대조했다. |
+
+TLA의 경계는 Calls0/1/3, Rows0/1/2/3, 문자 폭1/2/4, L≤6, chunk1/2/4, 축소 capacity2/4다.
+UTF8 표준·CSV 문법은 native oracle이며 codec prefix/논리 record 경계를 token으로 표현했다.
+소비자와 I/O가 반환하고 실행 가능한 helper가 결국 실행된다는 fairness 가정 아래 종료한다.
+Lean은 current/previous/header 내용, C의 유지/성장 크기, 고정 창≤262144 및 scratch≤65536을 가정한다.
+CPython 내부 allocator·RSS, OOM/BaseException·불확실 close·임의 외부 사본·SQL/index·전체 owner pipeline은 범위 밖이다.
+모델 오류는 모두 **model-only deliberate controls**이며 위 production RED와 구분한다.
+산식/상태 모델 통과가 실제 메모리 상한이나 제품 전체 정확성을 보증하지 않는다.
+
+최초 root matrix 경로 오류와 agent의 실행기/초기 상태 출력 오류, mutation34 최초 MISSED는 보존했다.
+mutation34는 같은 모델에서 capacity 경계를 실제로 지나는 기존 mixed 설정으로 바꿔 탐지했다.
+최종 root mutation은 시간 제한 내19개씩 나누었고 검사 속성의 합집합이 원래26개, 전체 mutation38개임을 검산했다.
+정상 matrix44개는 모든 원래 속성을 유지한다. 설치된 스킬·기존 모델·증명 statement는 임의 완화하지 않았다.
+
+재검사: 준비된 formal wrapper에 다음 인수를 전달한다.
+
+```text
+tlc-matrix <repo>/tla/UnicodeCsvReaderScope.matrix
+mutate <repo>/tla/UnicodeCsvReaderScope.mutations
+lean-check <repo>/lean
+mutate <repo>/lean/Model/UnicodeCsvBudget.mutations
+```
+
+정확한 실행 인수·분할과 원본 대응·전후 소스hash·전체 로그·exit는
+[root 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/run-unicode-reader-formal-main-r2.ps1)와
+[최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-unicode-reader-verification-r1.json)에 있다.
+
+### 관련 회귀와 남은 작업
+
+[최종 native 실행](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-unicode-reader-regression-r2.ps1)은
+**636시험·0 skip·588.000초·exit0**이며 F01을 포함한다.35개 소스/시험/설정의 실행 전후/current hash를 대조한다.
+최종 Ruff3파일·같은 제품 바이트의 Mypy14소스 exit0이다. 전체 health·빌드·격리 설치·현장 검사는 이번에 수행하지 않았다.
+첫636개 회귀는559.684초·exit1, 기존 `test_manifest_csv_reader_owns_contents_through_consumer_and_cleanup`의
+네 하위 조건에서 이전 일반 Unicode 산식5,566,576B를 기대해 실패했다. 실제 새 예약은4,243,520B였다.
+그 시험의 기대 예약량만 새 Unicode profile/Q로 연결했고 EOF 이후 소비자 범위·정리 전 보유·exact/1바이트 부족
+조건은 유지했다. 제품 바이트는 바꾸지 않았다. 해당 단일 시험1.506초·exit0 뒤 최종636개를 재실행했다.
+초기 FAIL과 첫 실행의 전체 소스hash는 보존하며, finalRuff를 다시 확인했다. 기존 native 제어17개가 쓰는
+제품·시험 본문은 동일하고 바뀐 소비자 기대식2줄만 제외한 전체 시험 파일의 hash도 원래 제어 기록과 대조했다.
+이전625개 회귀의 startup0.5초 TimeoutError와 control/lifespan exit2는 원인 미확정으로11.1/11.2에 유지한다.
+보호된 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01·이전 FAIL/INCOMPLETE를 보존한다.
+**7.2 운영 metadata 중첩·반복 실패 완료 조건의 최종 근거 대조는 계속 진행 중**이며 전체 done으로 바꾸지 않는다.
+7.3 객체/RSS,7.4 접수 전/scan/field-limit 지연, U04/U06/U08/U09 및 별도A01도 남는다.
+서버·VM·설치·배포·전체 백업은 수행하지 않았다.
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 약4MiB의 접수·저장된 ASCII 항목은 원본과 ID를 유지한 채 기존 CSV64MiB 예산 안에서 정상 마감하도록 보완했다. 일반 Unicode 경로와 소비자 헤더·이전 행의 비용을 구분하고, 사전 확인 뒤 바뀐 원문은 디코딩 전 청크별로 검사한다. 최종 관련 회귀629개·0 skip·542.413초·exit0, 한정 상태 모델과 조건부 산술 증명은 통과했다. 이전625개 회귀의 startup 시간 초과·control/lifespan 종료 실패 원인은 미확정으로11.1/11.2에 보존한다. 운영 metadata 중첩·반복 실패 요구의 최종 대조와 다른 입력 크기의 접수/마감 계약은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. 접수·저장된 큰 Unicode 행과 ASCII/Unicode 혼합 행의 정상 마감 실패를 재현하고, 행별 내용·버퍼 동시 보유량으로 예약을 보완했다. 선택한12개 큰 입력 조합은 원문·ID 보존/정상 마감, 더 큰8개 입력은 저장 전 명시적 출력 예산 실패로 구분했다. 최종 관련 회귀636개·0 skip·588.000초·exit0, 한정 상태 모델·조건부 산술 증명·Python 수치 대조를 확인했다. 전체 RSS나 모든 입력의 정상 저장을 증명한 것은 아니다. 운영 metadata 중첩·반복 실패 요구의 최종 대조는7.2, 초기 이력/index·객체/RSS는7.3, 접수 전·scan/field-limit 지연은7.4에 남는다. 이전625개 회귀의 startup 시간 초과·control/lifespan 종료 실패는11.1/11.2에 원인 미확정으로 보존한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

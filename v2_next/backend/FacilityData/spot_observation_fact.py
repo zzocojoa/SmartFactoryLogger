@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import codecs
 import hashlib
 import json
 import math
@@ -1374,6 +1375,16 @@ def _realtime_csv_workspace(record_bytes: int, header_bytes: int, *, ascii_only:
     return 12 * record_bytes + 4 * header_bytes + 4 * capacity + 256 * 1024
 
 
+def _realtime_utf8_csv_workspace(record_chars: int, record_storage: int, header_storage: int,
+                                 record_growth: int) -> int:
+    # Character limits and the raw width guard enforce these retained contents.
+    # UTF-8 sizing below uses fixed chunks, never another whole encoded line.
+    capacity = 1 << max(12, (max(1, record_chars) - 1).bit_length())
+    # Cache capacity can come from another row. A growing C buffer instead
+    # coexists with this row's own contents, not an unrelated global maximum.
+    return record_storage + max(2 * record_storage + 4 * capacity, record_growth) + header_storage + 256 * 1024
+
+
 def _summary_json_workspace(record_bytes: int, array_chars: int, provenance_chars: int) -> int:
     # Reuse the CSV lease's 4N beyond returned cells and the C field buffer.
     # CPython's JSON UnicodeWriter may hold two 1.5x character buffers on
@@ -1513,10 +1524,146 @@ class _SummaryAsciiRaw(io.RawIOBase):
             super().close()
 
 
+class _SummaryUtf8Records:
+    """Scalar CSV record sizing shared by Unicode preflight and the raw guard."""
+
+    def __init__(self, storage_limits: tuple[int, int, int] | None = None):
+        self.storage_limits = storage_limits
+        self.record = self.largest = self.storage = self.state = 0
+        self.growth = 0
+        self.capacity = 4096
+        self.header: int | None = None
+        self.header_storage: int | None = None
+        self.width = self.record_width = 1
+        self.pending_cr = False
+
+    def _add(self, value: str) -> None:
+        code = ord(value)
+        width = 1 if code <= 255 else 2 if code <= 65535 else 4
+        self.record_width = max(self.record_width, width)
+        self.width = max(self.width, width)
+        self.record += 1
+        if self.record > self.capacity:
+            self.capacity *= 2
+        if self.storage_limits is not None:
+            limit = self.storage_limits[1] if self.header is None else self.storage_limits[0]
+            if self.record * self.record_width > limit:
+                raise csv.Error("CSV Unicode record storage changed after preflight")
+            if 2 * self.record * self.record_width + 6 * self.capacity > self.storage_limits[2]:
+                raise csv.Error("CSV Unicode record growth workspace changed after preflight")
+
+    def _complete(self) -> None:
+        storage = self.record * self.record_width
+        self.largest, self.storage = max(self.largest, self.record), max(self.storage, storage)
+        self.growth = max(self.growth, 2 * storage + 6 * self.capacity)
+        if self.header is None:
+            self.header, self.header_storage = self.record, storage
+        self.record = self.state = 0
+        self.record_width = 1
+        self.capacity = 4096
+
+    def feed(self, decoded: str) -> None:
+        for value in decoded:
+            if self.pending_cr:
+                self.pending_cr = False
+                if value == "\n":
+                    self._add(value)
+                    self._complete()
+                    continue
+                self._complete()
+            self._add(value)
+            if self.state == 2:
+                if value == '"':
+                    self.state = 3
+                continue
+            if value == "\r":
+                self.pending_cr = True
+            elif value == "\n":
+                self._complete()
+            elif self.state == 3:
+                self.state = 2 if value == '"' else (0 if value == "," else 1)
+            elif self.state == 0:
+                self.state = 2 if value == '"' else (0 if value == "," else 1)
+            elif value == ",":
+                self.state = 0
+
+    def finish(self) -> tuple[int, int, int, int, int, int]:
+        self._complete()
+        return self.largest, self.header or 0, self.width, self.storage, self.header_storage or 0, self.growth
+
+
+def _summary_csv_utf8_profile(raw: Any) -> tuple[int, int, int, int, int, int] | None:
+    """Size decoded logical records in fixed windows; invalid UTF-8 is unprofiled."""
+    decoder: Any = codecs.getincrementaldecoder("utf-8-sig")()
+    records = _SummaryUtf8Records()
+    decoded = None
+    raw.seek(0)
+    try:
+        with memoryview(bytearray(FACT_DIGEST_BUFFER_BYTES)) as window:
+            while True:
+                count = raw.readinto(window) or 0
+                decoded = decoder.decode(window[:count], final=not count)
+                records.feed(decoded)
+                decoded = None
+                if not count:
+                    break
+        return records.finish()
+    except UnicodeDecodeError as error:
+        traceback.clear_frames(error.__traceback__)
+        return None
+    finally:
+        decoded = decoder = None
+
+
+class _SummaryUtf8Raw(io.RawIOBase):
+    """Check bounded decoded chunks before the consuming decoder sees raw bytes."""
+
+    def __init__(self, raw: Any, width: int, record_storage: int, header_storage: int, record_growth: int):
+        self.raw = raw
+        self.name = getattr(raw, "name", None)
+        self.width = width
+        self.decoder: Any = codecs.getincrementaldecoder("utf-8-sig")()
+        self.records: Any = _SummaryUtf8Records((record_storage, header_storage, record_growth))
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, target: Any) -> int:
+        if self.closed:
+            raise ValueError("read of closed CSV Unicode guard")
+        count = self.raw.readinto(target) or 0
+        with memoryview(target).cast("B") as view:
+            decoded = self.decoder.decode(view[:count], final=not count)
+            maximum = max(map(ord, decoded), default=0)
+            if maximum > (255 if self.width == 1 else 65535 if self.width == 2 else 0x10ffff):
+                raise csv.Error("CSV Unicode width changed after preflight")
+            # A wide value in a different small record must not widen the
+            # budget of a large ASCII record. Bound each prefix before TextIO.
+            self.records.feed(decoded)
+            if not count:
+                self.records.finish()
+        return count
+
+    def close(self) -> None:
+        try:
+            if self.raw is not None:
+                self.raw.close()
+        finally:
+            self.raw = self.decoder = self.records = None
+            super().close()
+
+
+def _summary_utf8_line_bytes(line: str) -> int:
+    # Avoid a second whole line whose UTF-8 allocation can exceed its width.
+    return sum(len(line[start:start + io.DEFAULT_BUFFER_SIZE].encode("utf-8"))
+               for start in range(0, len(line), io.DEFAULT_BUFFER_SIZE))
+
+
 class _SummaryPhysicalLines:
-    def __init__(self, handle: Any, record_bytes: int):
+    def __init__(self, handle: Any, record_bytes: int, *, record_chars: int | None = None):
         self.handle = handle
         self.remaining = record_bytes
+        self.remaining_chars = record_chars
 
     def __iter__(self) -> _SummaryPhysicalLines:
         return self
@@ -1527,7 +1674,10 @@ class _SummaryPhysicalLines:
         line = None
         try:
             try:
-                line = self.handle.readline(self.remaining + 1)
+                limit = self.remaining + 1
+                if self.remaining_chars is not None:
+                    limit = min(limit, self.remaining_chars + 1)
+                line = self.handle.readline(limit)
             except UnicodeDecodeError as error:
                 # Keep the same failure and its chunk-relative positions, but
                 # not its input through object, args or completed codec frames
@@ -1541,10 +1691,14 @@ class _SummaryPhysicalLines:
                 raise
             if not line:
                 raise StopIteration
-            size = len(line.encode("utf-8"))
+            if self.remaining_chars is not None and len(line) > self.remaining_chars:
+                raise csv.Error("SPOT summary CSV record exceeds its preflight character workspace")
+            size = _summary_utf8_line_bytes(line) if self.remaining_chars is not None else len(line.encode("utf-8"))
             if size > self.remaining:
                 raise csv.Error("SPOT summary CSV record exceeds its preflight workspace")
             self.remaining -= size
+            if self.remaining_chars is not None:
+                self.remaining_chars -= len(line)
             return line
         finally:
             line = None
@@ -1552,9 +1706,11 @@ class _SummaryPhysicalLines:
 
 class _SummaryRecordReader:
     def __init__(self, reader: Any, lines: _SummaryPhysicalLines, record_bytes: int,
-                 *, first_record_bytes: int | None = None):
+                 *, first_record_bytes: int | None = None, record_chars: int | None = None,
+                 first_record_chars: int | None = None):
         self.reader, self.lines, self.record_bytes = reader, lines, record_bytes
         self.first_record_bytes = first_record_bytes
+        self.record_chars, self.first_record_chars = record_chars, first_record_chars
 
     @property
     def line_num(self) -> int:
@@ -1565,6 +1721,8 @@ class _SummaryRecordReader:
         # by DictReader. A quoted multiline field consumes one shared allowance.
         self.lines.remaining = self.record_bytes if self.first_record_bytes is None else self.first_record_bytes
         self.first_record_bytes = None
+        self.lines.remaining_chars = self.record_chars if self.first_record_chars is None else self.first_record_chars
+        self.first_record_chars = None
         return next(self.reader)
 
     def close(self) -> None:
@@ -1595,23 +1753,38 @@ def _summary_fact_reader(
             else:
                 record_bytes = _summary_csv_record_bytes(raw)
                 header_bytes, ascii_only, has_bom = 0, False, False
+        utf8_profile = None
+        if retain_consumer_row and not ascii_only:
+            # One raw window, bounded decoder outputs and at most a split prefix.
+            with payload_reservation(64 * 1024, "fact_summary_csv_utf8_preflight_byte_limit") as granted:
+                if granted is not None and granted < 64 * 1024:
+                    raise FactPayloadBudgetExceeded("fact_summary_csv_utf8_preflight_byte_limit")
+                utf8_profile = _summary_csv_utf8_profile(raw)
         raw.seek(0)
-        workspace = (_realtime_csv_workspace(record_bytes, header_bytes, ascii_only=ascii_only)
+        workspace = (_realtime_utf8_csv_workspace(utf8_profile[0], utf8_profile[3], utf8_profile[4], utf8_profile[5])
+                     if utf8_profile is not None else
+                     _realtime_csv_workspace(record_bytes, header_bytes, ascii_only=ascii_only)
                      if retain_consumer_row else _summary_csv_workspace(record_bytes))
         with payload_reservation(workspace, "fact_summary_csv_byte_limit") as granted:
             if granted is not None and granted < workspace:
                 raise FactPayloadBudgetExceeded("fact_summary_csv_byte_limit")
-            text = lines = transport = None
+            text = lines = None
+            transport: Any = None
             reader: Any = None
             try:
-                if ascii_only:
+                if utf8_profile is not None:
+                    transport = io.BufferedReader(_SummaryUtf8Raw(raw, utf8_profile[2], utf8_profile[3], utf8_profile[4], utf8_profile[5]),
+                                                  buffer_size=io.DEFAULT_BUFFER_SIZE)
+                elif ascii_only:
                     transport = io.BufferedReader(_SummaryAsciiRaw(raw, has_bom), buffer_size=io.DEFAULT_BUFFER_SIZE)
                 text = io.TextIOWrapper(transport if transport is not None else raw, encoding="utf-8-sig", newline="")
                 lines = _SummaryPhysicalLines(text, record_bytes)
                 reader = csv.DictReader(lines)
                 reader.reader = _SummaryRecordReader(
                     reader.reader, lines, record_bytes,
-                    first_record_bytes=header_bytes if retain_consumer_row else None)
+                    first_record_bytes=header_bytes if retain_consumer_row else None,
+                    record_chars=utf8_profile[0] if utf8_profile is not None else None,
+                    first_record_chars=utf8_profile[1] if utf8_profile is not None else None)
                 with csv_parser_field_limit(max(1, record_bytes)):
                     yield reader
             except Exception as error:

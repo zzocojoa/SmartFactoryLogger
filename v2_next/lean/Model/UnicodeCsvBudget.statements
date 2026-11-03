@@ -1,0 +1,469 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.UnicodeCsvBudget",
+  "declarations": [
+    {
+      "name": "UnicodeCsvBudget.CapacityInvariant",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState → Prop",
+      "typeHash": "442b816a28a0790ebe9fd8d988c42db83b534a494bced24a34ec829a269cab6d",
+      "valueHash": "7eb94b0c82bc79e672ca49aa39469c5c977bfa66817071345d9bc06cfcc6def2"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.cap",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState → Nat",
+      "typeHash": "1613a26243a8ca863ddb3eec599edfdffcf8de6eb9f3e75443e40c35f7733384",
+      "valueHash": "13ecff1af1b9dfda365e9b54de78c6e464e6d2a46d6b2c64b7a1442a1c589599"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.casesOn",
+      "kind": "definition",
+      "type": "{motive : UnicodeCsvBudget.CapacityState → Sort u} → (t : UnicodeCsvBudget.CapacityState) → ((chars cap : Nat) → motive { chars := chars, cap := cap }) → motive t",
+      "typeHash": "e22645a69f29039f5f07500e5e6b5e5db01a22bbbf2afa7d59e1a6d164f0ee1f",
+      "valueHash": "327e730727b2a4ec0450e6e0552834680e10f7d182a6520d1f278460de467903"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.chars",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState → Nat",
+      "typeHash": "1613a26243a8ca863ddb3eec599edfdffcf8de6eb9f3e75443e40c35f7733384",
+      "valueHash": "e3e86db5eca5da5b4873c0ff8cbda1088f777240652d336a9b3c422396ea02c5"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.ctorIdx",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState → Nat",
+      "typeHash": "fe46bb976de31f52e65a62cf14cec67acddb57d9b42500871b67760cb43011c1",
+      "valueHash": "3b17130fd314ad6b736cc0be08103481600547d384d3ceb94610f2f8312ac27c"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → UnicodeCsvBudget.CapacityState",
+      "typeHash": "0afba041a03f76acf4d7413055770cf97e87e38cf499863f0dce012efe619c32",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {chars cap chars_1 cap_1 : Nat}, { chars := chars, cap := cap } = { chars := chars_1, cap := cap_1 } → chars = chars_1 ∧ cap = cap_1",
+      "typeHash": "85a7ef37afd29cde0c4914ea41cd03a46ba4dc170baa3253002e644e07ba32f3",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (chars cap chars_1 cap_1 : Nat), ({ chars := chars, cap := cap } = { chars := chars_1, cap := cap_1 }) = (chars = chars_1 ∧ cap = cap_1)",
+      "typeHash": "68c888050025504908fb87b71c7cdc1a79e447460d61257524f75ff7dbe08895",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {chars cap chars' cap' : Nat} → { chars := chars, cap := cap } = { chars := chars', cap := cap' } → (chars = chars' → cap = cap' → P) → P",
+      "typeHash": "538ba7acc06781ae8822f82d4447df8c37de9eb1f1d4198538f4ca7e1d2f6c27",
+      "valueHash": "dd2f9cd7b5ebf6c6d8be3f5a5d15c99ef1e92e2b38e1f42b374dc3a2b68c7732"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (chars cap : Nat), sizeOf { chars := chars, cap := cap } = 1 + sizeOf chars + sizeOf cap",
+      "typeHash": "3b03e1160e2b11c63c707807461f13f5bd9b9fe37998eb4a70a53a1c0057d299",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : UnicodeCsvBudget.CapacityState} → t = t' → UnicodeCsvBudget.CapacityState.noConfusionType P t t'",
+      "typeHash": "c09f3d8db1d4c129258bd856a19783cf18a13fd8b7451da1e8b6c0d6cb271178",
+      "valueHash": "dc52015e0dff2a7a3800c26372ec7a5f5604f5821f1139f3adf2f642ab1df360"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → UnicodeCsvBudget.CapacityState → UnicodeCsvBudget.CapacityState → Sort u",
+      "typeHash": "4e5857d78cadbc57de2c56f1f556c74da435364a043b78dd973a5ae89b0ca894",
+      "valueHash": "934e5338903646ac9bf54a3a7739d8114ec5819bf4621a7f9cd609068871f4b6"
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.rec",
+      "kind": "recursor",
+      "type": "{motive : UnicodeCsvBudget.CapacityState → Sort u} → ((chars cap : Nat) → motive { chars := chars, cap := cap }) → (t : UnicodeCsvBudget.CapacityState) → motive t",
+      "typeHash": "f7c0d67e386da06b9ab13af0110636bd10db95beb56052d9d8a7dcd4adf2f44b",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.CapacityState.recOn",
+      "kind": "definition",
+      "type": "{motive : UnicodeCsvBudget.CapacityState → Sort u} → (t : UnicodeCsvBudget.CapacityState) → ((chars cap : Nat) → motive { chars := chars, cap := cap }) → motive t",
+      "typeHash": "e22645a69f29039f5f07500e5e6b5e5db01a22bbbf2afa7d59e1a6d164f0ee1f",
+      "valueHash": "53705292dc474deb93e10942e3a79208adcb82193c393f78c8b621ee4116253f"
+    },
+    {
+      "name": "UnicodeCsvBudget.PrefixInvariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "28e802a442f447cc9faecfe141918678ba654d275abe8b2ded6c23b69a070ca4",
+      "valueHash": "2acf3a89eb7d34bed4b4234116e727c2ad785a67b130f640885a3a3589c10b60"
+    },
+    {
+      "name": "UnicodeCsvBudget.add",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState → UnicodeCsvBudget.CapacityState",
+      "typeHash": "fb2c6de1509bdacdab8ae6e3b8b73cb851eb9064b9e86bcabaa458ae1fc23a10",
+      "valueHash": "133d78892698cf5694511faf0b41209e35245c61f27f5044fa826d2fadcc894d"
+    },
+    {
+      "name": "UnicodeCsvBudget.add_preserves",
+      "kind": "theorem",
+      "type": "∀ (s : UnicodeCsvBudget.CapacityState), UnicodeCsvBudget.CapacityInvariant s → UnicodeCsvBudget.CapacityInvariant (UnicodeCsvBudget.add s)",
+      "typeHash": "b6e79c479256619e3687549c89d57f8770658a2501118d795d0d2537d66bd05d",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.admitted",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "9f56452e9242fdb73de119ad7e2512940aee0174a5416a8d5ef69914a13dea78",
+      "valueHash": "ec27038b9740886d45aadc5019688f4255967420f9baf7cdba63e26cf3952a35"
+    },
+    {
+      "name": "UnicodeCsvBudget.badPhases",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "96472958924b8cdc5dff48cce2921d10808957aff4461aaaf1de1634e74d9754"
+    },
+    {
+      "name": "UnicodeCsvBudget.badPhases.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat) → ((l m mh g : Nat) → motive (l, m, mh, g)) → motive x",
+      "typeHash": "fccec698f939854829ff2b01e3ba5b0d22bd1bfe72e6645af21d43f9c5c44cc9",
+      "valueHash": "b335485a309157e37b1736dbfa18c7c7b317244036a75fcc543e02684790fc60"
+    },
+    {
+      "name": "UnicodeCsvBudget.badPrefixes",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d32318c51e10e1d5ebc110f46f04d7b691d93fd80f98ee6aac73c7cb3bf17461",
+      "valueHash": "636c4b96d5fd59aaf418b0cff3b2a3a595bc9e70a6f2d8bea6c26bf941c89d9a"
+    },
+    {
+      "name": "UnicodeCsvBudget.badPrefixes.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat × Nat × Nat) → ((pc fc pw fw m g : Nat) → motive (pc, fc, pw, fw, m, g)) → motive x",
+      "typeHash": "7d01c3b6eaf2a6c1313149e41b7d09d53d0490d44972b58f6ba747061f5bfb39",
+      "valueHash": "f7217b0fcdff320b5a61ab611f456a5ee5b31ce2900df68ab411cf9e2324094f"
+    },
+    {
+      "name": "UnicodeCsvBudget.capacity",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "042442d42589d9b3f5f6166be2787f019fa5046d1fc48be89aba7b895fbf51e9",
+      "valueHash": "d89dd2dd5cebdee990de4358dc49b69d2077475fec067799c25ae6d427006f8f"
+    },
+    {
+      "name": "UnicodeCsvBudget.capacity_covers",
+      "kind": "theorem",
+      "type": "∀ (l : Nat), max 1 l ≤ UnicodeCsvBudget.capacity l",
+      "typeHash": "f1a1063a2ca2bd23fc09b4996bbd16905b91c3fff57d87f46a8f170e6c3a398c",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.capacity_minimum",
+      "kind": "theorem",
+      "type": "∀ (l : Nat), 4096 ≤ UnicodeCsvBudget.capacity l",
+      "typeHash": "4feffc1156c3a675d27649953fd5e1685adb69ff0775aeca461acd1d2ac76687",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.exact_contract",
+      "kind": "theorem",
+      "type": "∀ (l m mh g : Nat), UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g = m + max (2 * m + 4 * UnicodeCsvBudget.capacity l) g + mh + 262144",
+      "typeHash": "594a4b353e98ec85f21c51f6443291d00183c0821cad1fca3b767614f9d02b60",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.exact_quota",
+      "kind": "theorem",
+      "type": "∀ (l m mh g : Nat), UnicodeCsvBudget.admitted (UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g) (UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g) = true",
+      "typeHash": "1f554a930a94e83462f7ea4c0271ad2a60e4b779b61d9eab16c8146c6e0d0a76",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.fixedAllowance",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "4412fc626c9b1dac94e85f686d4ec060592cc41e4be09121bb0c99e0f7f55b19"
+    },
+    {
+      "name": "UnicodeCsvBudget.growthCost",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "e1a31e854d4cf9628fa4281dd138705210eeaa4a6f6088772dcf45412daf59c8",
+      "valueHash": "1f229c55663f774545d6249d711030f456d2e1cf515997486edea3a09c2dc3a2"
+    },
+    {
+      "name": "UnicodeCsvBudget.growthTotal",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "a672e2818f6de934c2d6166dce95d4d520f832b70187d2d1a7e4a800c8df2e22",
+      "valueHash": "2900273957a721084d7eb8c00518f4d6c85d439c2eeb5b5e5c5eddaafb7fe50e"
+    },
+    {
+      "name": "UnicodeCsvBudget.growth_phase",
+      "kind": "theorem",
+      "type": "∀ (l m mh g cm p line saved previous header c fixed : Nat), line + saved ≤ 2 * cm → 2 * cm + 6 * p ≤ g → c ≤ 6 * p → previous ≤ m → header ≤ mh → fixed ≤ 262144 → UnicodeCsvBudget.growthTotal line saved previous header c fixed ≤ UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g",
+      "typeHash": "2319148a4a60943c3f86e8f0793c9a4c9b0fbc31c80e3e0511f01a05aeadad20",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.initial",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState",
+      "typeHash": "56be739680ee6254ce6149abab2dbd16eaa958ff15458714d82191c0da7c66e3",
+      "valueHash": "4aa683e025fc21be60c82ab1f9bd92a9a1af8e55f520a4b7329eb958fb9b155e"
+    },
+    {
+      "name": "UnicodeCsvBudget.initial_invariant",
+      "kind": "theorem",
+      "type": "UnicodeCsvBudget.CapacityInvariant UnicodeCsvBudget.initial",
+      "typeHash": "c0a3e65239adcd2bb092174726fe016d588cfefce22527d5b8d3276a7b5a3638",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.instDecidableEqCapacityState",
+      "kind": "definition",
+      "type": "DecidableEq UnicodeCsvBudget.CapacityState",
+      "typeHash": "f3f7913a5b6c7170672d560ccf5a09f4ee14b136d2fd5d9883388da682c8353e",
+      "valueHash": "6d5985cd32db7d2a3cfedf51cc357991fe9be4c87ce11ccf58540fd515543259"
+    },
+    {
+      "name": "UnicodeCsvBudget.instDecidableEqCapacityState.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : UnicodeCsvBudget.CapacityState) → Decidable (x = x_1)",
+      "typeHash": "3238cbb782d46f71c5aa232031cb0340881a2ddceeb579de7174d9bf372275b0",
+      "valueHash": "93ee75947db27dcc1ad108ec817ad10529effa7805c5b4ee68f5ed07c48c7432"
+    },
+    {
+      "name": "UnicodeCsvBudget.instDecidableEqCapacityState.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : UnicodeCsvBudget.CapacityState → UnicodeCsvBudget.CapacityState → Sort u_1) → (x x_1 : UnicodeCsvBudget.CapacityState) → ((a a_1 b b_1 : Nat) → motive { chars := a, cap := a_1 } { chars := b, cap := b_1 }) → motive x x_1",
+      "typeHash": "30ae02e66af35dafbaf2373f8e35bb34a731a87bda93f23bb5c16bcf5b2a726b",
+      "valueHash": "9dba6a44124a439bdad4fafacae14ee6c9d0844b8b0d9432c11c066e4183122b"
+    },
+    {
+      "name": "UnicodeCsvBudget.instDecidablePrefixInvariant",
+      "kind": "definition",
+      "type": "(pc fc pw fw m g : Nat) → Decidable (UnicodeCsvBudget.PrefixInvariant pc fc pw fw m g)",
+      "typeHash": "c43854b150dbd73a975dfd880e1e612e8e59a0d606d333f3b079d3bfee8ecdf9",
+      "valueHash": "8952e0b209ba25dccd259dd9c3c1c8f87f5bf98152b732ae8c57fda9f7c3e98c"
+    },
+    {
+      "name": "UnicodeCsvBudget.instReprCapacityState",
+      "kind": "definition",
+      "type": "Repr UnicodeCsvBudget.CapacityState",
+      "typeHash": "7c64f82f71d508957fb2a08d21940a440a0c4736ecd192c8dc4847293a5dfca6",
+      "valueHash": "9167ab10c19614d218829eadc54fda3c87a34fa859deb1d124ee6a1ed060827e"
+    },
+    {
+      "name": "UnicodeCsvBudget.instReprCapacityState.repr",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState → Nat → Format",
+      "typeHash": "450bee09f5bc8b572922426bf8f0d886c735d43ca3a50d29cc996e343d775fb9",
+      "valueHash": "9a107f20007dad018a16082ed8429b069f679c139321cc0b530a80182b92727f"
+    },
+    {
+      "name": "UnicodeCsvBudget.invariant_capacity_monotone",
+      "kind": "theorem",
+      "type": "∀ (a b : UnicodeCsvBudget.CapacityState), UnicodeCsvBudget.CapacityInvariant a → UnicodeCsvBudget.CapacityInvariant b → a.chars ≤ b.chars → a.cap ≤ b.cap",
+      "typeHash": "fdb9328f1316b316b0cb0395667e6510488584943b0929ffeae4011292df8c34",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.invariant_coverage",
+      "kind": "theorem",
+      "type": "∀ (s : UnicodeCsvBudget.CapacityState), UnicodeCsvBudget.CapacityInvariant s → s.chars ≤ s.cap",
+      "typeHash": "c83e1e2e178669755427eb607b5c91327f97e69922097536a5923670b654377a",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.invariant_minimum",
+      "kind": "theorem",
+      "type": "∀ (s : UnicodeCsvBudget.CapacityState), UnicodeCsvBudget.CapacityInvariant s → 4096 ≤ s.cap",
+      "typeHash": "89efea938be616f615cc94d4864006dde68dce64cba19cb390f4d3406ec07c26",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.mixedWitness",
+      "kind": "definition",
+      "type": "Nat × Nat × Nat × Nat",
+      "typeHash": "4ace519f9835ae56bf906f7b1df62ed1ff081d9c360202c46b778bc5a44ccf41",
+      "valueHash": "78ff728dd4c7e7fdb2a3b64858631619c21416f4aab08cb977006190f78e4780"
+    },
+    {
+      "name": "UnicodeCsvBudget.one_byte_short",
+      "kind": "theorem",
+      "type": "∀ (l m mh g : Nat), UnicodeCsvBudget.admitted (UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g) (UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g - 1) = false",
+      "typeHash": "6abd503c308f8bd970f2630784188d64eb12dd501820f3220ad74a6ed68be0b1",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.parsing_and_initial_phase",
+      "kind": "theorem",
+      "type": "∀ (l m mh g line cells previous header c fixed : Nat), line ≤ m → cells ≤ m → previous ≤ m → header ≤ mh → c ≤ 4 * UnicodeCsvBudget.capacity l → fixed ≤ 262144 → UnicodeCsvBudget.steadyTotal (line + cells) previous header c fixed ≤ UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g",
+      "typeHash": "762600477b6d8bb811f62d7dfa28bba30a4e15406776bddcdb8126bbe90097a8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.phaseInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "c5dd4c3d5f4d2dde9e580942484d975b9d54600918a794a949fb9d32f13eee33"
+    },
+    {
+      "name": "UnicodeCsvBudget.prefixAllowed",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "c69536256a96e5f18b456f6e382dbab759d77f6715e2afe3c5234ba0f8d0d2a7",
+      "valueHash": "97b53d0a2ba740f596de3a4132ce358dde62b35d12979f3b46d5e7dd865f5a0a"
+    },
+    {
+      "name": "UnicodeCsvBudget.prefixInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d32318c51e10e1d5ebc110f46f04d7b691d93fd80f98ee6aac73c7cb3bf17461",
+      "valueHash": "5f9f5d6c5dc249ddcb0bdc594b8a309171bb1c11b781b1340af05b0dc22f16a7"
+    },
+    {
+      "name": "UnicodeCsvBudget.prefix_monotone",
+      "kind": "theorem",
+      "type": "∀ (a b : UnicodeCsvBudget.CapacityState) (pw fw m g : Nat), UnicodeCsvBudget.CapacityInvariant a → UnicodeCsvBudget.CapacityInvariant b → a.chars ≤ b.chars → pw ≤ fw → UnicodeCsvBudget.storage b.chars fw ≤ m → UnicodeCsvBudget.growthCost b.chars fw b.cap ≤ g → UnicodeCsvBudget.prefixAllowed a.chars pw a.cap m g = true",
+      "typeHash": "48586c95f343355fde7e83276b6fc4e47e1473b81aad62acced5b54af3e7e5ce",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.prefix_refuses_growth",
+      "kind": "theorem",
+      "type": "∀ (chars width cap m g : Nat), g < UnicodeCsvBudget.growthCost chars width cap → UnicodeCsvBudget.prefixAllowed chars width cap m g = false",
+      "typeHash": "edd89dea581bd6874aae74fdbe2adfe4d67c97434410782542e98ed972832c25",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.prefix_refuses_storage",
+      "kind": "theorem",
+      "type": "∀ (chars width cap m g : Nat), m < UnicodeCsvBudget.storage chars width → UnicodeCsvBudget.prefixAllowed chars width cap m g = false",
+      "typeHash": "a6ebf017f7384f2b9e09c6ede9d9ef268a1ce994f264ad5a4a26db16050c7b4d",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.preflightAllowance",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "6ea826bfb79cadd768824050410efbb25e9c06ad273dc0efcc64c6474fb5c4d3"
+    },
+    {
+      "name": "UnicodeCsvBudget.preflight_contents_fit",
+      "kind": "theorem",
+      "type": "∀ (scratch : Nat), scratch ≤ 65536 → scratch ≤ UnicodeCsvBudget.preflightAllowance",
+      "typeHash": "a773c2e36003be76f8800ff32a5d2afbc33245d8a89da1410ad75330282fd6af",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.preflight_exact_quota",
+      "kind": "theorem",
+      "type": "UnicodeCsvBudget.admitted UnicodeCsvBudget.preflightAllowance UnicodeCsvBudget.preflightAllowance = true",
+      "typeHash": "a9745efe2a75d8d0c7de68891a1bd30ad01b66fc0f86a7f87a4e0e012102ed66",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.preflight_one_byte_short",
+      "kind": "theorem",
+      "type": "UnicodeCsvBudget.admitted UnicodeCsvBudget.preflightAllowance (UnicodeCsvBudget.preflightAllowance - 1) = false",
+      "typeHash": "db58721968298f16ca88f6234c19929ad96fca26a485f0ca24f996974b56cd87",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.reset",
+      "kind": "definition",
+      "type": "UnicodeCsvBudget.CapacityState → UnicodeCsvBudget.CapacityState",
+      "typeHash": "36a335143e3c4d1bd94fd7920b9d1ad8573cb2ed51cebd8c116ccfa44755fc8e",
+      "valueHash": "c61e621b919c4d4f2ebe86de0d9568c3a6169302792dc3a9e6ea4bdb2703a8ef"
+    },
+    {
+      "name": "UnicodeCsvBudget.reset_invariant",
+      "kind": "theorem",
+      "type": "∀ (s : UnicodeCsvBudget.CapacityState), UnicodeCsvBudget.CapacityInvariant (UnicodeCsvBudget.reset s)",
+      "typeHash": "4572974ef9a3b87ebf22fa1cc9cc785f5d293318af014dc198ef9d5249fe3482",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.reset_postcondition",
+      "kind": "theorem",
+      "type": "∀ (s : UnicodeCsvBudget.CapacityState), UnicodeCsvBudget.reset s = UnicodeCsvBudget.initial",
+      "typeHash": "543414dde671470b27ec5c0d0b5b4e0790626388de6539f4aa9e635e6f0abf51",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.steadyTotal",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "3a0aa37176fc38648cc903b574c20ed50676b639eaa935e64dacd525775bf31c",
+      "valueHash": "e9799a17c832d8f49ac07493adc67bc0a2222a87f5c74d22747ca5483bf106f1"
+    },
+    {
+      "name": "UnicodeCsvBudget.steady_phase",
+      "kind": "theorem",
+      "type": "∀ (l m mh g current previous header c fixed : Nat), current ≤ 2 * m → previous ≤ m → header ≤ mh → c ≤ 4 * UnicodeCsvBudget.capacity l → fixed ≤ 262144 → UnicodeCsvBudget.steadyTotal current previous header c fixed ≤ UnicodeCsvBudget._realtime_utf8_csv_workspace l m mh g",
+      "typeHash": "0e2b32d8f11a06fa8d58dc703248ec7ac3606466bcad132f534f7ae9a6368381",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeCsvBudget.stepInputs",
+      "kind": "definition",
+      "type": "List UnicodeCsvBudget.CapacityState",
+      "typeHash": "5e36ff51ee9281edd96d8d890f8b36f2b6ce3464ee0dc0405f6f9162b7c12760",
+      "valueHash": "501398c5b01c2302039d7b8e14c25824eb51924f4500c0f9394db7fbfe9c1afa"
+    },
+    {
+      "name": "UnicodeCsvBudget.storage",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "0a7a47b3d84063d0ea04a6c68861411ff650521d609b966841dcaf0b29d61acd",
+      "valueHash": "b3c2bf83315073f24ac0d8882edc25789dc70109c5327884838049721fb1f019"
+    },
+    {
+      "name": "UnicodeCsvBudget.vectorInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "be05565ce7b4684d314b463feae4405862aa7b0153502285c2206de48ed3a95d"
+    },
+    {
+      "name": "UnicodeCsvBudget.vectors",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "9b9d3a3c5e2d9ff36c6956aaa0b87c05630cdbad01be9ef430e7e771f58fb822"
+    },
+    {
+      "name": "UnicodeCsvBudget.workspace",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "0f5ed7294abd8fab960507cbc138dc7f6d36f55d8351b13d011080b2c90369e5",
+      "valueHash": "272ccb1f45d9470007aa72e1be8c0092126523aea4e7459dc98466127ed32980"
+    }
+  ]
+}

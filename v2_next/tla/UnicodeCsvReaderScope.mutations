@@ -1,0 +1,228 @@
+mutation borrow metadata charge
+detects Budget
+only width1-r1
+- Init == /\ charged=Other
++ Init == /\ charged=0
+
+mutation allocate Unicode scratch after short grant
+detects ScratchAdmission
+only short-utf
+- !.pc=IF a=UtfScratch THEN "utfScan" ELSE "utfRefund"
++ !.pc="utfScan"
+
+mutation construct after short main grant
+detects MainAdmission
+only short-main
+- !.pc=IF a=Q THEN "transport" ELSE "refund"
++ !.pc="transport"
+
+mutation skip width guard
+detects WidthBeforeDecode
+only wide-body
+- IF h.profile /\ MaxWidth(h.guardOut)>W
++ IF FALSE
+
+mutation validate only first raw chunk
+detects WidthBeforeDecode
+only wide-body
+- IF h.profile /\ MaxWidth(h.guardOut)>W
++ IF h.profile /\ h.index=1 /\ MaxWidth(h.guardOut)>W
+
+mutation forget guard incremental prefix
+detects PrefixAgreement
+only split-codepoint
+- !.gprefix=IF h.profile THEN Stream[h.index].after ELSE @
++ !.gprefix=0
+
+mutation prefix counter escapes valid range
+detects TypeOK
+only split-bom
+- !.gprefix=IF h.profile THEN Stream[h.index].after ELSE @
++ !.gprefix=IF h.profile THEN Stream[h.index].after+4 ELSE @
+
+mutation read only raw bound before character check
+detects ProbeBound
+only density
+- Min(h.remRaw+1,h.remChars+1) ELSE h.remRaw+1
++ h.remRaw+1 ELSE h.remRaw+1
+
+mutation encode whole physical line
+detects CountWindow
+only width1-r1
+- n==Min(2,Len(h.line)-h.countAt+1)
++ n==Len(h.line)-h.countAt+1
+
+mutation skip character rejection before C input
+detects CharacterBound
+only density
+- IF h.profile /\ Len(h.line)>h.remChars
++ IF FALSE
+
+mutation allow body character bound for first header
+detects CharacterBound
+only header-growth
+- !.record=0,!.remChars=HC,!.remRaw=H
++ !.record=0,!.remChars=L,!.remRaw=H
+
+mutation reset character allowance on each physical piece
+detects CharacterBound
+only multiline-density
+- ELSE [h EXCEPT !.line= <<>>,!.readLimit=0,!.pc="physical"]
++ ELSE [h EXCEPT !.remChars=L,!.line= <<>>,!.readLimit=0,!.pc="physical"]
+
+mutation allow one extra raw byte
+detects RawBound
+only raw-growth
+- IF h.countBytes>h.remRaw
++ IF h.countBytes>h.remRaw+1
+
+mutation deliver wrong row identity
+detects DeliveryOrder
+only width1-r1
+- !.ids=Append(@,h.record)
++ !.ids=Append(@,h.record+1)
+
+mutation deliver stale row while unwinding
+detects NoLateDelivery
+only raw-error
+- !.stoppedRows=h.rowsDone,!.pc=IF h.yielded
++ !.stoppedRows=h.rowsDone,!.rowsDone=@+1,!.pc=IF h.yielded
+
+mutation rewrite refused source
+detects SourceUntouched
+only wide-body
+- !.frameBytes=TRUE,!.error="widthChanged"
++ !.writes=1,!.frameBytes=TRUE,!.error="widthChanged"
+
+mutation refund at EOF before scope cleanup
+detects CleanupBeforeRefund
+only width1-r1
+- IF h.line#<<>> THEN "checkChars" ELSE "scopeExit"
++ IF h.line#<<>> THEN "checkChars" ELSE "refund"
+
+mutation keep saved header through refund
+detects CleanupBeforeRefund
+only width1-r1
+- !.header=FALSE,!.depth=1
++ !.header=TRUE,!.depth=1
+
+mutation keep guard codec on close
+detects CleanupBeforeRefund
+only constructor
+- !.transport=FALSE,!.guard=FALSE,!.guardCodec=FALSE,!.guardLex=FALSE,!.gprefix=0
++ !.transport=FALSE,!.guard=FALSE,!.guardCodec=TRUE,!.guardLex=FALSE,!.gprefix=0
+
+mutation retain completed constructor frame
+detects CleanupBeforeRefund
+only constructor
+- InnerClear == /\ h.pc="innerClear" /\ h'=Clear("detachC")
++ InnerClear == /\ h.pc="innerClear" /\ h'=[h EXCEPT !.pc="detachC"]
+
+mutation keep preflight string after refund
+detects ScratchRefund
+only width1-r1
+- !.utfBuf=FALSE,!.utfDecoder=FALSE,!.utfString=FALSE,!.utfPrefix=0
++ !.utfBuf=FALSE,!.utfDecoder=FALSE,!.utfString=TRUE,!.utfPrefix=0
+
+mutation refund main twice
+detects RefundOnce
+only width1-r1
+- !.quota=0,!.refunds=@+1
++ !.quota=0,!.refunds=@+2
+
+mutation replace original exception
+detects SameError
+only raw-error
+- !.raised=h.error,!.raisedContext=h.context
++ !.raised=IF h.error="none" THEN "none" ELSE "replacement",!.raisedContext=h.context
+
+mutation forget final raw close
+detects TerminalOwners
+only deny-raw
+- CloseRaw == /\ h.pc="closeRaw" /\ h'=[h EXCEPT !.raw=FALSE
++ CloseRaw == /\ h.pc="closeRaw" /\ h'=[h EXCEPT !.raw=TRUE
+
+mutation leave decoder error input reachable
+detects TerminalOwners
+only invalid-fallback
+- CleanDecode == /\ h.pc="cleanDecode" /\ h'=[h EXCEPT !.errorInput=FALSE
++ CleanDecode == /\ h.pc="cleanDecode" /\ h'=[h EXCEPT !.errorInput=TRUE
+
+mutation fail to leave restored inner field limit
+detects ConditionalProgress
+only width1-r1
+- Restore == /\ h.pc="restore" /\ h'=[h EXCEPT !.depth=0,!.pc="innerClear"]
++ Restore == /\ h.pc="restore" /\ h'=[h EXCEPT !.depth=0,!.pc="restore"]
+
+
+mutation decode entire input in width guard
+detects GuardWindow
+only width1-r1
+- !.guardOut=IF h.profile THEN Stream[h.index].out ELSE <<>>
++ !.guardOut=IF h.profile THEN Input ELSE <<>>
+
+mutation omit weighted prefix validation
+detects WeightedBeforeDecode
+only weighted-body
+- IF st.bad THEN [h EXCEPT
++ IF FALSE THEN [h EXCEPT
+
+mutation use body storage for first header
+detects WeightedBeforeDecode
+only weighted-header
+- Limit(rec) == IF rec=0 THEN MH ELSE M
++ Limit(rec) == M
+
+mutation reset weighted prefix at each chunk
+detects WeightedBeforeDecode
+only weighted-late
+- st==Feed(h.glexer,h.guardOut)
++ st==Feed([h.glexer EXCEPT !.c=0,!.w=1],h.guardOut)
+
+mutation retain tiny wide record width into next large ASCII record
+detects NoFalseRefusal
+only mixed-small-first
+- w |-> IF t.r THEN 1 ELSE w,cap |-> IF t.r THEN BaseCap ELSE cap,
++ w |-> w,cap |-> IF t.r THEN BaseCap ELSE cap,
+
+mutation use Unicode envelope after invalid preflight
+detects EnvelopeSelection
+only invalid-fallback
+- !.envelope=IF h.profile THEN "unicode" ELSE "generic"
++ !.envelope="unicode"
+
+mutation remove growth prefix gate
+detects GrowthBeforeDecode
+only growth-only
+- ELSE IF st.gbad THEN [h EXCEPT
++ ELSE IF FALSE THEN [h EXCEPT
+
+mutation double capacity late
+detects CapacitySteps
+only mixed-ascii
+- cap==IF c>st.cap THEN 2*st.cap ELSE st.cap
++ cap==IF c>st.cap+1 THEN 2*st.cap ELSE st.cap
+
+mutation double capacity early
+detects CapacitySteps
+only width1-r1
+- cap==IF c>st.cap THEN 2*st.cap ELSE st.cap
++ cap==IF c>=st.cap THEN 2*st.cap ELSE st.cap
+
+mutation forget capacity reset at record end
+detects CapacitySteps
+only width1-r1
+- w |-> IF t.r THEN 1 ELSE w,cap |-> IF t.r THEN BaseCap ELSE cap,
++ w |-> IF t.r THEN 1 ELSE w,cap |-> cap,
+
+mutation retain cache after detach
+detects CleanupBeforeRefund
+only width1-r1
+- !.reader=FALSE,!.cbuf=FALSE,!.cacheCap=BaseCap,!.line=
++ !.reader=FALSE,!.cbuf=FALSE,!.line=
+
+mutation grow cache beyond global record bound
+detects CachedCapacity
+only width1-r1
+- !.cacheCap=Max(@,CapFor(h.usedChars+Len(h.line)))
++ !.cacheCap=2*CapFor(L)
