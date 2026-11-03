@@ -39,6 +39,11 @@ test('reads actual source on every request and preserves all source bytes',async
   assert.deepEqual(first.phases.map(p=>p.id),['U05','U04','U06','U08','U09']);
   assert.equal(first.current[0].id,'7.1');assert.equal(first.evidence.status,'unavailable');
   assert.equal(first.source.sha256,hash(before));assert.deepEqual(fs.readFileSync(taskfile),before);
+  fs.writeFileSync(path.join(f.root,f.files.remaining),'A01\n**바로 다음 작업:** 문서만 변경한 다음 조치');
+  const docOnly=await (await fetch(f.url+'/api/state')).json();
+  assert.equal(docOnly.source.sha256,first.source.sha256);
+  assert.notEqual(docOnly.revision,first.revision);
+  assert.equal(docOnly.nextAction,'문서만 변경한 다음 조치');
   f.tasks[6].subtasks[0].status='done';fs.writeFileSync(taskfile,JSON.stringify({master:{tasks:f.tasks}}));
   const updated=await (await fetch(f.url+'/api/state')).json();assert.equal(updated.counts.done,7);
   assert.notEqual(updated.source.sha256,first.source.sha256);assert.equal(updated.current.length,0);

@@ -28,6 +28,10 @@ const {createServer}=require('./server.cjs');
     assert.equal(await page.locator('#phases .phase').count(),5);
     assert.ok((await page.locator('#stats').innerText()).includes(String(state.counts.done)));
     assert.ok((await page.locator('#detail').innerText()).includes(state.current[0].title));
+    if(state.nextAction)assert.ok((await page.locator('#next').innerText()).includes(state.nextAction));
+    await page.locator('#evidence-details summary').click();
+    if(state.evidence.scope)assert.ok((await page.locator('#evidence-details').innerText()).includes(state.evidence.scope));
+    for(const item of state.evidence.remaining||[])assert.ok((await page.locator('#evidence-details').innerText()).includes(item));
     if(state.evidence.kind==='memory-observation'){
       assert.ok((await page.locator('#evidence').innerText()).includes('회 관찰 실행'));
       assert.ok((await page.locator('#evidence').innerText()).includes(String(state.evidence.measurement.runs)));
@@ -36,6 +40,12 @@ const {createServer}=require('./server.cjs');
     await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
     const checked=await page.locator('#checked').innerText();
     await page.waitForTimeout(5300);assert.notEqual(await page.locator('#checked').innerText(),checked,'polling should actually refresh');
+    const docChange={...state,revision:'docs-only-ui-probe',nextAction:'문서만 바뀐 다음 조치 자동 반영'};
+    await page.route('**/api/state',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(docChange)}));
+    await page.locator('#refresh').click();
+    await page.waitForFunction(()=>document.getElementById('next').textContent.includes('문서만 바뀐 다음 조치 자동 반영'));
+    await page.unroute('**/api/state');await page.locator('#refresh').click();
+    if(state.nextAction)await page.waitForFunction(value=>document.getElementById('next').textContent.includes(value),state.nextAction);
     await page.locator('#phases [data-phase="U04"]').click();
     assert.equal(await page.locator('#rows tr').count(),state.tasks.find(t=>t.id==='8').subtasks.length);
     await page.locator('#rows [data-task="8.4"]').click();
@@ -56,12 +66,16 @@ const {createServer}=require('./server.cjs');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile page must not overflow horizontally');
     await page.screenshot({path:path.join(output,'mobile.png'),fullPage:true});
     await page.setViewportSize({width:1540,height:1080});
-    await page.locator('#rows [data-task="7.2"]').click();
+    await page.locator(`#rows [data-task="${state.current[0].id}"]`).click();
+    await page.locator('#evidence-details summary').click();
+    await page.evaluate(()=>window.scrollTo(0,0));
+    const detailBox=await page.locator('#detail').boundingBox(), evidenceBox=await page.locator('#evidence').boundingBox();
+    assert.ok(evidenceBox.y>=detailBox.y+detailBox.height,'evidence must remain below task detail');
     await page.screenshot({path:path.join(output,'desktop-final.png'),fullPage:true});
     const doc=await browser.newPage();await doc.goto(url+'/document/remaining');assert.ok((await doc.locator('pre').innerText()).includes('U05'));
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(hash(),before);
     const result={status:'PASS',url,counts:state.counts,current:state.current.map(t=>t.id),evidence:state.evidence.status,
-      checks:['actual state and current task','five phase navigation','task detail and dependencies','search and status filter',
+      checks:['actual state and current task','evidence scope and remaining limitations','document-only next action refresh','five phase navigation','task detail and dependencies','search and status filter',
         'completed work view','5-second polling','503 stale state and recovery','1540px and390px layouts','source documents','no external requests/page errors','task source unchanged'],
       sourceSha256:before,output};
     fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));

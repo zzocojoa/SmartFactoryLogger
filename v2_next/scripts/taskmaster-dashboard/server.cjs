@@ -156,6 +156,7 @@ function snapshot(repoRoot,evidenceRoot,readGit=gitInfo) {
   const latestTitle=[...text.progress.matchAll(/^## (.+)$/gm)].filter(m=>m[1]!=='현재 상태').at(-1)?.[1]||null;
   const taskSource=path.join(repoRoot,SOURCES.tasks);
   return {schema:'sfl-taskmaster-dashboard-v1',observedAt:new Date().toISOString(),repoRoot,tag:'master',
+    revision:digest(JSON.stringify(text)),
     git:readGit(repoRoot),counts,phases,tasks,current:subs.filter(s=>s.status==='in-progress'),nextAction:next,
     latestTitle,evidence:latestEvidence(text.progress,evidenceRoot),
     separateIssues:text.remaining.includes('A01')?[{id:'A01',title:'설정 주기 불일치',status:'별도 감사 항목',note:'Task Master 하위 단계 집계에 포함되지 않습니다. 미완료 목록에서 관리합니다.'}]:[],
