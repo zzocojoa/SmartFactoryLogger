@@ -11,6 +11,7 @@ import re
 import threading
 import time
 from collections.abc import Iterable, Mapping
+from concurrent.futures import Future as ConcurrentFuture
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -222,7 +223,7 @@ _spot_temperature_snapshot: Optional[Dict[str, Any]] = None
 _spot_observation_fact_writer_lock = threading.Lock()
 _spot_observation_fact_writer: Optional[SpotObservationFactWriter] = None
 from backend.FacilityData.spot_observation_queue import (
-    FACT_DESTINATION_OWNER_LIMIT, FactDestinationLimit, FactPersistencePending, SpotObservationQueue,
+    FACT_DESTINATION_OWNER_LIMIT, FactAdmissionResult, FactDestinationLimit, FactPersistencePending, SpotObservationQueue,
 )
 
 _spot_observation_queue: Optional[SpotObservationQueue] = None
@@ -3307,13 +3308,8 @@ def _write_spot_observation_fact_safely(snapshot: Dict[str, Any]) -> None:
         writer.failure_count += 1
 
 
-async def _write_spot_observation_fact_async(snapshot: Dict[str, Any]) -> None:
-    if not bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
-        return
-    try:
-        admission = _get_spot_observation_queue().enqueue_detailed(snapshot)
-    except FactDestinationLimit as exc:
-        admission = exc.owner.reject_destination(snapshot)
+def _report_spot_observation_admission(completed: ConcurrentFuture[FactAdmissionResult]) -> None:
+    admission = completed.result()
     if not admission.accepted:
         _logger.error("SPOT observation persistence rejected an event", extra={
             "code": "spot-fact-enqueue-rejected",
@@ -3321,6 +3317,26 @@ async def _write_spot_observation_fact_async(snapshot: Dict[str, Any]) -> None:
             "admission_reason": admission.reason,
             "observation_key": admission.observation_key,
         })
+
+
+def _submit_spot_observation_fact(snapshot: Dict[str, Any]) -> Optional[ConcurrentFuture[FactAdmissionResult]]:
+    """Bind source and destination before native work, without delaying polling."""
+    if not bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
+        return None
+    try:
+        future = _get_spot_observation_queue().submit_detailed(snapshot)
+    except FactDestinationLimit as exc:
+        future = ConcurrentFuture()
+        future.set_result(exc.owner.reject_destination(snapshot))
+    future.add_done_callback(_report_spot_observation_admission)
+    return future
+
+
+async def _write_spot_observation_fact_async(snapshot: Dict[str, Any]) -> None:
+    """Compatibility wait for callers needing the terminal admission result."""
+    future = _submit_spot_observation_fact(snapshot)
+    if future is not None:
+        await asyncio.shield(asyncio.wrap_future(future))
 
 
 def spot_observation_fact_writes_drained() -> bool:
@@ -3863,7 +3879,7 @@ async def _refresh_spot_temperature(
             temp_url=exc.temp_url,
             classification=classification,
         )
-        await _write_spot_observation_fact_async(snapshot_for_fact)
+        _submit_spot_observation_fact(snapshot_for_fact)
         raise
 
     try:
@@ -3880,7 +3896,7 @@ async def _refresh_spot_temperature(
             temp_url=exc.temp_url,
             classification=_classification_for_temperature_error(exc),
         )
-        await _write_spot_observation_fact_async(snapshot_for_fact)
+        _submit_spot_observation_fact(snapshot_for_fact)
         raise
 
     poll_completed_at, poll_completed_monotonic = _completed_poll_clocks()
@@ -3895,7 +3911,7 @@ async def _refresh_spot_temperature(
         temp_url=temp_url,
         classification=classification,
     )
-    await _write_spot_observation_fact_async(snapshot_for_fact)
+    _submit_spot_observation_fact(snapshot_for_fact)
 
 
 async def _refresh_spot_internal_temperature(client: httpx.AsyncClient) -> None:
@@ -4879,7 +4895,8 @@ async def _start_spot_poll_loop(
     if bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
         with _spot_observation_queue_lock:
             if _spot_observation_queue is not None and not _spot_observation_queue.snapshot()["accepting"]:
-                if _spot_observation_queue.snapshot()["writer_alive"] or not spot_observation_fact_writes_drained():
+                state = _spot_observation_queue.snapshot()
+                if state['writer_alive'] or state['admission_worker_alive'] or not spot_observation_fact_writes_drained():
                     raise RuntimeError("SPOT observation persistence shutdown is incomplete")
                 _spot_observation_queue = None
         _get_spot_observation_queue()

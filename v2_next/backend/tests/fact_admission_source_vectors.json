@@ -1,0 +1,6562 @@
+{
+  "model": "FactAdmissionSourceBound",
+  "model_sha256": "122ddb53849b1a45e9d34a1660b0f341b95c6e3cc0eacaa038dcfc23a940b4e5",
+  "origin_log_sha256": "4f26957166232466196c85c731fd5bc82214eaebdd1fd59ba1d6fc7cc0516da3",
+  "scope": "Source fold and isolated native ledger arithmetic; synthetic huge ledger states are not runtime reachability claims.",
+  "source_vectors": [
+    {
+      "kind": "source",
+      "index": 0,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 1,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 2,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 3,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 15,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 4,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 16,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 5,
+      "source": [
+        "s",
+        [
+          [
+            8,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 6,
+      "source": [
+        "s",
+        [
+          [
+            8,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 7,
+      "source": [
+        "s",
+        [
+          [
+            8,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 8,
+      "source": [
+        "s",
+        [
+          [
+            8,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 9,
+      "source": [
+        "s",
+        [
+          [
+            9,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 10,
+      "source": [
+        "s",
+        [
+          [
+            9,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 11,
+      "source": [
+        "s",
+        [
+          [
+            9,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 12,
+      "source": [
+        "s",
+        [
+          [
+            9,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 13,
+      "source": [
+        "s",
+        [
+          [
+            10,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 14,
+      "source": [
+        "s",
+        [
+          [
+            10,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 15,
+      "source": [
+        "s",
+        [
+          [
+            10,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 16,
+      "source": [
+        "s",
+        [
+          [
+            10,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 17,
+      "source": [
+        "s",
+        [
+          [
+            12,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 18,
+      "source": [
+        "s",
+        [
+          [
+            12,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 19,
+      "source": [
+        "s",
+        [
+          [
+            12,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 20,
+      "source": [
+        "s",
+        [
+          [
+            12,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 21,
+      "source": [
+        "s",
+        [
+          [
+            13,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 22,
+      "source": [
+        "s",
+        [
+          [
+            13,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 23,
+      "source": [
+        "s",
+        [
+          [
+            13,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 24,
+      "source": [
+        "s",
+        [
+          [
+            13,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 25,
+      "source": [
+        "s",
+        [
+          [
+            31,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 26,
+      "source": [
+        "s",
+        [
+          [
+            31,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 27,
+      "source": [
+        "s",
+        [
+          [
+            31,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 28,
+      "source": [
+        "s",
+        [
+          [
+            31,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 15,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 29,
+      "source": [
+        "s",
+        [
+          [
+            31,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 16,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 8,
+      "json_bytes": 8,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 16,
+      "current_workspace": 16,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 30,
+      "source": [
+        "s",
+        [
+          [
+            32,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 3,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 6,
+      "current_workspace": 6,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 31,
+      "source": [
+        "s",
+        [
+          [
+            32,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 3,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 6,
+      "current_workspace": 6,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 32,
+      "source": [
+        "s",
+        [
+          [
+            32,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 3,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 6,
+      "current_workspace": 6,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 33,
+      "source": [
+        "s",
+        [
+          [
+            34,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 34,
+      "source": [
+        "s",
+        [
+          [
+            34,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 35,
+      "source": [
+        "s",
+        [
+          [
+            34,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 36,
+      "source": [
+        "s",
+        [
+          [
+            34,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 37,
+      "source": [
+        "s",
+        [
+          [
+            92,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 38,
+      "source": [
+        "s",
+        [
+          [
+            92,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 39,
+      "source": [
+        "s",
+        [
+          [
+            92,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 40,
+      "source": [
+        "s",
+        [
+          [
+            92,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 41,
+      "source": [
+        "s",
+        [
+          [
+            127,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 3,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 6,
+      "current_workspace": 6,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 42,
+      "source": [
+        "s",
+        [
+          [
+            127,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 3,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 6,
+      "current_workspace": 6,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 43,
+      "source": [
+        "s",
+        [
+          [
+            127,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 3,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 6,
+      "current_workspace": 6,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 44,
+      "source": [
+        "s",
+        [
+          [
+            128,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 7,
+      "current_workspace": 7,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 45,
+      "source": [
+        "s",
+        [
+          [
+            128,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 7,
+      "current_workspace": 7,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 46,
+      "source": [
+        "s",
+        [
+          [
+            128,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 7,
+      "current_workspace": 7,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 47,
+      "source": [
+        "s",
+        [
+          [
+            255,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 7,
+      "current_workspace": 7,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 48,
+      "source": [
+        "s",
+        [
+          [
+            255,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 7,
+      "current_workspace": 7,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 49,
+      "source": [
+        "s",
+        [
+          [
+            255,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 1,
+      "old_workspace": 7,
+      "current_workspace": 7,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 50,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 51,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 52,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 53,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 9,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 54,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 10,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 55,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 12,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 56,
+      "source": [
+        "s",
+        [
+          [
+            2047,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 57,
+      "source": [
+        "s",
+        [
+          [
+            2047,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 58,
+      "source": [
+        "s",
+        [
+          [
+            2047,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 59,
+      "source": [
+        "s",
+        [
+          [
+            2047,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 9,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 60,
+      "source": [
+        "s",
+        [
+          [
+            2047,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 10,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 61,
+      "source": [
+        "s",
+        [
+          [
+            2047,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 12,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 4,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 10,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 62,
+      "source": [
+        "s",
+        [
+          [
+            2048,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 63,
+      "source": [
+        "s",
+        [
+          [
+            2048,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 64,
+      "source": [
+        "s",
+        [
+          [
+            2048,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 65,
+      "source": [
+        "s",
+        [
+          [
+            2048,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 10,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 66,
+      "source": [
+        "s",
+        [
+          [
+            2048,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 11,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 67,
+      "source": [
+        "s",
+        [
+          [
+            2048,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 12,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 68,
+      "source": [
+        "s",
+        [
+          [
+            55295,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 69,
+      "source": [
+        "s",
+        [
+          [
+            55295,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 70,
+      "source": [
+        "s",
+        [
+          [
+            55295,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 71,
+      "source": [
+        "s",
+        [
+          [
+            55295,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 10,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 72,
+      "source": [
+        "s",
+        [
+          [
+            55295,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 11,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 73,
+      "source": [
+        "s",
+        [
+          [
+            55295,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 12,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 74,
+      "source": [
+        "s",
+        [
+          [
+            57344,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 75,
+      "source": [
+        "s",
+        [
+          [
+            57344,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 76,
+      "source": [
+        "s",
+        [
+          [
+            57344,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 77,
+      "source": [
+        "s",
+        [
+          [
+            57344,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 10,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 78,
+      "source": [
+        "s",
+        [
+          [
+            57344,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 11,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 79,
+      "source": [
+        "s",
+        [
+          [
+            57344,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 12,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 80,
+      "source": [
+        "s",
+        [
+          [
+            65535,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 81,
+      "source": [
+        "s",
+        [
+          [
+            65535,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 82,
+      "source": [
+        "s",
+        [
+          [
+            65535,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 83,
+      "source": [
+        "s",
+        [
+          [
+            65535,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 10,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 84,
+      "source": [
+        "s",
+        [
+          [
+            65535,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 11,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 85,
+      "source": [
+        "s",
+        [
+          [
+            65535,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 12,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 86,
+      "source": [
+        "s",
+        [
+          [
+            65536,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 87,
+      "source": [
+        "s",
+        [
+          [
+            65536,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 88,
+      "source": [
+        "s",
+        [
+          [
+            65536,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 89,
+      "source": [
+        "s",
+        [
+          [
+            65536,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 17,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 90,
+      "source": [
+        "s",
+        [
+          [
+            65536,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 18,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 91,
+      "source": [
+        "s",
+        [
+          [
+            65536,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 24,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 92,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 3,
+      "detach_rejected": true,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 93,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 6,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 94,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 95,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 17,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 96,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 18,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 97,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 24,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 6,
+      "json_width": 4,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 18,
+      "current_workspace": 24,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 98,
+      "source": [
+        "f",
+        [
+          "v",
+          "null"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 31,
+      "minimum": 16,
+      "detach_rejected": true,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 99,
+      "source": [
+        "f",
+        [
+          "v",
+          "null"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 32,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 100,
+      "source": [
+        "f",
+        [
+          "v",
+          "null"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 33,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 101,
+      "source": [
+        "f",
+        [
+          "v",
+          "null"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 37,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 102,
+      "source": [
+        "f",
+        [
+          "v",
+          "null"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 38,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 103,
+      "source": [
+        "f",
+        [
+          "v",
+          "true"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 31,
+      "minimum": 16,
+      "detach_rejected": true,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 104,
+      "source": [
+        "f",
+        [
+          "v",
+          "true"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 32,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 105,
+      "source": [
+        "f",
+        [
+          "v",
+          "true"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 33,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 106,
+      "source": [
+        "f",
+        [
+          "v",
+          "true"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 37,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 107,
+      "source": [
+        "f",
+        [
+          "v",
+          "true"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 38,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 108,
+      "source": [
+        "f",
+        [
+          "v",
+          "false"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 33,
+      "minimum": 17,
+      "detach_rejected": true,
+      "json_characters": 19,
+      "json_bytes": 21,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 40,
+      "current_workspace": 40,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 109,
+      "source": [
+        "f",
+        [
+          "v",
+          "false"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 34,
+      "minimum": 17,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 21,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 40,
+      "current_workspace": 40,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 110,
+      "source": [
+        "f",
+        [
+          "v",
+          "false"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 35,
+      "minimum": 17,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 21,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 40,
+      "current_workspace": 40,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 111,
+      "source": [
+        "f",
+        [
+          "v",
+          "false"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 39,
+      "minimum": 17,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 21,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 40,
+      "current_workspace": 40,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 112,
+      "source": [
+        "f",
+        [
+          "v",
+          "false"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 40,
+      "minimum": 17,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 21,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 40,
+      "current_workspace": 40,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 113,
+      "source": [
+        "f",
+        [
+          "v",
+          "0"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 25,
+      "minimum": 13,
+      "detach_rejected": true,
+      "json_characters": 15,
+      "json_bytes": 17,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 32,
+      "current_workspace": 32,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 114,
+      "source": [
+        "f",
+        [
+          "v",
+          "0"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 26,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 15,
+      "json_bytes": 17,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 32,
+      "current_workspace": 32,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 115,
+      "source": [
+        "f",
+        [
+          "v",
+          "0"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 27,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 15,
+      "json_bytes": 17,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 32,
+      "current_workspace": 32,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 116,
+      "source": [
+        "f",
+        [
+          "v",
+          "0"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 31,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 15,
+      "json_bytes": 17,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 32,
+      "current_workspace": 32,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 117,
+      "source": [
+        "f",
+        [
+          "v",
+          "0"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 32,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 15,
+      "json_bytes": 17,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 32,
+      "current_workspace": 32,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 118,
+      "source": [
+        "f",
+        [
+          "v",
+          "-7"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 27,
+      "minimum": 14,
+      "detach_rejected": true,
+      "json_characters": 16,
+      "json_bytes": 18,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 34,
+      "current_workspace": 34,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 119,
+      "source": [
+        "f",
+        [
+          "v",
+          "-7"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 28,
+      "minimum": 14,
+      "detach_rejected": false,
+      "json_characters": 16,
+      "json_bytes": 18,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 34,
+      "current_workspace": 34,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 120,
+      "source": [
+        "f",
+        [
+          "v",
+          "-7"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 29,
+      "minimum": 14,
+      "detach_rejected": false,
+      "json_characters": 16,
+      "json_bytes": 18,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 34,
+      "current_workspace": 34,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 121,
+      "source": [
+        "f",
+        [
+          "v",
+          "-7"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 33,
+      "minimum": 14,
+      "detach_rejected": false,
+      "json_characters": 16,
+      "json_bytes": 18,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 34,
+      "current_workspace": 34,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 122,
+      "source": [
+        "f",
+        [
+          "v",
+          "-7"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 34,
+      "minimum": 14,
+      "detach_rejected": false,
+      "json_characters": 16,
+      "json_bytes": 18,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 34,
+      "current_workspace": 34,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 123,
+      "source": [
+        "f",
+        [
+          "v",
+          "1.25"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 31,
+      "minimum": 16,
+      "detach_rejected": true,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 124,
+      "source": [
+        "f",
+        [
+          "v",
+          "1.25"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 32,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 125,
+      "source": [
+        "f",
+        [
+          "v",
+          "1.25"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 33,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 126,
+      "source": [
+        "f",
+        [
+          "v",
+          "1.25"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 37,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 127,
+      "source": [
+        "f",
+        [
+          "v",
+          "1.25"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 38,
+      "minimum": 16,
+      "detach_rejected": false,
+      "json_characters": 18,
+      "json_bytes": 20,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 38,
+      "current_workspace": 38,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 128,
+      "source": [
+        "f",
+        [
+          "v",
+          "1e+100"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 35,
+      "minimum": 18,
+      "detach_rejected": true,
+      "json_characters": 20,
+      "json_bytes": 22,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 42,
+      "current_workspace": 42,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 129,
+      "source": [
+        "f",
+        [
+          "v",
+          "1e+100"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 36,
+      "minimum": 18,
+      "detach_rejected": false,
+      "json_characters": 20,
+      "json_bytes": 22,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 42,
+      "current_workspace": 42,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 130,
+      "source": [
+        "f",
+        [
+          "v",
+          "1e+100"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 37,
+      "minimum": 18,
+      "detach_rejected": false,
+      "json_characters": 20,
+      "json_bytes": 22,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 42,
+      "current_workspace": 42,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 131,
+      "source": [
+        "f",
+        [
+          "v",
+          "1e+100"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 41,
+      "minimum": 18,
+      "detach_rejected": false,
+      "json_characters": 20,
+      "json_bytes": 22,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 42,
+      "current_workspace": 42,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 132,
+      "source": [
+        "f",
+        [
+          "v",
+          "1e+100"
+        ],
+        [
+          "s",
+          [
+            [
+              233,
+              2
+            ],
+            [
+              34,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ]
+        ],
+        [
+          "e"
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 42,
+      "minimum": 18,
+      "detach_rejected": false,
+      "json_characters": 20,
+      "json_bytes": 22,
+      "json_width": 1,
+      "content_bytes_occurrences": 4,
+      "old_workspace": 42,
+      "current_workspace": 42,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 133,
+      "source": [
+        "s",
+        []
+      ],
+      "tuple_arrays": false,
+      "limit": 3,
+      "minimum": 2,
+      "detach_rejected": true,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 134,
+      "source": [
+        "s",
+        []
+      ],
+      "tuple_arrays": true,
+      "limit": 4,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 135,
+      "source": [
+        "s",
+        []
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 136,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            0
+          ],
+          [
+            97,
+            3
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 9,
+      "minimum": 5,
+      "detach_rejected": true,
+      "json_characters": 5,
+      "json_bytes": 5,
+      "json_width": 1,
+      "content_bytes_occurrences": 3,
+      "old_workspace": 10,
+      "current_workspace": 10,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 137,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            0
+          ],
+          [
+            97,
+            3
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 10,
+      "minimum": 5,
+      "detach_rejected": false,
+      "json_characters": 5,
+      "json_bytes": 5,
+      "json_width": 1,
+      "content_bytes_occurrences": 3,
+      "old_workspace": 10,
+      "current_workspace": 10,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 138,
+      "source": [
+        "s",
+        [
+          [
+            1114111,
+            0
+          ],
+          [
+            97,
+            3
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 11,
+      "minimum": 5,
+      "detach_rejected": false,
+      "json_characters": 5,
+      "json_bytes": 5,
+      "json_width": 1,
+      "content_bytes_occurrences": 3,
+      "old_workspace": 10,
+      "current_workspace": 10,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 139,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ],
+          [
+            34,
+            2
+          ],
+          [
+            92,
+            3
+          ],
+          [
+            128512,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 17,
+      "minimum": 9,
+      "detach_rejected": true,
+      "json_characters": 19,
+      "json_bytes": 22,
+      "json_width": 4,
+      "content_bytes_occurrences": 28,
+      "old_workspace": 98,
+      "current_workspace": 152,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 140,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ],
+          [
+            34,
+            2
+          ],
+          [
+            92,
+            3
+          ],
+          [
+            128512,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 18,
+      "minimum": 9,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 22,
+      "json_width": 4,
+      "content_bytes_occurrences": 28,
+      "old_workspace": 98,
+      "current_workspace": 152,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 141,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ],
+          [
+            34,
+            2
+          ],
+          [
+            92,
+            3
+          ],
+          [
+            128512,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 19,
+      "minimum": 9,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 22,
+      "json_width": 4,
+      "content_bytes_occurrences": 28,
+      "old_workspace": 98,
+      "current_workspace": 152,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 142,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ],
+          [
+            34,
+            2
+          ],
+          [
+            92,
+            3
+          ],
+          [
+            128512,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 97,
+      "minimum": 9,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 22,
+      "json_width": 4,
+      "content_bytes_occurrences": 28,
+      "old_workspace": 98,
+      "current_workspace": 152,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 143,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ],
+          [
+            34,
+            2
+          ],
+          [
+            92,
+            3
+          ],
+          [
+            128512,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 98,
+      "minimum": 9,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 22,
+      "json_width": 4,
+      "content_bytes_occurrences": 28,
+      "old_workspace": 98,
+      "current_workspace": 152,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 144,
+      "source": [
+        "s",
+        [
+          [
+            0,
+            1
+          ],
+          [
+            34,
+            2
+          ],
+          [
+            92,
+            3
+          ],
+          [
+            128512,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 152,
+      "minimum": 9,
+      "detach_rejected": false,
+      "json_characters": 19,
+      "json_bytes": 22,
+      "json_width": 4,
+      "content_bytes_occurrences": 28,
+      "old_workspace": 98,
+      "current_workspace": 152,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 145,
+      "source": [
+        "v",
+        "null"
+      ],
+      "tuple_arrays": false,
+      "limit": 7,
+      "minimum": 4,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 146,
+      "source": [
+        "v",
+        "null"
+      ],
+      "tuple_arrays": true,
+      "limit": 8,
+      "minimum": 4,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 147,
+      "source": [
+        "v",
+        "null"
+      ],
+      "tuple_arrays": false,
+      "limit": 9,
+      "minimum": 4,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 148,
+      "source": [
+        "v",
+        "true"
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 4,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 149,
+      "source": [
+        "v",
+        "true"
+      ],
+      "tuple_arrays": false,
+      "limit": 8,
+      "minimum": 4,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 150,
+      "source": [
+        "v",
+        "true"
+      ],
+      "tuple_arrays": true,
+      "limit": 9,
+      "minimum": 4,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 151,
+      "source": [
+        "v",
+        "false"
+      ],
+      "tuple_arrays": false,
+      "limit": 9,
+      "minimum": 5,
+      "detach_rejected": true,
+      "json_characters": 5,
+      "json_bytes": 5,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 10,
+      "current_workspace": 10,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 152,
+      "source": [
+        "v",
+        "false"
+      ],
+      "tuple_arrays": true,
+      "limit": 10,
+      "minimum": 5,
+      "detach_rejected": false,
+      "json_characters": 5,
+      "json_bytes": 5,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 10,
+      "current_workspace": 10,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 153,
+      "source": [
+        "v",
+        "false"
+      ],
+      "tuple_arrays": false,
+      "limit": 11,
+      "minimum": 5,
+      "detach_rejected": false,
+      "json_characters": 5,
+      "json_bytes": 5,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 10,
+      "current_workspace": 10,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 154,
+      "source": [
+        "v",
+        "0"
+      ],
+      "tuple_arrays": true,
+      "limit": 1,
+      "minimum": 1,
+      "detach_rejected": true,
+      "json_characters": 1,
+      "json_bytes": 1,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 2,
+      "current_workspace": 2,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 155,
+      "source": [
+        "v",
+        "0"
+      ],
+      "tuple_arrays": false,
+      "limit": 2,
+      "minimum": 1,
+      "detach_rejected": false,
+      "json_characters": 1,
+      "json_bytes": 1,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 2,
+      "current_workspace": 2,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 156,
+      "source": [
+        "v",
+        "0"
+      ],
+      "tuple_arrays": true,
+      "limit": 3,
+      "minimum": 1,
+      "detach_rejected": false,
+      "json_characters": 1,
+      "json_bytes": 1,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 2,
+      "current_workspace": 2,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 157,
+      "source": [
+        "v",
+        "-7"
+      ],
+      "tuple_arrays": false,
+      "limit": 3,
+      "minimum": 2,
+      "detach_rejected": true,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 158,
+      "source": [
+        "v",
+        "-7"
+      ],
+      "tuple_arrays": true,
+      "limit": 4,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 159,
+      "source": [
+        "v",
+        "-7"
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 160,
+      "source": [
+        "v",
+        "1.25"
+      ],
+      "tuple_arrays": true,
+      "limit": 7,
+      "minimum": 4,
+      "detach_rejected": true,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 161,
+      "source": [
+        "v",
+        "1.25"
+      ],
+      "tuple_arrays": false,
+      "limit": 8,
+      "minimum": 4,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 162,
+      "source": [
+        "v",
+        "1.25"
+      ],
+      "tuple_arrays": true,
+      "limit": 9,
+      "minimum": 4,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 4,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 8,
+      "current_workspace": 8,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 163,
+      "source": [
+        "v",
+        "1e+100"
+      ],
+      "tuple_arrays": false,
+      "limit": 11,
+      "minimum": 6,
+      "detach_rejected": true,
+      "json_characters": 6,
+      "json_bytes": 6,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 12,
+      "current_workspace": 12,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 164,
+      "source": [
+        "v",
+        "1e+100"
+      ],
+      "tuple_arrays": true,
+      "limit": 12,
+      "minimum": 6,
+      "detach_rejected": false,
+      "json_characters": 6,
+      "json_bytes": 6,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 12,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 165,
+      "source": [
+        "v",
+        "1e+100"
+      ],
+      "tuple_arrays": false,
+      "limit": 13,
+      "minimum": 6,
+      "detach_rejected": false,
+      "json_characters": 6,
+      "json_bytes": 6,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 12,
+      "current_workspace": 12,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 166,
+      "source": [
+        "n"
+      ],
+      "tuple_arrays": true,
+      "limit": 3,
+      "minimum": 2,
+      "detach_rejected": true,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 167,
+      "source": [
+        "n"
+      ],
+      "tuple_arrays": false,
+      "limit": 4,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 168,
+      "source": [
+        "n"
+      ],
+      "tuple_arrays": true,
+      "limit": 5,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 169,
+      "source": [
+        "e"
+      ],
+      "tuple_arrays": false,
+      "limit": 3,
+      "minimum": 2,
+      "detach_rejected": true,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 170,
+      "source": [
+        "e"
+      ],
+      "tuple_arrays": true,
+      "limit": 4,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 171,
+      "source": [
+        "e"
+      ],
+      "tuple_arrays": false,
+      "limit": 5,
+      "minimum": 2,
+      "detach_rejected": false,
+      "json_characters": 2,
+      "json_bytes": 2,
+      "json_width": 1,
+      "content_bytes_occurrences": 0,
+      "old_workspace": 4,
+      "current_workspace": 4,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 172,
+      "source": [
+        "c",
+        [
+          "s",
+          [
+            [
+              97,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "c",
+            [
+              "s",
+              [
+                [
+                  128512,
+                  2
+                ]
+              ]
+            ],
+            [
+              "n"
+            ]
+          ],
+          [
+            "n"
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 25,
+      "minimum": 13,
+      "detach_rejected": true,
+      "json_characters": 13,
+      "json_bytes": 19,
+      "json_width": 4,
+      "content_bytes_occurrences": 9,
+      "old_workspace": 71,
+      "current_workspace": 104,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 173,
+      "source": [
+        "c",
+        [
+          "s",
+          [
+            [
+              97,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "c",
+            [
+              "s",
+              [
+                [
+                  128512,
+                  2
+                ]
+              ]
+            ],
+            [
+              "n"
+            ]
+          ],
+          [
+            "n"
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 26,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 13,
+      "json_bytes": 19,
+      "json_width": 4,
+      "content_bytes_occurrences": 9,
+      "old_workspace": 71,
+      "current_workspace": 104,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 174,
+      "source": [
+        "c",
+        [
+          "s",
+          [
+            [
+              97,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "c",
+            [
+              "s",
+              [
+                [
+                  128512,
+                  2
+                ]
+              ]
+            ],
+            [
+              "n"
+            ]
+          ],
+          [
+            "n"
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 27,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 13,
+      "json_bytes": 19,
+      "json_width": 4,
+      "content_bytes_occurrences": 9,
+      "old_workspace": 71,
+      "current_workspace": 104,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 175,
+      "source": [
+        "c",
+        [
+          "s",
+          [
+            [
+              97,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "c",
+            [
+              "s",
+              [
+                [
+                  128512,
+                  2
+                ]
+              ]
+            ],
+            [
+              "n"
+            ]
+          ],
+          [
+            "n"
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 70,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 13,
+      "json_bytes": 19,
+      "json_width": 4,
+      "content_bytes_occurrences": 9,
+      "old_workspace": 71,
+      "current_workspace": 104,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 176,
+      "source": [
+        "c",
+        [
+          "s",
+          [
+            [
+              97,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "c",
+            [
+              "s",
+              [
+                [
+                  128512,
+                  2
+                ]
+              ]
+            ],
+            [
+              "n"
+            ]
+          ],
+          [
+            "n"
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 71,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 13,
+      "json_bytes": 19,
+      "json_width": 4,
+      "content_bytes_occurrences": 9,
+      "old_workspace": 71,
+      "current_workspace": 104,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 177,
+      "source": [
+        "c",
+        [
+          "s",
+          [
+            [
+              97,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "c",
+            [
+              "s",
+              [
+                [
+                  128512,
+                  2
+                ]
+              ]
+            ],
+            [
+              "n"
+            ]
+          ],
+          [
+            "n"
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 104,
+      "minimum": 13,
+      "detach_rejected": false,
+      "json_characters": 13,
+      "json_bytes": 19,
+      "json_width": 4,
+      "content_bytes_occurrences": 9,
+      "old_workspace": 71,
+      "current_workspace": 104,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 178,
+      "source": [
+        "f",
+        [
+          "s",
+          [
+            [
+              34,
+              1
+            ],
+            [
+              92,
+              1
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              256,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "f",
+            [
+              "v",
+              "null"
+            ],
+            [
+              "s",
+              [
+                [
+                  233,
+                  4
+                ]
+              ]
+            ],
+            [
+              "e"
+            ]
+          ],
+          [
+            "c",
+            [
+              "n"
+            ],
+            [
+              "n"
+            ]
+          ]
+        ],
+        [
+          "f",
+          [
+            "s",
+            []
+          ],
+          [
+            "e"
+          ],
+          [
+            "e"
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 79,
+      "minimum": 40,
+      "detach_rejected": true,
+      "json_characters": 43,
+      "json_bytes": 48,
+      "json_width": 2,
+      "content_bytes_occurrences": 12,
+      "old_workspace": 134,
+      "current_workspace": 172,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 179,
+      "source": [
+        "f",
+        [
+          "s",
+          [
+            [
+              34,
+              1
+            ],
+            [
+              92,
+              1
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              256,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "f",
+            [
+              "v",
+              "null"
+            ],
+            [
+              "s",
+              [
+                [
+                  233,
+                  4
+                ]
+              ]
+            ],
+            [
+              "e"
+            ]
+          ],
+          [
+            "c",
+            [
+              "n"
+            ],
+            [
+              "n"
+            ]
+          ]
+        ],
+        [
+          "f",
+          [
+            "s",
+            []
+          ],
+          [
+            "e"
+          ],
+          [
+            "e"
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 80,
+      "minimum": 40,
+      "detach_rejected": false,
+      "json_characters": 43,
+      "json_bytes": 48,
+      "json_width": 2,
+      "content_bytes_occurrences": 12,
+      "old_workspace": 134,
+      "current_workspace": 172,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 180,
+      "source": [
+        "f",
+        [
+          "s",
+          [
+            [
+              34,
+              1
+            ],
+            [
+              92,
+              1
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              256,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "f",
+            [
+              "v",
+              "null"
+            ],
+            [
+              "s",
+              [
+                [
+                  233,
+                  4
+                ]
+              ]
+            ],
+            [
+              "e"
+            ]
+          ],
+          [
+            "c",
+            [
+              "n"
+            ],
+            [
+              "n"
+            ]
+          ]
+        ],
+        [
+          "f",
+          [
+            "s",
+            []
+          ],
+          [
+            "e"
+          ],
+          [
+            "e"
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 81,
+      "minimum": 40,
+      "detach_rejected": false,
+      "json_characters": 43,
+      "json_bytes": 48,
+      "json_width": 2,
+      "content_bytes_occurrences": 12,
+      "old_workspace": 134,
+      "current_workspace": 172,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 181,
+      "source": [
+        "f",
+        [
+          "s",
+          [
+            [
+              34,
+              1
+            ],
+            [
+              92,
+              1
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              256,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "f",
+            [
+              "v",
+              "null"
+            ],
+            [
+              "s",
+              [
+                [
+                  233,
+                  4
+                ]
+              ]
+            ],
+            [
+              "e"
+            ]
+          ],
+          [
+            "c",
+            [
+              "n"
+            ],
+            [
+              "n"
+            ]
+          ]
+        ],
+        [
+          "f",
+          [
+            "s",
+            []
+          ],
+          [
+            "e"
+          ],
+          [
+            "e"
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 133,
+      "minimum": 40,
+      "detach_rejected": false,
+      "json_characters": 43,
+      "json_bytes": 48,
+      "json_width": 2,
+      "content_bytes_occurrences": 12,
+      "old_workspace": 134,
+      "current_workspace": 172,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 182,
+      "source": [
+        "f",
+        [
+          "s",
+          [
+            [
+              34,
+              1
+            ],
+            [
+              92,
+              1
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              256,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "f",
+            [
+              "v",
+              "null"
+            ],
+            [
+              "s",
+              [
+                [
+                  233,
+                  4
+                ]
+              ]
+            ],
+            [
+              "e"
+            ]
+          ],
+          [
+            "c",
+            [
+              "n"
+            ],
+            [
+              "n"
+            ]
+          ]
+        ],
+        [
+          "f",
+          [
+            "s",
+            []
+          ],
+          [
+            "e"
+          ],
+          [
+            "e"
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 134,
+      "minimum": 40,
+      "detach_rejected": false,
+      "json_characters": 43,
+      "json_bytes": 48,
+      "json_width": 2,
+      "content_bytes_occurrences": 12,
+      "old_workspace": 134,
+      "current_workspace": 172,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 183,
+      "source": [
+        "f",
+        [
+          "s",
+          [
+            [
+              34,
+              1
+            ],
+            [
+              92,
+              1
+            ],
+            [
+              10,
+              1
+            ],
+            [
+              256,
+              1
+            ]
+          ]
+        ],
+        [
+          "c",
+          [
+            "f",
+            [
+              "v",
+              "null"
+            ],
+            [
+              "s",
+              [
+                [
+                  233,
+                  4
+                ]
+              ]
+            ],
+            [
+              "e"
+            ]
+          ],
+          [
+            "c",
+            [
+              "n"
+            ],
+            [
+              "n"
+            ]
+          ]
+        ],
+        [
+          "f",
+          [
+            "s",
+            []
+          ],
+          [
+            "e"
+          ],
+          [
+            "e"
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 172,
+      "minimum": 40,
+      "detach_rejected": false,
+      "json_characters": 43,
+      "json_bytes": 48,
+      "json_width": 2,
+      "content_bytes_occurrences": 12,
+      "old_workspace": 134,
+      "current_workspace": 172,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 184,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65535
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 131073,
+      "minimum": 65537,
+      "detach_rejected": true,
+      "json_characters": 65537,
+      "json_bytes": 65537,
+      "json_width": 1,
+      "content_bytes_occurrences": 65535,
+      "old_workspace": 131074,
+      "current_workspace": 131074,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 185,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65535
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 131074,
+      "minimum": 65537,
+      "detach_rejected": false,
+      "json_characters": 65537,
+      "json_bytes": 65537,
+      "json_width": 1,
+      "content_bytes_occurrences": 65535,
+      "old_workspace": 131074,
+      "current_workspace": 131074,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 186,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65535
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 131075,
+      "minimum": 65537,
+      "detach_rejected": false,
+      "json_characters": 65537,
+      "json_bytes": 65537,
+      "json_width": 1,
+      "content_bytes_occurrences": 65535,
+      "old_workspace": 131074,
+      "current_workspace": 131074,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 187,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 131075,
+      "minimum": 65538,
+      "detach_rejected": true,
+      "json_characters": 65538,
+      "json_bytes": 65538,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 131076,
+      "current_workspace": 131076,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 188,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 131076,
+      "minimum": 65538,
+      "detach_rejected": false,
+      "json_characters": 65538,
+      "json_bytes": 65538,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 131076,
+      "current_workspace": 131076,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 189,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 131077,
+      "minimum": 65538,
+      "detach_rejected": false,
+      "json_characters": 65538,
+      "json_bytes": 65538,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 131076,
+      "current_workspace": 131076,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 190,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65537
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 131077,
+      "minimum": 65539,
+      "detach_rejected": true,
+      "json_characters": 65539,
+      "json_bytes": 65539,
+      "json_width": 1,
+      "content_bytes_occurrences": 65537,
+      "old_workspace": 131078,
+      "current_workspace": 131078,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 191,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65537
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 131078,
+      "minimum": 65539,
+      "detach_rejected": false,
+      "json_characters": 65539,
+      "json_bytes": 65539,
+      "json_width": 1,
+      "content_bytes_occurrences": 65537,
+      "old_workspace": 131078,
+      "current_workspace": 131078,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 192,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            65537
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 131079,
+      "minimum": 65539,
+      "detach_rejected": false,
+      "json_characters": 65539,
+      "json_bytes": 65539,
+      "json_width": 1,
+      "content_bytes_occurrences": 65537,
+      "old_workspace": 131078,
+      "current_workspace": 131078,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 193,
+      "source": [
+        "s",
+        [
+          [
+            233,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 131075,
+      "minimum": 65538,
+      "detach_rejected": true,
+      "json_characters": 65538,
+      "json_bytes": 131074,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 196612,
+      "current_workspace": 196612,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 194,
+      "source": [
+        "s",
+        [
+          [
+            233,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 131076,
+      "minimum": 65538,
+      "detach_rejected": false,
+      "json_characters": 65538,
+      "json_bytes": 131074,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 196612,
+      "current_workspace": 196612,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 195,
+      "source": [
+        "s",
+        [
+          [
+            233,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 131077,
+      "minimum": 65538,
+      "detach_rejected": false,
+      "json_characters": 65538,
+      "json_bytes": 131074,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 196612,
+      "current_workspace": 196612,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 196,
+      "source": [
+        "s",
+        [
+          [
+            233,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 196611,
+      "minimum": 65538,
+      "detach_rejected": false,
+      "json_characters": 65538,
+      "json_bytes": 131074,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 196612,
+      "current_workspace": 196612,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 197,
+      "source": [
+        "s",
+        [
+          [
+            233,
+            65536
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 196612,
+      "minimum": 65538,
+      "detach_rejected": false,
+      "json_characters": 65538,
+      "json_bytes": 131074,
+      "json_width": 1,
+      "content_bytes_occurrences": 65536,
+      "old_workspace": 196612,
+      "current_workspace": 196612,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 198,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8195,
+      "minimum": 4098,
+      "detach_rejected": true,
+      "json_characters": 4098,
+      "json_bytes": 8194,
+      "json_width": 2,
+      "content_bytes_occurrences": 8192,
+      "old_workspace": 16390,
+      "current_workspace": 16392,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 199,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 8196,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 8194,
+      "json_width": 2,
+      "content_bytes_occurrences": 8192,
+      "old_workspace": 16390,
+      "current_workspace": 16392,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 200,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8197,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 8194,
+      "json_width": 2,
+      "content_bytes_occurrences": 8192,
+      "old_workspace": 16390,
+      "current_workspace": 16392,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 201,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 16389,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 8194,
+      "json_width": 2,
+      "content_bytes_occurrences": 8192,
+      "old_workspace": 16390,
+      "current_workspace": 16392,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 202,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 16390,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 8194,
+      "json_width": 2,
+      "content_bytes_occurrences": 8192,
+      "old_workspace": 16390,
+      "current_workspace": 16392,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 203,
+      "source": [
+        "s",
+        [
+          [
+            256,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 16392,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 8194,
+      "json_width": 2,
+      "content_bytes_occurrences": 8192,
+      "old_workspace": 16390,
+      "current_workspace": 16392,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 204,
+      "source": [
+        "s",
+        [
+          [
+            128512,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8195,
+      "minimum": 4098,
+      "detach_rejected": true,
+      "json_characters": 4098,
+      "json_bytes": 16386,
+      "json_width": 4,
+      "content_bytes_occurrences": 16384,
+      "old_workspace": 32778,
+      "current_workspace": 32784,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 205,
+      "source": [
+        "s",
+        [
+          [
+            128512,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 8196,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 16386,
+      "json_width": 4,
+      "content_bytes_occurrences": 16384,
+      "old_workspace": 32778,
+      "current_workspace": 32784,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 206,
+      "source": [
+        "s",
+        [
+          [
+            128512,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 8197,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 16386,
+      "json_width": 4,
+      "content_bytes_occurrences": 16384,
+      "old_workspace": 32778,
+      "current_workspace": 32784,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 207,
+      "source": [
+        "s",
+        [
+          [
+            128512,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 32777,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 16386,
+      "json_width": 4,
+      "content_bytes_occurrences": 16384,
+      "old_workspace": 32778,
+      "current_workspace": 32784,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 208,
+      "source": [
+        "s",
+        [
+          [
+            128512,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 32778,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 16386,
+      "json_width": 4,
+      "content_bytes_occurrences": 16384,
+      "old_workspace": 32778,
+      "current_workspace": 32784,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 209,
+      "source": [
+        "s",
+        [
+          [
+            128512,
+            4096
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 32784,
+      "minimum": 4098,
+      "detach_rejected": false,
+      "json_characters": 4098,
+      "json_bytes": 16386,
+      "json_width": 4,
+      "content_bytes_occurrences": 16384,
+      "old_workspace": 32778,
+      "current_workspace": 32784,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 210,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            8388606
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 16777215,
+      "minimum": 8388608,
+      "detach_rejected": true,
+      "json_characters": 8388608,
+      "json_bytes": 8388608,
+      "json_width": 1,
+      "content_bytes_occurrences": 8388606,
+      "old_workspace": 16777216,
+      "current_workspace": 16777216,
+      "prepare_expected": "limit"
+    },
+    {
+      "kind": "source",
+      "index": 211,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            8388606
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 16777216,
+      "minimum": 8388608,
+      "detach_rejected": false,
+      "json_characters": 8388608,
+      "json_bytes": 8388608,
+      "json_width": 1,
+      "content_bytes_occurrences": 8388606,
+      "old_workspace": 16777216,
+      "current_workspace": 16777216,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 212,
+      "source": [
+        "s",
+        [
+          [
+            97,
+            8388606
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 16777217,
+      "minimum": 8388608,
+      "detach_rejected": false,
+      "json_characters": 8388608,
+      "json_bytes": 8388608,
+      "json_width": 1,
+      "content_bytes_occurrences": 8388606,
+      "old_workspace": 16777216,
+      "current_workspace": 16777216,
+      "prepare_expected": "ok"
+    },
+    {
+      "kind": "source",
+      "index": 213,
+      "source": [
+        "s",
+        [
+          [
+            55296,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": false,
+      "limit": 1024,
+      "minimum": 3,
+      "detach_rejected": false,
+      "json_characters": 3,
+      "json_bytes": 5,
+      "json_width": 2,
+      "content_bytes_occurrences": 2,
+      "old_workspace": 11,
+      "current_workspace": 12,
+      "prepare_expected": "invalid"
+    },
+    {
+      "kind": "source",
+      "index": 214,
+      "source": [
+        "s",
+        [
+          [
+            57343,
+            1
+          ],
+          [
+            128512,
+            1
+          ]
+        ]
+      ],
+      "tuple_arrays": true,
+      "limit": 1024,
+      "minimum": 4,
+      "detach_rejected": false,
+      "json_characters": 4,
+      "json_bytes": 9,
+      "json_width": 4,
+      "content_bytes_occurrences": 8,
+      "old_workspace": 25,
+      "current_workspace": 32,
+      "prepare_expected": "invalid"
+    }
+  ],
+  "ledger_vectors": [
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "n": 4,
+      "registered": [
+        1,
+        1,
+        4
+      ],
+      "published": [
+        1,
+        0,
+        0
+      ],
+      "rejected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        1,
+        1,
+        4
+      ],
+      "n": 4,
+      "registered": [
+        2,
+        2,
+        8
+      ],
+      "published": [
+        2,
+        1,
+        4
+      ],
+      "rejected": [
+        1,
+        1,
+        4
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        2,
+        2,
+        8
+      ],
+      "n": 4,
+      "registered": [
+        3,
+        3,
+        12
+      ],
+      "published": [
+        3,
+        2,
+        8
+      ],
+      "rejected": [
+        2,
+        2,
+        8
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        2,
+        1,
+        8
+      ],
+      "n": 5,
+      "registered": null,
+      "published": null,
+      "rejected": null
+    },
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        3,
+        3,
+        12
+      ],
+      "n": 1,
+      "registered": null,
+      "published": null,
+      "rejected": null
+    },
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        3,
+        1,
+        0
+      ],
+      "n": 0,
+      "registered": null,
+      "published": null,
+      "rejected": null
+    },
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        1,
+        1,
+        12
+      ],
+      "n": 0,
+      "registered": [
+        2,
+        2,
+        12
+      ],
+      "published": [
+        2,
+        1,
+        12
+      ],
+      "rejected": [
+        1,
+        1,
+        12
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 3,
+      "limit": 12,
+      "before": [
+        1,
+        1,
+        12
+      ],
+      "n": 1,
+      "registered": null,
+      "published": null,
+      "rejected": null
+    },
+    {
+      "kind": "ledger",
+      "capacity": 256,
+      "limit": 16777216,
+      "before": [
+        255,
+        255,
+        16777214
+      ],
+      "n": 1,
+      "registered": [
+        256,
+        256,
+        16777215
+      ],
+      "published": [
+        256,
+        255,
+        16777214
+      ],
+      "rejected": [
+        255,
+        255,
+        16777214
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 256,
+      "limit": 16777216,
+      "before": [
+        255,
+        255,
+        16777214
+      ],
+      "n": 2,
+      "registered": [
+        256,
+        256,
+        16777216
+      ],
+      "published": [
+        256,
+        255,
+        16777214
+      ],
+      "rejected": [
+        255,
+        255,
+        16777214
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 256,
+      "limit": 16777216,
+      "before": [
+        255,
+        255,
+        16777214
+      ],
+      "n": 3,
+      "registered": null,
+      "published": null,
+      "rejected": null
+    },
+    {
+      "kind": "ledger",
+      "capacity": 256,
+      "limit": 16777216,
+      "before": [
+        256,
+        128,
+        0
+      ],
+      "n": 2,
+      "registered": null,
+      "published": null,
+      "rejected": null
+    },
+    {
+      "kind": "ledger",
+      "capacity": 256,
+      "limit": 16777216,
+      "before": [
+        0,
+        0,
+        0
+      ],
+      "n": 8388608,
+      "registered": [
+        1,
+        1,
+        8388608
+      ],
+      "published": [
+        1,
+        0,
+        0
+      ],
+      "rejected": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 256,
+      "limit": 16777216,
+      "before": [
+        1,
+        1,
+        8388608
+      ],
+      "n": 8388608,
+      "registered": [
+        2,
+        2,
+        16777216
+      ],
+      "published": [
+        2,
+        1,
+        8388608
+      ],
+      "rejected": [
+        1,
+        1,
+        8388608
+      ]
+    },
+    {
+      "kind": "ledger",
+      "capacity": 256,
+      "limit": 16777216,
+      "before": [
+        2,
+        2,
+        16777216
+      ],
+      "n": 2,
+      "registered": null,
+      "published": null,
+      "rejected": null
+    },
+    {
+      "kind": "ledger",
+      "capacity": 18446744073709551617,
+      "limit": 18446744073709551616,
+      "before": [
+        18446744073709551616,
+        1,
+        0
+      ],
+      "n": 18446744073709551616,
+      "registered": [
+        18446744073709551617,
+        2,
+        18446744073709551616
+      ],
+      "published": [
+        18446744073709551617,
+        1,
+        0
+      ],
+      "rejected": [
+        18446744073709551616,
+        1,
+        0
+      ]
+    }
+  ]
+}

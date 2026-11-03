@@ -212,6 +212,58 @@ def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
     return 0
 
 
+def detach_json_source(value: Any, limit: int, parents: set[int] | None = None) -> tuple[Any, int]:
+    """Seal containers and count minimum JSON characters without scanning strings.
+
+    This is a source-reference lease, not UTF-8 sizing or serialization. Every
+    admitted byte/text workspace needs at least twice this character count.
+    Actual width, escapes and byte reservations are still checked by preflight.
+    Immutable leaves are shared. Container/header costs remain separate.
+    """
+    if limit < 0:
+        raise PayloadBudgetExceeded
+    result: Any
+    if isinstance(value, str):
+        result, characters = value, len(value) + 2
+    elif value is None or isinstance(value, (bool, int, float)):
+        result, characters = value, len(json.dumps(value, allow_nan=False))
+    elif isinstance(value, (dict, list, tuple)):
+        parents = set() if parents is None else parents
+        identity = id(value)
+        if identity in parents:
+            raise ValueError("Circular JSON payload")
+        parents.add(identity)
+        characters = 2
+        try:
+            if isinstance(value, dict):
+                result = {}
+                for index, (key, item) in enumerate(value.items()):
+                    if not (key is None or isinstance(key, (str, bool, int, float))):
+                        raise TypeError("Unsupported JSON object key")
+                    key_text = key if isinstance(key, str) else json.dumps(key, allow_nan=False)
+                    characters += len(key_text) + 4 + (2 if index else 0)
+                    frozen, count = detach_json_source(item, limit, parents)
+                    result[key] = frozen
+                    characters += count
+                    if 2 * characters > limit:
+                        raise PayloadBudgetExceeded
+            else:
+                result = []
+                for index, item in enumerate(value):
+                    frozen, count = detach_json_source(item, limit, parents)
+                    result.append(frozen)
+                    characters += count + (2 if index else 0)
+                    if 2 * characters > limit:
+                        raise PayloadBudgetExceeded
+        finally:
+            parents.remove(identity)
+    else:
+        raise TypeError("Unsupported JSON value")
+    if 2 * characters > limit:
+        raise PayloadBudgetExceeded
+    return result, characters
+
+
 def prepare_json_payload(
     value: Any, limit: int, parents: set[int] | None = None, *,
     indent: int | None = None, allow_nan: bool = False, ensure_ascii: bool = False, _depth: int = 0,

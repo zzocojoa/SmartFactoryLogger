@@ -10,6 +10,7 @@ from backend.FacilityData.persistence_payload import (
     encode_image_snapshot_payload,
     csv_record_sizes,
     decoded_string_bytes,
+    detach_json_source,
     image_snapshot_encoding_workspace,
     PayloadBudgetExceeded,
     prepare_json_payload,
@@ -223,3 +224,105 @@ class StringPreflightScanTests(unittest.TestCase):
                     if not case['asciiFlag']:
                         self.assertEqual(decoded_string_bytes(value), len(value) * width)
                 self.assertEqual(actual, case['expected'])
+
+    def test_source_detachment_preserves_nested_values_and_shared_string_leaves(self):
+        shared = 'é가😀' * 70000
+        value = {'nested': [shared, {'key': shared}], None: (True, 7, 1.25)}
+        expected = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        frozen, minimum = detach_json_source(value, 16 * 1024**2)
+        self.assertIs(frozen['nested'][0], shared)
+        self.assertIs(frozen['nested'][1]['key'], shared)
+        value['nested'][1]['key'] = 'changed'
+        value['nested'].append('later')
+        self.assertEqual(json.dumps(frozen, ensure_ascii=False, allow_nan=False), expected)
+        self.assertLessEqual(minimum, len(expected))
+
+    def test_source_character_bound_keeps_original_workspace_singletons(self):
+        samples = ['', 'quote"\n\\', 'é가😀', '\x00\b\t', None, True, 17, -1.25,
+                   [1, 'plain', {'nested': 'é가😀'}], {None: [False, 'value'], 1.25: 'x', 'key': ()}]
+        for index, value in enumerate(samples):
+            with self.subTest(case=index):
+                text = json.dumps(value, ensure_ascii=False, allow_nan=False)
+                _, size, characters, width = prepare_json_payload(value, 16 * 1024**2)
+                workspace = max(2 * characters * width, size + characters * width)
+                frozen, minimum = detach_json_source(value, workspace)
+                self.assertLessEqual(2 * minimum, workspace)
+                self.assertEqual(json.dumps(frozen, ensure_ascii=False, allow_nan=False), text)
+        value = {'key': [1, 'plain']}
+        exact = 2 * len(json.dumps(value))
+        _, minimum = detach_json_source(value, exact)
+        self.assertEqual(2 * minimum, exact)
+        with self.assertRaises(PayloadBudgetExceeded):
+            detach_json_source(value, exact - 1)
+
+    def test_source_binding_does_not_scan_or_slice_large_strings(self):
+        value = self.Counted('é' * (2 * 1024**2))
+        frozen, minimum = detach_json_source({'key': value}, 16 * 1024**2)
+        self.assertIs(frozen['key'], value)
+        self.assertEqual(minimum, len(value) + len('{"key": ""}'))
+        self.assertEqual(value.spans, [])
+        cyclic = []
+        cyclic.append(cyclic)
+        for invalid in (cyclic, {('invalid',): 1}, b'bytes', float('nan')):
+            with self.subTest(kind=type(invalid).__name__), self.assertRaises((TypeError, ValueError)):
+                detach_json_source(invalid, 16 * 1024**2)
+
+    def test_source_fold_matches_frozen_lean_vectors_and_standard_json(self):
+        fixture = json.loads(Path(__file__).with_name('fact_admission_source_vectors.json').read_text(encoding='utf-8'))
+        self.assertEqual(fixture['model'], 'FactAdmissionSourceBound')
+        self.assertEqual(len(fixture['source_vectors']), 215)
+
+        def expand(node, tuples):
+            tag, *args = node
+            if tag == 's':
+                return ''.join(chr(code) * count for code, count in args[0])
+            if tag == 'v':
+                scalar = json.loads(args[0])
+                self.assertEqual(json.dumps(scalar, allow_nan=False), args[0])
+                return scalar
+            if tag == 'n':
+                return () if tuples else []
+            if tag == 'c':
+                values = [expand(args[0], tuples), *expand(args[1], tuples)]
+                return tuple(values) if tuples else values
+            if tag == 'e':
+                return {}
+            self.assertEqual(tag, 'f')
+            return {expand(args[0], tuples): expand(args[1], tuples), **expand(args[2], tuples)}
+
+        for case in fixture['source_vectors']:
+            with self.subTest(vector=case['index']):
+                source = expand(case['source'], case['tuple_arrays'])
+                if case['detach_rejected']:
+                    with self.assertRaises(PayloadBudgetExceeded):
+                        detach_json_source(source, case['limit'])
+                else:
+                    frozen, minimum = detach_json_source(source, case['limit'])
+                    self.assertEqual(minimum, case['minimum'])
+                    self.assertEqual(json.dumps(frozen, ensure_ascii=False, allow_nan=False),
+                                     json.dumps(source, ensure_ascii=False, allow_nan=False))
+
+                try:
+                    prepare_json_payload(source, case['limit'])
+                except PayloadBudgetExceeded:
+                    actual = 'limit'
+                except ValueError as error:
+                    self.assertIs(type(error), ValueError)
+                    actual = 'invalid'
+                else:
+                    actual = 'ok'
+                self.assertEqual(actual, case['prepare_expected'])
+                if actual == 'invalid':
+                    continue
+                # Independently compare every valid vector's full dimensions,
+                # including those refused by its smaller boundary quota.
+                text = json.dumps(source, ensure_ascii=False, allow_nan=False)
+                encoded = text.encode('utf-8')
+                _, size, characters, width = prepare_json_payload(source, case['old_workspace'])
+                highest = max(map(ord, text), default=0)
+                expected_width = 1 if highest <= 255 else 2 if highest <= 65535 else 4
+                self.assertEqual((size, characters, width),
+                                 (case['json_bytes'], case['json_characters'], case['json_width']))
+                self.assertEqual((size, characters, width), (len(encoded), len(text), expected_width))
+                self.assertEqual(size + characters * width, case['old_workspace'])
+                self.assertEqual(max(2 * characters * width, size + characters * width), case['current_workspace'])

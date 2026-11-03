@@ -9,6 +9,7 @@ import copy
 import hashlib
 import io
 from collections import deque
+from concurrent.futures import Future
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 import json
@@ -25,6 +26,7 @@ from uuid import uuid4
 from backend.FacilityData.persistence_payload import (
     PayloadBudgetExceeded as _PayloadBudgetExceeded, prepare_json_payload as _prepare_json_payload,
     decoded_string_bytes as _decoded_string_bytes,
+    detach_json_source as _detach_json_source,
     encode_json_payload as _encode_json_payload,
 )
 from backend.FacilityData.spot_observation_fact import (
@@ -83,6 +85,32 @@ class _FactEvent:
     observation_key: str
     enqueued_at: float
     clock_domain: str
+    submitted_at: float
+
+
+@dataclass
+class _FactPreparation:
+    source: dict[str, Any] | None
+    minimum_characters: int
+    observation_key: str
+    submitted_at: float
+    result: Future[FactAdmissionResult]
+
+
+def _discard_admission_tracebacks(error: BaseException) -> None:
+    """Keep failure identity/chaining without retaining codec frames and buffers."""
+    pending = [error]
+    seen: set[int] = set()
+    while pending:
+        current = pending.pop()
+        if id(current) in seen:
+            continue
+        seen.add(id(current))
+        current.__traceback__ = None
+        if current.__cause__ is not None:
+            pending.append(current.__cause__)
+        if current.__context__ is not None:
+            pending.append(current.__context__)
 
 
 @dataclass(frozen=True)
@@ -177,6 +205,56 @@ class _FactQueueBudget:
         self.pending_destination_key: str | None = None
         self.generations: list[SpotObservationQueue | _RetiredFactGeneration] = []
         self.lock = threading.RLock()
+        self.preparation_characters = 0
+        self.admissions: queue.Queue[tuple[SpotObservationQueue, _FactPreparation]] = queue.Queue(maxsize=capacity)
+        self.admission_thread: threading.Thread | None = None
+        self.admission_stop = threading.Event()
+        self.admission_failed = False
+
+    def ensure_admission_worker(self) -> bool:
+        """Called under the state lock; never wait for an older worker."""
+        if self.admission_failed:
+            return False
+        if self.admission_thread is not None and self.admission_thread.is_alive():
+            return not self.admission_stop.is_set()
+        self.admission_stop.clear()
+        self.admission_thread = threading.Thread(target=self._run_admissions, name='SPOT-FactAdmission', daemon=True)
+        self.admission_thread.start()
+        return True
+
+    def _run_admissions(self) -> None:
+        try:
+            while not self.admission_stop.is_set() or not self.admissions.empty():
+                try:
+                    owner, preparation = self.admissions.get(timeout=.05)
+                except queue.Empty:
+                    continue
+                with self.lock:
+                    owner._state['admission_worker_active'] = True
+                try:
+                    try:
+                        outcome = owner._complete_admission(preparation)
+                    except BaseException:
+                        owner._record_failure('admission_preparation_failed', preparation.observation_key,
+                                              worker_failure=True)
+                        outcome = owner._reject('INVALID', 'snapshot_serialization_failed', preparation.observation_key)
+                    # Result notification owns no source/encoding payload. A
+                    # cancelled waiter never cancels this native work.
+                    preparation.result.set_result(outcome)
+                finally:
+                    del preparation
+                    with self.lock:
+                        owner._state['admission_worker_active'] = False
+                    del owner
+                    self.admissions.task_done()
+        except BaseException:
+            with self.lock:
+                self.admission_failed = True
+                owners = tuple(owner for owner in self.generations if isinstance(owner, SpotObservationQueue))
+            for owner in owners:
+                owner._record_failure('admission_worker_failed', '', worker_failure=True)
+            # Unprocessed sources stay owned and visible. Do not restart a
+            # failed service or convert the unresolved backlog to clean drain.
 
 
 class SpotObservationQueue:
@@ -201,6 +279,7 @@ class SpotObservationQueue:
         # FIFO timestamps remain owned through the in-flight write, bounded by
         # the same admitted-item limit as the payload queue.
         self._pending_enqueued_at: deque[float] = deque()
+        self._pending_admissions: dict[int, float] = {}
         self._lock = self._budget.lock
         self._stop = threading.Event()
         self._writer: SpotObservationFactWriter | None = None
@@ -247,6 +326,9 @@ class SpotObservationQueue:
             "initialization_manual_recovery": False,
             "storage_probe_manual_recovery": False,
             "retiring": False,
+            "pending_admission_count": 0, "pending_preparation_characters": 0,
+            "admission_worker_active": False,
+            "last_preparation_queue_residence_ms": None, "last_admission_duration_ms": None,
         }
         if isinstance(destination_predecessor, SpotObservationQueue):
             # A ready predecessor can hand over queued admissions after its
@@ -304,64 +386,153 @@ class SpotObservationQueue:
         return FactAdmissionResult("REJECTED_LIMIT", "destination_owner_limit", key)
 
     def enqueue_detailed(self, snapshot: Mapping[str, Any]) -> FactAdmissionResult:
+        """Compatibility wait; acquisition uses submit_detailed instead."""
+        return self.submit_detailed(snapshot).result()
+
+    def _admission_refusal_locked(self, observation_key: str, *, sealed: bool = True) -> FactAdmissionResult | None:
+        if (self._state['required_file_manual_recovery'] or self._state['spool_manual_recovery']
+                or self._state['storage_probe_manual_recovery']):
+            return self._reject_locked('REJECTED_UNAVAILABLE', 'file_manual_recovery', observation_key)
+        if self._state['initialization_state'] == 'failed' and not self._stop.is_set():
+            return self._reject_locked('REJECTED_UNAVAILABLE', 'initialization_failed', observation_key)
+        if sealed and not self._state['accepting']:
+            if self._state['initialization_state'] == 'waiting_for_destination' and not self._stop.is_set():
+                return self._reject_locked('REJECTED_UNAVAILABLE', 'destination_handoff', observation_key)
+            return self._reject_locked('REJECTED_CLOSED', 'persistence_closed', observation_key)
+        return None
+
+    def submit_detailed(self, snapshot: Mapping[str, Any]) -> Future[FactAdmissionResult]:
+        """Own a detached source/count lease before returning to acquisition."""
+        future: Future[FactAdmissionResult] = Future()
         observation_key = ""
         try:
             source = dict(snapshot)
             observation_key = build_spot_observation_key(source)
         except (TypeError, ValueError, OverflowError):
-            return self._reject("INVALID", "snapshot_serialization_failed", observation_key)
+            future.set_result(self._reject('INVALID', 'snapshot_serialization_failed', observation_key))
+            return future
         with self._lock:
-            if (self._state["required_file_manual_recovery"] or self._state["spool_manual_recovery"]
-                    or self._state["storage_probe_manual_recovery"]):
-                return self._reject_locked("REJECTED_UNAVAILABLE", "file_manual_recovery", observation_key)
-            if self._state["initialization_state"] == "failed" and not self._stop.is_set():
-                return self._reject_locked("REJECTED_UNAVAILABLE", "initialization_failed", observation_key)
-            if not self._state["accepting"]:
-                if self._state["initialization_state"] == "waiting_for_destination" and not self._stop.is_set():
-                    return self._reject_locked("REJECTED_UNAVAILABLE", "destination_handoff", observation_key)
-                return self._reject_locked("REJECTED_CLOSED", "persistence_closed", observation_key)
-            if self._queue.full():
-                return self._reject_locked("REJECTED_FULL", "queue_full", observation_key)
-            # Dequeue transfers ownership to the writer, not out of the budget.
-            if self._budget.pending_count >= self._budget.capacity:
-                return self._reject_locked("REJECTED_LIMIT", "pending_item_limit", observation_key)
-            available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes
-            try:
-                source, payload_size, text_characters, text_width = _prepare_json_payload(source, available)
-            except _PayloadBudgetExceeded:
-                return self._reject_locked("REJECTED_LIMIT", "pending_byte_limit", observation_key)
-            except (TypeError, ValueError, OverflowError):
-                return self._reject_locked("INVALID", "snapshot_serialization_failed", observation_key)
-            # Joining encoded chunks owns two text copies; UTF-8 allocation
-            # owns text and bytes. Detached containers share immutable leaves.
-            text_bytes = text_characters * text_width
-            reservation = max(2 * text_bytes, payload_size + text_bytes)
-            if reservation > available:
-                return self._reject_locked("REJECTED_LIMIT", "pending_byte_limit", observation_key)
-            self._adjust_payload_locked(reservation)
-            accepted = False
-            payload = b""
-            try:
-                payload = _encode_json_payload(source)
-                if len(payload) != payload_size:
-                    raise ValueError("JSON payload size changed after reservation")
-                event = _FactEvent(payload, text_characters * text_width, observation_key,
-                                   time.monotonic(), clock_domain_id())
-                self._queue.put_nowait(event)
-                self._pending_enqueued_at.append(event.enqueued_at)
-                self._state["accepted_count"] += 1
+            refusal = self._admission_refusal_locked(observation_key)
+        if refusal is not None:
+            future.set_result(refusal)
+            return future
+        try:
+            source, minimum_characters = _detach_json_source(source, FACT_PENDING_PAYLOAD_BYTE_LIMIT)
+        except _PayloadBudgetExceeded:
+            future.set_result(self._reject('REJECTED_LIMIT', 'pending_byte_limit', observation_key))
+            return future
+        except (TypeError, ValueError, OverflowError):
+            future.set_result(self._reject('INVALID', 'snapshot_serialization_failed', observation_key))
+            return future
+        preparation = _FactPreparation(source, minimum_characters, observation_key, time.monotonic(), future)
+        del source
+        with self._lock:
+            refusal = self._admission_refusal_locked(observation_key)
+            if refusal is None and self._queue.full():
+                refusal = self._reject_locked('REJECTED_FULL', 'queue_full', observation_key)
+            if refusal is None and self._budget.pending_count >= self._budget.capacity:
+                refusal = self._reject_locked('REJECTED_LIMIT', 'pending_item_limit', observation_key)
+            if (refusal is None and self._budget.preparation_characters + minimum_characters
+                    > FACT_PENDING_PAYLOAD_BYTE_LIMIT):
+                refusal = self._reject_locked('REJECTED_LIMIT', 'preparation_source_limit', observation_key)
+            if refusal is None and not self._budget.ensure_admission_worker():
+                refusal = self._reject_locked('REJECTED_UNAVAILABLE', 'admission_worker_unavailable', observation_key)
+            if refusal is None:
+                future.set_running_or_notify_cancel()
                 self._budget.pending_count += 1
-                self._state["pending_source_payload_bytes"] += payload_size
+                self._budget.preparation_characters += minimum_characters
+                self._state['pending_admission_count'] += 1
+                self._state['pending_preparation_characters'] += minimum_characters
+                self._pending_admissions[id(preparation)] = preparation.submitted_at
+                self._budget.admissions.put_nowait((self, preparation))
+        if refusal is not None:
+            preparation.source = None
+            future.set_result(refusal)
+        return future
+
+    def _complete_admission(self, preparation: _FactPreparation) -> FactAdmissionResult:
+        observation_key = preparation.observation_key
+        source = preparation.source
+        prepared = None
+        reservation = payload_size = 0
+        payload = b''
+        accepted = False
+        event: _FactEvent | None = None
+        unexpected = False
+        try:
+            with self._lock:
+                self._state['last_preparation_queue_residence_ms'] = (time.monotonic()-preparation.submitted_at)*1000
+                refusal = self._admission_refusal_locked(observation_key, sealed=False)
+                available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes
+            if refusal is not None:
+                return refusal
+            prepared, payload_size, text_characters, text_width = _prepare_json_payload(source, available)
+            text_bytes = text_characters * text_width
+            workspace = max(2 * text_bytes, payload_size + text_bytes)
+            with self._lock:
+                refusal = self._admission_refusal_locked(observation_key, sealed=False)
+                if refusal is not None:
+                    return refusal
+                if workspace > FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes:
+                    return self._reject_locked('REJECTED_LIMIT', 'pending_byte_limit', observation_key)
+                self._adjust_payload_locked(workspace)
+                reservation = workspace
+            payload = _encode_json_payload(prepared)
+            if len(payload) != payload_size:
+                raise ValueError('JSON payload size changed after reservation')
+            event = _FactEvent(payload, text_bytes, observation_key, time.monotonic(), clock_domain_id(),
+                               preparation.submitted_at)
+            admission_duration_ms = (time.monotonic()-preparation.submitted_at)*1000
+            prepared = source = None
+            preparation.source = None
+            with self._lock:
+                self._queue.put_nowait(event)
+                self._pending_enqueued_at.append(event.submitted_at)
+                self._state['accepted_count'] += 1
+                self._state['pending_source_payload_bytes'] += payload_size
+                # A fast file worker can finish as soon as this lock opens.
+                # It must then own the only admission-side byte/event refs.
+                event = None
+                payload = b''
+                self._release_preparation_locked(preparation)
+                self._adjust_payload_locked(payload_size - reservation)
+                self._state['last_admission_duration_ms'] = admission_duration_ms
                 accepted = True
-            except queue.Full:
-                return self._reject_locked("REJECTED_FULL", "queue_full", observation_key)
-            except (TypeError, ValueError, OverflowError):
-                return self._reject_locked("INVALID", "snapshot_serialization_failed", observation_key)
-            finally:
-                if not accepted:
-                    payload = b""
-                self._adjust_payload_locked((payload_size if accepted else 0) - reservation)
-        return FactAdmissionResult("ACCEPTED", None, observation_key)
+            return FactAdmissionResult('ACCEPTED', None, observation_key)
+        except _PayloadBudgetExceeded as error:
+            _discard_admission_tracebacks(error)
+            outcome = self._reject('REJECTED_LIMIT', 'pending_byte_limit', observation_key)
+        except (TypeError, ValueError, OverflowError) as error:
+            _discard_admission_tracebacks(error)
+            outcome = self._reject('INVALID', 'snapshot_serialization_failed', observation_key)
+        except queue.Full as error:
+            _discard_admission_tracebacks(error)
+            outcome = self._reject('REJECTED_FULL', 'queue_full', observation_key)
+        except BaseException as error:
+            _discard_admission_tracebacks(error)
+            unexpected = True
+            outcome = self._reject('INVALID', 'snapshot_serialization_failed', observation_key)
+        finally:
+            prepared = source = None
+            event = None
+            preparation.source = None
+            if not accepted:
+                payload = b''
+                with self._lock:
+                    self._release_preparation_locked(preparation)
+                    self._budget.pending_count -= 1
+                    self._adjust_payload_locked(-reservation)
+        # No return from an exception handler: leave its active exception
+        # context before releasing accounting or calling external log handlers.
+        if unexpected:
+            self._record_failure('admission_preparation_failed', observation_key, worker_failure=True)
+        return outcome
+
+    def _release_preparation_locked(self, preparation: _FactPreparation) -> None:
+        self._pending_admissions.pop(id(preparation))
+        self._state['pending_admission_count'] -= 1
+        self._state['pending_preparation_characters'] -= preparation.minimum_characters
+        self._budget.preparation_characters -= preparation.minimum_characters
 
     def _adjust_payload_locked(self, delta: int) -> None:
         # Keep per-generation provenance while charging every live generation
@@ -388,9 +559,17 @@ class SpotObservationQueue:
             state["destination_owner_limit"] = FACT_DESTINATION_OWNER_LIMIT
             state["destination_rejected_count"] = self._budget.destination_rejected_count
             state["pending_destination_key"] = self._budget.pending_destination_key
+            state['budget_preparation_characters'] = self._budget.preparation_characters
+            state['preparation_character_limit'] = FACT_PENDING_PAYLOAD_BYTE_LIMIT
+            state['admission_worker_alive'] = bool(self._budget.admission_thread is not None
+                                                  and self._budget.admission_thread.is_alive())
+            state['admission_worker_failed'] = self._budget.admission_failed
             state["storage_destinations"] = [dict(probe) for probe in self._storage_probes.values()]
             state["processing_stages"] = {sink: dict(stage) for sink, stage in self._processing_stages.items()}
             oldest = self._pending_enqueued_at[0] if self._pending_enqueued_at else None
+            if self._pending_admissions:
+                prepared_oldest = min(self._pending_admissions.values())
+                oldest = prepared_oldest if oldest is None else min(oldest, prepared_oldest)
             state["memory_oldest_pending_monotonic"] = oldest
             if state['spool_pending_count'] or state['spool_pending_bytes'] or state['spool_cleanup_pending_count']:
                 spool_oldest = state['spool_oldest_pending_monotonic']
@@ -401,7 +580,8 @@ class SpotObservationQueue:
             # must not postpone the immediate stage deadline fixed at admission.
             state["stage_due_monotonic"] = oldest
             state["clock_domain"] = clock_domain_id()
-        state["pending_write_count"] = state["accepted_count"] - state["completed_count"]
+        state["pending_write_count"] = (state["accepted_count"] - state["completed_count"]
+                                        + state['pending_admission_count'])
         state["queue_depth"] = self._queue.qsize()
         state["writer_alive"] = self._thread.is_alive()
         state["writes_drained"] = (
@@ -412,6 +592,7 @@ class SpotObservationQueue:
             and not state["required_file_manual_recovery"]
             and not state["spool_manual_recovery"]
             and not state["storage_probe_manual_recovery"]
+            and not state['admission_worker_active'] and not state['admission_worker_failed']
         )
         return state
 
@@ -571,10 +752,18 @@ class SpotObservationQueue:
             for owner in owners:
                 owner._state["accepting"] = False
                 owner._stop.set()
+            stop_admission = all(not isinstance(owner, SpotObservationQueue) or owner._stop.is_set()
+                                 for owner in self._budget.generations)
+            admission_thread = self._budget.admission_thread if stop_admission else None
+            if stop_admission:
+                self._budget.admission_stop.set()
         for owner in owners:
             owner._thread.join(max(0, deadline - time.monotonic()))
+        if admission_thread is not None:
+            admission_thread.join(max(0, deadline - time.monotonic()))
         state = self.snapshot()
         return (all(not owner._thread.is_alive() for owner in owners)
+                and (admission_thread is None or not admission_thread.is_alive())
                 and all(owner.snapshot()["writes_drained"] for owner in self.owners())
                 and state["destination_rejected_count"] == 0)
 
@@ -597,6 +786,8 @@ class SpotObservationQueue:
             return bool(
                 state["initialization_state"] == "ready" and self._summary is not None
                 and state["accepted_count"] == state["completed_count"]
+                and not state['pending_admission_count'] and not state['admission_worker_active']
+                and not self._budget.admission_failed
                 and not state["pending_payload_bytes"] and state["spool_pending_count"] == 0
                 and state["spool_pending_bytes"] == 0 and state["spool_usage_status"] == "measured"
                 and state["spool_cleanup_pending_count"] == 0
@@ -945,7 +1136,7 @@ class SpotObservationQueue:
                     or (self._writer is not None and self._writer.initialization_manual_recovery))
                 self._state["last_error_code"] = "initialization_failed"
             return  # Accepted-but-unwritten items remain visible; never claim clean.
-        while not self._stop.is_set() or not self._queue.empty():
+        while not self._stop.is_set() or not self._queue.empty() or self._admission_pending():
             if self._state["retiring"] and self._destination_release_ready():
                 break
             self._probe_storage_destinations()
@@ -969,6 +1160,7 @@ class SpotObservationQueue:
                 continue
             started = time.monotonic()
             decoded = None
+            stored = None
             processing_bytes = 0
             with self._lock:
                 self._state["inflight"] = True
@@ -1005,16 +1197,19 @@ class SpotObservationQueue:
                 with self._lock:
                     if stored is not None and writer.failure_count == failures_before:
                         self._state["last_success_at"] = time.time()
-            except _PayloadBudgetExceeded:
+            except _PayloadBudgetExceeded as error:
+                _discard_admission_tracebacks(error)
                 self._record_failure("decode_byte_limit", event.observation_key, worker_failure=True)
             except FactPayloadBudgetExceeded as exc:
+                _discard_admission_tracebacks(exc)
                 self._record_failure(exc.reason, event.observation_key, worker_failure=True)
-            except Exception:
+            except Exception as error:
+                _discard_admission_tracebacks(error)
                 self._record_failure("writer_state_unavailable", event.observation_key, worker_failure=True)
             finally:
                 payload_size = len(event.payload)
                 # Release the actual references before returning their budget.
-                decoded = None
+                stored = decoded = None
                 del event
                 with self._lock:
                     self._state["inflight"] = False
@@ -1026,3 +1221,7 @@ class SpotObservationQueue:
                     self._state["processing_payload_bytes"] -= processing_bytes
                     self._state["last_write_duration_ms"] = (time.monotonic()-started)*1000
                 self._queue.task_done()
+
+    def _admission_pending(self) -> bool:
+        with self._lock:
+            return bool(self._state['pending_admission_count'] or self._state['admission_worker_active'])

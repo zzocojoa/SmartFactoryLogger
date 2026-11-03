@@ -12,7 +12,7 @@ import time
 import tracemalloc
 import unittest
 import weakref
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,6 +36,513 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    @asynccontextmanager
+    async def admission_fixture(self, *, capacity=256):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'facts.csv'
+            owner = SpotObservationQueue(lambda: SpotObservationFactWriter(path), capacity=capacity)
+            try:
+                for _ in range(300):
+                    if owner.snapshot()['initialization_state'] == 'ready':
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(owner.snapshot()['initialization_state'], 'ready')
+                yield owner, path
+            finally:
+                await asyncio.to_thread(owner.close, 10)
+                self.assertFalse(owner._thread.is_alive())
+                if owner._budget.admission_thread is not None:
+                    self.assertFalse(owner._budget.admission_thread.is_alive())
+
+    async def test_pending_preflight_does_not_hold_runtime_state_lock(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, _path):
+            entered, release, observed = threading.Event(), threading.Event(), threading.Event()
+            actual = queue_module._prepare_json_payload
+            snapshots = []
+
+            def prepare(*args, **kwargs):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release admission preflight')
+                return actual(*args, **kwargs)
+
+            def read_state():
+                snapshots.append(owner.snapshot())
+                observed.set()
+
+            reader = threading.Thread(target=read_state)
+            try:
+                with patch.object(queue_module, '_prepare_json_payload', prepare):
+                    future = owner.submit_detailed(observation())
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    reader.start()
+                    self.assertTrue(await asyncio.to_thread(observed.wait, 2), 'preflight held the runtime state lock')
+                    self.assertFalse(future.done())
+                    state = snapshots[0]
+                    self.assertEqual(state['pending_admission_count'], 1)
+                    self.assertEqual(state['pending_write_count'], 1)
+                    self.assertEqual(state['budget_pending_count'], 1)
+                    self.assertFalse(state['writes_drained'])
+                    release.set()
+                    self.assertTrue((await asyncio.wrap_future(future)).accepted)
+            finally:
+                release.set()
+                if reader.ident is not None:
+                    await asyncio.to_thread(reader.join, 2)
+
+    async def test_pending_source_is_detached_before_caller_mutation(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, path):
+            entered, release = threading.Event(), threading.Event()
+            actual = queue_module._prepare_json_payload
+            snapshot = dict(observation(), detail={'nested': ['original', {'key': 'first'}]})
+            expected = json.loads(json.dumps(snapshot))
+            stored = []
+            write = owner._writer.write_fact
+
+            def prepare(*args, **kwargs):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release admission preflight')
+                return actual(*args, **kwargs)
+
+            def capture(value, *args, **kwargs):
+                stored.append(value)
+                return write(value, *args, **kwargs)
+
+            try:
+                with patch.object(queue_module, '_prepare_json_payload', prepare), \
+                        patch.object(owner._writer, 'write_fact', capture):
+                    future = owner.submit_detailed(snapshot)
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    snapshot['detail']['nested'][0] = 'changed'
+                    snapshot['detail']['nested'][1]['key'] = 'second'
+                    snapshot['detail']['nested'].append('later')
+                    release.set()
+                    self.assertTrue((await asyncio.wrap_future(future)).accepted)
+                    self.assertTrue(await asyncio.to_thread(owner.close, 3))
+                self.assertEqual(stored, [expected])
+                with path.open(encoding='utf-8-sig', newline='') as handle:
+                    self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], ['synthetic-A:1'])
+            finally:
+                release.set()
+
+    async def test_close_timeout_keeps_pending_admission_owned_and_finishes_original_id(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, path):
+            entered, release = threading.Event(), threading.Event()
+            actual = queue_module._prepare_json_payload
+
+            def prepare(*args, **kwargs):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release admission preflight')
+                return actual(*args, **kwargs)
+
+            try:
+                with patch.object(queue_module, '_prepare_json_payload', prepare):
+                    future = owner.submit_detailed(observation())
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    self.assertFalse(await asyncio.to_thread(owner.close, .01))
+                    state = owner.snapshot()
+                    self.assertFalse(state['writes_drained'])
+                    self.assertEqual(state['pending_admission_count'], 1)
+                    self.assertEqual(state['budget_pending_count'], 1)
+                    self.assertGreater(state['budget_preparation_characters'], 0)
+                    self.assertTrue(state['admission_worker_alive'])
+                    self.assertFalse(future.cancel(), 'cancellation must not orphan native admission')
+                    release.set()
+                    self.assertTrue((await asyncio.wrap_future(future)).accepted)
+                    self.assertTrue(await asyncio.to_thread(owner.close, 3))
+                state = owner.snapshot()
+                self.assertEqual((state['accepted_count'], state['completed_count'], state['rejected_count']), (1, 1, 0))
+                self.assertEqual(state['budget_pending_count'], 0)
+                self.assertEqual(state['budget_pending_bytes'], 0)
+                self.assertEqual(state['budget_preparation_characters'], 0)
+                with path.open(encoding='utf-8-sig', newline='') as handle:
+                    self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], ['synthetic-A:1'])
+            finally:
+                release.set()
+
+    async def test_cancelled_admission_waiter_keeps_native_source_until_terminal_result(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, path):
+            entered, release = threading.Event(), threading.Event()
+            actual = queue_module._prepare_json_payload
+
+            def prepare(*args, **kwargs):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release admission preflight')
+                return actual(*args, **kwargs)
+
+            waiter = None
+            try:
+                with patch.object(queue_module, '_prepare_json_payload', prepare):
+                    with patch.object(spot_api.config, 'SPOT_OBSERVATION_FACT_ENABLED', True), \
+                            patch.object(spot_api, '_get_spot_observation_queue', return_value=owner):
+                        waiter = asyncio.create_task(spot_api._write_spot_observation_fact_async(observation()))
+                        await asyncio.sleep(0)
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    waiter.cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await waiter
+                    self.assertEqual(owner.snapshot()['pending_admission_count'], 1)
+                    self.assertFalse(owner.snapshot()['writes_drained'])
+                    release.set()
+                    self.assertTrue(await asyncio.to_thread(owner.close, 3))
+                with path.open(encoding='utf-8-sig', newline='') as handle:
+                    self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], ['synthetic-A:1'])
+            finally:
+                release.set()
+                if waiter is not None:
+                    await asyncio.gather(waiter, return_exceptions=True)
+
+    async def test_pending_admissions_share_original_capacity_and_publish_fifo(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture(capacity=2) as (owner, path):
+            entered, release = threading.Event(), threading.Event()
+            actual = queue_module._prepare_json_payload
+            completions = []
+
+            def prepare(*args, **kwargs):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release admission preflight')
+                return actual(*args, **kwargs)
+
+            try:
+                with patch.object(queue_module, '_prepare_json_payload', prepare):
+                    first = owner.submit_detailed(observation(1))
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    second = owner.submit_detailed(observation(2))
+                    for future in (first, second):
+                        future.add_done_callback(lambda result: completions.append(result.result().observation_key))
+                    rejected = owner.submit_detailed(observation(3))
+                    outcome = rejected.result()
+                    self.assertEqual((outcome.status, outcome.reason, outcome.observation_key),
+                                     ('REJECTED_LIMIT', 'pending_item_limit', 'synthetic-A:3'))
+                    state = owner.snapshot()
+                    self.assertEqual(state['queue_capacity'], 2)
+                    self.assertEqual(state['budget_pending_count'], 2)
+                    self.assertEqual(state['pending_admission_count'], 2)
+                    release.set()
+                    self.assertTrue((await asyncio.wrap_future(first)).accepted)
+                    self.assertTrue((await asyncio.wrap_future(second)).accepted)
+                    self.assertFalse(await asyncio.to_thread(owner.close, 3))
+                self.assertEqual(completions, ['synthetic-A:1', 'synthetic-A:2'])
+                with path.open(encoding='utf-8-sig', newline='') as handle:
+                    self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], completions)
+                self.assertEqual(owner.snapshot()['budget_pending_count'], 0)
+                self.assertEqual(owner.snapshot()['budget_preparation_characters'], 0)
+            finally:
+                release.set()
+
+    async def test_unencoded_sources_have_a_shared_character_lease(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, _path):
+            entered, release = threading.Event(), threading.Event()
+            actual = queue_module._prepare_json_payload
+            shared = 'é' * (2 * 1024**2)
+
+            def prepare(*args, **kwargs):
+                entered.set()
+                if not release.wait(10):
+                    raise TimeoutError('test did not release admission preflight')
+                return actual(*args, **kwargs)
+
+            futures = []
+            try:
+                with patch.object(queue_module, '_prepare_json_payload', prepare):
+                    for sequence in range(1, 257):
+                        future = owner.submit_detailed(dict(observation(sequence), spot_model_info=shared))
+                        if future.done():
+                            rejected = future.result()
+                            break
+                        futures.append(future)
+                    else:
+                        self.fail('unencoded source backlog exceeded its shared lease')
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    self.assertEqual((rejected.status, rejected.reason), ('REJECTED_LIMIT', 'preparation_source_limit'))
+                    state = owner.snapshot()
+                    self.assertGreater(len(futures), 1)
+                    self.assertEqual(state['pending_admission_count'], len(futures))
+                    self.assertLessEqual(state['budget_preparation_characters'], state['preparation_character_limit'])
+                    release.set()
+                    outcomes = await asyncio.gather(*(asyncio.wrap_future(future) for future in futures))
+                    self.assertTrue(outcomes[0].accepted, 'a fitting singleton must not be excluded by source registration')
+                    self.assertEqual([result.observation_key for result in outcomes],
+                                     [f'synthetic-A:{sequence}' for sequence in range(1, len(futures)+1)])
+                    self.assertFalse(await asyncio.to_thread(owner.close, 5))
+                self.assertEqual(owner.snapshot()['budget_pending_count'], 0)
+                self.assertEqual(owner.snapshot()['budget_pending_bytes'], 0)
+                self.assertEqual(owner.snapshot()['budget_preparation_characters'], 0)
+            finally:
+                release.set()
+
+    async def test_failed_encoding_refunds_source_and_workspace_without_erasing_failure(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, path):
+            with patch.object(queue_module, '_encode_json_payload', side_effect=RuntimeError('isolated encoder failure')):
+                outcome = await asyncio.wrap_future(owner.submit_detailed(observation(1)))
+            self.assertEqual(outcome.status, 'INVALID')
+            state = owner.snapshot()
+            self.assertGreater(state['write_failure_count'], 0)
+            self.assertEqual(state['last_failed_observation_key'], 'synthetic-A:1')
+            self.assertEqual(state['budget_pending_count'], 0)
+            self.assertEqual(state['budget_preparation_characters'], 0)
+            self.assertEqual(state['pending_source_payload_bytes'], 0)
+            self.assertEqual(state['pending_payload_bytes'], state['processing_payload_bytes'])
+            self.assertTrue((await asyncio.wrap_future(owner.submit_detailed(observation(2)))).accepted)
+            self.assertFalse(await asyncio.to_thread(owner.close, 3))
+            with path.open(encoding='utf-8-sig', newline='') as handle:
+                self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], ['synthetic-A:2'])
+
+    async def test_preparing_generation_keeps_its_destination_and_shared_worker_during_old_close(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        entered, release = threading.Event(), threading.Event()
+        actual = queue_module._prepare_json_payload
+
+        def prepare(*args, **kwargs):
+            entered.set()
+            if not release.wait(5):
+                raise TimeoutError('test did not release admission preflight')
+            return actual(*args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            stack.enter_context(patch.object(spot_api.config, 'LOG_PATH', root/'A'))
+            stack.enter_context(patch.object(spot_api.config, 'SPOT_OBSERVATION_FACT_ENABLED', True))
+            for name in ('_spot_observation_queue', '_spot_observation_queue_path', '_spot_observation_fact_writer'):
+                stack.enter_context(patch.object(spot_api, name, None))
+            old = spot_api._get_spot_observation_queue()
+            try:
+                for _ in range(300):
+                    if old.snapshot()['initialization_state'] == 'ready':
+                        break
+                    await asyncio.sleep(.01)
+                with patch.object(queue_module, '_prepare_json_payload', prepare):
+                    first = spot_api._submit_spot_observation_fact(observation(1))
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    stack.enter_context(patch.object(spot_api.config, 'LOG_PATH', root/'B'))
+                    second = spot_api._submit_spot_observation_fact(observation(2))
+                    current = spot_api._spot_observation_queue
+                    self.assertIsNot(current, old)
+                    self.assertIs(current._budget, old._budget)
+                    service = old._budget.admission_thread
+                    self.assertIs(current._budget.admission_thread, service)
+                    self.assertFalse(await asyncio.to_thread(old.close, .01))
+                    self.assertFalse(current._budget.admission_stop.is_set(), 'old close stopped a newer generation')
+                    self.assertTrue(service.is_alive())
+                    self.assertEqual(current.snapshot()['budget_pending_count'], 2)
+                    release.set()
+                    results = await asyncio.gather(asyncio.wrap_future(first), asyncio.wrap_future(second))
+                    self.assertTrue(all(result.accepted for result in results))
+                    self.assertTrue(await asyncio.to_thread(current.close, 3))
+                for directory, expected in [('A', ['synthetic-A:1']), ('B', ['synthetic-A:2'])]:
+                    with (root/directory/'spot_observation_fact.csv').open(encoding='utf-8-sig', newline='') as handle:
+                        self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], expected)
+                self.assertFalse(service.is_alive())
+            finally:
+                release.set()
+                current = spot_api._spot_observation_queue
+                if current is not None:
+                    await asyncio.to_thread(current.close, 10)
+                await asyncio.to_thread(old.close, 10)
+
+    async def test_admission_service_failure_is_latched_and_cannot_restart_silently(self):
+        async with self.admission_fixture() as (owner, path):
+            self.assertTrue((await asyncio.wrap_future(owner.submit_detailed(observation(1)))).accepted)
+            await asyncio.to_thread(owner._queue.join)
+            with patch.object(owner._budget.admissions, 'get', side_effect=RuntimeError('isolated admission service failure')):
+                for _ in range(300):
+                    if owner.snapshot()['admission_worker_failed']:
+                        break
+                    await asyncio.sleep(.01)
+                state = owner.snapshot()
+                self.assertTrue(state['admission_worker_failed'])
+                self.assertFalse(state['writes_drained'])
+                service = owner._budget.admission_thread
+                outcome = owner.submit_detailed(observation(2)).result()
+                self.assertEqual((outcome.status, outcome.reason), ('REJECTED_UNAVAILABLE', 'admission_worker_unavailable'))
+                self.assertIs(owner._budget.admission_thread, service)
+                self.assertFalse(await asyncio.to_thread(owner.close, 3))
+            state = owner.snapshot()
+            self.assertGreater(state['write_failure_count'], 0)
+            self.assertEqual(state['pending_admission_count'], 0)
+            self.assertEqual(state['budget_pending_count'], 0)
+            self.assertEqual(state['budget_pending_bytes'], 0)
+            with path.open(encoding='utf-8-sig', newline='') as handle:
+                self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], ['synthetic-A:1'])
+
+    async def test_failed_admission_does_not_refund_live_exception_workspace(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        class OwnedScratch:
+            def __init__(self):
+                self.payload = bytearray(65536)
+
+        async with self.admission_fixture() as (owner, _path):
+            entered, release = threading.Event(), threading.Event()
+            references = []
+            cached_error = RuntimeError('isolated nested encoder failure')
+            actual_failure = owner._record_failure
+
+            def encode(value):
+                scratch = OwnedScratch()
+                references.append(weakref.ref(scratch))
+                try:
+                    raise ValueError('isolated inner encoder cause')
+                except ValueError as cause:
+                    raise cached_error from cause
+
+            def record_failure(*args, **kwargs):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release admission failure reporting')
+                return actual_failure(*args, **kwargs)
+
+            try:
+                with patch.object(queue_module, '_encode_json_payload', encode), \
+                        patch.object(owner, '_record_failure', record_failure):
+                    future = owner.submit_detailed(dict(observation(1), spot_model_info='x' * (128 * 1024)))
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    state = owner.snapshot()
+                    live = references[0]() is not None
+                    still_owned = (state['pending_admission_count'] == 1
+                                   and state['budget_preparation_characters'] > 0
+                                   and state['pending_payload_bytes'] - state['processing_payload_bytes'] >= 65536)
+                    self.assertTrue(not live or still_owned, 'exception traceback retained an unbudgeted workspace')
+                    release.set()
+                    self.assertEqual((await asyncio.wrap_future(future)).status, 'INVALID')
+                    self.assertFalse(await asyncio.to_thread(owner.close, 3))
+                self.assertEqual(owner.snapshot()['budget_pending_bytes'], 0)
+                self.assertEqual(owner.snapshot()['budget_preparation_characters'], 0)
+            finally:
+                release.set()
+
+    async def test_published_admission_drops_event_alias_before_writer_can_refund(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, _path):
+            entered, release, written = threading.Event(), threading.Event(), threading.Event()
+            actual_result, actual_event = queue_module.FactAdmissionResult, queue_module._FactEvent
+            actual_done = owner._queue.task_done
+            references = []
+
+            def event(*args, **kwargs):
+                result = actual_event(*args, **kwargs)
+                references.append(weakref.ref(result))
+                return result
+
+            def result(*args, **kwargs):
+                if args[0] == 'ACCEPTED' and threading.current_thread().name == 'SPOT-FactAdmission':
+                    entered.set()
+                    if not release.wait(5):
+                        raise TimeoutError('test did not release the admission result')
+                return actual_result(*args, **kwargs)
+
+            def done():
+                actual_done()
+                written.set()
+
+            try:
+                with patch.object(queue_module, '_FactEvent', event), \
+                        patch.object(queue_module, 'FactAdmissionResult', result), \
+                        patch.object(owner._queue, 'task_done', done):
+                    future = owner.submit_detailed(dict(observation(1), instrument_info='x' * (128 * 1024)))
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    self.assertTrue(await asyncio.to_thread(written.wait, 2))
+                    state = owner.snapshot()
+                    live = references[0]()
+                    held = state['pending_payload_bytes'] - state['processing_payload_bytes']
+                    self.assertTrue(live is None or held >= len(live.payload),
+                                    'admission retained an event after its writer refunded the payload')
+                    del live
+                    release.set()
+                    self.assertTrue((await asyncio.wrap_future(future)).accepted)
+                    self.assertTrue(await asyncio.to_thread(owner.close, 3))
+            finally:
+                release.set()
+
+    async def test_completed_file_write_drops_returned_row_before_budget_refund(self):
+        class ReturnedFact(dict):
+            pass
+
+        async with self.admission_fixture() as (owner, _path):
+            entered, release = threading.Event(), threading.Event()
+            actual_write, actual_done = owner._writer.write_fact, owner._queue.task_done
+            references = []
+
+            def write(*args, **kwargs):
+                result = ReturnedFact(actual_write(*args, **kwargs))
+                references.append(weakref.ref(result))
+                return result
+
+            def done():
+                actual_done()
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError('test did not release the completed file writer')
+
+            try:
+                with patch.object(owner._writer, 'write_fact', write), patch.object(owner._queue, 'task_done', done):
+                    outcome = await asyncio.wrap_future(owner.submit_detailed(
+                        dict(observation(1), instrument_info='x' * (128 * 1024))))
+                    self.assertTrue(outcome.accepted)
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                    state = owner.snapshot()
+                    self.assertEqual(state['budget_pending_bytes'], 0)
+                    self.assertEqual(state['completed_count'], 1)
+                    self.assertTrue(references[0]() is None, 'completed writer retained its returned row after refund')
+                    release.set()
+                    self.assertTrue(await asyncio.to_thread(owner.close, 3))
+            finally:
+                release.set()
+
+    async def test_large_fact_preflight_keeps_work_off_temperature_loop(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        loop_thread = threading.get_ident()
+        calls = []
+        actual_prepare = queue_module._prepare_json_payload
+
+        def observed_prepare(*args, **kwargs):
+            calls.append(threading.get_ident())
+            return actual_prepare(*args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            stack.enter_context(patch.object(spot_api.config, 'LOG_PATH', Path(tmp)))
+            stack.enter_context(patch.object(spot_api.config, 'SPOT_OBSERVATION_FACT_ENABLED', True))
+            for name in ('_spot_observation_queue', '_spot_observation_queue_path', '_spot_observation_fact_writer'):
+                stack.enter_context(patch.object(spot_api, name, None))
+            snapshot = dict(observation(1), spot_model_info='é' * (2 * 1024**2))
+            owner = None
+            try:
+                with patch.object(queue_module, '_prepare_json_payload', observed_prepare):
+                    await spot_api._write_spot_observation_fact_async(snapshot)
+                    owner = spot_api._spot_observation_queue
+                    self.assertIsNotNone(owner)
+                    self.assertTrue(await spot_api.wait_for_spot_observation_fact_writes_drain(10))
+                state = owner.snapshot()
+                self.assertEqual((state['accepted_count'], state['completed_count'], state['rejected_count']), (1, 1, 0))
+                self.assertEqual(state['budget_pending_bytes'], 0)
+                self.assertTrue(calls, 'real queue preflight must actually execute')
+                self.assertTrue(all(thread != loop_thread for thread in calls),
+                                'temperature fact preflight executed on the acquisition loop')
+            finally:
+                if owner is not None:
+                    self.assertTrue(await asyncio.to_thread(owner.close, 10))
+
     async def test_large_metadata_repeated_recovery_keeps_strict_owner_collection(self):
         from backend.FacilityData import repository as repository_module
 
@@ -3050,6 +3557,69 @@ def observation(seq=1):
 
 
 class FactQueueTests(unittest.TestCase):
+    def test_native_source_ledger_matches_frozen_lean_arithmetic_vectors(self):
+        from collections import deque
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        fixture = json.loads(Path(__file__).with_name('fact_admission_source_vectors.json').read_text(encoding='utf-8'))
+        vectors = fixture['ledger_vectors']
+        self.assertEqual(fixture['model'], 'FactAdmissionSourceBound')
+        self.assertEqual(len(vectors), 16)
+
+        def isolated_owner(case):
+            # Seed only the arithmetic projection. No thread/file is started.
+            # Huge/N=0 states are arithmetic boundaries, not reachable source
+            # snapshots; the215 source vectors separately check the real fold.
+            owner = SpotObservationQueue.__new__(SpotObservationQueue)
+            owner._budget = queue_module._FactQueueBudget(case['capacity'])
+            pending, preparing, characters = case['before']
+            owner._budget.pending_count = pending
+            owner._budget.preparation_characters = characters
+            owner._lock = owner._budget.lock
+            owner._queue = queue_module.queue.Queue()
+            owner._pending_admissions = {}
+            owner._pending_enqueued_at = deque()
+            owner._state = dict(required_file_manual_recovery=False, spool_manual_recovery=False,
+                                storage_probe_manual_recovery=False, initialization_state='ready',
+                                accepting=True, rejected_count=0, last_error_code=None,
+                                pending_admission_count=preparing, pending_preparation_characters=characters,
+                                pending_payload_bytes=0, pending_source_payload_bytes=0, accepted_count=0)
+            return owner
+
+        def projected(owner):
+            self.assertEqual(owner._state['pending_preparation_characters'], owner._budget.preparation_characters)
+            return [owner._budget.pending_count, owner._state['pending_admission_count'],
+                    owner._budget.preparation_characters]
+
+        for index, case in enumerate(vectors):
+            for reject in (False, True):
+                with self.subTest(vector=index, reject=reject), ExitStack() as stack:
+                    owner = isolated_owner(case)
+                    stack.enter_context(patch.object(queue_module, 'FACT_PENDING_PAYLOAD_BYTE_LIMIT', case['limit']))
+                    stack.enter_context(patch.object(queue_module, '_detach_json_source',
+                                                     side_effect=lambda source, _limit: (source, case['n'])))
+                    stack.enter_context(patch.object(owner._budget, 'ensure_admission_worker', return_value=True))
+                    future = owner.submit_detailed(observation())
+                    if case['registered'] is None:
+                        self.assertFalse(future.result().accepted)
+                        self.assertEqual(projected(owner), case['before'])
+                        self.assertTrue(owner._budget.admissions.empty())
+                        continue
+                    self.assertFalse(future.done())
+                    self.assertEqual(projected(owner), case['registered'])
+                    queued_owner, preparation = owner._budget.admissions.get_nowait()
+                    self.assertIs(queued_owner, owner)
+                    if reject:
+                        stack.enter_context(patch.object(queue_module, '_prepare_json_payload',
+                                                         side_effect=queue_module._PayloadBudgetExceeded))
+                    else:
+                        stack.enter_context(patch.object(queue_module, '_prepare_json_payload', return_value=({}, 2, 2, 1)))
+                        stack.enter_context(patch.object(queue_module, '_encode_json_payload', return_value=b'{}'))
+                    result = owner._complete_admission(preparation)
+                    self.assertEqual(result.accepted, not reject)
+                    self.assertEqual(projected(owner), case['rejected' if reject else 'published'])
+                    self.assertIsNone(preparation.source)
+
     def test_post_append_hash_reuses_csv_workspace_at_full_budget(self):
         original_open = Path.open
         armed = threading.Event()
@@ -5490,7 +6060,12 @@ class FactQueueTests(unittest.TestCase):
                 self.assertEqual(result.status, "REJECTED_LIMIT")
                 self.assertEqual(result.reason, "pending_byte_limit")
                 self.assertEqual(result.observation_key, "synthetic-A:1")
-                self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
+                state = owner.snapshot()
+                self.assertEqual(state['pending_source_payload_bytes'], 0)
+                self.assertEqual(state['pending_admission_count'], 0)
+                self.assertEqual(state['pending_preparation_characters'], 0)
+                self.assertEqual(state['pending_payload_bytes'], state['processing_payload_bytes'],
+                                 'rejected encoding must return its reservation; an idle storage probe can still own bytes')
                 small = observation(2)
                 small["instrument_info"] = "온도\n😀"
                 small["source_payload_for_budget"] = {12: True, None: [-2.5, '\x01\t\\"온😀']}
@@ -5502,6 +6077,37 @@ class FactQueueTests(unittest.TestCase):
             self.assertEqual([row["spot_poll_seq"] for row in rows], ["2"])
             self.assertEqual(rows[0]["instrument_info"], small["instrument_info"])
             self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
+
+    def test_rejected_preparation_returns_lease_without_borrowing_live_probe_bytes(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        entered, release = threading.Event(), threading.Event()
+        actual_probe = queue_module._probe_storage_directory
+
+        def probe(directory):
+            entered.set()
+            if not release.wait(10):
+                raise TimeoutError('test did not release the owner storage probe')
+            return actual_probe(directory)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(queue_module, '_probe_storage_directory', probe):
+            owner = SpotObservationQueue(lambda: SpotObservationFactWriter(Path(tmp)/'facts.csv'))
+            try:
+                self.assertTrue(entered.wait(2))
+                large = dict(observation(1), source_payload_for_budget='a' * (6 * 1024**2) + '😀')
+                result = owner.enqueue_detailed(large)
+                self.assertEqual((result.status, result.reason), ('REJECTED_LIMIT', 'pending_byte_limit'))
+                state = owner.snapshot()
+                self.assertEqual(state['processing_payload_bytes'], 128)
+                self.assertEqual(state['pending_payload_bytes'], 128)
+                self.assertEqual(state['pending_source_payload_bytes'], 0)
+                self.assertEqual(state['pending_admission_count'], 0)
+                self.assertEqual(state['budget_preparation_characters'], 0)
+                self.assertEqual(state['budget_pending_count'], 0)
+            finally:
+                release.set()
+                self.assertFalse(owner.close(3), 'the rejection history must remain visible')
+            self.assertEqual(owner.snapshot()['pending_payload_bytes'], 0)
 
     def test_decode_budget_failure_records_admitted_identity(self):
         started, release = threading.Event(), threading.Event()

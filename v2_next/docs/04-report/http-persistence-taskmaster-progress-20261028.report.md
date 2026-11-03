@@ -3238,9 +3238,92 @@ span은 스케줄링·중첩 실행을 포함하며 실제 단일 요청 지각4
 native 명령과 분리 환경·소스 연결은 검산 JSON의 `native`, `final_native`, `test_source_bridge`를 따른다.
 Git 저장 시 CRLF→LF 정규화만 발생하는 제품 소스·JSON은 [인덱스 대응 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-string-scan-r1/index-source-bridge.json)으로 실행 바이트와 연결한다. 모델3개는 검사한 raw bytes를 그대로 보존한다.
 
+### 후속 온도 접수의 첫 실패 시험
+
+위 문자열 수정은 `3f77678c65869ed5d2720205b9f73e2d6d074391`에 커밋했다. 이어 기존 [FactPollingTests](../../backend/tests/test_temperature_fact_queue.py)에 실제 writer/queue와2Mi codepoint Latin1 입력을 사용하는 시험 한 개를 추가했다.
+입력1건의 접수/완료1·거절0·예약 반환0·정상 drain을 먼저 확인한 뒤, 실제 preflight가 수집 loop thread에서 실행됐다는 단정에서 실패했다.
+결과는 **1개·0.534초·failure1·exit1**이며 harness 예외나 임의 시간 제한으로 실패한 것이 아니다. asyncio의0.422초 동기 실행 관찰도 원문에 보존한다.
+현재는 이 RED 시험만 추가한 상태이며 온도 접수 제품 경로는 아직 수정하지 않았다. 앞선705개/11개 통과를 이 새 시험의 통과로 확대하지 않는다.
+[첫 RED의 명령·소스·전체 로그 식별값](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-temperature-admission-r1/red-r1/receipt.json)과
+[다음 수정의 범위·소유권 검토 조건](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-temperature-admission-r1/plan.md)을 남겼다.
+
+## 7.4 진행 — 온도 접수 작업의 소유권과 참조 수명 보완 (2026-11-04)
+
+온도 접수의 preflight·인코딩을 세대들이 공유하는 단일 FIFO 준비 worker로 옮기는 후보 코드를 작성했다.
+원래 ID·설정 세대·목적지를 접수 시 고정하고, 준비 중인 입력도 기존 접수 건수에 포함한다. 문자열 내용은 공유하고 컨테이너 구조를 분리하며,
+원문 참조의 최소 문자 수 예약과 기존 직렬화 bytes 예약은 별도로 관리한다. 이 예약을 전체 RSS 상한으로 표현하지 않는다.
+수집 호출부는 준비 완료를 기다리지 않으며, 동기 호환 호출과 명시적 비동기 대기 호출은 같은 소유된 결과를 기다린다.
+
+실제 큐의 오류 주입에서 예외 traceback, 게시 직후의 이벤트 지역 참조, 저장 완료 행의 지역 참조가 예산 반환 뒤에도 메모리를 붙잡는 문제를 재현했다.
+원래 실패 로그를 보존하고, 해당 참조를 먼저 해제한 뒤 예약을 반환하도록 수정했다. 최종 후보의 이 세 회귀는 **3개·0.352초·skip0·exit0**이다.
+실행 전후 소스 hash가 같으며, 큐 파일은 `2920d49442f278416ddbdc137d4eef26efeeba5ffb725ae320bcb35b5f78c804`다.
+[세 참조 수명 회귀의 명령·소스·로그 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-temperature-admission-r1/aliases-green-r1/receipt.json)을 확인했다.
+
+세 참조 수명 회귀를 마친 시점에는 최종 관련 회귀·형식 모델 대조·시간과 메모리 재계측이 남아 있었다.
+앞선705개 통과는 이전 문자열 수정의 기록이다. 아래725개 실행이 현재 후보의 관련 회귀를 확인한다.
+
+### 현재 후보의 회귀·모델 대조 완료
+
+최종 후보의 관련8개 모듈 **725개·608.653초·skip0·exit0**을 확인했다. 실행 전후8개 소스 hash가 일치하며,
+F01을 포함한 분리 AppData/config·MOCK·dotenv 차단·PYTHONPATH 제거 환경이다. 로그 전체226,749바이트에서725개 시험과 최종OK를 확인했다.
+기존 Starlette 사용 중단 안내와 의도적 잘못된 CSV 입력의 Pydantic 경고도 보존한다. Ruff5파일·프로젝트Mypy14소스는 exit0이다.
+별도 부분 실행의3개·2개 벡터 시험은725개와 겹치므로 더하지 않는다.
+
+| 대상 | 주 담당자 독립 검사 | 확인 범위와 한계 |
+|---|---|---|
+|FactAdmissionSourceBound|전체Lean1,067선언·새모델20개 명제, exit0; 제한 입력279개·예약상태8,100개; native215개 source+16개 ledger 일치|최소 JSON 문자 수·기존 singleton 예산 보존·등록/반환 산술. Lean Nat/Python 비음수 arbitrary-precision int. 2^64 경계 ledger는 분리한 산술 상태이며 실제 입력 도달성을 주장하지 않음|
+|같은 산술 모델의 의도적 오류|12/12탐지, exit0|동결 정의·명제와 변이 bytes는 유지했다. 소스 연결 주석을 갱신한 최종 모델을 전체 검사하고 동일231개 출력을 다시 대조함|
+|FactAdmissionPipeline|23/23조건·24/24도달 검사·합산1,411,360상태, exit0|0–5입력·1/2세대·단일 공유 준비 worker·capacity1/2/256·유한 bytes/16MiB 조건. 등록·취소·seal·늦은 완료·실패·마감·재시작 소유권. writer 내부 I/O·임의 OOM·GIL·RSS·벽시계는 제외|
+|같은 동시 실행 모델의 의도적 오류|27/27탐지, exit0|예약 누락·조기 반환·지역 참조 잔존·FIFO/ID/세대 변경·잘못된 drain/release/close·취소 전파·수명 정체를 복사한 모델에서 탐지|
+
+TLC 상태 수는 명시한 크기의 모델 순서를 탐색한 수이며 실제 실행 횟수가 아니다. Lean 전체 선언 수도 제품 시험 수가 아니다.
+파일 초기화·스풀 복구가 유한하게 동작하고 실행 가능한 스레드가 결국 실행된다는 가정을 사용한다. 실제 구현 전체의 정확성 증명으로 확대하지 않는다.
+위험 평가에서 큐 수락·자원 소유권·drain/종료·설정 세대 전환을 고위험으로 분류해 위 두 모델과 실제 owner 회귀를 함께 적용했다.
+CSV 파일 전환·영속 쓰기/복구 내부·Count/공정 상태/sentinel/TTL·이력 시퀀스/커서의 구현은 바꾸지 않았다.
+관련 기존 저장·CSV·종료 회귀는725개 실행에 포함했으며, 그 영역 전체가 새 모델로 증명됐다고 해석하지 않는다.
+
+예외 traceback과 게시/저장 지역 참조의 반례는 실제 큐에서 `reproduced`였다. 반면46상태의 종료 기록 실패는 `model-only` 전사 오류였다.
+종료 후 live owner에 늦게 거절된 요청을 추가할 수 있지만 이미 보관한 `_RetiredFactGeneration` snapshot은 별개다.
+실제 큐 대조에서 원본 불변·보관 거절0·live 거절1을 확인하고, 모델도 live 오류와 보관 공개 snapshot/호출 당시 근거를 분리했다.
+원래FAIL을 보존했고, 보관 snapshot을 live counter로 되돌리는 변이는 계속 탐지한다.
+
+### 실제 시계 관찰과 남은 예산 경쟁
+
+무거운 회귀·모델 프로세스가 모두 종료된 뒤 같은8조건을 실제 시계로 다시 관찰했다. 각 실행은 합성HTTP/F01 온도8요청·작은JPEG1취득이며 현장 장비 시험이 아니다.
+
+|poll / 입력 / 이미지 위상|최대 예정 대비 지각|실제 최대 요청 간격|tick 재설정|
+|---|---|---|---|
+|0.5초 / 작은 입력 / 0.45초|16ms|509.4601ms|0|
+|0.5초 / ASCII32MiB / 0.45초|16ms|516.5551ms|0|
+|0.5초 / ASCII32MiB / 0.03초|31ms|526.4822ms|0|
+|0.5초 / ASCII50MiB / 0.45초|15ms|519.1965ms|0|
+|3초 / ASCII32MiB / 2.95초|16ms|3016.6323ms|0|
+|0.5초 / Latin1 209만자 / 0.45초|31ms|518.4399ms|0|
+|0.5초 / BMP 209만자 / 0.45초|15ms|515.0608ms|0|
+|0.5초 / 비BMP 209만자 / 0.45초|62ms|549.9696ms|0|
+
+새 동기 제출 호출64회의 범위는0.1587–2.0528ms이고 실제 fact preflight는 모두 loop 밖에서 수행됐다.
+앞선322–578ms 동기 접수와1.18–1.20초 Unicode 간격보다 줄었지만, 이 소수 관찰을 새p99/SLO나 호출 시간 상한으로 부르지 않는다.
+Windows monotonic 해상도와 스케줄링 영향도 유지한다. ASCII 조기 위상의31ms와 비BMP의62ms 지각을 골라 빼지 않는다.
+
+작은 입력은8접수·정상close였다. ASCII32/50MiB는기존16MiB fact 한도에8회 거절됐고 false close였다.
+이번 Latin1은7접수/1거절, BMP5접수/3거절, 비BMP0접수/8거절로 모두 false close였다. 공유 payload 경쟁에 의한 `pending_byte_limit`를 기록했다.
+특히 이전 Latin1 8접수/정상close와 같다고 처리하지 않는다. 수집 간격 개선과 저장 접수 성공은 별도이며 이 경쟁을 이어서 분석한다.
+50MiB 이미지 한도 거절 외에는 이미지1개씩 저장됐고, 예약 반환·작업 종료 후 잔여thread0·입력/결과ID 연결을 확인했다.
+전체 JSON decode와1초CSV증거flush 통합 위상, 새 source/container/Future/Task/frame/예외 참조 메모리 비용은 남는다.
+
+- [725개 로그·231벡터·모델·8회 시간 관찰 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-temperature-admission-r1/regression-wide-r1/verification.json)
+- [소스 예약 산술 모델](../../lean/Model/FactAdmissionSourceBound.lean) · [동결 명제](../../lean/Model/FactAdmissionSourceBound.statements) · [산술 변이](../../lean/Model/FactAdmissionSourceBound.mutations) · [native 벡터](../../backend/tests/fact_admission_source_vectors.json)
+- [접수 프로토콜 모델](../../tla/FactAdmissionPipeline.tla) · [검사 조건](../../tla/FactAdmissionPipeline.matrix) · [프로토콜 변이](../../tla/FactAdmissionPipeline.mutations)
+
+재검사: `timeout 120s bash <skill-dir>/scripts/lean-check.sh <absolute-lean-project>` → `PASS ...1067 declarations checked, no unfinished proof (sorry), no added axiom`;
+`timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-Lean-mutations>` → `SUMMARY 12 of 12 mutations detected`.
+TLC는 matrix의각 `run` 전체 label을 필터로 같은120초 실행기에 전달해23조건을 모두 검사했다. 합계23/23조건·24/24도달이며 각SUMMARY와 전체 로그는 검산 JSON을 따른다.
+`timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-TLA-mutations>` → `SUMMARY 27 of 27 mutations detected`.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 문자열 범위 스캔·폭·크기·오류 순서의 동등성을705개 회귀와 최종11개/260벡터로 확인했다.
-그러나 큰 Unicode 입력의 동기 온도 접수가 loop thread를 오래 점유하며 tick 재설정과1.18~1.20초 간격을 만들었다. ASCII32MiB의 최대47ms 지각도 남는다.
-온도 접수와 공유 lock·이미지 전체decode를 보완하고 최종poll/CSV증거flush 위상·새 객체 비용을 이어서 검증한다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 온도 접수와 세 참조 수명을725개 관련 회귀·231벡터·조건부 모델로 확인했다.
+실제 Unicode 간격은0.515–0.550초·tick재설정0으로 줄었지만 큰 입력의 공유 예산 거절과 false close가 남는다.
+예산 경쟁·이미지 전체decode·최종0.5초/3초poll·1초CSV증거flush 위상과 새 객체 비용을 이어서 확인한다. 기존 RED·FAIL과 측정값은 보존한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

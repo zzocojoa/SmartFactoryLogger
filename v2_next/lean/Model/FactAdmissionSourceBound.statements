@@ -1,0 +1,1127 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.FactAdmissionSourceBound",
+  "declarations": [
+    {
+      "name": "FactAdmissionSourceBound.Invariant",
+      "kind": "definition",
+      "type": "Nat → Nat → FactAdmissionSourceBound.State → Prop",
+      "typeHash": "0ea1d1583c145add00dc761e3a1d2c8521ff4caa45683860e8b6f93f7750c9b8",
+      "valueHash": "3786b82971f8d92c0de9227c01564946b53e40dcc7dc8098d686eaaf90c8988f"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.casesOn",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Key → Sort u} → (t : FactAdmissionSourceBound.Key) → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Key.text runs)) → ((token : String) → motive (FactAdmissionSourceBound.Key.scalar token)) → motive t",
+      "typeHash": "49579dc1f751737e63d9279a4a7bdc17fa7bc574fa0d76c72dd2c5cd0b2459cb",
+      "valueHash": "6067a235427b3c0d8e990101b460066f7759973374960b3b99f629205481ebab"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.characters",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Nat",
+      "typeHash": "7f2fe8ef9a79b86d741ba222d93e298830138ef09f896d4b63143b9eb04b69ae",
+      "valueHash": "2194c6b3fa2c76f27e34207ef8a3decd25bcc1db13b8b0a3001fb7025703c526"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.contentBytes",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Nat",
+      "typeHash": "7f2fe8ef9a79b86d741ba222d93e298830138ef09f896d4b63143b9eb04b69ae",
+      "valueHash": "9fffc08b885ca088ddcc5b8da009e3e5a64a5778a352c96501d965653dfc9e99"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.ctorElim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Key → Sort u} → (ctorIdx : Nat) → (t : FactAdmissionSourceBound.Key) → ctorIdx = t.ctorIdx → FactAdmissionSourceBound.Key.ctorElimType ctorIdx → motive t",
+      "typeHash": "826191de1aff1749f21223d93e05b37ff0e11496cfa235652c88ea7e8deec08f",
+      "valueHash": "bc49ef9f009540b6a2e62234e27f1009305b6e8e10a97c2a55d7510f0f2cae40"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Key → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "346626fc03f3aed49b162f5408c1c1ace8cd50bcb3105b117ca4b88e796efaf9",
+      "valueHash": "e0cc7f572a7d7ea1be79e89229b0bc9ee2355cdc2b756800324fbb532e3be8aa"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.ctorIdx",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Nat",
+      "typeHash": "7374ed31b8e53c566e94e3ced7123ad99cf4312cd9aead70ce3000a4ace9500a",
+      "valueHash": "97649772bff70702df63096d9c41621fa36e4f2a5aae05bc032b4dbcedebe7f4"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.jsonBytes",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Nat",
+      "typeHash": "7f2fe8ef9a79b86d741ba222d93e298830138ef09f896d4b63143b9eb04b69ae",
+      "valueHash": "74e1c551e008807eec7a6f00faa9e0bd3f25f095a9b2dca5d5b8263701cd7b26"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.jsonCharacters",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Nat",
+      "typeHash": "7f2fe8ef9a79b86d741ba222d93e298830138ef09f896d4b63143b9eb04b69ae",
+      "valueHash": "b54c07f84c80626698bf09165f6c068f41b8b5a6342f83ef8fa219bd2a1cf2bc"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : FactAdmissionSourceBound.Key} → t = t' → FactAdmissionSourceBound.Key.noConfusionType P t t'",
+      "typeHash": "b28a36afa4be9b796f00a651790675273fe45de404f97270b492d995dff9b96e",
+      "valueHash": "e3c8c9813b0e49f6060a706ee65724e87c2fff6d7a7b1824ba77b8701b91abcf"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → FactAdmissionSourceBound.Key → FactAdmissionSourceBound.Key → Sort u",
+      "typeHash": "5fc062aa247948d98ec29a43da5aa6aed936923e572b8dfc920746f5a5b3cc11",
+      "valueHash": "ce5f65c8ac1f6a74984e4663c0d30d7d3689be95231e8e4e392649098148fae8"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.rec",
+      "kind": "recursor",
+      "type": "{motive : FactAdmissionSourceBound.Key → Sort u} → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Key.text runs)) → ((token : String) → motive (FactAdmissionSourceBound.Key.scalar token)) → (t : FactAdmissionSourceBound.Key) → motive t",
+      "typeHash": "04b0a2fed7b8af32e4849e519fdc8a22a3191e553ac3e83f05e5e14639997459",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.recOn",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Key → Sort u} → (t : FactAdmissionSourceBound.Key) → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Key.text runs)) → ((token : String) → motive (FactAdmissionSourceBound.Key.scalar token)) → motive t",
+      "typeHash": "49579dc1f751737e63d9279a4a7bdc17fa7bc574fa0d76c72dd2c5cd0b2459cb",
+      "valueHash": "cd1fd9bcd04798c4fe0c49e0dfc4440aff07257837797452ad2f9a38f6f8f418"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.scalar",
+      "kind": "constructor",
+      "type": "String → FactAdmissionSourceBound.Key",
+      "typeHash": "3b58a3ad980abf72803934cc3f55c074817f9f74eb167ffc497818b15f084fcb",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.scalar.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Key → Sort u} → (t : FactAdmissionSourceBound.Key) → t.ctorIdx = 1 → ((token : String) → motive (FactAdmissionSourceBound.Key.scalar token)) → motive t",
+      "typeHash": "d8d91c0c5f5d3c993abe8d3316fbbd1f4c1d6fcb25541c5e4fab40d98d75ccd6",
+      "valueHash": "9127ec6ef00611996885ab929e52af77bcc46e789bc1e5841635347bfc49c42f"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.scalar.inj",
+      "kind": "theorem",
+      "type": "∀ {token token_1 : String}, FactAdmissionSourceBound.Key.scalar token = FactAdmissionSourceBound.Key.scalar token_1 → token = token_1",
+      "typeHash": "1e8619a8b2a62a7aa7f4658dcf9b9c83170ab8bc06aa3ce90ac182b8315191b8",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.scalar.injEq",
+      "kind": "theorem",
+      "type": "∀ (token token_1 : String), (FactAdmissionSourceBound.Key.scalar token = FactAdmissionSourceBound.Key.scalar token_1) = (token = token_1)",
+      "typeHash": "a9ec0337d1885c44320759ea8bd904fcf32193bcb735993e53bc848519a783e8",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.scalar.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {token token' : String} → FactAdmissionSourceBound.Key.scalar token = FactAdmissionSourceBound.Key.scalar token' → (token = token' → P) → P",
+      "typeHash": "4671a26670b3733e49d8f53138a1355ac12de04f18632dede607137d5549606c",
+      "valueHash": "40d6e8ebd2ac7c4442585d849c733dcd00e34c0b4050b0ef4d9ea0b88b345ebf"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.scalar.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (token : String), sizeOf (FactAdmissionSourceBound.Key.scalar token) = 1 + sizeOf token",
+      "typeHash": "922bdb0fedf4065a7c61c44829724d2e8482e0a0237bef78073003d66f21b817",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.text",
+      "kind": "constructor",
+      "type": "FactAdmissionSourceBound.Runs → FactAdmissionSourceBound.Key",
+      "typeHash": "5b2b65ad6a7889521b001face0d82f3dbb8cb97cd4c19dd1e53bdd7fed869eee",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.text.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Key → Sort u} → (t : FactAdmissionSourceBound.Key) → t.ctorIdx = 0 → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Key.text runs)) → motive t",
+      "typeHash": "abcc64ccec480f68edd77d705ff12495e1964b3c752aa4d87ca0c9487aba3b1e",
+      "valueHash": "97c4d166e3ef52873dbccb79353ce6137010875a806499400327752c0806ba02"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.text.inj",
+      "kind": "theorem",
+      "type": "∀ {runs runs_1 : FactAdmissionSourceBound.Runs}, FactAdmissionSourceBound.Key.text runs = FactAdmissionSourceBound.Key.text runs_1 → runs = runs_1",
+      "typeHash": "5aacf2265d8ba08b40723680a372f63f25b18efe66502c98dd83659e87be760d",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.text.injEq",
+      "kind": "theorem",
+      "type": "∀ (runs runs_1 : FactAdmissionSourceBound.Runs), (FactAdmissionSourceBound.Key.text runs = FactAdmissionSourceBound.Key.text runs_1) = (runs = runs_1)",
+      "typeHash": "2a09215d28c90365f4ecc2069542768081decf6b572d1cd152d99c46afa5430d",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.text.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {runs runs' : FactAdmissionSourceBound.Runs} → FactAdmissionSourceBound.Key.text runs = FactAdmissionSourceBound.Key.text runs' → (runs = runs' → P) → P",
+      "typeHash": "13ebb3043a99421da37db456b69364b288f206b7fd850a45aa5f77f3ffa36750",
+      "valueHash": "cc4661d61bcf92b0625b744e8ee3256f706a8f86d64870f555801662b555b52f"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.text.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (runs : FactAdmissionSourceBound.Runs), sizeOf (FactAdmissionSourceBound.Key.text runs) = 1 + sizeOf runs",
+      "typeHash": "52e2a64bcfaffa3404be37311a906ad12e902c57b6edec2a9668e05fcf487cad",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.valid",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Bool",
+      "typeHash": "96be2442f8fa22a4e58bfc05cd3a4c8c5048f15122832a7f86765f33acdfc1e3",
+      "valueHash": "4f5a263b561874b05a57a71403645bda42e6100b3664d1f428ecf1d807f23bda"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Key.width",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Nat",
+      "typeHash": "7f2fe8ef9a79b86d741ba222d93e298830138ef09f896d4b63143b9eb04b69ae",
+      "valueHash": "bc255cf1d969756581e1984917079ea3d9c172b4ca6b7827c4ec4f53fca656f8"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Runs",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "36379671fe9f33b65fe131fbe91a267ba5889fc24e4524c1e62fde4c39a3261b"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.below",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → FactAdmissionSourceBound.Source → Sort (max 1 u)",
+      "typeHash": "5a9fb856de9bfe923842c65d8d45054336f770bca905ef1ee3ea8af82d2815ca",
+      "valueHash": "ff37072bd9d43a4ada00502f3f0a4861512f5b45f92ccb941f818fdbda9f5617"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.brecOn",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → ((t : FactAdmissionSourceBound.Source) → FactAdmissionSourceBound.Source.below t → motive t) → motive t",
+      "typeHash": "ce8e5eb3c969655a31337410ded24309a26bcb4eb94d5ed7e83546b7f9e6d466",
+      "valueHash": "615af518c97530b3d50ce98601936af997aef34ae458b6b8ec002aedcbbaf2a7"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.brecOn.eq",
+      "kind": "theorem",
+      "type": "∀ {motive : FactAdmissionSourceBound.Source → Sort u} (t : FactAdmissionSourceBound.Source) (F_1 : (t : FactAdmissionSourceBound.Source) → FactAdmissionSourceBound.Source.below t → motive t), FactAdmissionSourceBound.Source.brecOn t F_1 = F_1 t (FactAdmissionSourceBound.Source.brecOn.go t F_1).2",
+      "typeHash": "3f8fba631e60c51c6f8ec199fa27307d084685166d4fed228409a0621c6e3ce5",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.brecOn.go",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → ((t : FactAdmissionSourceBound.Source) → FactAdmissionSourceBound.Source.below t → motive t) → motive t ×' FactAdmissionSourceBound.Source.below t",
+      "typeHash": "28d3001c4db05f8761b6df03e1f447fb5b03108ae33d49845d9ecbf62336a4ec",
+      "valueHash": "425c8643af3d6e35678012a3953ba8051473623bdd5c43bf6d613b64173fd91b"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.casesOn",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text runs)) → ((token : String) → motive (FactAdmissionSourceBound.Source.scalar token)) → motive FactAdmissionSourceBound.Source.nil → ((head tail : FactAdmissionSourceBound.Source) → motive (head.cons tail)) → motive FactAdmissionSourceBound.Source.empty → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field key value rest)) → motive t",
+      "typeHash": "2ece50b4353107b59b82f9c6573f5e1c6f3cdfb02e3813a0c7a3affb93feae2a",
+      "valueHash": "a826006768f172077efd6da5542a232af0a2727e397aad5507b2be8c9cd3508e"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.cons",
+      "kind": "constructor",
+      "type": "FactAdmissionSourceBound.Source → FactAdmissionSourceBound.Source → FactAdmissionSourceBound.Source",
+      "typeHash": "d92835110a4a569135069e1563174960d928091b88a68dd83541bb6faa106025",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.cons.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → t.ctorIdx = 3 → ((head tail : FactAdmissionSourceBound.Source) → motive (head.cons tail)) → motive t",
+      "typeHash": "97c03f172aa75f938dd80569c32200bdae55b4d0bb315b5a348c27a5f8546875",
+      "valueHash": "08e1294482bb488145a22f4ac4ebd1492dc676151435bda22d29b1fd87162b22"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.cons.inj",
+      "kind": "theorem",
+      "type": "∀ {head tail head_1 tail_1 : FactAdmissionSourceBound.Source}, head.cons tail = head_1.cons tail_1 → head = head_1 ∧ tail = tail_1",
+      "typeHash": "7e4f564854ef49f5c72a1829d9bccfa7370a9a42a11ff4cad499f200af251bb2",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.cons.injEq",
+      "kind": "theorem",
+      "type": "∀ (head tail head_1 tail_1 : FactAdmissionSourceBound.Source), (head.cons tail = head_1.cons tail_1) = (head = head_1 ∧ tail = tail_1)",
+      "typeHash": "deadafdc0387f1b620026bfcac9087762c8338f7e63b0a789604c382c834bc84",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.cons.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {head tail head' tail' : FactAdmissionSourceBound.Source} → head.cons tail = head'.cons tail' → (head = head' → tail = tail' → P) → P",
+      "typeHash": "ea19d4a9289330593014e8cc61e3735a025ed971e3d9bbb4bd3a9f7919489c7f",
+      "valueHash": "63f94cc6ed62abfe0ebdff7822a1854a151618e3bd3bdc704d02df7fde024adf"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.cons.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (head tail : FactAdmissionSourceBound.Source), sizeOf (head.cons tail) = 1 + sizeOf head + sizeOf tail",
+      "typeHash": "a0211a2b6c85cf9a2f23ec8898445e4e5a5a16501d6ecc0a498101a5b8a20cba",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.ctorElim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (ctorIdx : Nat) → (t : FactAdmissionSourceBound.Source) → ctorIdx = t.ctorIdx → FactAdmissionSourceBound.Source.ctorElimType ctorIdx → motive t",
+      "typeHash": "276ec5cb2614c884bebbd13e676621312c522a3225cfbef1a8ceb3dc4e04510e",
+      "valueHash": "686502e463d32eb5a711fe28637558160977094689bceecd1f883681b80b600a"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "f74ebffc29bcd313f6d9c13e6cf3858e2860585f9b56f79b37d114ac4c86b052",
+      "valueHash": "f62dd204ba74b4adada2abf10df326b596707d086bf765e3fa465834b0bdf239"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.ctorIdx",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "5068249cd12db7cfd523f1b2e95e126b259c9a062683d7ab98d1a9379013c1e5",
+      "valueHash": "94449b4efc90466f13b0f4b18fff7ba2aed0cb19b44bfea99b9d7657f3cc85ec"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.empty",
+      "kind": "constructor",
+      "type": "FactAdmissionSourceBound.Source",
+      "typeHash": "f1b3aabb7255562594de045d7824cdffa15b438af656bd69a853b768892dfc9e",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.empty.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → t.ctorIdx = 4 → motive FactAdmissionSourceBound.Source.empty → motive t",
+      "typeHash": "e6c932958189a1adec38a722f85cc801eeb6613e2edd54021b06fd311bc387df",
+      "valueHash": "51f02abbc40f74e865d78d242aef47534d07e54872e6e337fc371f3348d3439e"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.empty.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf FactAdmissionSourceBound.Source.empty = 1",
+      "typeHash": "4fdd3106e7be8e7c0281283affc3025ad705c88ef43347813c432157f992de40",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.field",
+      "kind": "constructor",
+      "type": "FactAdmissionSourceBound.Key → FactAdmissionSourceBound.Source → FactAdmissionSourceBound.Source → FactAdmissionSourceBound.Source",
+      "typeHash": "0f156371e665bfd46ec7066bfa9b14adf7b040a3099c9559f33ada1f3e006408",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.field.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → t.ctorIdx = 5 → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field key value rest)) → motive t",
+      "typeHash": "ed21ebcd3d92ca49eff92a5cbf3ee1aae34e2a135790a89b5560446ad2012c5a",
+      "valueHash": "c794972716328cdd5a84c83143c6c48875ec9212bc186860c9c16d4fff8ba52c"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.field.inj",
+      "kind": "theorem",
+      "type": "∀ {key : FactAdmissionSourceBound.Key} {value rest : FactAdmissionSourceBound.Source} {key_1 : FactAdmissionSourceBound.Key} {value_1 rest_1 : FactAdmissionSourceBound.Source}, FactAdmissionSourceBound.Source.field key value rest = FactAdmissionSourceBound.Source.field key_1 value_1 rest_1 → key = key_1 ∧ value = value_1 ∧ rest = rest_1",
+      "typeHash": "af20d9e541a9c531875c4920a3ccfbfa5bca98eac1b5f5edccb9be4e41653d73",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.field.injEq",
+      "kind": "theorem",
+      "type": "∀ (key : FactAdmissionSourceBound.Key) (value rest : FactAdmissionSourceBound.Source) (key_1 : FactAdmissionSourceBound.Key) (value_1 rest_1 : FactAdmissionSourceBound.Source), (FactAdmissionSourceBound.Source.field key value rest = FactAdmissionSourceBound.Source.field key_1 value_1 rest_1) = (key = key_1 ∧ value = value_1 ∧ rest = rest_1)",
+      "typeHash": "8d64016ad1442f93efec06fb24d817a469dda66ec0ee2a2697f6e60fa7416d2e",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.field.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {key : FactAdmissionSourceBound.Key} → {value rest : FactAdmissionSourceBound.Source} → {key' : FactAdmissionSourceBound.Key} → {value' rest' : FactAdmissionSourceBound.Source} → FactAdmissionSourceBound.Source.field key value rest = FactAdmissionSourceBound.Source.field key' value' rest' → (key = key' → value = value' → rest = rest' → P) → P",
+      "typeHash": "c01de0bbd9846b779d61669835768a7d804d385c79e3a9c66cca7d1c2fd9106c",
+      "valueHash": "a230b66ff77d7fa20741cd59baf2e793f7314c10831c2563f7ebc9b0cb365e82"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.field.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (key : FactAdmissionSourceBound.Key) (value rest : FactAdmissionSourceBound.Source), sizeOf (FactAdmissionSourceBound.Source.field key value rest) = 1 + sizeOf key + sizeOf value + sizeOf rest",
+      "typeHash": "57d43f32dd12a0a99fe45c437ae88aef1540276caa3579d39e323d582a8f0bf4",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.nil",
+      "kind": "constructor",
+      "type": "FactAdmissionSourceBound.Source",
+      "typeHash": "f1b3aabb7255562594de045d7824cdffa15b438af656bd69a853b768892dfc9e",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.nil.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → t.ctorIdx = 2 → motive FactAdmissionSourceBound.Source.nil → motive t",
+      "typeHash": "e19b1e8dc9f02f3797fb6da5252f8569d2bd4797c05eb679e43eb59f0ff0b147",
+      "valueHash": "24a84d4eadd26debb2e0254ee42a081ac0a23e0159ba98d5d4d68c5820311b0e"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.nil.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf FactAdmissionSourceBound.Source.nil = 1",
+      "typeHash": "0429e7643f2e4ca811f22e87792c79e16446bd4a8dedbb5825a1f97f4a542934",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : FactAdmissionSourceBound.Source} → t = t' → FactAdmissionSourceBound.Source.noConfusionType P t t'",
+      "typeHash": "ca6e62f3e20ec88f6b912874553b84499ba17a8054fafb83a17fa8b064b9d0e2",
+      "valueHash": "117255f68c0e0e0d2db4991458b46a89df7da8136ea85e6db4ab74fcc1985284"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → FactAdmissionSourceBound.Source → FactAdmissionSourceBound.Source → Sort u",
+      "typeHash": "062ccc8a06e14caa2c76908b66b6073757c12cb424f019484c060ac80f4a37df",
+      "valueHash": "24c2a5a7113a52d283fb92afc63fa9ac58efc4087f35857ce085f94cd4cd2830"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.rec",
+      "kind": "recursor",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text runs)) → ((token : String) → motive (FactAdmissionSourceBound.Source.scalar token)) → motive FactAdmissionSourceBound.Source.nil → ((head tail : FactAdmissionSourceBound.Source) → motive head → motive tail → motive (head.cons tail)) → motive FactAdmissionSourceBound.Source.empty → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive value → motive rest → motive (FactAdmissionSourceBound.Source.field key value rest)) → (t : FactAdmissionSourceBound.Source) → motive t",
+      "typeHash": "65461db14db83c619b648ff4b1543a7a50f51881d3dd17b4932b4b0d0c696a55",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.recOn",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text runs)) → ((token : String) → motive (FactAdmissionSourceBound.Source.scalar token)) → motive FactAdmissionSourceBound.Source.nil → ((head tail : FactAdmissionSourceBound.Source) → motive head → motive tail → motive (head.cons tail)) → motive FactAdmissionSourceBound.Source.empty → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive value → motive rest → motive (FactAdmissionSourceBound.Source.field key value rest)) → motive t",
+      "typeHash": "7de94408c346d87c32be9bce8a088ba74ef74f6fd272c57f144628560eb45dbd",
+      "valueHash": "84085a225ee30a50e773cc8207fe5ef895b859df8a4d79636613defdb99f66bb"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.scalar",
+      "kind": "constructor",
+      "type": "String → FactAdmissionSourceBound.Source",
+      "typeHash": "a59446c2b8364011195098d5a29b2d61b738a38173c233eb9f0bff222d5f2bb6",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.scalar.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → t.ctorIdx = 1 → ((token : String) → motive (FactAdmissionSourceBound.Source.scalar token)) → motive t",
+      "typeHash": "5fe4d3bc58b135c9ba21c952210260ccf5cad4cdcb3ff2cfb332b1467f842979",
+      "valueHash": "ecb972d523abf1317bb164a9bb8b2d2533b9157c4202c7f36369081bc8d223d3"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.scalar.inj",
+      "kind": "theorem",
+      "type": "∀ {token token_1 : String}, FactAdmissionSourceBound.Source.scalar token = FactAdmissionSourceBound.Source.scalar token_1 → token = token_1",
+      "typeHash": "525cc5c102b7066fe6ba8ea030ea5789521ebdfd351da268debd1c5e4d8e3da3",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.scalar.injEq",
+      "kind": "theorem",
+      "type": "∀ (token token_1 : String), (FactAdmissionSourceBound.Source.scalar token = FactAdmissionSourceBound.Source.scalar token_1) = (token = token_1)",
+      "typeHash": "1cbc3b350fa748857a16f7311f1e2841e6297e24ae4ef576f48dd4f774e43b9b",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.scalar.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {token token' : String} → FactAdmissionSourceBound.Source.scalar token = FactAdmissionSourceBound.Source.scalar token' → (token = token' → P) → P",
+      "typeHash": "769b5c957405ffe5bffe4c7bb7857e7911e686b52fd6dc7edb2643e7c891daf9",
+      "valueHash": "505943710bc4496f3bbbbcaf7d35e34d9e60f4a2cbfbdff9d1ad6de6037b6089"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.scalar.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (token : String), sizeOf (FactAdmissionSourceBound.Source.scalar token) = 1 + sizeOf token",
+      "typeHash": "b23e794cf4f1b578467d16779be7821eaf6564a51489a0afd46662ea9685bc1e",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.text",
+      "kind": "constructor",
+      "type": "FactAdmissionSourceBound.Runs → FactAdmissionSourceBound.Source",
+      "typeHash": "90bb50805f81cfa6d4657a6b51ced07a3f44f060c69689ff46b539881a0488d9",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.text.elim",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.Source → Sort u} → (t : FactAdmissionSourceBound.Source) → t.ctorIdx = 0 → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text runs)) → motive t",
+      "typeHash": "e28e200f2fe68a2f3cf2580d97269d4a456e7d33cd2fec29ef3d03f26ba4273f",
+      "valueHash": "2d897bff86db9ef4f9601e81ad18b6572310a28a26e03c5ad0ca2d3b1b86f2d4"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.text.inj",
+      "kind": "theorem",
+      "type": "∀ {runs runs_1 : FactAdmissionSourceBound.Runs}, FactAdmissionSourceBound.Source.text runs = FactAdmissionSourceBound.Source.text runs_1 → runs = runs_1",
+      "typeHash": "62784f3fe26a19212e426914db7972bfd9ad3fef111efecca2ec70edb702edff",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.text.injEq",
+      "kind": "theorem",
+      "type": "∀ (runs runs_1 : FactAdmissionSourceBound.Runs), (FactAdmissionSourceBound.Source.text runs = FactAdmissionSourceBound.Source.text runs_1) = (runs = runs_1)",
+      "typeHash": "98757c110a26455204c51e45ca51f19b62e2ba186f1f08e17f7992ed12fcd3bf",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.text.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {runs runs' : FactAdmissionSourceBound.Runs} → FactAdmissionSourceBound.Source.text runs = FactAdmissionSourceBound.Source.text runs' → (runs = runs' → P) → P",
+      "typeHash": "93122f61a8021657a3e2ff7b6037ec1054360b677117553bc8061a8224e4b147",
+      "valueHash": "a930d45a3c9b47a0a3e105caf1ae8b7a491a3964e28990db608b9aa86ac63e54"
+    },
+    {
+      "name": "FactAdmissionSourceBound.Source.text.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (runs : FactAdmissionSourceBound.Runs), sizeOf (FactAdmissionSourceBound.Source.text runs) = 1 + sizeOf runs",
+      "typeHash": "9d6c97ad7c8664a53af03841461f000c7e45417f206f195adef4a66177fdfb95",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.State → Sort u} → (t : FactAdmissionSourceBound.State) → ((pending preparing characters : Nat) → motive { pending := pending, preparing := preparing, characters := characters }) → motive t",
+      "typeHash": "0e039c0cc7d8dfd16e9029d70f3dcf5439aeb275f843b68a9f679f5e04712db5",
+      "valueHash": "9bc76bf87e5e32d3b732add52015b533fdf3affb8bd0d6b7d57bfe8c045a1b04"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.characters",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat",
+      "typeHash": "99238a3b05937c7901519408cfcc923116436f68d1651c386ef514781cc41c6b",
+      "valueHash": "27ba8d406595116bd4e7099c9cc9f1caaa253b1db9cafc8c4b07c35b76e90579"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.ctorIdx",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat",
+      "typeHash": "241cfec5ad4226c9616cd7349ecd4b3ac4b4179735e56834a14f440349f7bbb5",
+      "valueHash": "c28485c0478ea156abfe0dae80b65083b1b1553e1faf7555294e255cc809c990"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → FactAdmissionSourceBound.State",
+      "typeHash": "487e703df85443d71a7d147950dd30d8a8111c0c6769917d2367e5bb2df279b7",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {pending preparing characters pending_1 preparing_1 characters_1 : Nat}, { pending := pending, preparing := preparing, characters := characters } = { pending := pending_1, preparing := preparing_1, characters := characters_1 } → pending = pending_1 ∧ preparing = preparing_1 ∧ characters = characters_1",
+      "typeHash": "7fe4bc0ad8f97d6c71a74887d762ca495c320c0f6352a3e1f8d2c23b662d05cb",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (pending preparing characters pending_1 preparing_1 characters_1 : Nat), ({ pending := pending, preparing := preparing, characters := characters } = { pending := pending_1, preparing := preparing_1, characters := characters_1 }) = (pending = pending_1 ∧ preparing = preparing_1 ∧ characters = characters_1)",
+      "typeHash": "198d514d7aece570e9010e2d79626883e8a9aef2091540db31413d3f1390d489",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {pending preparing characters pending' preparing' characters' : Nat} → { pending := pending, preparing := preparing, characters := characters } = { pending := pending', preparing := preparing', characters := characters' } → (pending = pending' → preparing = preparing' → characters = characters' → P) → P",
+      "typeHash": "a73dc26cd355ddceeae5345d50266a5f068f134ee7f842400b4b6141e69c54e4",
+      "valueHash": "73f21113269699d3b43c48dd49462eea92bdc05bd9657a38c3241c9a1d1bf3ab"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (pending preparing characters : Nat), sizeOf { pending := pending, preparing := preparing, characters := characters } = 1 + sizeOf pending + sizeOf preparing + sizeOf characters",
+      "typeHash": "750b6a0e7d65630874adeca6a63dfe622ae8fc59a53b3e67095a4960482921a0",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : FactAdmissionSourceBound.State} → t = t' → FactAdmissionSourceBound.State.noConfusionType P t t'",
+      "typeHash": "9821472536be03920bdbaf9dcf4b5d6099f010bb01ab621583ba9ba8d683a95e",
+      "valueHash": "b0dae7fbd9ff69aa53482cf37c30342f1189dfa4407ac43192f4f03192af5a64"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → FactAdmissionSourceBound.State → FactAdmissionSourceBound.State → Sort u",
+      "typeHash": "4fd06571af2980ace6957659a8647d2e625e49c2ceaff13199a29454312fd49d",
+      "valueHash": "bdd16f1544b5c8f989dbef43545a63bd24470f73bc6e6242df4249071c8f4f04"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.pending",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat",
+      "typeHash": "99238a3b05937c7901519408cfcc923116436f68d1651c386ef514781cc41c6b",
+      "valueHash": "24bdc7d210465ba90b2a1848d8612d22568963cd2d3a59b58669b1a4a1d05d7f"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.preparing",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat",
+      "typeHash": "99238a3b05937c7901519408cfcc923116436f68d1651c386ef514781cc41c6b",
+      "valueHash": "4acd6e2661728be5d94cfa9c1294eb94758769955ddb3ba00b69e10c9604f61c"
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.rec",
+      "kind": "recursor",
+      "type": "{motive : FactAdmissionSourceBound.State → Sort u} → ((pending preparing characters : Nat) → motive { pending := pending, preparing := preparing, characters := characters }) → (t : FactAdmissionSourceBound.State) → motive t",
+      "typeHash": "47e1c13f185a62b5ce5725885fa07167f6e5dcf07090a3d098a735982d235bf6",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.State.recOn",
+      "kind": "definition",
+      "type": "{motive : FactAdmissionSourceBound.State → Sort u} → (t : FactAdmissionSourceBound.State) → ((pending preparing characters : Nat) → motive { pending := pending, preparing := preparing, characters := characters }) → motive t",
+      "typeHash": "0e039c0cc7d8dfd16e9029d70f3dcf5439aeb275f843b68a9f679f5e04712db5",
+      "valueHash": "69ff61cc378b5a09bc66a530b0779837648ad8b93774dbc0ee0a36d9118ba097"
+    },
+    {
+      "name": "FactAdmissionSourceBound.arraySeparator",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "297c51c236ed76cb648097a7e3288391d71c56c33c39792be1157feeecc4fbee",
+      "valueHash": "7c6a8a7deecbee7ed2d05e75d7f5834dca7ff993864881bbcfc6e3fcb27c5d88"
+    },
+    {
+      "name": "FactAdmissionSourceBound.arraySeparator.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.Source → Sort u_1) → (x : FactAdmissionSourceBound.Source) → (Unit → motive FactAdmissionSourceBound.Source.nil) → ((x : FactAdmissionSourceBound.Source) → motive x) → motive x",
+      "typeHash": "74e4fd95a56d03f09d78b3e283d059a80c856602fd07c5adc968832b6591dddd",
+      "valueHash": "ac05f4e6b1bcaad18235cb534f2b027ecb093d77e4b667c9363fcff6e958575c"
+    },
+    {
+      "name": "FactAdmissionSourceBound.attempt",
+      "kind": "definition",
+      "type": "Nat → Nat → FactAdmissionSourceBound.State → Nat → Bool × FactAdmissionSourceBound.State",
+      "typeHash": "aa3b450185b7cc68b2bbe104ef3c32b44e90da888a636558342cafe48ff24cca",
+      "valueHash": "ac8f5afeeddb509854644230a4dc3cce58f1b33e6ef6155c5ab9f70e4a9bf947"
+    },
+    {
+      "name": "FactAdmissionSourceBound.attempt.match_1",
+      "kind": "definition",
+      "type": "(motive : Option FactAdmissionSourceBound.State → Sort u_1) → (x : Option FactAdmissionSourceBound.State) → (Unit → motive none) → ((t : FactAdmissionSourceBound.State) → motive (some t)) → motive x",
+      "typeHash": "a097bc5ad6c78bbc5ee32579fbcce258d6717278eee28c5cda7422bdce93ff28",
+      "valueHash": "c24500c8aa2cda95c6dd6a3c46ec5a9ca1277ad4f207b1f70b58cf17dd3b3e01"
+    },
+    {
+      "name": "FactAdmissionSourceBound.badLedger",
+      "kind": "definition",
+      "type": "List (FactAdmissionSourceBound.State × Nat)",
+      "typeHash": "513e66a134fe0db56d7def36cee6d67e033a0cf7af8cd987a367f38eb718221e",
+      "valueHash": "b27c27aac8919064de1e91a9e5753abba08d948e6d1ff9b988b70a1c0b88bf98"
+    },
+    {
+      "name": "FactAdmissionSourceBound.badLedger.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.State × Nat → Sort u_1) → (x : FactAdmissionSourceBound.State × Nat) → ((s : FactAdmissionSourceBound.State) → (n : Nat) → motive (s, n)) → motive x",
+      "typeHash": "b6799876530c6a6842493166579a066d1fc8a84b727f86897ee728b2787f6e14",
+      "valueHash": "6f5c0abfada6b6f731e289da64aa26cac9623c4bec2041ab13ac6d1611bef11e"
+    },
+    {
+      "name": "FactAdmissionSourceBound.badSources",
+      "kind": "definition",
+      "type": "List FactAdmissionSourceBound.Source",
+      "typeHash": "cd7a510996eca84933ffb00149a2be2a9edade8b336f8cfcdfbfa0dec430d1db",
+      "valueHash": "42906e2df1fe602536e4a982f1a5056f62c7806e3eb3862709b85fe81d3a5970"
+    },
+    {
+      "name": "FactAdmissionSourceBound.boundedLedger",
+      "kind": "definition",
+      "type": "List (FactAdmissionSourceBound.State × Nat)",
+      "typeHash": "513e66a134fe0db56d7def36cee6d67e033a0cf7af8cd987a367f38eb718221e",
+      "valueHash": "efd2f51a943bb6fff8555ad07d78680e29d09474d4aa84a1b074c296e143fdac"
+    },
+    {
+      "name": "FactAdmissionSourceBound.boundedSources",
+      "kind": "definition",
+      "type": "List FactAdmissionSourceBound.Source",
+      "typeHash": "cd7a510996eca84933ffb00149a2be2a9edade8b336f8cfcdfbfa0dec430d1db",
+      "valueHash": "bfda3ec840b4dd3feebc68dd919ce7063232f488eda3d69fad2d19cb7d5bcc82"
+    },
+    {
+      "name": "FactAdmissionSourceBound.character_byte_lower",
+      "kind": "theorem",
+      "type": "∀ (v : FactAdmissionSourceBound.Source), FactAdmissionSourceBound.jsonCharacters v ≤ FactAdmissionSourceBound.jsonBytes v",
+      "typeHash": "406f57bb6ff9b3ef2bc4eabb028e2008f2af8d716b9005ca9360eed7cd74a8c5",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.contentBytes",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "297c51c236ed76cb648097a7e3288391d71c56c33c39792be1157feeecc4fbee",
+      "valueHash": "4220e5c84b08292789979131ae25b9604fd2d1ae2f2ca3bcc54cdf76706a4260"
+    },
+    {
+      "name": "FactAdmissionSourceBound.currentWorkspace",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "f7809ec4e44779db97bb7c62b24f5cb5c59f86340d953a364ea95d26784052e4",
+      "valueHash": "83d2deaac783be7a76229e3ea1cdf08f9279c255583d4a241bec545b90692cf8"
+    },
+    {
+      "name": "FactAdmissionSourceBound.current_workspace_lower",
+      "kind": "theorem",
+      "type": "∀ (v : FactAdmissionSourceBound.Source), 2 * FactAdmissionSourceBound.detach_json_source v ≤ FactAdmissionSourceBound.currentWorkspace v",
+      "typeHash": "a131dc5c900f68f14243a52d6ae9d747bb8f5127229c4d9b0c0f1c2cffe4bb0b",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.detach_json_source",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "297c51c236ed76cb648097a7e3288391d71c56c33c39792be1157feeecc4fbee",
+      "valueHash": "140c4f424886db8583a115b5e55885feabef9e6fcbf54b47cbb4602f0667ed1a"
+    },
+    {
+      "name": "FactAdmissionSourceBound.detach_json_source.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.Source → Sort u_1) → (x : FactAdmissionSourceBound.Source) → ((r : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text r)) → ((token : String) → motive (FactAdmissionSourceBound.Source.scalar token)) → (Unit → motive FactAdmissionSourceBound.Source.nil) → (Unit → motive FactAdmissionSourceBound.Source.empty) → ((h t : FactAdmissionSourceBound.Source) → motive (h.cons t)) → ((k : FactAdmissionSourceBound.Key) → (v t : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field k v t)) → motive x",
+      "typeHash": "01dc6d4c317f7d1bd14a9427342139e2361c3e766132e436c923cf4dbb6609b2",
+      "valueHash": "28dc1aa64ac73a417fee2330056cbfd6b38deab67269b43cc4805683e657f155"
+    },
+    {
+      "name": "FactAdmissionSourceBound.escapeExtra",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "8c7f0c277b4fd24dfab31cd3c156fe6eee4d412bb1645a994626af105c5e9fa4",
+      "valueHash": "39cf5e0abc58f0d4f1fa4252a8bb2531070cee78cebdcd95bd8e2b9bd9b41224"
+    },
+    {
+      "name": "FactAdmissionSourceBound.exact_boundary_admitted",
+      "kind": "theorem",
+      "type": "∀ (minimum : Nat), FactAdmissionSourceBound.sourceRejected minimum (2 * minimum) = false",
+      "typeHash": "fdcdae463831474b28cdf715502bcfab905e38f469e077abaa24c3882f48f733",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.fullTrace",
+      "kind": "definition",
+      "type": "Option FactAdmissionSourceBound.State",
+      "typeHash": "8d014fe817d66339870409d3fff544baba48671cca2a38d301b6c32190453960",
+      "valueHash": "0e5e3ab22f8ae000c945622a6e9ff5b2526b74163263a4a5cbfd9558165cfbf5"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqKey",
+      "kind": "definition",
+      "type": "DecidableEq FactAdmissionSourceBound.Key",
+      "typeHash": "fa676307e7c07be0264f8443bf520495fd6e37276909778db178fc7726aaab9b",
+      "valueHash": "c0a0d5dfc26a3e0cedee6af5d97ef1eebd34fed29b8cee9068f1ae660cf25af7"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqKey.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : FactAdmissionSourceBound.Key) → Decidable (x = x_1)",
+      "typeHash": "571bde4a69fc8e8f845c52931de2ae63f1513fae9bfcb5acba4d75e58d2dedee",
+      "valueHash": "a6ecc84fa1bcfd8de4ed67507d119388be522182f463bbc7273d404ed26ff1d1"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqKey.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.Key → FactAdmissionSourceBound.Key → Sort u_1) → (x x_1 : FactAdmissionSourceBound.Key) → ((a b : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Key.text a) (FactAdmissionSourceBound.Key.text b)) → ((runs : FactAdmissionSourceBound.Runs) → (token : String) → motive (FactAdmissionSourceBound.Key.text runs) (FactAdmissionSourceBound.Key.scalar token)) → ((token : String) → (runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Key.scalar token) (FactAdmissionSourceBound.Key.text runs)) → ((a b : String) → motive (FactAdmissionSourceBound.Key.scalar a) (FactAdmissionSourceBound.Key.scalar b)) → motive x x_1",
+      "typeHash": "a9ba9a2898fd5b5ccc8e879de6b6cd0ad2677a2133482cb521ce05a342bb27bf",
+      "valueHash": "fe0bc421c268bd6b50ab32ea12e6b0a99eabb46e0cfceb5c60d9a775aa4a3cfe"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqSource",
+      "kind": "definition",
+      "type": "DecidableEq FactAdmissionSourceBound.Source",
+      "typeHash": "9a168cea27ffb89800499a99a2c0deeaad38526ceb5e71f9705be2ca4c32a3a4",
+      "valueHash": "390bbc362e092eddca37652a2432eb0bcf97cb49bde5acaa383d409a623b9156"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqSource.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : FactAdmissionSourceBound.Source) → Decidable (x = x_1)",
+      "typeHash": "98a704b882a4ae55000d8eec326c0d8da140b39f82c77c696dadf16477113691",
+      "valueHash": "649fe1ecf2af48d4bb3319d2cafa29401e32cb25efc6985b03968e2f18fb81de"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqSource.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.Source → FactAdmissionSourceBound.Source → Sort u_1) → (x x_1 : FactAdmissionSourceBound.Source) → ((a b : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text a) (FactAdmissionSourceBound.Source.text b)) → ((runs : FactAdmissionSourceBound.Runs) → (token : String) → motive (FactAdmissionSourceBound.Source.text runs) (FactAdmissionSourceBound.Source.scalar token)) → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text runs) FactAdmissionSourceBound.Source.nil) → ((runs : FactAdmissionSourceBound.Runs) → (head tail : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.text runs) (head.cons tail)) → ((runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text runs) FactAdmissionSourceBound.Source.empty) → ((runs : FactAdmissionSourceBound.Runs) → (key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.text runs) (FactAdmissionSourceBound.Source.field key value rest)) → ((token : String) → (runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.scalar token) (FactAdmissionSourceBound.Source.text runs)) → ((a b : String) → motive (FactAdmissionSourceBound.Source.scalar a) (FactAdmissionSourceBound.Source.scalar b)) → ((token : String) → motive (FactAdmissionSourceBound.Source.scalar token) FactAdmissionSourceBound.Source.nil) → ((token : String) → (head tail : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.scalar token) (head.cons tail)) → ((token : String) → motive (FactAdmissionSourceBound.Source.scalar token) FactAdmissionSourceBound.Source.empty) → ((token : String) → (key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.scalar token) (FactAdmissionSourceBound.Source.field key value rest)) → ((runs : FactAdmissionSourceBound.Runs) → motive FactAdmissionSourceBound.Source.nil (FactAdmissionSourceBound.Source.text runs)) → ((token : String) → motive FactAdmissionSourceBound.Source.nil (FactAdmissionSourceBound.Source.scalar token)) → (Unit → motive FactAdmissionSourceBound.Source.nil FactAdmissionSourceBound.Source.nil) → ((head tail : FactAdmissionSourceBound.Source) → motive FactAdmissionSourceBound.Source.nil (head.cons tail)) → (Unit → motive FactAdmissionSourceBound.Source.nil FactAdmissionSourceBound.Source.empty) → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive FactAdmissionSourceBound.Source.nil (FactAdmissionSourceBound.Source.field key value rest)) → ((head tail : FactAdmissionSourceBound.Source) → (runs : FactAdmissionSourceBound.Runs) → motive (head.cons tail) (FactAdmissionSourceBound.Source.text runs)) → ((head tail : FactAdmissionSourceBound.Source) → (token : String) → motive (head.cons tail) (FactAdmissionSourceBound.Source.scalar token)) → ((head tail : FactAdmissionSourceBound.Source) → motive (head.cons tail) FactAdmissionSourceBound.Source.nil) → ((a a_1 b b_1 : FactAdmissionSourceBound.Source) → motive (a.cons a_1) (b.cons b_1)) → ((head tail : FactAdmissionSourceBound.Source) → motive (head.cons tail) FactAdmissionSourceBound.Source.empty) → ((head tail : FactAdmissionSourceBound.Source) → (key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive (head.cons tail) (FactAdmissionSourceBound.Source.field key value rest)) → ((runs : FactAdmissionSourceBound.Runs) → motive FactAdmissionSourceBound.Source.empty (FactAdmissionSourceBound.Source.text runs)) → ((token : String) → motive FactAdmissionSourceBound.Source.empty (FactAdmissionSourceBound.Source.scalar token)) → (Unit → motive FactAdmissionSourceBound.Source.empty FactAdmissionSourceBound.Source.nil) → ((head tail : FactAdmissionSourceBound.Source) → motive FactAdmissionSourceBound.Source.empty (head.cons tail)) → (Unit → motive FactAdmissionSourceBound.Source.empty FactAdmissionSourceBound.Source.empty) → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive FactAdmissionSourceBound.Source.empty (FactAdmissionSourceBound.Source.field key value rest)) → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → (runs : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.field key value rest) (FactAdmissionSourceBound.Source.text runs)) → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → (token : String) → motive (FactAdmissionSourceBound.Source.field key value rest) (FactAdmissionSourceBound.Source.scalar token)) → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field key value rest) FactAdmissionSourceBound.Source.nil) → ((key : FactAdmissionSourceBound.Key) → (value rest head tail : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field key value rest) (head.cons tail)) → ((key : FactAdmissionSourceBound.Key) → (value rest : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field key value rest) FactAdmissionSourceBound.Source.empty) → ((a : FactAdmissionSourceBound.Key) → (a_1 a_2 : FactAdmissionSourceBound.Source) → (b : FactAdmissionSourceBound.Key) → (b_1 b_2 : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field a a_1 a_2) (FactAdmissionSourceBound.Source.field b b_1 b_2)) → motive x x_1",
+      "typeHash": "81b47d73a034d066ff1c3f3d30eff26c2a8378ac4b7189bd170955b9e251d132",
+      "valueHash": "5e8138565d23c9a0647ca72c82df3b29731c0b20aeb407515608add8a1725de3"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqState",
+      "kind": "definition",
+      "type": "DecidableEq FactAdmissionSourceBound.State",
+      "typeHash": "1d04a782b8c3eee9611eae5581d7467c2ac87b891e08a2deca33958fda0a10ff",
+      "valueHash": "88405860aa027431acdf4e2cba97db9a8d96c310f5d3bd0e724679d820b31649"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqState.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : FactAdmissionSourceBound.State) → Decidable (x = x_1)",
+      "typeHash": "191a65941611d411b2dec74db7708052d1388a0c9b8bd0b0f5b9f33bf18886e3",
+      "valueHash": "8f911928cb7684b58bca6e62a2e2abe0017e98779f2ce0a82d47a2108c34b822"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableEqState.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.State → FactAdmissionSourceBound.State → Sort u_1) → (x x_1 : FactAdmissionSourceBound.State) → ((a a_1 a_2 b b_1 b_2 : Nat) → motive { pending := a, preparing := a_1, characters := a_2 } { pending := b, preparing := b_1, characters := b_2 }) → motive x x_1",
+      "typeHash": "5ca12412edcdbc911f524d0cff7d4cbc96ccb20af1dba4f2940f29ce9a9e0b78",
+      "valueHash": "6e3a444fcc7db6cbf1f99158270d291af6c6d2bfeadcb827fbd92a9165e197ee"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(capacity limit : Nat) → (s : FactAdmissionSourceBound.State) → Decidable (FactAdmissionSourceBound.Invariant capacity limit s)",
+      "typeHash": "b80ff69ffdf7588b495675cc68f7e76b662b2643606b63fa048b3176a122a01c",
+      "valueHash": "fab4b5869c3abd17c09c4a81700204e720024932854b5caf0d210957a0096e6d"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprKey",
+      "kind": "definition",
+      "type": "Repr FactAdmissionSourceBound.Key",
+      "typeHash": "7a042959c65bf8977d942f686cbed56041ab869262a71b282e69f9ac61ecf3cd",
+      "valueHash": "000360cb061c19cc5386f47ec9d818da58f9a74111f12b5f1a12c269a5687c96"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprKey.repr",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Key → Nat → Format",
+      "typeHash": "a991011f891637e1d8ee4bca2690c019ad9cd0558718725ae38290f2d48a29d5",
+      "valueHash": "d5394fea2acc8c1e46c1ad7d7daa4875c4a0afba3a17436184d89e15f07c65a1"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprKey.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.Key → Sort u_1) → (x : FactAdmissionSourceBound.Key) → ((a : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Key.text a)) → ((a : String) → motive (FactAdmissionSourceBound.Key.scalar a)) → motive x",
+      "typeHash": "e59f0044c5bf84f403616dac8c71c75f8be51930a34c1555a5d98a6d6ff0fc21",
+      "valueHash": "3ee6462754873a1b14ec1698ab54b2ce5412c0551cce1210b8206ed042d52fb1"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprSource",
+      "kind": "definition",
+      "type": "Repr FactAdmissionSourceBound.Source",
+      "typeHash": "5d0f8045ada0d53257501fb0eab44df748a89eb4cf25c39f45f7eb6b2ca12b05",
+      "valueHash": "c93f9608adb1a091a0b51a631d451f1c8e74e220abb4ab1c58961245a2c59fbb"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprSource.repr",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat → Format",
+      "typeHash": "6c1cd0d000e094e87ad9ce04a64cc718668378c3a37917ef0be7c43803a8ae92",
+      "valueHash": "f17d1243786b6b2ac6a6996fdca083285e56c56d6c466d58ebc36cb816280642"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprSource.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.Source → Sort u_1) → (x : FactAdmissionSourceBound.Source) → ((a : FactAdmissionSourceBound.Runs) → motive (FactAdmissionSourceBound.Source.text a)) → ((a : String) → motive (FactAdmissionSourceBound.Source.scalar a)) → (Unit → motive FactAdmissionSourceBound.Source.nil) → ((a a_1 : FactAdmissionSourceBound.Source) → motive (a.cons a_1)) → (Unit → motive FactAdmissionSourceBound.Source.empty) → ((a : FactAdmissionSourceBound.Key) → (a_1 a_2 : FactAdmissionSourceBound.Source) → motive (FactAdmissionSourceBound.Source.field a a_1 a_2)) → motive x",
+      "typeHash": "49373aed5de45f554907b3f3f1e9298f8724c760bfffef915b3b18bb35bbbeb8",
+      "valueHash": "f1aeeb5e7524d9856d621e6bbe457631e81f412fad4fad3cf5f52d6c164d9cad"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprState",
+      "kind": "definition",
+      "type": "Repr FactAdmissionSourceBound.State",
+      "typeHash": "db445dfc2e97accffbfb27c6977bb83d12d99f1ec5e2afe151bea0f565e4b2a0",
+      "valueHash": "78a6977b42ece1a442aff80655c50fdcd962a8f093a8d8353b4a709ba176a53e"
+    },
+    {
+      "name": "FactAdmissionSourceBound.instReprState.repr",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat → Format",
+      "typeHash": "d61aec325373cca397e6b2b5734dc8f00194772f265d8f81ad0c1d2e6c2359f3",
+      "valueHash": "3afc2c72aad10a85207eb62f884b2bda2e19edb1721788be8165bae185bd2079"
+    },
+    {
+      "name": "FactAdmissionSourceBound.jsonBytes",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "297c51c236ed76cb648097a7e3288391d71c56c33c39792be1157feeecc4fbee",
+      "valueHash": "e724220c2864bf0362286c12fd18e9a30c21674724472c88bb76ca1c6496cc93"
+    },
+    {
+      "name": "FactAdmissionSourceBound.jsonCharacters",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "297c51c236ed76cb648097a7e3288391d71c56c33c39792be1157feeecc4fbee",
+      "valueHash": "544e8e57f7a52b1eb9eedadde5b4ebd6e9ea7acb003c57e2c0ba041db102301b"
+    },
+    {
+      "name": "FactAdmissionSourceBound.jsonWidth",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "297c51c236ed76cb648097a7e3288391d71c56c33c39792be1157feeecc4fbee",
+      "valueHash": "ee9bde68d24a6c02a354a4987bc1c1b3b63c4b59942e5bba8afaac97ecb30356"
+    },
+    {
+      "name": "FactAdmissionSourceBound.key_byte_lower",
+      "kind": "theorem",
+      "type": "∀ (k : FactAdmissionSourceBound.Key), k.jsonCharacters ≤ k.jsonBytes",
+      "typeHash": "17d81bad0da8c06e8728cb7e7f8c7704f7cab544e7741965d63a62eef9581f1f",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.key_character_lower",
+      "kind": "theorem",
+      "type": "∀ (k : FactAdmissionSourceBound.Key), k.characters + 2 ≤ k.jsonCharacters",
+      "typeHash": "897990bc8760cdd005f02a27a3969d20000a5df7c2ff62f5d30a6ce9ee39ac89",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.key_content_bound",
+      "kind": "theorem",
+      "type": "∀ (k : FactAdmissionSourceBound.Key), k.contentBytes ≤ 4 * k.characters",
+      "typeHash": "01fb901ba02447554f5e0cede252bd62107ed2d4c5c6faf5b3f63e1ccc26a7b8",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.ledgerGood",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat → Bool",
+      "typeHash": "578704b24bb129181dfb5c7b308ebe92358f98dc2ceda758a6d9a2315db4d0dd",
+      "valueHash": "010594d2fbcbf28db1345ca1ba8117ab535e5a6027126c04531ec0bb7fd99cc3"
+    },
+    {
+      "name": "FactAdmissionSourceBound.minimum_character_lower",
+      "kind": "theorem",
+      "type": "∀ (v : FactAdmissionSourceBound.Source), FactAdmissionSourceBound.detach_json_source v ≤ FactAdmissionSourceBound.jsonCharacters v",
+      "typeHash": "a71bcf03d7aab644791485c9b94fdd72387a4136baee6c8acc3e741e4db1a40d",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.newest_refusal_keeps_old",
+      "kind": "theorem",
+      "type": "∀ (capacity limit : Nat) (s : FactAdmissionSourceBound.State) (n : Nat), s.pending ≥ capacity ∨ s.characters + n > limit → FactAdmissionSourceBound.attempt capacity limit s n = (false, s)",
+      "typeHash": "d76572c5766f9457ce430805d5300959eba1a93e2fcabd3bb8b2e163d64bf380",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.no_false_singleton_rejection",
+      "kind": "theorem",
+      "type": "∀ (v : FactAdmissionSourceBound.Source) (limit : Nat), FactAdmissionSourceBound.originalWorkspace v ≤ limit → FactAdmissionSourceBound.sourceRejected (FactAdmissionSourceBound.detach_json_source v) limit = false",
+      "typeHash": "a9132ba5cf3539add79095d8d02a2f2b019d1853a0a30945a204ce71e4da9998",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.objectSeparator",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "297c51c236ed76cb648097a7e3288391d71c56c33c39792be1157feeecc4fbee",
+      "valueHash": "b9fa327554473e7db8fccd322d81d7ac5bfe13cc283a5a8a54c44266ab271602"
+    },
+    {
+      "name": "FactAdmissionSourceBound.objectSeparator.match_1",
+      "kind": "definition",
+      "type": "(motive : FactAdmissionSourceBound.Source → Sort u_1) → (x : FactAdmissionSourceBound.Source) → (Unit → motive FactAdmissionSourceBound.Source.empty) → ((x : FactAdmissionSourceBound.Source) → motive x) → motive x",
+      "typeHash": "e63e6baf902400bff0e23afa85b5d6b061a5283fa9576d0b692f75326b2af743",
+      "valueHash": "7a81b768aee20050f19b9c5e02c3a386de29fb224a87d648fcfd1325e1b6c43b"
+    },
+    {
+      "name": "FactAdmissionSourceBound.originalWorkspace",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Nat",
+      "typeHash": "f7809ec4e44779db97bb7c62b24f5cb5c59f86340d953a364ea95d26784052e4",
+      "valueHash": "4fcbfb8ca7287b91029ab2aba5716b8d4eeacda7a1c0f12107ddb76c25a37d04"
+    },
+    {
+      "name": "FactAdmissionSourceBound.original_workspace_lower",
+      "kind": "theorem",
+      "type": "∀ (v : FactAdmissionSourceBound.Source), 2 * FactAdmissionSourceBound.detach_json_source v ≤ FactAdmissionSourceBound.originalWorkspace v",
+      "typeHash": "93e68eaf0af8858e0f5c6d94ae1140865c9c0f8c425d9e590b5aac4299fe75c8",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.publication_preserves",
+      "kind": "theorem",
+      "type": "∀ (capacity limit : Nat) (s : FactAdmissionSourceBound.State) (n : Nat), FactAdmissionSourceBound.Invariant capacity limit s → 0 < s.preparing ∧ n ≤ s.characters → FactAdmissionSourceBound.Invariant capacity limit (FactAdmissionSourceBound.releasePreparation s n) ∧ (FactAdmissionSourceBound.releasePreparation s n).pending = s.pending ∧ (FactAdmissionSourceBound.releasePreparation s n).preparing + 1 = s.preparing ∧ (FactAdmissionSourceBound.releasePreparation s n).characters + n = s.characters",
+      "typeHash": "880107d05a96dae2356750ae8825278230b08c01ed96272b338c9f499932d6b3",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.register",
+      "kind": "definition",
+      "type": "Nat → Nat → FactAdmissionSourceBound.State → Nat → Option FactAdmissionSourceBound.State",
+      "typeHash": "722885f973a3caa142da9f3a96fd438702b2e982e7d033551b49de953a8e6a95",
+      "valueHash": "3bc5351af0bc477815024f4fc8405908367d97e08cffcb819770303ceb4cb0a7"
+    },
+    {
+      "name": "FactAdmissionSourceBound.register_preserves",
+      "kind": "theorem",
+      "type": "∀ (capacity limit : Nat) (s t : FactAdmissionSourceBound.State) (n : Nat), FactAdmissionSourceBound.Invariant capacity limit s → FactAdmissionSourceBound.register capacity limit s n = some t → FactAdmissionSourceBound.Invariant capacity limit t ∧ t.pending = s.pending + 1 ∧ t.preparing = s.preparing + 1 ∧ t.characters = s.characters + n",
+      "typeHash": "31169981d913f3c9106c54dffa832d766d52a8d9483e62b0be336c9335d5def0",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.register_reject_inverse",
+      "kind": "theorem",
+      "type": "∀ (capacity limit : Nat) (s t : FactAdmissionSourceBound.State) (n : Nat), FactAdmissionSourceBound.register capacity limit s n = some t → FactAdmissionSourceBound.releaseRejected t n = s",
+      "typeHash": "e8b7b952a0e060d7f019ed2cecde15c536c445981bd8719d929fc85df733464c",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.rejection_preserves",
+      "kind": "theorem",
+      "type": "∀ (capacity limit : Nat) (s : FactAdmissionSourceBound.State) (n : Nat), FactAdmissionSourceBound.Invariant capacity limit s → 0 < s.preparing ∧ n ≤ s.characters → FactAdmissionSourceBound.Invariant capacity limit (FactAdmissionSourceBound.releaseRejected s n) ∧ (FactAdmissionSourceBound.releaseRejected s n).pending + 1 = s.pending ∧ (FactAdmissionSourceBound.releaseRejected s n).preparing + 1 = s.preparing ∧ (FactAdmissionSourceBound.releaseRejected s n).characters + n = s.characters",
+      "typeHash": "988a2701b63f4fc94b77f4a358d77fed8283d9efa15d7bf5c90ab1ba0187ac7d",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.releasePreparation",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat → FactAdmissionSourceBound.State",
+      "typeHash": "33d62dc0e749e264f4fb0b2faef877bf33c807361057c4b4d7afd958b16fd0f7",
+      "valueHash": "d4346cf8c6db67fc099ecf1b417417a26220307e5a237329893a58c8588265f0"
+    },
+    {
+      "name": "FactAdmissionSourceBound.releaseRejected",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.State → Nat → FactAdmissionSourceBound.State",
+      "typeHash": "33d62dc0e749e264f4fb0b2faef877bf33c807361057c4b4d7afd958b16fd0f7",
+      "valueHash": "edb6eee438ed10899f34a919e98f646e7d1cdc4070010ff0e355ab35567bfe4c"
+    },
+    {
+      "name": "FactAdmissionSourceBound.runCharacters",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Runs → Nat",
+      "typeHash": "42817ed5d909d0bee35232a33436304181664f0540cc510817ac393d98326499",
+      "valueHash": "ce539b6ed0608e33e366db8848f2b0ef2c3baed08fe5428782388a79169b2645"
+    },
+    {
+      "name": "FactAdmissionSourceBound.runEscapes",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Runs → Nat",
+      "typeHash": "42817ed5d909d0bee35232a33436304181664f0540cc510817ac393d98326499",
+      "valueHash": "003b145e91f84ec0f6c5b331e5b2597e6045820fcfa0801e88055ff9c7215f09"
+    },
+    {
+      "name": "FactAdmissionSourceBound.runUtf8",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Runs → Nat",
+      "typeHash": "42817ed5d909d0bee35232a33436304181664f0540cc510817ac393d98326499",
+      "valueHash": "21ae1e4948dcc701835465e191b42d22aa3854ab8de92749f6721e6e7acd885d"
+    },
+    {
+      "name": "FactAdmissionSourceBound.runWidth",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Runs → Nat",
+      "typeHash": "42817ed5d909d0bee35232a33436304181664f0540cc510817ac393d98326499",
+      "valueHash": "b82d2b0a6f9a5afe6eafc5757c4eda8924297f1643e8a3064f5b42a224f2dc5c"
+    },
+    {
+      "name": "FactAdmissionSourceBound.run_utf8_lower",
+      "kind": "theorem",
+      "type": "∀ (r : FactAdmissionSourceBound.Runs), FactAdmissionSourceBound.runCharacters r ≤ FactAdmissionSourceBound.runUtf8 r",
+      "typeHash": "7184a5396e76306b165365d10b14bf77e1d13ce244d01be780d67ced4decb117",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.run_width_bounds",
+      "kind": "theorem",
+      "type": "∀ (r : FactAdmissionSourceBound.Runs), 1 ≤ FactAdmissionSourceBound.runWidth r ∧ FactAdmissionSourceBound.runWidth r ≤ 4",
+      "typeHash": "5c1d8deda5500dfa97e6eadb994695dcd83f143cce5e3e9eddc507a9695ed025",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.sourceGood",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Bool",
+      "typeHash": "522e1124d414fb414a7b8a7f9cd5f2998b5cb185181a30982e9b08c3439d7938",
+      "valueHash": "e43d57f66bb29d42f0a75827f0096e4e1b50e99631bd25d189a762322f0e34f3"
+    },
+    {
+      "name": "FactAdmissionSourceBound.sourceRejected",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "dd2ed80a5b6b0619faa0dc0a749dd09975e2a22258e895a6d703006834b752b9",
+      "valueHash": "6bb98bb0af9f36ad609aa79efa155caf2725913aed27007413a5ca06b5e9aa56"
+    },
+    {
+      "name": "FactAdmissionSourceBound.sourceValidUtf8",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Source → Bool",
+      "typeHash": "9e92b49dbd9be4c17918186c4d0a36fe9a793a6496463888bc007db5af6e7b57",
+      "valueHash": "c08eaed0f29893c1c940cfcdf4513538ef43ff11c8fc74b3c204081f0ec1ac92"
+    },
+    {
+      "name": "FactAdmissionSourceBound.source_content_bound",
+      "kind": "theorem",
+      "type": "∀ (v : FactAdmissionSourceBound.Source), FactAdmissionSourceBound.contentBytes v ≤ 4 * FactAdmissionSourceBound.detach_json_source v",
+      "typeHash": "9f09df67f09f9d6012d0a1e962a516196e74ceb927990b6ff3f3e51b87610111",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.strictly_below_rejected",
+      "kind": "theorem",
+      "type": "∀ (minimum limit : Nat), limit < 2 * minimum → FactAdmissionSourceBound.sourceRejected minimum limit = true",
+      "typeHash": "003f52d18ae4028022fadbc936627b1f222b036ff48157dc2b148a12213aa61e",
+      "valueHash": null
+    },
+    {
+      "name": "FactAdmissionSourceBound.textWidth",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "8c7f0c277b4fd24dfab31cd3c156fe6eee4d412bb1645a994626af105c5e9fa4",
+      "valueHash": "f12d992922e6d0d539125d6dc4cb0297747a5a4bc5f1fa6e514c8b5b3d4403f2"
+    },
+    {
+      "name": "FactAdmissionSourceBound.unicodeAlphabet",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "18c21b7fd81dbe30149e8add0e522a538d5e0b1654ae2f1a129e530c3bd5ca31"
+    },
+    {
+      "name": "FactAdmissionSourceBound.utf8Width",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "8c7f0c277b4fd24dfab31cd3c156fe6eee4d412bb1645a994626af105c5e9fa4",
+      "valueHash": "f90e668d8ea18fc4e3b599520c3db1e9f12cb13079a1f958e132819c14523fd7"
+    },
+    {
+      "name": "FactAdmissionSourceBound.validUtf8",
+      "kind": "definition",
+      "type": "FactAdmissionSourceBound.Runs → Bool",
+      "typeHash": "8c622751f3da9123bec26bcc2158bbc599ff712950016d560d3375e9cb1d9bab",
+      "valueHash": "4cf991ff4ff48740c2ebe2e29797aa09d7b48f7bb15189e521b0b9d63d58efc4"
+    },
+    {
+      "name": "FactAdmissionSourceBound.width_bounds",
+      "kind": "theorem",
+      "type": "∀ (v : FactAdmissionSourceBound.Source), 1 ≤ FactAdmissionSourceBound.jsonWidth v ∧ FactAdmissionSourceBound.jsonWidth v ≤ 4",
+      "typeHash": "70ae2835b1d4877bda7a80013bf7826473ad760361ef8358ca11fb8d759bdd51",
+      "valueHash": null
+    }
+  ]
+}

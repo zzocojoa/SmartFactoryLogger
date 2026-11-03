@@ -1,0 +1,60 @@
+# Frozen properties before first TLC; added fault/ref aliases without weakening.
+# Reproduce the whole matrix with filters safety-small, safety-large and live,
+# each under timeout120s (the large run is isolated, no states/cases discarded).
+# Finite120s wrapper budget per command; no performance,
+# GIL, allocator/RSS or full JSON correctness claim. State counts are protocol states.
+# Safety first: independent source/count/byte cases and native failure boundaries.
+spec FactAdmissionPipeline.tla
+check INVARIANTS TypeOK LeaseAccounting ResourceOwnership BudgetBounds SourceRelease SealedAdmission OwnerIdentity FIFOPublication DrainSafety CloseResultSafety PhysicalReleaseSafety FutureIsolation FailureRetention RestartSafety
+reach RawRegistered | safety-basic
+reach CountFull | count-full
+reach SourceFull | source-full
+reach EncodingReserved | safety-basic
+reach SourceDropped | safety-basic
+reach DecodeReserved | safety-basic
+reach AdmissionParked | safety-basic
+reach FileParked | safety-basic
+reach ByteRejected | byte-reject
+reach DecodeRejected | decode-tight
+reach ScratchFull | scratch-tight
+reach LateAfterSeal | sealed-close
+reach ActiveDrainBarrier | sealed-close
+reach CrossGeneration | generation-old
+reach CancelledNative | sealed-close
+reach TimedOutOwned | sealed-close
+reach ReapedAfterTimeout | sealed-close
+reach OlderCloseSharedAlive | generation-old
+reach FatalBacklogOwned | service-fatal
+reach ArchivedBeforeServiceFailure | generation-fatal
+reach UnexpectedTraceback | unexpected-encoder
+reach RestartDenied | sealed-close
+reach RestartGranted | sealed-close
+reach Released | sealed-close
+run safety-small safety-basic items=2 | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=0 CloseAt=2 Cancel=FALSE FailMode=0 FailAt={}
+run safety-small count-full items=3 | Items=3 Generations=1 Capacity=1 Limit=8 SizeMode=1 SwitchAt=3 CloseKind=0 CloseAt=3 Cancel=FALSE FailMode=0 FailAt={}
+run safety-small source-full items=3 | Items=3 Generations=1 Capacity=3 Limit=4 SizeMode=3 SwitchAt=3 CloseKind=0 CloseAt=3 Cancel=FALSE FailMode=0 FailAt={}
+run safety-small byte-reject items=2 | Items=2 Generations=1 Capacity=2 Limit=4 SizeMode=2 SwitchAt=2 CloseKind=0 CloseAt=2 Cancel=FALSE FailMode=0 FailAt={}
+run safety-small decode-tight items=2 | Items=2 Generations=1 Capacity=2 Limit=4 SizeMode=1 SwitchAt=2 CloseKind=0 CloseAt=2 Cancel=FALSE FailMode=0 FailAt={}
+run safety-small scratch-tight items=2 | Items=2 Generations=1 Capacity=2 Limit=7 SizeMode=1 SwitchAt=2 CloseKind=0 CloseAt=2 Cancel=FALSE FailMode=0 FailAt={}
+run safety-small sealed-close items=2 | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=2 CloseAt=1 Cancel=TRUE FailMode=0 FailAt={}
+run safety-small generation-old items=2 | Items=2 Generations=2 Capacity=2 Limit=8 SizeMode=1 SwitchAt=1 CloseKind=1 CloseAt=1 Cancel=FALSE FailMode=0 FailAt={}
+run safety-large generation-all items=3 | Items=3 Generations=2 Capacity=2 Limit=8 SizeMode=1 SwitchAt=1 CloseKind=2 CloseAt=2 Cancel=FALSE FailMode=0 FailAt={}
+run safety-small preparation-fail items=2 | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=2 CloseAt=2 Cancel=FALSE FailMode=1 FailAt={1,2}
+run safety-small encoding-fail items=2 | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=2 CloseAt=2 Cancel=FALSE FailMode=2 FailAt={1,2}
+run safety-small write-fail items=2 | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=2 CloseAt=2 Cancel=FALSE FailMode=3 FailAt={1,2}
+run safety-small service-fatal items=2 | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=2 CloseAt=2 Cancel=FALSE FailMode=4 FailAt={1}
+run safety-small generation-fatal items=2 | Items=2 Generations=2 Capacity=2 Limit=8 SizeMode=1 SwitchAt=1 CloseKind=1 CloseAt=1 Cancel=FALSE FailMode=4 FailAt={2}
+run safety-small unexpected-encoder items=1 | Items=1 Generations=1 Capacity=1 Limit=8 SizeMode=1 SwitchAt=1 CloseKind=2 CloseAt=1 Cancel=FALSE FailMode=5 FailAt={1}
+run safety-small publication-fail items=2 | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=2 CloseAt=2 Cancel=FALSE FailMode=6 FailAt={1,2}
+run safety-small shipped-capacity-and-bytes items=3 | Items=3 Generations=1 Capacity=256 Limit=16777216 SizeMode=1 SwitchAt=3 CloseKind=0 CloseAt=3 Cancel=FALSE FailMode=0 FailAt={}
+
+# Liveness with the same fixed properties. Exactly one admission worker remains
+# the shipped architecture; there is no artificial1/2/3-admission-worker variant.
+spec FactAdmissionPipeline.tla
+check PROPERTIES Progress CloseReturns ServiceStops
+run live-empty close-before-first | Items=0 Generations=1 Capacity=1 Limit=8 SizeMode=1 SwitchAt=0 CloseKind=2 CloseAt=0 Cancel=FALSE FailMode=0 FailAt={}
+run live-one close-after-last | Items=1 Generations=1 Capacity=1 Limit=8 SizeMode=1 SwitchAt=1 CloseKind=2 CloseAt=1 Cancel=TRUE FailMode=0 FailAt={}
+run live-three no-close | Items=3 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=3 CloseKind=0 CloseAt=3 Cancel=FALSE FailMode=0 FailAt={}
+run live-five capacity-one | Items=5 Generations=1 Capacity=1 Limit=8 SizeMode=0 SwitchAt=5 CloseKind=0 CloseAt=5 Cancel=FALSE FailMode=0 FailAt={}
+run live-generation old-close | Items=2 Generations=2 Capacity=2 Limit=8 SizeMode=1 SwitchAt=1 CloseKind=1 CloseAt=1 Cancel=FALSE FailMode=0 FailAt={}
+run live-close-error | Items=2 Generations=1 Capacity=2 Limit=8 SizeMode=1 SwitchAt=2 CloseKind=2 CloseAt=1 Cancel=FALSE FailMode=2 FailAt={1}
