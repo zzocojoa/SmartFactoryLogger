@@ -378,28 +378,29 @@
             "title": "이력 인덱스·Python 객체 비용 별도 계측",
             "description": "_seen_keys와 spool index 등 payload상한 밖 비용을 장기자료크기와 함께 계측해 제한을 기록한다.",
             "details": "코드/근거: spot_observation_fact.py 및 queue/workspace runtime stats.\n검증·완료 조건: payload와 RSS/객체비용 구분표, 측정방법·입력규모·peak·제한 보존. 근거없는 새 인덱스 상한 금지.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [
               2
             ],
             "parentTaskId": 7,
             "parentId": "undefined",
-            "updatedAt": "2026-11-03T08:59:19.390Z"
+            "updatedAt": "2026-11-03T10:19:08.462Z"
           },
           {
             "id": 4,
             "title": "접수 전 직렬화·잠금 지연과 수집 연속성 확인",
             "description": "pending시각 이전 비용을 따로 측정하고 실제 수집 유지를 저해하는 경우만 수정한다.",
             "details": "코드/근거: queue enqueue_detailed, CSV admission, image admission.\n검증·완료 조건: 접수 전/후 latency 분리·0.5초/기본3초 poll·1초증거flush 위상에서 기존 예정시각이 밀리지 않고 온도수신 유지.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [
               3
             ],
             "parentTaskId": 7,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-03T10:20:55.317Z"
           }
         ],
-        "updatedAt": "2026-11-03T08:59:19.390Z"
+        "updatedAt": "2026-11-03T10:20:55.317Z"
       },
       {
         "id": "8",
@@ -725,7 +726,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-11-03T08:59:19.390Z",
+      "lastModified": "2026-11-03T10:20:55.317Z",
       "taskCount": 12,
       "completedCount": 6,
       "tags": [

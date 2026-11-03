@@ -1,11 +1,11 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 최종 코드 대조: **2026-11-03 재점검** · 브랜치: `codex/production-release-risk-validation-20261010`
-이번 계측 기준 HEAD는 **`a1abcc00f3bf83e0aa3f368d1405a0c3bf08e713`**다. 7.1·7.2 완료, 7.3 진행 중이다. 초기 이력11조건을 추적ON/OFF로 각각 실행해22회 관찰했고 입력hash·ID/행/서비스 수·선택 객체 graph·논리 예약 반환·worker 종료를 대조했다. 100,000행에서 선택 graph25.886MiB, 추적OFF native private 관찰 최대50.340MiB, 논리 payload 예약 최대4KiB로 구분했다. 첫 실행의 중계PID 메모리 값은 무효 기록으로 보존했다. spool/Path·CSV 실패·receipt 등록부·retired 세대 비용은7.3에, 실제 접수 전 지연과 poll 연속성은7.4에 남는다. U04/U06/U08/U09·별도A01, 이전 startup/control/lifespan 원인 미확정도 남는다. 제품 저장 로직·이력 상한·서버는 변경하지 않았다. [측정 구분표](http-persistence-index-memory-20261103.report.md)와 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)을 따른다.
+이번 완료 대조 기준 HEAD는 **`d5de61dab794cf2eea15e23bf932520b1e62da72`**다. 7.1·7.2·7.3 완료, 7.4 진행 중이다. 초기 이력11조건·22회에 더해 spool/CSV 등록부·실제 metadata 복구·retired 세대·driver 전체 파일 대조/게시 보호26조건·52회를 최종 검산했다. 논리 payload·고유 객체·Python traced/native 관찰값과 한계를 구분했고 새 RSS/이력 상한이나 자동 삭제는 추가하지 않았다. 원래60초 timeout·상세 map 기록 오류·중계PID 오류는 보존했다. 제품 저장 코드는 그대로다. 접수 전 직렬화·잠금 지연과 실제0.5초/기본3초 poll·1초flush의 연속성은7.4에서 검증하며 새 계측값은 아직 없다. U04/U06/U08/U09·별도A01과 기존 startup/control/lifespan 원인 미확정도 남는다. [7.3 완료 구분표](http-persistence-owner-memory-20261103.report.md)와 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)을 따른다.
 
-**기존 실행계획에서 남은 것은 U04·U05·U06·U08·U09의 5개 묶음·23개 하위 단계다.** 45개 중 완료22개·진행1개·대기22개다. U07의 작업4·5·6과 U05의7.1·7.2는 완료이고 현재7.3이 진행 중이다. 이는 결함 수나 기능 완료율이 아니라 작업 분해 수다. 별도 설정 주기 결함A01은 이23개에 포함하지 않는다.
+**기존 실행계획에서 남은 것은 U04·U05·U06·U08·U09의5개 묶음·22개 하위 단계다.** 45개 중 완료23개·진행1개·대기21개다. U07의 작업4·5·6과 U05의7.1·7.2·7.3은 완료이고 현재7.4가 진행 중이다. 이는 결함 수나 기능 완료율이 아니라 작업 분해 수다. 별도 설정 주기 결함A01은 이22개에 포함하지 않는다.
 
-이 문서는 구현 부족, 검증 부족, 최종 검사·통합을 구분한다. **23개 모두가 확인된 결함이라는 뜻은 아니다.** 아래 판정은 개발 브랜치 기준이며, 같은 문제가 운영 서버에서 발생했다는 판정이 아니다. 완료 이력과 예전 실패 로그는 별도 수행 기록에 보존한다.
+이 문서는 구현 부족, 검증 부족, 최종 검사·통합을 구분한다. **22개 모두가 확인된 결함이라는 뜻은 아니다.** 아래 판정은 개발 브랜치 기준이며, 같은 문제가 운영 서버에서 발생했다는 판정이 아니다. 완료 이력과 예전 실패 로그는 별도 수행 기록에 보존한다.
 
 기준: [현재 작업 목록](../../.taskmaster/tasks/tasks.json), [단계별 실행계획](../01-plan/features/http-persistence-taskmaster-20261028.plan.md), [구현 계약 r4](../01-plan/features/http-persistence-integrity.plan.md). 완료 이력은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에서 관리한다.
 
@@ -20,26 +20,25 @@
 
 | 실행 순서 | ID / 단계 수 | 앞으로 할 일 | 분류 |
 |---|---|---|---|
-| 1 | U05 / 2개: 7.3–7.4 | 객체·이력 비용과 접수 전 지연 분리 계측 | 계측·필요 시 보완 |
+| 1 | U05 / 1개: 7.4 | 접수 전 직렬화·잠금 지연과 실제 수집 연속성 계측 | 계측·필요 시 보완 |
 | 2 | U04 / 6개: 8.1–8.6 | 온도·이미지·CSV의 생산부터 저장·종료까지 독립 대조 | 구현·검증 보완 |
 | 3 | U06 / 5개: 9.1–9.5 | 저장 상태를 API·화면·최종 판정에 일관되게 연결 | 계약·소비부 보완 |
 | 4 | U08 / 7개: 10.1–11.4 | 17개 명세 대응, 시험 오류 정비, 최종 전체 검사·설치본 검증 | 검증·패키징 |
 | 5 | U09 / 3개: 12.1–12.3 | 검증된 변경의 master 통합·원격 반영 | 통합 |
-| 별도 | A01 / 기존 23개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
+| 별도 | A01 / 기존 22개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
 
-**진행 중인 단계는7.3**이다. 초기 이력/index의11조건·22회 관찰을 완료했다. [실측 표와 한계](http-persistence-index-memory-20261103.report.md)에 논리 payload·traced Python·고유 객체 graph·추적OFF native 메모리를 구분했다. spool/Path·metadata 실패/receipt 등록부·retired 세대에 대한 새 계측은 아직 남는다.
+**진행 중인 단계는7.4**다. 7.3의 초기 이력·spool·CSV 상태·이전 세대·전체 대조/게시 보호 객체 비용은 [완료 보고서](http-persistence-owner-memory-20261103.report.md)로 옮겼다.7.4는 실제 소스 경계와 [측정 방법](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-admission-timing-plan-r1.md)을 준비했으며 새 지연 계측값은 아직 없다.
 
-**바로 다음 작업:** 실제 API로 생성한 spool 파일·복구 단계의 Path/stamp/offset/timing root와 CSV 실패/receipt 등록부·retired 세대 비용을 독립 프로세스에서 계측한다. 기존7.2 관찰의 source/범위를 연결하되 새 고정 상한이나 자동 삭제는 추가하지 않는다.
+**바로 다음 작업:** 실제 queue/CSV/이미지 admission에서 호출 진입→잠금→직렬화 완료→event 게시→writer 처리 시각을 분리하고, 기존 fixture로 실제0.5초/기본3초 poll·1초flush 위상과 원래 예정 tick·수신/거절 ID를 대조한다. 실제 지연이 재현될 때만 필요한 코드를 보완한다.
 
 ## U05 — 메모리 비용과 접수 전 지연
 
 | 단계 | 코드 근거와 남은 조치 | 완료 조건 |
 |---|---|---|
-| 7.3 | [이력 키 사전](../../backend/FacilityData/spot_observation_fact.py#L256), spool 인덱스, Python 객체, 이전 세대 증거·등록부, 파일별 미해결 metadata 상태 비용을 계측한다. 초기 CSV 파싱·행 fingerprint, 실행 경로 탐색·Path 캐시의 작업 공간과 U02의 전체 파일 대조·게시 보호 구간 비용도 포함한다. 해시 버퍼 예약으로 이 비용까지 검증했다고 보지 않는다. | 입력 규모·peak·측정 한계를 기록하고 payload 예산과 프로세스 메모리를 구분한다. 과거 키에 근거 없는 고정 한도를 추가하지 않는다. |
-| 7.4 | [enqueue_detailed](../../backend/FacilityData/spot_observation_queue.py#L293)는 직렬화 뒤 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 지연을 접수 후 대기와 분리해 계측한다. | 계획의 0.5초/기본 3초 poll·1초 증거 flush 조건에서 수신 연속성과 원래 예정 시각을 대조한다. 실패·거절·계측 부족은 원래 ID에 연결한다. |
+| 7.4 | [enqueue_detailed](../../backend/FacilityData/spot_observation_queue.py#L306)는 직렬화 뒤 접수 시각을 기록한다. 직렬화·설정 잠금·접수 전 지연을 접수 후 대기와 분리해 계측한다. | 계획의 0.5초/기본 3초 poll·1초 증거 flush 조건에서 수신 연속성과 원래 예정 시각을 대조한다. 실패·거절·계측 부족은 원래 ID에 연결한다. |
 
 
-**7.2는 완료 근거를 수행 기록으로 옮겼다.** 그 완료는 JSON/metadata 내용과 실제 운영 owner 경로의 예약·복구 계약에 한정된다. 초기 이력/등록부/Path·Python 객체/RSS 비용은7.3, 실제 수집 주기·지연은7.4에 남는다.
+**7.1·7.2·7.3은 완료 근거를 수행 기록으로 옮겼다.** 메모리 구분과 실제 owner 검증은 [7.3 보고서](http-persistence-owner-memory-20261103.report.md)를 따른다. U05에 남은 것은7.4의 접수 전/잠금/실제 poll·flush 일정 영향이며, RSS 상한이나 수집 성능 통과를 메모리 실측으로 대신하지 않는다.
 
 ## U04 — 세 저장 경로의 생산부터 종료까지 독립 대조
 
@@ -107,7 +106,7 @@ npm run health
 
 ## A01 — 별도 조치가 필요한 설정 주기 결함
 
-**확인된 결함이며 현재 23개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
+**확인된 결함이며 현재 22개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
 
 [Configuration manager](../../backend/Configuration/Configuration_DB_Manager.py#L383)는 새 INI 대신 기존 `config.INTERVAL_SEC`으로 값을 만들고, [변경 비교](../../backend/Configuration/Configuration_DB_Manager.py#L475)는 `system.intervalsec`을 사용해 생성 키 `system.interval_sec`와 다르다. [설정 저장 함수](../../backend/Configuration/service.py#L703)는 파일 저장 후 이 reload/apply 경로를 사용한다.
 
@@ -115,7 +114,7 @@ npm run health
 
 **할 일:** INI 읽기와 변경 키를 일치시키고 저장값→실행값→실제 수집 간격→응답의 적용/재시작 안내를 검증한다. [화면의 변경 항목 명칭 매핑](../../frontend/src/domains/Configuration/components/SettingsModal/useSettingsModalState.ts#L225)에도 `system.intervalsec`이 있으므로 같은 계약으로 정비한다. 여기서 `system.interval_sec`은 [PLCService의 통합 수집 주기](../../backend/FacilityData/service.py#L161)이며 SPOT 장비의 온도 HTTP 요청 간격과 동일하지 않다. SPOT도 [poll 시작 시 간격 계산](../../backend/FacilityData/drivers/spot_api.py#L4566)을 하므로 실행 중 변경의 적용 시점은 별도 검증이 필요하다. SPOT 동적 적용은 정적 검토 사항이며 위 통합 주기 결함의 재현 결과와 혼합하지 않는다. 운영 주기를 임의 변경하거나 SPOTViewer 기본값을 복사하는 작업이 아니다.
 
-**관리상 남은 조치:** A01을 정식 작업으로 등록해 담당 범위·회귀 검사를 연결해야 한다. 현재 23개만 완료한 뒤 A01을 누락한 채 “브랜치의 모든 작업 완료”로 보고하지 않는다. 이번 문서 점검에서는 작업을 새로 등록하거나 기존 실행 순서를 변경하지 않았다.
+**관리상 남은 조치:** A01을 정식 작업으로 등록해 담당 범위·회귀 검사를 연결해야 한다. 현재 22개만 완료한 뒤 A01을 누락한 채 “브랜치의 모든 작업 완료”로 보고하지 않는다. 이번 문서 점검에서는 작업을 새로 등록하거나 기존 실행 순서를 변경하지 않았다.
 
 ## 점검 근거와 적용 범위
 

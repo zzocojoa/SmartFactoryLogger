@@ -110,3 +110,33 @@ test('memory observations stay distinct from tests and require matching paired b
   evidence.batches.selected.path=outsideBatch;evidence.batches.selected.sha256=hash(fs.readFileSync(outsideBatch));writeManifest();
   state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
 });
+test('owner observations retain historical failures and compare semantic workload rather than clock-dependent graph sizes',async t=>{
+  const f=await fixture(t),batch=path.join(f.root,'owner-batch.json'),manifest=path.join(f.root,'owner-verification.json');
+  const run={case:{name:'recovery',kind:'csv-recovery',destinations:1,workload_sha256:'d'.repeat(64)},
+    exit_code:0,closed_cleanly:true,final_budget_bytes:0,logical_payload:{end:0,peak:100,limit:200},
+    pid:123,native_memory:{target:{pid:123}},selected_graph_unique:{bytes:300},traced_python:{enabled:true},
+    workload_spec_unchanged:true,worker_threads_alive:[],details:{kind:'csv-recovery',destinations:1,logical_live_bytes:100},
+    post_profile:{normal_stop:false,pending_metadata:0,historic_failures:1}};
+  const pair=structuredClone(run);pair.traced_python.enabled=false;pair.selected_graph_unique.bytes=304;
+  const evidence={schema:'sfl-owner-memory-observation-verification-v1',observations:{runs:2,pairs:1},batches:{},completed_at:'2026-11-03T10:00:00Z'};
+  const publish=()=>{fs.writeFileSync(batch,JSON.stringify({results:[run,pair]}));evidence.batches.owner={path:batch,sha256:hash(fs.readFileSync(batch)),runs:2};fs.writeFileSync(manifest,JSON.stringify(evidence));};
+  publish();fs.writeFileSync(path.join(f.root,f.files.progress),`## Owner memory\n[proof](${manifest.replaceAll('\\','/')})`);
+  let state=await (await fetch(f.url+'/api/state')).json();assert.equal(state.evidence.status,'verified');assert.equal(state.evidence.measurement.pairs,1);assert.equal(state.evidence.native,null);
+  pair.post_profile.normal_stop=true;publish();state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.post_profile.normal_stop=false;pair.case.workload_sha256='e'.repeat(64);publish();state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.case.workload_sha256=run.case.workload_sha256;pair.details.destinations=2;publish();state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+});
+test('multi-generation publication observations require the real guarded state count and token',async t=>{
+  const f=await fixture(t),batch=path.join(f.root,'guard-batch.json'),manifest=path.join(f.root,'guard-verification.json');
+  const run={case:{name:'guard',kind:'driver-closeout',generations:10,rows:100,workload_sha256:'f'.repeat(64)},
+    exit_code:0,closed_cleanly:true,final_budget_bytes:0,logical_payload:{end:0,peak:100,limit:200},
+    pid:123,native_memory:{target:{pid:123}},selected_graph_unique:{bytes:300},traced_python:{enabled:true},
+    workload_spec_unchanged:true,worker_threads_alive:[],details:{kind:'driver-closeout',guard_token:true,guard_states:10,verified_rows:1000}};
+  const pair=structuredClone(run);pair.traced_python.enabled=false;
+  const evidence={schema:'sfl-owner-memory-observation-verification-v1',observations:{runs:2,pairs:1},batches:{}};
+  const publish=()=>{fs.writeFileSync(batch,JSON.stringify({results:[run,pair]}));evidence.batches.guard={path:batch,sha256:hash(fs.readFileSync(batch)),runs:2};fs.writeFileSync(manifest,JSON.stringify(evidence));};
+  publish();fs.writeFileSync(path.join(f.root,f.files.progress),`## Publication memory\n[proof](${manifest.replaceAll('\\','/')})`);
+  let state=await (await fetch(f.url+'/api/state')).json();assert.equal(state.evidence.status,'verified');
+  pair.details.guard_token=false;publish();state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.details.guard_token=true;pair.details.guard_states=9;publish();state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+});

@@ -52,6 +52,7 @@ function parseTasks(text) {
 }
 
 function memoryObservation(evidence, root) {
+  const owner=evidence.schema==='sfl-owner-memory-observation-verification-v1';
   const runs=[];
   for (const entry of Object.values(evidence.batches||{})) {
     const file=fs.realpathSync(entry.path);
@@ -64,11 +65,20 @@ function memoryObservation(evidence, root) {
   }
   const traced=new Map(),plain=new Map();
   for (const run of runs) {
-    if (run.exit_code!==0||run.closed_cleanly!==true||run.input_unchanged!==true||run.final_budget_bytes!==0
+    if (run.exit_code!==0||run.closed_cleanly!==true||run.final_budget_bytes!==0
         ||run.logical_payload?.end!==0||!(run.logical_payload.peak>=0)
         ||!(run.logical_payload.peak<=run.logical_payload.limit)||run.pid!==run.native_memory?.target?.pid
-        ||run.counts?.keys!==run.case?.rows||!run.case?.name||!run.case?.input_sha256
+        ||!run.case?.name
         ||!Number.isSafeInteger(run.selected_graph_unique?.bytes)) throw new Error('Incomplete observation');
+    if(owner){
+      if(run.workload_spec_unchanged!==true||!Array.isArray(run.worker_threads_alive)||run.worker_threads_alive.length
+          ||!/^[a-f0-9]{64}$/.test(run.case.workload_sha256||'')||run.details?.kind!==run.case.kind
+          ||!['spool','csv-failures','csv-receipts','csv-recovery','retired','verify','driver-closeout'].includes(run.case.kind))throw new Error('Incomplete owner observation');
+      if(run.case.kind==='csv-recovery'&&(run.post_profile?.normal_stop!==false
+          ||run.post_profile.pending_metadata!==0||run.post_profile.historic_failures!==run.case.destinations))throw new Error('Historical failure was hidden');
+      if(run.case.kind==='driver-closeout'&&(run.details.guard_token!==true||run.details.guard_states!==run.case.generations
+          ||run.details.verified_rows!==run.case.rows*run.case.generations))throw new Error('Publication guard evidence missing');
+    }else if(run.input_unchanged!==true||run.counts?.keys!==run.case.rows||!run.case.input_sha256)throw new Error('Incomplete index observation');
     const group=run.traced_python?.enabled===false?plain:traced;
     if(group.has(run.case.name))throw new Error('Duplicate observation');
     group.set(run.case.name,run);
@@ -77,8 +87,13 @@ function memoryObservation(evidence, root) {
       ||traced.size!==evidence.observations?.pairs) throw new Error('Incomplete observation pairs');
   for (const [name,run] of traced) {
     const pair=plain.get(name);
-    if (!pair||pair.case.input_sha256!==run.case.input_sha256
-        ||JSON.stringify(pair.selected_graph_unique)!==JSON.stringify(run.selected_graph_unique)) throw new Error('Observation pair mismatch');
+    if(!pair)throw new Error('Observation pair missing');
+    if(owner){
+      if(pair.case.workload_sha256!==run.case.workload_sha256)throw new Error('Workload pair mismatch');
+      const stable=value=>Object.fromEntries(Object.entries(value).filter(([key])=>!['pending_bytes','logical_live_bytes','retained_content_characters'].includes(key)));
+      if(JSON.stringify(stable(pair.details))!==JSON.stringify(stable(run.details)))throw new Error('Owner state pair mismatch');
+    }else if(pair.case.input_sha256!==run.case.input_sha256
+        ||JSON.stringify(pair.selected_graph_unique)!==JSON.stringify(run.selected_graph_unique))throw new Error('Observation pair mismatch');
   }
   return {runs:runs.length,pairs:traced.size,completedAt:evidence.completed_at};
 }
@@ -92,7 +107,7 @@ function latestEvidence(progress, evidenceRoot) {
     const real=fs.realpathSync(candidate), root=fs.realpathSync(evidenceRoot);
     if (!inside(root,real)) throw new Error('outside evidence root');
     const bytes=fs.readFileSync(real), evidence=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
-    if (evidence.schema==='sfl-memory-observation-verification-v1') {
+    if (['sfl-memory-observation-verification-v1','sfl-owner-memory-observation-verification-v1'].includes(evidence.schema)) {
       return {status:'verified',kind:'memory-observation',file:real,sha256:digest(bytes),
         native:null,measurement:memoryObservation(evidence,root),scope:evidence.scope,
         remaining:evidence.remaining||[],message:'계측 배치 해시와 비교 기록 확인'};

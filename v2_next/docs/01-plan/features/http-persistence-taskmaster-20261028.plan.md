@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-03 현재: **하위 단계 완료22개·진행1개·대기22개**. 7.1·7.2 완료, 7.3 진행 중이다. 초기 이력11조건을 추적ON/OFF로 각각 실행해22회 관찰했고 입력hash·ID/행/서비스 수·선택 객체 graph·논리 예약 반환·worker 종료를 대조했다. 100,000행에서 선택 graph25.886MiB, 추적OFF native private 관찰 최대50.340MiB, 논리 payload 예약 최대4KiB로 구분했다. 첫 실행의 중계PID 메모리 값은 무효 기록으로 보존했다. spool/Path·CSV 실패·receipt 등록부·retired 세대 비용은7.3에, 실제 접수 전 지연과 poll 연속성은7.4에 남는다. U04/U06/U08/U09·별도A01, 이전 startup/control/lifespan 원인 미확정도 남는다. 제품 저장 로직·이력 상한·서버는 변경하지 않았다. 상세는 [초기 이력 메모리 실측](../../04-report/http-persistence-index-memory-20261103.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-03 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, 7.4 진행 중이다. 초기 이력11조건·22회에 더해 spool/CSV 등록부·실제 metadata 복구·retired 세대·driver 전체 파일 대조/게시 보호26조건·52회를 최종 검산했다. 논리 payload·고유 객체·Python traced/native 관찰값과 한계를 구분했고 새 RSS/이력 상한이나 자동 삭제는 추가하지 않았다. 원래60초 timeout·상세 map 기록 오류·중계PID 오류는 보존했다. 제품 저장 코드는 그대로다. 접수 전 직렬화·잠금 지연과 실제0.5초/기본3초 poll·1초flush의 연속성은7.4에서 검증하며 새 계측값은 아직 없다. U04/U06/U08/U09·별도A01과 기존 startup/control/lifespan 원인 미확정도 남는다. 상세는 [7.3 완료 보고서](../../04-report/http-persistence-owner-memory-20261103.report.md)와 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

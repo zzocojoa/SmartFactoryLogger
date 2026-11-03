@@ -2755,6 +2755,30 @@ native 메모리는 실제 작업PID로 읽었고 독립 .NET 계수와 대조�
 계측·문서만으로 제품 상태 프로토콜은 변경하지 않아 추가 형식 모델은 적용하지 않았다.
 Task7.3을 done으로 올리지 않았으며 전체 U05/health/설치본 검증으로 확대하지 않는다.
 
+## 7.3 완료 — 실제 owner·등록부·다세대 게시 보호 비용 (2026-11-03)
+
+7.1·7.2·7.3 완료, 7.4 진행 중이다. 초기 이력11조건·22회에 더해 spool/CSV 등록부·실제 metadata 복구·retired 세대·driver 전체 파일 대조/게시 보호26조건·52회를 최종 검산했다. 논리 payload·고유 객체·Python traced/native 관찰값과 한계를 구분했고 새 RSS/이력 상한이나 자동 삭제는 추가하지 않았다. 원래60초 timeout·상세 map 기록 오류·중계PID 오류는 보존했다. 제품 저장 코드는 그대로다. 접수 전 직렬화·잠금 지연과 실제0.5초/기본3초 poll·1초flush의 연속성은7.4에서 검증하며 새 계측값은 아직 없다. U04/U06/U08/U09·별도A01과 기존 startup/control/lifespan 원인 미확정도 남는다.
+
+최종 source는 `d5de61dab794cf2eea15e23bf932520b1e62da72` 기준이며 제품6파일 hash는 그대로다.
+실제4MiB spool1/4/16segment와 부분/전체 복구, CSV 실패1/100/1000목적지·반복10000회,
+receipt1/20/200개, 원래 metadata 복구1/20/50-large, retired1/10/100세대,
+이전 파일1k/100k행·10k서비스와 driver1/10/100세대 전체 파일 대조·held guard를 측정했다.
+최종52회 모두 원래 ID/본문/해당 파일hash·worker 종료·예약 반환을 확인했다.
+예상한 metadata 실패50회의 이력과 `stop=false`는 보존했다. 하네스 종료를 제품 정상 종료 PASS로 표시하지 않았다.
+
+원래 큰 대조60초 timeout은 NOT VERIFIED로 보존하고 같은 CSV로180초 예산에서 완료했다.
+component map 기록 오류는 최종 근거로 쓰지 않았고 수정한 하네스에서46회를 전부 재실행했다.
+추가 driver6회와 함께 최종52회의 구성요소 표와 의미상 ON/OFF26쌍을 독립 검산했다.
+초기 이력22회와 합친74회는 관찰 실행 수이며 unittest 수·전체 health 점수가 아니다.
+
+- [상태별 수치표·전체 방법·완료 조건·제한](http-persistence-owner-memory-20261103.report.md)
+- [최종52회 검산·배치/소스/script hash](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.3-owner-memory-verification-r3.json)
+- [7.4 착수 방법·실제 소스 경계](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-admission-timing-plan-r1.md)
+
+추가 형식 모델은 없다. 제품 상태 전이를 바꾸지 않은 계측·문서·읽기 전용 개발 표시 변경이다.
+Task Master는7.3 done 뒤 next_task가7.4를 선택했고, 실제 경계 확인·방법 준비 후7.4 in-progress로 갱신했다.
+U05 전체 완료나 실제 수집 성능 통과로 확대하지 않는다.
+
 ## 현재 상태
 
-7.1·7.2 완료, 7.3 진행 중이다. 초기 이력11조건을 추적ON/OFF로 각각 실행해22회 관찰했고 입력hash·ID/행/서비스 수·선택 객체 graph·논리 예약 반환·worker 종료를 대조했다. 100,000행에서 선택 graph25.886MiB, 추적OFF native private 관찰 최대50.340MiB, 논리 payload 예약 최대4KiB로 구분했다. 첫 실행의 중계PID 메모리 값은 무효 기록으로 보존했다. spool/Path·CSV 실패·receipt 등록부·retired 세대 비용은7.3에, 실제 접수 전 지연과 poll 연속성은7.4에 남는다. U04/U06/U08/U09·별도A01, 이전 startup/control/lifespan 원인 미확정도 남는다. 제품 저장 로직·이력 상한·서버는 변경하지 않았다. 하위22개 완료·1개 진행·22개 대기, 미완료23개이며 별도A01은 이 수에 포함하지 않는다.
+7.1·7.2·7.3 완료, 7.4 진행 중이다. 초기 이력11조건·22회에 더해 spool/CSV 등록부·실제 metadata 복구·retired 세대·driver 전체 파일 대조/게시 보호26조건·52회를 최종 검산했다. 논리 payload·고유 객체·Python traced/native 관찰값과 한계를 구분했고 새 RSS/이력 상한이나 자동 삭제는 추가하지 않았다. 원래60초 timeout·상세 map 기록 오류·중계PID 오류는 보존했다. 제품 저장 코드는 그대로다. 접수 전 직렬화·잠금 지연과 실제0.5초/기본3초 poll·1초flush의 연속성은7.4에서 검증하며 새 계측값은 아직 없다. U04/U06/U08/U09·별도A01과 기존 startup/control/lifespan 원인 미확정도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 별도A01은 집계 밖이다.

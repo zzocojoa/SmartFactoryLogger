@@ -1,7 +1,9 @@
 # U05 / 7.3 — 초기 이력 인덱스 메모리 실측
 
+후속 상태: 추가52회·실제 게시 보호 대조를 마쳐7.3을 완료했다. [전체 완료 보고서](http-persistence-owner-memory-20261103.report.md)를 따른다. 아래 진행/미완료 표현은 초기 실측 작성 당시 기록이다.
+
 기준 소스 commit: `a1abcc00f3bf83e0aa3f368d1405a0c3bf08e713`.
-현재 상태: **초기 이력11조건·추적ON/OFF22회 관찰 완료 / Task7.3 전체는 진행 중**.
+작성 당시 상태: **초기 이력11조건·추적ON/OFF22회 관찰 완료 / Task7.3 전체는 진행 중**.
 제품 저장 로직·설정·이력 상한은 변경하지 않았다. 서버·VM·설치·배포·백업은 사용하지 않았다.
 
 ## 결과와 해석
@@ -89,7 +91,7 @@ R2부터 자식이 보낸 실제PID와 결과PID를 대조했으며 R3는 동일
 - [추적 OFF11개](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.3-index-memory-untraced-r1/batch.json)
 - [무효 PID 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.3-index-memory-smoke-r1-native-target-review.json)
 
-## 남은 검증과 위험 평가
+## 작성 당시 남은 검증과 위험 평가
 
 Task7.3은 계속 in-progress다. 이번 입력에는 spool·이전 세대·CSV 실패 등록부의 증가가 없었다.
 다음은 실제 spool 생성/복구의 Path·stamp·offset·timing 상태, 파일별 metadata 실패/receipt 등록부,
