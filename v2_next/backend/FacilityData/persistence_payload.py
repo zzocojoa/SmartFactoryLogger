@@ -109,7 +109,10 @@ def prepare_json_payload(
     result: Any
     char_width = 1
     if isinstance(value, str):
-        if len(value) + 2 > limit:
+        # Even unescaped ASCII needs both UTF-8 bytes and a text copy, each
+        # including two quotes. Reject this lower bound before scanning a
+        # large string for Unicode widths or escape characters.
+        if 2 * (len(value) + 2) > limit:
             raise PayloadBudgetExceeded
         size = len(value)
         if ensure_ascii:

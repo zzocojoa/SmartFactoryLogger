@@ -2779,6 +2779,91 @@ component map 기록 오류는 최종 근거로 쓰지 않았고 수정한 하�
 Task Master는7.3 done 뒤 next_task가7.4를 선택했고, 실제 경계 확인·방법 준비 후7.4 in-progress로 갱신했다.
 U05 전체 완료나 실제 수집 성능 통과로 확대하지 않는다.
 
+## 7.4 진행 — 거절 전 스캔 수정·저장 가능한 큰 이미지의 지연 미해결 (2026-11-03)
+
+현재 판정은 **부분 수정 검증 / 7.4 in-progress 유지**다. 기준은 `ffd1eddf98047e525b6e9eec0a749f5a495dd4ef` 위 작업트리이며,
+변경한 `persistence_payload.py`의 SHA256은 `9ca609d97c3643d899149bca2fd26d56f8a9241f95302c931ca8564dd198f19b`다.
+아래 결과로 U05나 출시 전체를 PASS 처리하지 않는다.
+
+### 실제 시간 계측과 수정한 원인
+
+기존 fact/CSV의 접수 시각은 직렬화 후에 찍힌다. call 진입·원래 lock 획득·preflight/encode·queue.put 전후·실제 worker dequeue·writer 호출을 따로 관찰했다.
+기존 `time.monotonic()`은 이 Windows Python3.12에서16ms급 GetTickCount64이므로0ms를 비용0으로 해석하지 않았다.
+비용은 실제 `perf_counter_ns()`로 측정하고 기존 monotonic stamp/원래 tick은 그대로 보존했다.
+queue 대기는 put 전후 사이에 실제 게시가 일어난다는 가정의 **상한**으로 계산했다. CSV flush의 `False`는 데이터/증거 조정 대기를 포함하므로 모두 I/O 실패로 세지 않았다.
+
+거절돼야 할65MiB 문자열이 quote/control 문자를 반복 검사한 뒤 예산 초과로 판정돼,
+실제0.5초 poll과 결합한 이미지 접수에서 최대980.8051ms·tick 재배치2회를 재현했다.
+[str 분기](../../backend/FacilityData/persistence_payload.py#L111)에 `2*(len(value)+2)>limit` 하한 검사를 먼저 적용했다.
+JSON bytes와 text는 각각 최소 원문 길이+따옴표2자이므로 이 하한을 넘는 입력은 본문을 스캔하지 않아도 반드시 거절된다.
+예산·ID·허용할 입력 범위에 새 상한을 추가하지 않았으며 큐/소유권/마감 상태 전이는 변경하지 않았다.
+같은65MiB 실행에서 최대 전체 접수 호출4.8953ms·tick 재배치0회가 확인됐다.
+직접 호출 대조의 이미지65MiB 거절은699.444ms→0.1279ms, CSV35MiB 거절은366.630ms→0.5717ms였다.
+이 수치는 해당 실행 관찰값이며 새 성능 SLO나 상한 보장이 아니다.
+
+### 최종 소스의 제한된 정상·거절 대조
+
+F01의 hash를 확인하고524.4/524.6의 원래 응답 본문만 합성 HTTP 응답으로 재사용했다.
+실제 `_spot_poll_loop`와 clock/sleep을 실행했으며 센서·서버 접속은 금지했다.
+실제 PLCService의 두 thread와0.2초 통합 수집을 사용하되 driver 입력은 합성 fixture다.
+이미지는 각 poll 뒤 한 번씩 접수했다. 별도 실제 이미지 갱신 task의 결과는 아래 미해결 항목에 구분했다.
+
+| 온도 poll / 입력 | 실제1초flush 시작 위상 | 저장 온도/CSV/이미지 | 최대 접수 호출 fact/CSV/이미지(ms) | tick 재배치 |
+|---|---|---|---|---|
+|0.5초 / 작은 입력|0초|8/19/8|1.909 / 5.235 / 2.325|0|
+|0.5초 / model·CSV 각900,000자|0.25초|8/18/8|22.809 / 44.295 / 20.706|0|
+|3초 / 작은 입력|0.75초|8/111/8|1.501 / 3.598 / 1.633|0|
+|3초 / model·CSV 각900,000자|0.25초|8/106/8|15.117 / 30.527 / 15.759|0|
+
+큰 입력 두 실행에서는 준비한 동일 설정6필드의 실제 lock 게시와 실제 closeout guard를20Hz로 경합시켰다.
+활성 owner의 guard token은 모두false였다. 각각63/387회이며 실제 INI hot reload나 닫힌 owner의 atomic rename 시험을 뜻하지 않는다.
+1초flush의 각 기존 due는 입장 당시 max(enqueue,next_flush)와 일치했다.
+40개 poll 대조(위32개+65MiB 거절8개)의 원래ID·CSV 연속 sample_seq·JPEG 실제 bytes/hash·queue event/dequeue 대응,
+생산 thread5개 종료·예약0·소스 hash 불변을 독립 검사했다.
+거절 실행의 온도fact2개·이미지2개는 원래ID로 거절되고 이후 작은4개 관측은 다시 저장됐다.
+이 실행은 온도/CSV close가false인 상태를 보존했다. thread 정리나 잔량0을 정상 저장/마감 PASS로 바꾸지 않았다.
+
+### 아직 고칠 실제 경계
+
+- 저장에 접수되는32MiB 이미지 metadata를 poll 뒤 처리하면561.9294ms·tick 재배치2회가 남는다. 이미지8개는 실제 저장됐지만 시간 조건은 실패다.
+- `_refresh_spot_image_cache`를 **온도와 별도 실제 asyncio task**로 실행한50MiB metadata에서도870.1215ms·tick 재배치1회가 재현됐다.
+  이미지 ID는 ACCEPTED였으나 worker에서 `snapshot_decode_byte_limit`로 실패해 이미지fact/JPEG는 생성되지 않았다.
+  로그의 실패 ID와 접수 ID가 일치하고 예약은 반환됐다. `stop_spot_image_capture_writer=True`는 thread 종료일 뿐 저장 성공이 아니다.
+- 위 두 실패는 출고 byte 한도에서 가능한 합성 metadata 경계의 native 재현이다. 현장 장비에서50MiB metadata가 발생했다는 뜻은 아니다.
+- 다음은 이미지 **접수/처리 예산 일치**와 **shared loop를 막지 않는 준비/게시 경계**다. 단순히 `to_thread`로 보내면
+  취소 후 남은 producer·설정/관측 binding·quota 소유권·종료 drain이 달라질 수 있으므로 기존 U07 보호와 형식 모델을 유지해 검증해야 한다.
+  새 임의 payload 상한·주기 변경·실패 삭제로 우회하지 않는다.
+
+### 검사·위험 평가·남은 범위
+
+새 RED 시험은 수학적으로 불가능한 문자열에서 본문 scan이 실행되는10조건을 실패로 고정했다.
+수정 뒤 JSON/설정 회귀와 하한 벡터 시험을 포함한 관련344개를 확인했다.
+첫5분 실행은300초 timeout으로 NOT VERIFIED를 보존했다. 그중 종료가 확인된262개 ID와,
+미실행·중단·처음 skip된F01·새 벡터 시험을 포함한 두 번째82개(exit0,197.653초,skip0)를 독립 대조했다.
+두 집합의 교집합0·합집합344개이며, 단일344개 unittest 실행이라고 표현하지 않는다.
+Ruff 변경2파일·Mypy 변경 제품1파일·`git diff --check`는 exit0이다. 전체 health는 U08에서 남는다.
+
+변경 위험은 JSON 예약의 순차 하한 산술이다. 큐 수락/소유권·drain·CSV 파일/설정 세대·Count/sentinel/TTL·시퀀스/커서는 그대로다.
+Lean은 JSON bytes/문자 수>=원문길이+2, 문자폭>=1을 명시적으로 가정해 가능한 입력의 잘못된 조기 거절이 없음을 증명했다.
+제한 탐색17,947쌍, native21벡터 일치, 새 모델 변이5/5탐지, 주 담당자의 전체프로젝트645선언 검사 exit0을 확인했다.
+Python/Lean 정수는 임의 정밀도다. 시간·allocator/RSS·임의 str 하위 클래스·큐 전체 정확성의 증명은 아니다.
+설치된 Windows helper의 CRLF 실행 오류는 기존 WSL 복사본으로 전환했다. helper3개는 CRLF 정규화 후 설치본과 SHA256이 일치했고
+setup은 `READY Lean leanprover/lean4:v4.34.1`이었다. 도구 설치·환경 완화는 하지 않았다.
+
+원래 잘못된 이미지 ID(r1), CSV buffer 사본으로 인한 계측기 오류(r3), cleanup 변수 오류(r6), thread=None 관찰 오류(직접r1)는 보존·제외했다.
+r8의 실패는 quota 실행에서 정상 close를 기대한 하네스 기대 오류였고 r9 이후에는false를 필수 확인했다.
+이들을 제품 수정이나 정상 저장 통과로 세지 않았다. 원래65MiB 지연과32/50MiB 미해결 실패도 보존한다.
+
+- [전체 검산·소스/로그/형식 근거 hash·남은 실패](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-regression-r2/verification.json)
+- [실시간5조건의 독립 ID/파일/hash/queue 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-admission-timing-checked-r1.json)
+- [344개 ID 집합 대조·timeout/skip 처리](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-regression-r2/coverage.json)
+- [새 산술 모델](../../lean/Model/StringPreflightLowerBound.lean) · [고정 명제](../../lean/Model/StringPreflightLowerBound.statements) · [의도적 오류](../../lean/Model/StringPreflightLowerBound.mutations)
+
+재검사: `python -m unittest backend.tests.test_spot_config_provenance -v`와 관련 저장 회귀 모듈은 검산 JSON의 실제 명령을 따른다.
+형식 검사: `bash <skill-dir>/scripts/lean-check.sh <absolute-lean-project>` → `PASS ...645 declarations checked`;
+`python3 <skill-dir>/scripts/mutate.py <absolute-lean-project>/Model/StringPreflightLowerBound.mutations` → `SUMMARY 5 of 5 mutations detected`.
+독립 이미지 지연과 decode 예산 실패가 남아 **7.4/U05를 done으로 올리지 않았고 U04 착수도 아직 하지 않았다.**
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, 7.4 진행 중이다. 초기 이력11조건·22회에 더해 spool/CSV 등록부·실제 metadata 복구·retired 세대·driver 전체 파일 대조/게시 보호26조건·52회를 최종 검산했다. 논리 payload·고유 객체·Python traced/native 관찰값과 한계를 구분했고 새 RSS/이력 상한이나 자동 삭제는 추가하지 않았다. 원래60초 timeout·상세 map 기록 오류·중계PID 오류는 보존했다. 제품 저장 코드는 그대로다. 접수 전 직렬화·잠금 지연과 실제0.5초/기본3초 poll·1초flush의 연속성은7.4에서 검증하며 새 계측값은 아직 없다. U04/U06/U08/U09·별도A01과 기존 startup/control/lifespan 원인 미확정도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 별도A01은 집계 밖이다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 실제0.5초/3초 poll·1초flush와 독립 PLCService를 계측하고, 불가능한 큰 문자열의 거절 전 반복 검사를 최소 수정했다. 65MiB 거절 경계의 tick 밀림은 해소됐으나 저장 가능한32MiB 이미지 접수의 지연과 독립 이미지 작업50MiB의 loop 지연·decode 예산 실패가 남는다. 관련 회귀344개를두 실행의ID로 대조했고, 전체 Lean645개 선언·새 모델 의도적 오류5개·native벡터21개를 확인했다. 전체U05/health/설치본 검증 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 별도A01은 집계 밖이다.

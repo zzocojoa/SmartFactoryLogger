@@ -1,0 +1,19 @@
+mutation omit text or byte copy from early decision
+- def earlyReject (n limit : Nat) : Bool := decide (2 * (n + 2) > limit)
++ def earlyReject (n limit : Nat) : Bool := decide (1 * (n + 2) > limit)
+
+mutation reject otherwise valid minimum budget
+- def earlyReject (n limit : Nat) : Bool := decide (2 * (n + 2) > limit)
++ def earlyReject (n limit : Nat) : Bool := decide (3 * (n + 2) > limit)
+
+mutation reject equality
+- def earlyReject (n limit : Nat) : Bool := decide (2 * (n + 2) > limit)
++ def earlyReject (n limit : Nat) : Bool := decide (2 * (n + 2) >= limit)
+
+mutation omit both JSON quotes
+- def earlyReject (n limit : Nat) : Bool := decide (2 * (n + 2) > limit)
++ def earlyReject (n limit : Nat) : Bool := decide (2 * n > limit)
+
+mutation omit one JSON quote
+- def earlyReject (n limit : Nat) : Bool := decide (2 * (n + 2) > limit)
++ def earlyReject (n limit : Nat) : Bool := decide (2 * (n + 1) > limit)

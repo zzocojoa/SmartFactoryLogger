@@ -716,6 +716,48 @@ class SpotConfigProvenanceTests(unittest.TestCase):
                         self.assertIs(prepared["a"], shared)
                         self.assertIs(prepared["b"], shared)
 
+    def test_preflight_rejects_impossible_string_before_scanning_contents(self) -> None:
+        class UnscannedString(str):
+            def isascii(self):
+                raise AssertionError("An impossible payload reached the content scan")
+
+            def count(self, *args):
+                raise AssertionError("An impossible payload reached the escape scan")
+
+        for ensure_ascii in (False, True):
+            for value in ("", "x", "x" * 129, "온도🙂", "\n\t\\\""):
+                with self.subTest(ensure_ascii=ensure_ascii, value=value[:20]):
+                    source = UnscannedString(value)
+                    with self.assertRaises(PayloadBudgetExceeded):
+                        prepare_json_payload(source, 2 * (len(source) + 2) - 1,
+                                             ensure_ascii=ensure_ascii)
+
+    def test_string_preflight_matches_lean_lower_bound_vectors(self) -> None:
+        # lean/Model/StringPreflightLowerBound.lean emits these 21 vectors.
+        # Both Python int and Lean Nat use arbitrary precision arithmetic.
+        vectors = [
+            (0, 3, True), (0, 4, False), (0, 5, False),
+            (1, 5, True), (1, 6, False), (1, 7, False),
+            (2, 7, True), (2, 8, False), (2, 9, False),
+            (31, 65, True), (31, 66, False), (31, 67, False),
+            (129, 261, True), (129, 262, False), (129, 263, False),
+            (65536, 131075, True), (65536, 131076, False), (65536, 131077, False),
+            (68157440, 136314883, True), (68157440, 136314884, False),
+            (68157440, 136314885, False),
+        ]
+        for length, limit, rejected in vectors:
+            with self.subTest(length=length, limit=limit):
+                value = "x" * length
+                if rejected:
+                    with self.assertRaises(PayloadBudgetExceeded):
+                        prepare_json_payload(value, limit)
+                else:
+                    prepared, size, characters, width = prepare_json_payload(value, limit)
+                    self.assertIs(prepared, value)
+                    self.assertEqual((size, characters, width), (length + 2, length + 2, 1))
+                    del prepared
+                del value
+
     def test_fingerprint_workspace_preserves_bytes_and_clears_error_copies(self) -> None:
         shared = "온도🙂\ud800\n" * 1000
         payload = {"a": shared, "b": shared}
