@@ -4,6 +4,9 @@
   "description": "Smart Factory Logger V2 Dashboard",
   "main": "main.js",
   "scripts": {
+    "taskmaster:dashboard": "node scripts/taskmaster-dashboard/server.cjs",
+    "taskmaster:dashboard:test": "node --test scripts/taskmaster-dashboard/server.test.cjs",
+    "taskmaster:dashboard:ui": "node scripts/taskmaster-dashboard/browser-check.cjs",
     "start": "electron .",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
