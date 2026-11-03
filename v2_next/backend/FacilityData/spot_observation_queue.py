@@ -463,10 +463,13 @@ class SpotObservationQueue:
             with self._lock:
                 self._state['last_preparation_queue_residence_ms'] = (time.monotonic()-preparation.submitted_at)*1000
                 refusal = self._admission_refusal_locked(observation_key, sealed=False)
-                available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes
             if refusal is not None:
                 return refusal
-            prepared, payload_size, text_characters, text_width = _prepare_json_payload(source, available)
+            # Sizing runs without the state lock. Another writer can return its
+            # workspace during that work, so an earlier free-space snapshot
+            # cannot decide rejection. Reserve against live occupancy below.
+            prepared, payload_size, text_characters, text_width = _prepare_json_payload(
+                source, FACT_PENDING_PAYLOAD_BYTE_LIMIT)
             text_bytes = text_characters * text_width
             workspace = max(2 * text_bytes, payload_size + text_bytes)
             with self._lock:

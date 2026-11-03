@@ -1,12 +1,12 @@
 ---------------- MODULE FactAdmissionPipeline ----------------
 (* Adapted from agent-formal-verify/examples/tla-template/BoundedQueue.
    Target candidate (2026-11-04), read before modelling:
-   backend/FacilityData/spot_observation_queue.py, full lines1-1227 read;
-   SHA256 2920d49442f278416ddbdc137d4eef26efeeba5ffb725ae320bcb35b5f78c804.
+   backend/FacilityData/spot_observation_queue.py, full lines1-1230 read;
+   SHA256 3b8940a81854eaf15a5c8c80b6990d025601de21f3cf178724edac7749c058b3.
    Protocol: exception-frame cleanup100-113; shared service199-257;
-   generations260-370; registration388-451; preparation453-541;
-   snapshots552-597; file scratch677-705; close748-768;
-   physical release783-807; native file loop1076-1227.
+   generations260-370; registration388-451; preparation453-544;
+   snapshots555-600; file scratch680-708; close751-771;
+   physical release786-810; native file loop1079-1230.
    backend/FacilityData/persistence_payload.py, full file read; detach215-264,
    preflight267-end, encoding92-104. SHA256
    39be7ae8c1133f094ffff25478c6f96a4b8fa15eef9b1aa3fb3be033646dd3f4.
@@ -31,6 +31,18 @@
    live ledger can still record a late sealed refusal on a previously held owner.
    Archive preservation compares public evidence to its call-time capture and
    mutations restore the conflation. Current resource/close/release gates remain.
+   Stale-quota extension: NoStalePreflightRejection was frozen before changing
+   PreflightLimit to the actual whole-limit argument471-472. It forbids a limit
+   refusal in the unlocked preflight when the input's own dimensions fit the
+   global limit and the live encoding workspace also fits after credits return.
+   The old cached-quota model failed in39states/38transitions, with the full-return
+   preflight witness reachable in46states and the corresponding accepted state
+   unreachable. Immutable root evidence: 7.4-fact-preflight-snapshot-r1/
+   pipeline-red-root-r1/matrix.log SHA256
+   77f35ec259b9ae5bddaf43263768cbc135eeca4c3deb7a5da6d5b24ba16ac95f.
+   The same old2920 source was reproduced by the native2Mi-character/12MiB
+   returned-writer-lease regression. The existing live workspace guard remains
+   unchanged at479-482 and in ReserveEncoding. No quota/capacity was increased.
 
    Bounds/assumptions: Items0..5; Generations1..2; exactly ONE shared admission
    service and one file worker per created owner (not a configurable worker pool).
@@ -50,8 +62,8 @@
    and finite here; existing separate models/native checks cover their internals.
    Failed writes are explicit completed failures, not successful delivery.
    Submit's temporary source alias is deleted before registration scheduling428;
-   admission event/byte aliases are cleared under publication lock493-496; returned
-   fact-row/decoded aliases clear before file refund1212. These symbolic reference
+   admission event/byte aliases are cleared under publication lock496-499; returned
+   fact-row/decoded aliases clear before file refund1215. These symbolic reference
    owners are also challenged by mutations; exact CPython lifetimes are native
    weak-reference evidence, not a general theorem of the language/allocator.
    FailMode1 preflight/2 encode/3 write injects an ordinary failure at FailAt;
@@ -104,6 +116,7 @@ Payload(i) == CASE SizeMode=0 -> 1 [] SizeMode=2 -> 3 [] OTHER -> 2
 Text(i) == IF SizeMode=0 THEN 1 ELSE 2
 Decoded(i) == 1
 Workspace(i) == IF 2*Text(i)>Payload(i)+Text(i) THEN 2*Text(i) ELSE Payload(i)+Text(i)
+OwnPreflightSize(i) == Payload(i)+Text(i)
 Scratch == 1
 RECURSIVE Sum(_, _)
 Sum(S,f) == IF S={} THEN 0 ELSE LET x == CHOOSE y \in S: TRUE IN f[x]+Sum(S\{x},f)
@@ -148,6 +161,9 @@ Init ==
  /\ published = <<>> /\ delivered=[g \in Gens |-> <<>>] /\ lock=0
 
 Created == 1..control.current
+\* available is an observer-only free-space snapshot used by the regression
+\* witnesses/mutation. The current source does not cache it or size against it.
+PreflightLimit == Limit
 RefuseSealed(i,checkSeal) == checkSeal /\ control.sealed[events[i].owner]
 Pending(g) == ledger.preparing[g]+ledger.accepted[g]-ledger.completed[g]
 Active(g) == admission.active /\ admission.item#0 /\ events[admission.item].boundOwner=g
@@ -234,10 +250,10 @@ AdmissionSnapshot ==
  /\ UNCHANGED <<producer,files,control,queues>>
 Preflight ==
  /\ admission.pc="preflight"
- /\ LET i==admission.item failed==(FailMode=1 /\ i \in FailAt) \/ Payload(i)+Text(i)>admission.available IN
+ /\ LET i==admission.item failed==(FailMode=1 /\ i \in FailAt) \/ OwnPreflightSize(i)>PreflightLimit IN
     /\ admission'=[admission EXCEPT
        !.reason=IF FailMode=1 /\ i \in FailAt THEN "invalid"
-                 ELSE IF Payload(i)+Text(i)>admission.available THEN "limit" ELSE "none",
+                 ELSE IF OwnPreflightSize(i)>PreflightLimit THEN "limit" ELSE "none",
        !.pc=IF failed THEN "catchFailure" ELSE "reserveAcquire"]
     /\ events'=[events EXCEPT ![i].traceback=failed]
  /\ UNCHANGED <<producer,files,control,ledger,queues,lock>>
@@ -539,6 +555,11 @@ ResourceOwnership ==
        /\ (events[i].stage="terminal" => ~events[i].source /\ ~events[i].payload /\ ~events[i].count
                     /\ ~events[i].sourceLease /\ events[i].bytes=0 /\ ~events[i].admissionRef /\ ~events[i].storedRef)
 BudgetBounds == ledger.count<=Capacity /\ ledger.chars<=Limit /\ ledger.bytes<=Limit
+NoStalePreflightRejection ==
+ admission.item=0 \/ admission.pc#"catchFailure" \/ admission.reason#"limit"
+ \/ events[admission.item].stage#"preflight"
+ \/ OwnPreflightSize(admission.item)>Limit
+ \/ ledger.bytes+Workspace(admission.item)>Limit
 SourceRelease == \A i \in Ids: events[i].native="accepted" => ~events[i].source /\ ~events[i].sourceLease
 SealedAdmission == \A i \in Ids: events[i].registered => events[i].native#"closed"
 OwnerIdentity == \A i \in Ids: events[i].registered => events[i].owner=events[i].boundOwner /\ events[i].key=i
@@ -571,6 +592,12 @@ CloseReturns == [](control.close="join" => <>(control.close="done"))
 ServiceStops == FailMode#4 => [](AllStopRequested => <>NativeStopped)
 
 RawRegistered == Len(rawQ)>0 /\ ledger.chars>0 /\ ledger.count>0
+ReturnedWorkspacePreflight == admission.item#0 /\ admission.pc="preflight"
+ /\ admission.available<OwnPreflightSize(admission.item) /\ ledger.bytes=0
+ /\ Workspace(admission.item)<=Limit
+ReturnedWorkspaceAccepted == admission.item#0 /\ admission.pc="returnPrepared"
+ /\ admission.available<OwnPreflightSize(admission.item)
+ /\ events[admission.item].native="accepted"
 CountFull == ledger.count=Capacity /\ Capacity<=Items
 SourceFull == ledger.chars=Limit /\ Len(rawQ)>0
 EncodingReserved == admission.pc="encode" /\ ledger.bytes>0

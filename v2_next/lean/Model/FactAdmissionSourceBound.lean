@@ -3,9 +3,9 @@ import Init.Omega
 /-!
 Source mapping (whole files read): persistence_payload.py215-264 detach_json_source,
 267-380 prepare_json_payload; spot_observation_queue.py404-451 register,
-453-535 release/publication, 1157-1223 eventual event count release.
+453-538 release/publication, 1160-1226 eventual event count release.
 Candidate SHA256: payload39be7ae8c1133f094ffff25478c6f96a4b8fa15eef9b1aa3fb3be033646dd3f4;
-queue2920d49442f278416ddbdc137d4eef26efeeba5ffb725ae320bcb35b5f78c804.
+queue3b8940a81854eaf15a5c8c80b6990d025601de21f3cf178724edac7749c058b3.
 
 Grammar: builtin immutable str codepoints represented by RLE (point,count),
 scalar by its Python json.dumps(allow_nan=False) ASCII token; arrays use nil/cons,

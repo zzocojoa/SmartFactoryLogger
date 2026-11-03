@@ -5,7 +5,7 @@
 # GIL, allocator/RSS or full JSON correctness claim. State counts are protocol states.
 # Safety first: independent source/count/byte cases and native failure boundaries.
 spec FactAdmissionPipeline.tla
-check INVARIANTS TypeOK LeaseAccounting ResourceOwnership BudgetBounds SourceRelease SealedAdmission OwnerIdentity FIFOPublication DrainSafety CloseResultSafety PhysicalReleaseSafety FutureIsolation FailureRetention RestartSafety
+check INVARIANTS TypeOK LeaseAccounting ResourceOwnership BudgetBounds NoStalePreflightRejection SourceRelease SealedAdmission OwnerIdentity FIFOPublication DrainSafety CloseResultSafety PhysicalReleaseSafety FutureIsolation FailureRetention RestartSafety
 reach RawRegistered | safety-basic
 reach CountFull | count-full
 reach SourceFull | source-full
@@ -14,6 +14,8 @@ reach SourceDropped | safety-basic
 reach DecodeReserved | safety-basic
 reach AdmissionParked | safety-basic
 reach FileParked | safety-basic
+reach ReturnedWorkspacePreflight | safety-basic
+reach ReturnedWorkspaceAccepted | safety-basic
 reach ByteRejected | byte-reject
 reach DecodeRejected | decode-tight
 reach ScratchFull | scratch-tight

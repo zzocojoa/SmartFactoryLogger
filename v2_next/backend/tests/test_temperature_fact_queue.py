@@ -54,6 +54,56 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 if owner._budget.admission_thread is not None:
                     self.assertFalse(owner._budget.admission_thread.is_alive())
 
+    async def test_preflight_does_not_reject_from_a_returned_workspace_snapshot(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        async with self.admission_fixture() as (owner, path):
+            entered, proceed = threading.Event(), threading.Event()
+            actual = queue_module._prepare_json_payload
+            actual_write = SpotObservationFactWriter.write_fact
+            metadata = 'é' * (2 * 1024**2)
+            source = dict(observation(), source_payload_for_budget=metadata)
+            limits, written = [], []
+
+            def preflight(value, limit, *args, **kwargs):
+                limits.append(limit)
+                entered.set()
+                if not proceed.wait(5):
+                    raise TimeoutError('test did not release preflight')
+                return actual(value, limit, *args, **kwargs)
+
+            def write(writer, value, *args, **kwargs):
+                written.append(value['source_payload_for_budget'])
+                return actual_write(writer, value, *args, **kwargs)
+
+            try:
+                with (patch.object(queue_module, '_prepare_json_payload', preflight),
+                      patch.object(SpotObservationFactWriter, 'write_fact', write)):
+                    with owner._reserve_writer_payload(12 * 1024**2, 'fixture_existing_writer_workspace'):
+                        future = owner.submit_detailed(source)
+                        self.assertTrue(await asyncio.to_thread(entered.wait, 2))
+                        self.assertGreaterEqual(owner.snapshot()['budget_pending_bytes'], 12 * 1024**2)
+                    # The old file workspace is really returned before the CPU
+                    # sizing step continues; its earlier free-space snapshot is
+                    # not a valid basis for refusing this fitting input.
+                    self.assertLess(owner.snapshot()['budget_pending_bytes'], 1024)
+                    proceed.set()
+                    outcome = await asyncio.wait_for(asyncio.shield(asyncio.wrap_future(future)), 5)
+                    self.assertTrue(outcome.accepted, (outcome, limits))
+                    self.assertTrue(await asyncio.to_thread(owner.close, 10), owner.snapshot())
+                self.assertEqual(written, [metadata])
+                with path.open(encoding='utf-8-sig', newline='') as handle:
+                    rows = list(csv.DictReader(handle))
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]['spot_temperature_raw'], '500')
+                self.assertEqual(rows[0]['spot_observation_key'], outcome.observation_key)
+                state = owner.snapshot()
+                self.assertEqual((state['accepted_count'], state['completed_count'], state['rejected_count']), (1, 1, 0))
+                self.assertEqual((state['budget_pending_count'], state['budget_pending_bytes'],
+                                  state['budget_preparation_characters']), (0, 0, 0))
+            finally:
+                proceed.set()
+
     async def test_pending_preflight_does_not_hold_runtime_state_lock(self):
         from backend.FacilityData import spot_observation_queue as queue_module
 

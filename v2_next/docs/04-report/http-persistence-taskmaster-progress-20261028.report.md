@@ -3321,9 +3321,68 @@ Windows monotonic 해상도와 스케줄링 영향도 유지한다. ASCII 조기
 TLC는 matrix의각 `run` 전체 label을 필터로 같은120초 실행기에 전달해23조건을 모두 검사했다. 합계23/23조건·24/24도달이며 각SUMMARY와 전체 로그는 검산 JSON을 따른다.
 `timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-TLA-mutations>` → `SUMMARY 27 of 27 mutations detected`.
 
+## 7.4 진행 — 오래된 여유 예산의 잘못된 거절 보완, 실제 예산 경쟁·CSV 마감 미완료 (2026-11-04)
+
+기준 HEAD `50d29d47`에서 준비 작업이 시작될 때 읽은 여유 예산을 CPU 스캔 뒤에도 사용했다.
+그동안 다른 writer가 실제12MiB 예약을 반환해도 이전4MiB 여유만으로 맞는 입력을 거절했다.
+실제 큐의2Mi-codepoint Latin1 입력을 고정한 `red-r2`는 `pending_byte_limit`로 exit1이었다.
+preflight는 기존 전체16MiB 크기 한도로 계산하고, 실제 공간 예약은 기존 잠금 안에서 **현재 점유량**과 대조하도록 보완했다.
+한도를 늘리거나 대기 루프·입력 축소·poll 주기 변경을 추가하지 않았다. 실제 경쟁 예약이 남는 경우의 거절도 유지한다.
+수정 뒤 `green-r3`는1개·0.430초·exit0이며 원래 문자열, 저장 키/온도1행, 종료 후 세 예약0을 확인했다.
+
+최초 `red-r1`과 `green-r1/r2`도 보존한다. 첫 fixture의 큰 `instrument_info`는 별도 CSV 출력 예산까지 초과했다.
+수정된 fixture는 기존 raw 입력 필드 `source_payload_for_budget`로 같은2Mi 문자열·스캔 비용을 유지하면서 CSV 출력 계약을 분리한다.
+같은 수정 fixture와 실제 이전 제품 소스의 `red-r2`를 다시 확인했으므로 fixture 변경 자체를 제품 수정 효과로 계산하지 않는다.
+
+| 검증 | 최종 결과 | 범위 |
+|---|---|---|
+|관련8개 모듈|**726개·611.352초·skip0·exit0**|F01 포함, AppData/config 분리·MOCK·dotenv 차단·PYTHONPATH 제거. 전체227,754바이트 로그와 실행 전후8소스 hash 일치|
+|정적 검사|Ruff 변경2파일·프로젝트 Mypy14소스, 각각exit0|전체 health 완료가 아님|
+|FactAdmissionPipeline|**23/23조건·26/26도달·합산1,638,698상태, exit0**|이전 불변식·활성 조건을 유지하고 `NoStalePreflightRejection`과 반환 후 접수 witness 추가|
+|프로토콜 의도적 오류|**28/28탐지, exit0**|오래된 여유 한도를 복원한 변이 포함. 원래 모델 RED의39상태/38전이 반례는 실제 native RED와 대응하므로 `reproduced`|
+|소스 예약 산술|전체Lean **1,067선언·20명제, exit0**, native231벡터 동일|소스 연결 주석만 변경. namespace 본문·동결 명제/변이 bytes 불변으로 기존12/12변이 근거 재사용|
+
+형식 검증의 위험 범위는 큐 수락·동시 예약·자원 소유권·drain/종료·세대 전환이다.
+상태 경계0–5입력·1/2세대·단일 준비 worker·capacity1/2/256·유한 bytes 조건과 유한/공정 실행 가정을 유지한다.
+writer 내부 I/O·CSV 전환/복구 내부·GIL·RSS·벽시계 지연의 증명이 아니다. Count/sentinel/TTL·이력/커서 코드는 바꾸지 않았다.
+새 검산 도우미의 첫 실행은 reach 항목이 없는 TLC SUMMARY를 읽지 못해 실패했다. parser만 보완하고 원래 출력·실패 기록을 보존했다.
+
+### 최종 소스의 시간·CSV 위상 관찰
+
+무거운 회귀·모델 실행이 종료된 뒤 실제 시계14조건을 관찰했다. 각 실행은 합성 HTTP/F01 온도8요청과 이미지 취득이다.
+그중6조건은 실제 CSVLoggerService의1초 CSV/증거 flush를 사용했다. 별도 합성 생산 thread가 게시 snapshot을 실제 FactoryData로 매핑하므로,
+전체 PLC/history monitor나 현장 앱 검증은 아니다. 최초 미실행 CSV probe 초안의 loop-thread 구성을 바로잡은 출처 기록도 보존한다.
+
+|조건|최대 요청 간격|접수/거절·종료 결과|
+|---|---|---|
+|CSV 없는0.5초 작은 입력 / Latin1 / BMP / 비BMP|509.8686 / 606.6997 / 593.7607 / 592.2511ms|작은 입력8/0·정상close; Latin1 6/2·BMP3/5·비BMP0/8, 세 큰 입력 false close|
+|CSV 동반0.5초 작은 입력, 늦은/이른 이미지 위상|507.0170 / 518.1606ms|각8/0·fact/CSV 정상 종료·CSV8행|
+|CSV 동반0.5초 Latin1, 늦은/이른 이미지 위상|595.7198 / 541.6507ms|각5/3·write_failure_count1·fact_close false·csv_stop false·CSV8행|
+|CSV 동반3초 작은 입력 / Latin1|3023.4892 / 3016.7549ms|각fact8/0·정상close·CSV8행; 작은 입력csv_stop true, Latin1 csv_stop false|
+
+모든14조건의 tick 재설정0·작업 종료 후 잔여thread0·세 예약0을 확인했다. 예정 대비 지각 최대125ms도 보존한다.
+ASCII32/50MiB의 기존16MiB fact 한도 거절과50MiB 이미지 거절은 정상 저장 성공으로 바꾸지 않는다.
+이번 Latin1 6/2와 앞선7/1은 서로 다른 관찰이다. 이번0.607초 간격은 앞선0.550초보다 크며 골라 제외하지 않는다.
+CSV8행과 온도 fact의 완료 집합·출력별 마감은 별개다. 특히0.5초 Latin1의 쓰기 실패와3초 Latin1의 CSV 종료 실패는 원인을 더 확인해야 한다.
+관찰 실행기의 exit0은 기록 수집 완료를 뜻하며 제품 성능·저장·종료 PASS가 아니다.
+
+### 준비 대기 객체의 부분 관찰
+
+원래10회 계획 중 작은 입력1/16/256대기의 추적ON/OFF **6회·3쌍**만 완료했다.
+선택한 준비 객체·Future/Condition·등록부·큐의 중복 제거 graph는 각각14,706 / 51,544 / 617,817바이트였다.
+caller 원본·설정/관찰 overhead를 포함하는 tracemalloc/native peak와 이 graph는 서로 다른 범위이며 전체 메모리 상한이 아니다.
+큰 공유 문자열7건의 첫 추적 실행은 거절·쓰기 실패 로그 뒤 엄격한 마감 대조 assertion에서 exit1이었다.
+그 도우미는 실패 직전 전체 최종 counter를 쓰지 않았으므로 정확한 실패 건수를 추정하지 않는다.
+실패 로그는 보존했고 나머지3회는 미실행이다. 큰 입력 비교·이미지 Task/frame/전체 decode 비용을 완료로 기록하지 않는다.
+
+- [726개 회귀·형식 모델·14회 관찰·부분 메모리 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-fact-preflight-snapshot-r1/regression-wide-r1/verification.json)
+- 검증 JSON SHA256: `42dc5c22db24b7561093eda61ccf1caed3256595d753ad88fdea241f3a05d1cd`.
+- 제품 queue SHA256: `3b8940a81854eaf15a5c8c80b6990d025601de21f3cf178724edac7749c058b3`.
+- [대시보드 실행·연동 방법](../../scripts/taskmaster-dashboard/README.md): Task Master와 이 수행 기록·최신 검증 로그를5초마다 읽는다. 조회 자체가 작업 상태나 제품 판정을 변경하지 않는다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 온도 접수와 세 참조 수명을725개 관련 회귀·231벡터·조건부 모델로 확인했다.
-실제 Unicode 간격은0.515–0.550초·tick재설정0으로 줄었지만 큰 입력의 공유 예산 거절과 false close가 남는다.
-예산 경쟁·이미지 전체decode·최종0.5초/3초poll·1초CSV증거flush 위상과 새 객체 비용을 이어서 확인한다. 기존 RED·FAIL과 측정값은 보존한다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 오래된 여유 예산의 잘못된 거절 한 경계를726개 관련 회귀·231벡터·조건부 모델로 확인했다.
+최종14회 관찰은 tick재설정0이지만 최대0.607초 간격·실제 공유 예산 거절·큰 입력의 쓰기/CSV 마감 실패가 남는다.
+이미지 전체decode·큰 대기열/Task/frame 메모리 비용도 미완료다. 기존 RED·FAIL과 모든 이전 측정값을 보존한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

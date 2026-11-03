@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-04 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 온도 접수 준비의 소유권·공유 예약·참조 수명을 관련725개 회귀·231벡터·조건부 모델로 확인했다. 실제 Unicode 수집 간격은0.515–0.550초·tick재설정0으로 줄었지만, 큰 입력의 공유 예산 거절과 false close가 남는다. 예산 경쟁·이미지 전체decode·최종0.5초/3초poll·1초CSV증거flush 위상·새 객체 비용을 이어서 확인한다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 범위·실행 결과·형식 검사 한계는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-04 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 오래된 여유 예산 snapshot에 의한 잘못된 거절 한 경계를 관련726개 회귀·231벡터·조건부 모델로 확인했다. 최종14회 합성 관찰은 tick재설정0이지만 최대0.607초 간격·실제 공유 예산 거절·큰 입력의 쓰기/CSV 마감 실패가 남는다. 작은 대기열 메모리6회/3쌍은 확인했으나 큰 공유 입력 관찰은 실패해 비교 미완료다. 예산 경쟁·종료 실패·이미지 전체decode·큰 대기열/Task/frame 비용을 계속 확인한다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 범위·실행 결과·형식 검사 한계는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

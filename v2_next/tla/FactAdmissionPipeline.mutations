@@ -147,8 +147,10 @@ only sealed-close
 mutation registered work stalls after owner is sealed
 detects Progress
 only live-one
-- /\ admission.pc="preflight"
-+ /\ admission.pc="preflight" /\ ~control.sealed[events[admission.item].owner]
+- Preflight ==
+-  /\ admission.pc="preflight"
++ Preflight ==
++  /\ admission.pc="preflight" /\ ~control.sealed[events[admission.item].owner]
 
 mutation close join never returns
 detects CloseReturns
@@ -161,3 +163,9 @@ detects ServiceStops
 only live-one
 - !.stop=IF control.target=control.current THEN TRUE ELSE @
 + !.stop=IF control.target=control.current THEN FALSE ELSE @
+
+mutation preflight restores the stale free-space quota
+detects NoStalePreflightRejection
+only safety-basic
+- PreflightLimit == Limit
++ PreflightLimit == admission.available
