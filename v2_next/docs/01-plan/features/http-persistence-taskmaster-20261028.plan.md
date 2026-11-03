@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-03 현재: **하위 단계 완료21개·진행1개·대기23개**. 7.1 완료, 7.2 진행 중이다. 접수·저장된 큰 Unicode 행과 ASCII/Unicode 혼합 행의 정상 마감 실패를 재현하고, 행별 내용·버퍼 동시 보유량으로 예약을 보완했다. 선택한12개 큰 입력 조합은 원문·ID 보존/정상 마감, 더 큰8개 입력은 저장 전 명시적 출력 예산 실패로 구분했다. 최종 관련 회귀636개·0 skip·588.000초·exit0, 한정 상태 모델·조건부 산술 증명·Python 수치 대조를 확인했다. 전체 RSS나 모든 입력의 정상 저장을 증명한 것은 아니다. 운영 metadata 중첩·반복 실패 요구의 최종 대조는7.2, 초기 이력/index·객체/RSS는7.3, 접수 전·scan/field-limit 지연은7.4에 남는다. 이전625개 회귀의 startup 시간 초과·control/lifespan 종료 실패는11.1/11.2에 원인 미확정으로 보존한다. 결과·제한·다음 조치는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-03 현재: **하위 단계 완료22개·진행1개·대기22개**. 7.1·7.2 완료, 7.3 진행 중이다. 큰 metadata·공유 참조·반복 복구와 실제 strict owner 수집의 근거 대조를 마쳤다. 이번 변경은 통합 시험1개와 io import뿐이며 제품 코드는 그대로다. 온도 큐111시험·추적25시험은 각각0 skip·exit0이고, 기존636개 관련 회귀는 변경 없는 제품/시험 범위의 근거로 재사용한다. 이 세 실행을 더해 새로운 전체 시험 수나 전체 health 통과로 표시하지 않는다. 7.3은 이력/index·spool/등록부·Path/Python 객체·RSS를 논리 payload와 분리해 계측한다. 7.4의 접수 전/scan/field-limit 지연·실제 poll 연속성, U04/U06/U08/U09와 별도A01은 남는다. 이전 startup 시간 초과·control/lifespan 종료 실패는11.1/11.2에서 원인 미확정으로 유지한다. 상세는 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

@@ -2665,6 +2665,79 @@ mutate <repo>/lean/Model/UnicodeCsvBudget.mutations
 7.3 객체/RSS,7.4 접수 전/scan/field-limit 지연, U04/U06/U08/U09 및 별도A01도 남는다.
 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
+
+## 7.2 완료 대조 — 실제 운영 owner의 큰 metadata·반복 복구 (2026-11-03)
+
+기준 HEAD `c33236912c0662ac72f465536d9b6753e82e9b55`. 이전 단위는 큰 Unicode 마감 수정과636개 관련 회귀,
+사용자가 요청한 읽기 전용 Task Master 대시보드로 진전이 있었다. 이번에는 부모7과7.2를 MCP로 다시 읽고
+원래 완료 조건인 **JSON/고정계약/추적 metadata의 살아 있는 사본, 큰 metadata, 반복 실패, 공유 참조 중복 청구0,
+정상 수집 유지**를 실제 소스·기존 근거에 연결했다. 부모U05·RV/RR17개 전체 완료가 아니다.
+
+### 예약과 소유 수명의 최종 대응
+
+| 내용/실제 호출 | 생성·보유·정리/공유와 예산 | 현재 근거 |
+|---|---|---|
+| 최초 `_write_v2_sidecar` | 설정/runtime/시각/이력 manifest 새 내용을 ExitStack에 먼저 예약. 불변 원본과 고정 schema 문자열은 참조 공유. aggregate는 `chars*(width+8)+16384` 선예약, payload/prepared와 완료 오류 frame 정리 뒤 반환. 실패 내용은 recovery로 인계. | 최초 render 선예약·snapshot/runtime/manifest 호출자 수명·반복 render 실패의 기존 CSV 시험. |
+| 등록/미등록 metadata 읽기 | 등록 원문 R은 `9*(R+1)+8192`, 등록 없음은 기존 최대 readback 한도로 먼저 예약. raw/decode/JSON·오류 입력·반환 payload가 살아 있는 caller 범위까지 유지. 불확실 handle은 예약과 함께 보존. | source 수명·decode 오류·미등록 읽기·close 불확실·기존 identity/원문 보존 시험. |
+| 갱신 source·이전 stage·새 stage | source lease와 이전 recovery가 유지된 상태에서 새 aggregate를 별도 예약한다. 새 내용이 없으면 최신 intent만 보존하고, 실제 stage가 있으면 원래 내용을 보존한다. 게시/정리 후 해당 소유자만 반환. | staging6조건·혼합 최신 intent·stage 내용/반환 직전 정리·예산 거절 전 render0 회귀. |
+| 설정/provenance/runtime/반환 manifest | 원문·decode·parser·지문/경로/시각의 새 내용과 반환 후 caller 수명을 구분한다. 같은 SHA/기존 문자열 참조는 사본으로 다시 세지 않는다. image 최종 JSON의 별도 aggregate도 선예약한다. | `test_spot_config_provenance`와 CSV snapshot/runtime/fact/image manifest 시험; 현재 제품 바이트 동일. |
+| runtime CSV·JSON·SHA 읽기 | retained CSV의 헤더/이전 행/C buffer/Unicode prefix는 CSV64MiB 안에서, SPOT summary는 캡처한 실제 root의16MiB 안에서 유지한다. 서로의 여유를 차용하지 않는다. 명시적 offline 도구는 호환 범위다. | 이전636회귀·고정/성장 한계·12개 정상/8개 저장 전 명시적 실패·한정 상태 모델/조건부 산술 증명. |
+| trace metadata | `PersistenceTraceWriter.append/_prepare`가 별도2MiB 내에서 pending bytes와 최소 readback을 유지하며 aggregate/chunk/UTF8 비용을 검사한다. 고정계약/기존 ID의 불변 참조는 공유한다. | 현재 trace 모듈25시험·exit0; CSV 생산/설정/metadata-commit trace는 기존636범위. |
+| 실패 등록·초기/장기 객체 | 최초 generation/path hash·등록부·Path 캐시·인덱스/컨테이너는 별도7.3의 기존 대상이다. 반복 실패는 기존 state/식별/최초 시각을 재사용한다. 실패 JSON recovery bytes와 등록부128B를 서로 대체하지 않는다. | 기존 등록부1/10/200 및1000회 관찰, 동일 identity 회귀. 이 객체/RSS 비용을7.2 완료로 숨기지 않는다. |
+
+각 단위의 모델·native 상세는 위의 완료 이력을 재사용한다. 새 통합 관찰을 전체 owner 프로토콜의 형식 증명으로 부르지 않는다.
+SQL/index/allocator·RSS, Path 및 기존 등록부 비용은7.3, 접수 전 직렬화/field-limit lock과 실제0.5/3초 poll은7.4다.
+
+### 빠져 있던 strict 운영 경로의 실제 통합 확인
+
+기존 staging 반복 복구의 일부는 standalone writer를 사용하는 offline 호환 경로였다. 이를 strict 운영 증거로
+확대하지 않고 기존 `FactPollingTests`에 **실제 SPOT queue+strict CSV service** 시험1개를 추가했다.
+제품·상한·재시도 프로토콜·수집 주기·저장 형식은 변경하지 않았다.
+
+- 큰 Unicode 모델 정보로 최초 metadata의 UTF8가64KiB를 넘게 만들었다. 실제64MiB CSV 예약과16MiB SPOT
+  예약을 그대로 사용하며 계산 결과나 파일 출력을 대체하지 않았다.
+- metadata 독점 생성 직전 접근을3회 거절했다. 최초 JSON은1회만 생성되고, 동일 recovery/문자열 identity·고정 내용·
+  최초 실패 시각·같은 generation/path 식별·예약이 유지됐다. 실제 owner가 재시도하며 테스트에서는 due 시각만 앞당겼다.
+- 두 번째 fact의 실제 append를 barrier로 잠시 대기시켜 CSV와 SPOT 예약이 실제로 겹치는 경계를 확인했다.
+  CSV 샘플 ID1/2/3과 producer instance, fact poll ID1/2/3, CSV observation key와500°C3행을 파일에서 대조했다.
+  이는 synthetic 관측의 실제 저장 시험이며 실제 센서 HTTP/주기 성능 시험은 아니다.
+- 접근 해제 뒤 원래 내용이 자동 게시됐고, 이후 정상 정리에서 두 logical budget 잔량은0이다. 과거 metadata
+  실패는 유지돼 CSV stop은false이며 이를 clean shutdown PASS로 바꾸지 않았다. 이미지 수집은 off지만 실제
+  빈 이미지 manifest worker의 초기화/종료를 허용하고, 종료를 확인한 뒤 격리 test state만 정리했다.
+- [최종 선택 관찰](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-operational-reconciliation-focused-r5.log)은
+  1시험·3.894초·exit0. 최초 aggregate chars51,447/width4/Q633,748B·그 시점 CSV741,394B,
+  선택 경계 최대 CSV1,575,996B·동시 SPOT494B였다. peak는 관찰한 논리 예약이며 RSS 상한이 아니다.
+
+초안r1은 구형 schema에 없는 열과 decode 후 서로 다른 문자열에도 identity 공유를 기대한 계측 오류였다.
+r2는 poll 완료 시각 누락, r3는 오래된/불완전 freshness 자료 때문에 운영 CSV가 온도를 보류하는 정상 동작을 잘못 기대했다.
+실제 schema·poll identity/완료 시각·freshness/origin을 갖춘 입력으로 정비했다. 실패 로그는 보존했고
+제품을 바꾸거나 key/값 대조를 삭제하지 않았다. r4는초기 조합 통과, r5는실제 양 소유자 중첩까지 보완한 최종 관찰이다.
+
+### 검사·완료 결정
+
+- 현재 수정한 온도 큐 **전체111시험·0 skip·76.383초·exit0**. [전체 로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-operational-reconciliation-regression-r1.log)와 전후6개 소스 hash를 보존했다.
+- trace **25시험·0 skip·8.190초·exit0**, 변경 시험 Ruff exit0. 관련 제품 소스는 기존636개 실행 때와 같다.
+  그때의 수정 없는34개 source hash와, 새 메서드1개/io import를 제외한 시험 AST가 같은지 대조했다.
+  기존636과 이번111/25는 겹치는 범위가 있으므로 합산해 새 전체 실행 결과로 표시하지 않는다.
+- 위험 평가: 실제 소유자/오류 정리 경계를 검증하지만 제품 전이는 변경하지 않은 시험 추가다. 새 상태 모델은 추가하지 않았다.
+  기존 모델의 가정과 한계를 유지하며 통합 시험 전체가 형식 검증됐다고 주장하지 않는다. 전체 health/빌드/설치/서버는 실행하지 않았다.
+- [최종 완료 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-operational-reconciliation-verification-r2.json)에
+  요구7종·현재 소스·시험·전체 로그/exit·이전 근거·보호 파일/stash/F01 및 제외 범위를 연결했다.
+  원문·FAIL/INCOMPLETE·이미 승인된 운영/롤백 근거는 재작성하지 않았다.
+
+MCP에서 **7.2 done**을 갱신한 뒤 next_task가7.3을 선택했다. 실제 인덱스/객체 source 분류와
+[계측 방법](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.3-object-memory-measurement-plan-r1.md)을 시작해
+**7.3 in-progress**로 갱신했다. 새7.3 계측값은 아직 NOT MEASURED이며 임의의 메모리 상한을 추가하지 않았다.
+
+재검사 명령(저장소 루트, 격리 APPDATA/config; F01은 기존 경로 사용):
+
+```powershell
+.\backend\.venv\Scripts\python.exe -X utf8 -B -m unittest backend.tests.test_temperature_fact_queue -b
+# Ran111 / OK / exit0
+.\backend\.venv\Scripts\python.exe -X utf8 -B -m unittest backend.tests.test_persistence_trace -b
+# Ran25 / OK / exit0
+```
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. 접수·저장된 큰 Unicode 행과 ASCII/Unicode 혼합 행의 정상 마감 실패를 재현하고, 행별 내용·버퍼 동시 보유량으로 예약을 보완했다. 선택한12개 큰 입력 조합은 원문·ID 보존/정상 마감, 더 큰8개 입력은 저장 전 명시적 출력 예산 실패로 구분했다. 최종 관련 회귀636개·0 skip·588.000초·exit0, 한정 상태 모델·조건부 산술 증명·Python 수치 대조를 확인했다. 전체 RSS나 모든 입력의 정상 저장을 증명한 것은 아니다. 운영 metadata 중첩·반복 실패 요구의 최종 대조는7.2, 초기 이력/index·객체/RSS는7.3, 접수 전·scan/field-limit 지연은7.4에 남는다. 이전625개 회귀의 startup 시간 초과·control/lifespan 종료 실패는11.1/11.2에 원인 미확정으로 보존한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1·7.2 완료, 7.3 진행 중이다. 큰 metadata·공유 참조·반복 복구와 실제 strict owner 수집의 근거 대조를 마쳤다. 이번 변경은 통합 시험1개와 io import뿐이며 제품 코드는 그대로다. 온도 큐111시험·추적25시험은 각각0 skip·exit0이고, 기존636개 관련 회귀는 변경 없는 제품/시험 범위의 근거로 재사용한다. 이 세 실행을 더해 새로운 전체 시험 수나 전체 health 통과로 표시하지 않는다. 7.3은 이력/index·spool/등록부·Path/Python 객체·RSS를 논리 payload와 분리해 계측한다. 7.4의 접수 전/scan/field-limit 지연·실제 poll 연속성, U04/U06/U08/U09와 별도A01은 남는다. 이전 startup 시간 초과·control/lifespan 종료 실패는11.1/11.2에서 원인 미확정으로 유지한다. 하위22개 완료·1개 진행·22개 대기, 미완료23개이며 별도A01은 이 수에 포함하지 않는다.

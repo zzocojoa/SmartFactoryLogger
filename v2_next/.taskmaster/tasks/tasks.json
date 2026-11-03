@@ -365,25 +365,26 @@
             "title": "sidecar와 임시 metadata 사본 비용 반영",
             "description": "JSON 생성과 고정계약/추적 metadata의 살아있는 사본을 확인해 실제 중첩분을 계수한다.",
             "details": "코드/근거: repository.py sidecar/admission, persistence_payload.py.\n검증·완료 조건: 큰 metadata와 반복실패에서 workspace예산 유지, 공유참조 중복청구0, 정상수집 유지.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 7,
             "parentId": "undefined",
-            "updatedAt": "2026-10-29T09:49:37.518Z"
+            "updatedAt": "2026-11-03T08:59:02.401Z"
           },
           {
             "id": 3,
             "title": "이력 인덱스·Python 객체 비용 별도 계측",
             "description": "_seen_keys와 spool index 등 payload상한 밖 비용을 장기자료크기와 함께 계측해 제한을 기록한다.",
             "details": "코드/근거: spot_observation_fact.py 및 queue/workspace runtime stats.\n검증·완료 조건: payload와 RSS/객체비용 구분표, 측정방법·입력규모·peak·제한 보존. 근거없는 새 인덱스 상한 금지.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [
               2
             ],
             "parentTaskId": 7,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-03T08:59:19.390Z"
           },
           {
             "id": 4,
@@ -398,7 +399,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-10-29T09:49:37.518Z"
+        "updatedAt": "2026-11-03T08:59:19.390Z"
       },
       {
         "id": "8",
@@ -724,7 +725,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-10-29T09:49:37.519Z",
+      "lastModified": "2026-11-03T08:59:19.390Z",
       "taskCount": 12,
       "completedCount": 6,
       "tags": [

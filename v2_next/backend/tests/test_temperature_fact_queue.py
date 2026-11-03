@@ -3,6 +3,7 @@ import csv
 import gc
 import json
 import hashlib
+import io
 import os
 import sys
 import tempfile
@@ -35,6 +36,167 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_large_metadata_repeated_recovery_keeps_strict_owner_collection(self):
+        from backend.FacilityData import repository as repository_module
+
+        self.assertTrue(spot_api.stop_spot_image_capture_writer(timeout_sec=3))
+        spot_api._reset_spot_image_capture_state_for_tests()
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            for name in ('_spot_observation_queue', '_spot_observation_queue_path', '_spot_observation_fact_writer'):
+                stack.enter_context(patch.object(spot_api, name, None))
+            for name, value in (('LOG_PATH', tmp), ('SPOT_OBSERVATION_FACT_ENABLED', True),
+                                ('CSV_V2_OPERATIONAL_FIELDS_ENABLED', True),
+                                ('CSV_V2_TEMPERATURE_HARDENING_ENABLED', True),
+                                ('SPOT_IMAGE_CAPTURE_ENABLED', False), ('SPOT_MODEL_INFO', '  ' + '장비🙂' * 8192 + '  ')):
+                stack.enter_context(patch.object(spot_api.config, name, value))
+            settings = Path(tmp) / 'source.ini'
+            settings.write_text('[SPOT]\nmodel=AL\n', encoding='utf-8')
+            stack.enter_context(patch.object(spot_api.config, 'CONFIG_PATH', settings))
+            owner = service = None
+            blocked = threading.Event()
+            blocked.set()
+            fact_entered, fact_release = threading.Event(), threading.Event()
+            observed, renders, opens, receipts = [], [], [], []
+            actual_open, actual_dumps = Path.open, json.dumps
+
+            async def wait_for(predicate, message):
+                deadline = time.monotonic() + 10
+                while not predicate():
+                    self.assertLess(time.monotonic(), deadline, message)
+                    await asyncio.sleep(.01)
+
+            def open_file(path, mode='r', *args, **kwargs):
+                if (path.parent == Path(tmp) and path.name.startswith('Factory_Integrated_Log')
+                        and path.name.endswith('.metadata.json') and mode == 'x' and blocked.is_set()):
+                    opens.append(threading.get_ident())
+                    raise PermissionError('isolated metadata before-open denial')
+                return actual_open(path, mode, *args, **kwargs)
+
+            def render(value, *args, **kwargs):
+                if isinstance(value, dict) and 'schema_metadata' in value:
+                    if sys._getframe(1).f_code.co_name == '_write_v2_sidecar':
+                        self.assertIs(value['schema_metadata']['schema_version'], value['schema_metadata']['active_schema_version'])
+                    _, _, chars, width = repository_module.prepare_json_payload(value, 64 * 1024**2, indent=2, allow_nan=True)
+                    held = service.get_runtime_state()['pending_payload_bytes']
+                    output = chars * (width + 8) + 2 * io.DEFAULT_BUFFER_SIZE
+                    self.assertGreaterEqual(held, output)
+                    renders.append((chars, width, output, held))
+                return actual_dumps(value, *args, **kwargs)
+
+            try:
+                first_snapshot = dict(observation(1), spot_last_poll_completed_at=datetime.now(timezone.utc).isoformat())
+                await spot_api._write_spot_observation_fact_async(first_snapshot)
+                owner = spot_api._spot_observation_queue
+                await asyncio.to_thread(owner._queue.join)
+                append_fact = owner._writer._append_fact
+
+                def append_with_barrier(fact):
+                    if fact['spot_poll_seq'] == '2':
+                        fact_entered.set()
+                        if not fact_release.wait(10):
+                            raise TimeoutError('test did not release admitted fact append')
+                    return append_fact(fact)
+
+                stack.enter_context(patch.object(owner._writer, '_append_fact', append_with_barrier))
+                service = CSVLoggerService(require_runtime_manifest_state=True)
+                service.fallback_log_dir = Path(tmp)
+                service.apply_config(log_path=Path(tmp), auto_save=True, csv_v1_enabled=False,
+                                     csv_v2_enabled=True, csv_v2_sidecar_enabled=True)
+                reserve = service._reserve_csv_output
+
+                @contextmanager
+                def observed_reserve(size, **kwargs):
+                    with reserve(size, **kwargs):
+                        state, fact_state = service.get_runtime_state(), owner.snapshot()
+                        self.assertLessEqual(state['pending_payload_bytes'], state['pending_payload_byte_limit'])
+                        self.assertLessEqual(fact_state['budget_pending_bytes'], fact_state['pending_payload_byte_limit'])
+                        observed.append((size, state['pending_payload_bytes'], fact_state['budget_pending_bytes']))
+                        yield
+
+                stack.enter_context(patch.object(service, '_reserve_csv_output', observed_reserve))
+                stack.enter_context(patch.object(Path, 'open', open_file))
+                stack.enter_context(patch.object(json, 'dumps', render))
+                service.start()
+                for seq in (1, 2, 3):
+                    snapshot = first_snapshot if seq == 1 else dict(
+                        observation(seq), spot_last_poll_completed_at=datetime.now(timezone.utc).isoformat())
+                    if seq > 1:
+                        await spot_api._write_spot_observation_fact_async(snapshot)
+                        if seq == 2:
+                            self.assertTrue(await asyncio.to_thread(fact_entered.wait, 3))
+                            self.assertGreater(owner.snapshot()['budget_pending_bytes'], 0)
+                        else:
+                            await asyncio.to_thread(owner._queue.join)
+                    receipts.append(service.enqueue_detailed(FactoryData(
+                        Time=snapshot['spot_last_poll_completed_at'], Status='Running', Press=30.0 + seq, Spot=500.0,
+                        Product_No_operator='60365', Mold_No_operator='4', spot_observation_key=f'synthetic-A:{seq}',
+                        spot_service_instance_id='synthetic-A', spot_poll_seq=seq, spot_observation_seq=seq,
+                        spot_last_poll_completed_at=snapshot['spot_last_poll_completed_at'],
+                        spot_last_valid_value_at=snapshot['spot_last_poll_completed_at'],
+                        spot_source_freshness='fresh', temperature_value_origin='current_observation',
+                        spot_poll_status='success', spot_raw_validity='valid_temperature', spot_temperature_observed_c=500.0)))
+                    self.assertEqual(receipts[-1]['status'], 'ACCEPTED')
+                    await wait_for(lambda: service.get_runtime_state()['pending_event_count'] == 0,
+                                   'CSV collection did not complete while metadata was unavailable')
+                    if seq == 2:
+                        self.assertTrue(any(csv_credit > 0 and spot_credit > 0 for _, csv_credit, spot_credit in observed),
+                                        'actual CSV and SPOT reservations never overlapped')
+                        fact_release.set()
+                        await asyncio.to_thread(owner._queue.join)
+                    await wait_for(lambda: bool(service._csv_sidecar_recovery), 'metadata owner was not retained')
+                    if seq == 1:
+                        key, recovery = next(iter(service._csv_sidecar_recovery.items()))
+                        pending = service._csv_sidecar_pending[key]
+                        content, original_time = recovery.content, pending['oldest_pending_monotonic']
+                        identities = pending['destination_key'], pending['required_file_key']
+                        self.assertGreater(recovery.expected_bytes, 64 * 1024)
+                    else:
+                        with service._runtime_lock:
+                            recovery.next_retry_at = 0
+                        await wait_for(lambda: service._csv_sidecar_pending[key]['failure_count'] >= seq,
+                                       'CSV owner did not retry its retained metadata')
+                    with service._runtime_lock:
+                        self.assertIs(service._csv_sidecar_recovery[key], recovery)
+                        self.assertIs(recovery.content, content)
+                        self.assertEqual(service._csv_sidecar_pending[key]['oldest_pending_monotonic'], original_time)
+                        self.assertEqual((pending['destination_key'], pending['required_file_key']), identities)
+                        self.assertFalse(pending['manual_recovery_required'])
+                        self.assertGreaterEqual(service._pending_processing_payload_bytes, pending['recovery_payload_bytes'])
+                self.assertEqual(len(renders), 1, 'retry must reuse the fixed initial JSON, not render another copy')
+                self.assertGreaterEqual(len(opens), 3)
+                blocked.clear()
+                with service._runtime_lock:
+                    recovery.next_retry_at = 0
+                await wait_for(lambda: not service.get_runtime_state()['csv_sidecar_pending'], 'metadata did not recover')
+                self.assertEqual(key[1].read_text(encoding='utf-8'), content)
+                self.assertGreaterEqual(service.get_runtime_state()['csv_sidecar_write_failure_count'], 3)
+                self.assertTrue(await asyncio.to_thread(owner.close, 5))
+                self.assertFalse(await asyncio.to_thread(service.stop, timeout_sec=10), 'recovery erased historical failure')
+                with recovery.csv_path.open(encoding='utf-8-sig', newline='') as handle:
+                    rows = list(csv.DictReader(handle))
+                with owner.destination_path.open(encoding='utf-8-sig', newline='') as handle:
+                    facts = list(csv.DictReader(handle))
+                self.assertEqual([int(r['sample_seq']) for r in rows], [1, 2, 3])
+                self.assertEqual([r['logger_service_instance_id'] for r in rows], [r['producer_instance_id'] for r in receipts])
+                self.assertEqual([float(r['Temperature']) for r in rows], [500.0, 500.0, 500.0])
+                self.assertEqual([r['spot_observation_key'] for r in rows], ['synthetic-A:1', 'synthetic-A:2', 'synthetic-A:3'])
+                self.assertEqual([int(r['spot_poll_seq']) for r in facts], [1, 2, 3])
+                self.assertEqual(service.get_runtime_state()['pending_payload_bytes'], 0)
+                self.assertEqual(owner.snapshot()['budget_pending_bytes'], 0)
+                self.assertTrue(observed)
+                print('STRICT_METADATA_RECOVERY=' + actual_dumps({'renders': renders, 'reservations': len(observed),
+                      'peak_csv_credit': max(v[1] for v in observed), 'peak_spot_credit_at_csv_boundaries': max(v[2] for v in observed),
+                      'retries': len(opens), 'csv_ids': [1, 2, 3], 'fact_ids': [1, 2, 3]}))
+            finally:
+                blocked.clear()
+                fact_release.set()
+                if owner is not None:
+                    await asyncio.to_thread(owner.close, 5)
+                if service is not None and service.running:
+                    await asyncio.to_thread(service.stop, timeout_sec=10)
+                self.assertTrue(spot_api.stop_spot_image_capture_writer(timeout_sec=5))
+                spot_api._reset_spot_image_capture_state_for_tests()
+
     async def test_realtime_refresh_reserves_admitted_csv_cells_with_registered_metadata(self):
         with tempfile.TemporaryDirectory() as tmp,ExitStack() as stack:
             for name in ('_spot_observation_queue','_spot_observation_queue_path','_spot_observation_fact_writer'):
