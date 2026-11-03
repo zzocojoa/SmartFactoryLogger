@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-04 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 비동기 이미지 준비에 이어 전체 snapshot의 canonical JSON 바이트를 유지하는4096자 조각 인코딩과 새 작업 공간의 예약을 검증했다. 최종 관련315개 회귀와 조건부 예약 산술 증명·의도적 오류 검사를 확인했다. 그러나0.5초poll/32MiB입력에서 두 위상의 실제 요청 지각31/32ms가 남아 preflight 스캔·전체JSONdecode와 최종0.5초/3초poll·1초CSV증거flush 위상, 새 객체 비용 확인이 필요하다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 범위·실행 결과·형식 검사 한계는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-04 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 이미지 비동기 소유권·조각 인코딩·예약에 이어 문자열 범위 스캔·폭·크기·오류 순서의 동등성을 관련705개 회귀, 최종11개/260벡터와 조건부 증명으로 확인했다. 그러나 큰 Unicode 입력의 동기 온도 접수·긴 공유 lock으로 실제 수집 간격이 벌어지는 문제와 이미지 전체decode가 남는다. 이를 보완하고 최종0.5초/3초poll·1초CSV증거flush 위상·새 객체 비용을 검증한다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 범위·실행 결과·형식 검사 한계는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

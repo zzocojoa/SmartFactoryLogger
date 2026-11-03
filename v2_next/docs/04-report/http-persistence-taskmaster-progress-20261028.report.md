@@ -3166,8 +3166,81 @@ C/profile span은 스케줄링·중첩 영향을 포함하며 `bytes.join` span�
 `timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-mutations>` →`SUMMARY 17 of 17 mutations detected`.
 실제Windows/WSL 실행기·전체 로그·종료 코드·source hash·37개 native 대조는 위 검산에 연결했다.
 
+## 7.4 진행 — 문자열 범위 스캔·동등성 검증, Unicode 수집 지연 확인 (2026-11-04)
+
+큰 문자열 전체에 적용하던 C `count/find/max` 처리를 보완했다. JSON escape와 CSV quote 검사는 원본을 자르지 않고 최대65,536자 범위를 순서대로 검사한다.
+문자열 폭 계산은 Python 순회로 바꾸고 첫 비BMP 문자에서 폭4를 확정한다. JSON의 Unicode 폭·UTF8 크기는 한 번의 순회에서 계산한다.
+처리 범위는 입력 상한이 아니다. 기존 JSON/CSV 바이트·폭·사본 수·공유 참조·한도와 접수 전 예약을 유지한다.
+초기 ASCII 최소 예산 검사는 순회 전에 수행하며, 앞선 surrogate 뒤에 더 넓은 문자가 있는 경우에도 기존 예산 거절을 invalid 오류보다 먼저 반환한다.
+큐·목적지 세대·취소/종료 소유권은 이번 변경에서 바꾸지 않았다. 범위가 제한됐다는 사실로 호출 시간 상한을 주장하지 않는다.
+
+### 실제 회귀와 소스 대응
+
+변경 전 RED는6개 시험·5개 실패·exit1이었다. JSON/CSV의2MiB 전체 범위 호출과 JSON/CSV/decoded 폭 계산의 전체 `max`를 실제 경로에서 탐지했다.
+그 실패와 원시 로그를 보존하고 입력·quota·기대값은 유지한 채 공용 문자열 처리만 보완했다.
+
+최종 제품 소스의8개 관련 모듈 **705개·602.253초·skip0·exit0**을 확인했다. 기존 F01도 보유 원본 hash를 확인해 실행 환경에 포함했다.
+이후 동결된 모델 출력260개를 저장소의 JSON fixture와 실제 Python 단위 시험에 연결했다. 마지막 모듈 검사는 **11개·0.450초·skip0·exit0**이다.
+705개 당시 시험 파일과 최종 파일의 차이는 `Path` import와 벡터 시험 한 개뿐이며, 이를 제거한 바이트의 SHA256이 당시 시험 소스와 정확히 일치한다.
+705와11은 겹치는 별도 실행이므로 합산하지 않는다. 제품 소스는 두 실행 사이에 바뀌지 않았다.
+
+`persistence_payload.py` SHA256은 `911d60032fab353f59eb90d7fe95453f97322c4acc27f965b8d32d3d5c4afd5f`,
+`spot_api.py`는 앞선 `8900bc08d5d016509de02a0e9802bb22710a59e620bda982e52a009ac4da5b38`를 유지한다.
+최종 변경2파일 Ruff, 프로젝트 Mypy14소스, payload 직접 Mypy1소스와 diff 검사는 모두 exit0이다.
+시험은 분리된 AppData/config·프로젝트 `.venv`·MOCK·dotenv 차단·PYTHONPATH 제거를 적용했다. 운영 서버·VM·설치·백업 작업은 하지 않았다.
+
+### 문자열 계산의 조건부 증명
+
+| 대상 | 주 담당자 독립 검사 | 확인 범위와 제외 |
+|---|---|---|
+|BoundedStringScan|전체 Lean828선언 검사·새 대상99선언, exit0; 제한 상태67,860개 차이0; 실제 Python260/260대조|범위의 유일한 포함·분할 count/any, 폭·UTF8·escape, prefix 예산 및 오류 우선순위. Lean Nat와 Python 비음수 arbitrary-precision int, Unicode0..0x10ffff|
+|같은 모델의 의도적 오류|11/11탐지, exit0|범위 누락·잘못된 any·폭 경계·같은 예산 거절·surrogate 우선순위·UTF8 및 escape 누락을 복사한 모델에서 탐지|
+
+Lean은 가정 아래 모든 크기의 해당 순차 성질을 증명하며,828은 전체 과거 모델을 포함한 선언 수다. 제품828개 시험 또는 전체 구현의 정확성을 뜻하지 않는다.
+67,860은 제한 입력 검사이며260개는 실제 구현과의 별도 대조다. 동결된 정의·명제를 유지했고 미완성 증명(`sorry`)이나 추가 가정(`axiom`)은 없었다.
+원본 문자열이 불변이고 분할 범위가 빠짐없이 대응한다는 전제를 사용한다. Python str subclass·컨테이너 alias 전체·GIL·벽시계·RSS·할당기·파일 I/O와 큐 순서는 이 증명에 포함되지 않는다.
+공용 순차 계산만 바뀌므로 추가 TLA 프로토콜 모델은 만들지 않았으며, 기존 종료·owner 회귀는 그대로 검사했다.
+
+### 실제 시계 관찰과 남은 실패
+
+| poll / 입력 / 이미지 위상 | 예정 대비 최대 요청 지각 | 실제 최대 요청 간격 | tick 재설정 |
+|---|---|---|---|
+|0.5초 / 작은 입력 / 0.45초|약16ms|509.1764ms|0회|
+|0.5초 / ASCII32MiB / 0.45초|약47ms|546.9893ms|0회|
+|0.5초 / ASCII32MiB / 0.03초|약15ms|516.4421ms|0회|
+|0.5초 / ASCII50MiB / 0.45초|약16ms|505.1479ms|0회|
+|3초 / ASCII32MiB / 2.95초|약15ms|3012.7645ms|0회|
+|0.5초 / Latin1 209만자 / 0.45초|약0ms|1183.1474ms|1회|
+|0.5초 / BMP 209만자 / 0.45초|약31ms|1183.8822ms|1회|
+|0.5초 / 비BMP 209만자 / 0.45초|약31ms|1200.2210ms|1회|
+
+Unicode 각 입력은2,097,152 codepoint이며 UTF8은 각각4/6/8MiB다. 같은2MiB 파일 입력이라고 부르지 않는다.
+각 실행은 온도8요청·작은JPEG1취득의 합성 HTTP/F01 관찰이다. 실제 장비 성능 판정이나 새p99/SLO 근거가 아니다.
+이미지는50MiB 한도 거절0저장을 제외하고1개씩 저장됐고 예약 반환·worker 실패0·루프 종료 뒤 잔여 thread0을 확인했다.
+ASCII32/50MiB의 온도fact8회 한도 거절과 false close는 유지한다. Unicode Latin1은8접수/8완료/거절0/true close,
+BMP는6접수/6완료/2거절/false close, 비BMP는0접수/8거절/false close였다. 이 차이를 정상 저장 QA로 바꾸지 않는다.
+
+Latin1의 약0ms 지각만 보면 정상으로 오해할 수 있으나 실제 간격은1.18초이고 tick이 재설정됐다. 재설정된 예정값과 실제 간격을 함께 보존한다.
+별도 같은 Latin1 입력의 가벼운 호출 관찰에서 실제 `_write_spot_observation_fact_async`8회가 모두 loop thread에 있었고,
+각 호출이322.0718~578.0039ms를 썼다. 그 실행도 최대 요청 간격1199.5041ms와 tick 재설정1회를 보였다.
+현재 함수는 내부에서 `enqueue_detailed`를 동기 호출하며, 해당 큐는 공유 lock 아래 preflight·인코딩을 수행한다.
+따라서 온도 접수 CPU를 단순히 thread로 옮기는 것뿐 아니라 긴 공유 lock과 취소·종료·설정 세대의 소유권을 함께 보완해야 한다.
+
+별도 이미지 profiling의 전체 JSON decode는35.3683ms였고, 기록된 producer C span에는65,536자를 넘는 count가 없었다.
+span은 스케줄링·중첩 실행을 포함하며 실제 단일 요청 지각47ms의 원인을 모두 증명한 것은 아니다. 이전31/32ms 기록도 유지하고 이번 값을 평균내거나 통과로 재작성하지 않는다.
+최종0.5초/3초poll·1초CSV증거flush 통합 위상과 새chunk/list/frame·Task/예외 참조의 메모리 비용은 계속 미완료다.
+
+- [705개 로그·최종11개·260벡터·모델·10회 관찰 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-string-scan-r1/regression-wide-r1/verification.json)
+- [문자열 모델](../../lean/Model/BoundedStringScan.lean) · [동결 명제](../../lean/Model/BoundedStringScan.statements) · [의도적 오류](../../lean/Model/BoundedStringScan.mutations) · [원래 모델 출력 fixture](../../backend/tests/string_scan_vectors.json)
+
+재검사: `timeout 120s bash <skill-dir>/scripts/lean-check.sh <absolute-lean-project>` → `PASS ...828 declarations checked, no unfinished proof (sorry), no added axiom`;
+`timeout 120s python3 <skill-dir>/scripts/mutate.py <absolute-mutations>` → `SUMMARY 11 of 11 mutations detected`.
+native 명령과 분리 환경·소스 연결은 검산 JSON의 `native`, `final_native`, `test_source_bridge`를 따른다.
+Git 저장 시 CRLF→LF 정규화만 발생하는 제품 소스·JSON은 [인덱스 대응 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-string-scan-r1/index-source-bridge.json)으로 실행 바이트와 연결한다. 모델3개는 검사한 raw bytes를 그대로 보존한다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 이미지 연결 snapshot의 전체 canonical bytes·조각 인코딩과 예약을 검증했고 관련315개 회귀·조건부 산술 증명을 확인했다.
-그러나0.5초poll/32MiB입력의 요청 지각31/32ms가 남는다. 큰 문자열 preflight/decode·Unicode 경계·새 객체 비용과 최종poll/CSV증거flush 위상을 이어서 검증한다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 문자열 범위 스캔·폭·크기·오류 순서의 동등성을705개 회귀와 최종11개/260벡터로 확인했다.
+그러나 큰 Unicode 입력의 동기 온도 접수가 loop thread를 오래 점유하며 tick 재설정과1.18~1.20초 간격을 만들었다. ASCII32MiB의 최대47ms 지각도 남는다.
+온도 접수와 공유 lock·이미지 전체decode를 보완하고 최종poll/CSV증거flush 위상·새 객체 비용을 이어서 검증한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

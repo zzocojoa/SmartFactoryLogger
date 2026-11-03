@@ -1,10 +1,17 @@
+import csv
+import io
 import json
 import random
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from backend.FacilityData.persistence_payload import (
     encode_image_snapshot_payload,
+    csv_record_sizes,
+    decoded_string_bytes,
     image_snapshot_encoding_workspace,
+    PayloadBudgetExceeded,
     prepare_json_payload,
 )
 
@@ -82,3 +89,137 @@ class ImageSnapshotEncodingTests(unittest.TestCase):
         for byte_bound, characters, width, expected in vectors:
             with self.subTest(dimensions=(byte_bound, characters, width)):
                 self.assertEqual(image_snapshot_encoding_workspace(byte_bound, characters, width), expected)
+
+
+class StringPreflightScanTests(unittest.TestCase):
+    class Counted(str):
+        def __new__(cls, value):
+            result = super().__new__(cls, value)
+            result.spans = []
+            return result
+
+        def count(self, sub, start=0, end=None):
+            self.spans.append((len(self) if end is None else end) - start)
+            return super().count(sub, start, len(self) if end is None else end)
+
+        def find(self, sub, start=0, end=None):
+            self.spans.append((len(self) if end is None else end) - start)
+            return super().find(sub, start, len(self) if end is None else end)
+
+        def __contains__(self, item):
+            self.spans.append(len(self))
+            return super().__contains__(item)
+
+        def __getitem__(self, index):
+            if isinstance(index, slice):
+                raise AssertionError('preflight allocated a source slice before reservation')
+            return super().__getitem__(index)
+
+    def test_preflight_count_and_find_use_bounded_source_ranges(self):
+        for kind in ('json', 'csv'):
+            value = self.Counted('x' * (2 * 1024 * 1024))
+            with self.subTest(kind=kind):
+                if kind == 'json':
+                    prepared, size, characters, width = prepare_json_payload(value, 12 * 1024 * 1024, text_copies=2)
+                    self.assertIs(prepared, value)
+                    self.assertEqual((size, characters, width), (len(value) + 2, len(value) + 2, 1))
+                else:
+                    self.assertEqual(csv_record_sizes(['', value]), (len(value) + 3, len(value) + 3, 1))
+                self.assertTrue(value.spans)
+                self.assertLessEqual(max(value.spans), 65536, 'preflight performed one whole-string C scan')
+
+    def test_width_paths_do_not_use_whole_string_max(self):
+        value = '가' * 70000 + '😀'
+        original = max
+
+        def bounded_max(*args, **kwargs):
+            if len(args) == 1 and isinstance(args[0], str) and len(args[0]) > 65536:
+                raise AssertionError('whole-string max monopolizes the worker')
+            return original(*args, **kwargs)
+
+        for kind in ('json', 'csv', 'decoded'):
+            with self.subTest(kind=kind), patch('builtins.max', bounded_max):
+                if kind == 'json':
+                    _, size, characters, width = prepare_json_payload(value, 8 * 1024 * 1024, text_copies=2)
+                    self.assertEqual((size, characters, width), (len(value.encode('utf-8')) + 2, len(value) + 2, 4))
+                elif kind == 'csv':
+                    self.assertEqual(csv_record_sizes([value, '']), (len(value) + 3, len(value.encode('utf-8')) + 3, 4))
+                else:
+                    self.assertEqual(decoded_string_bytes({'a': value, 'b': value}), len(value) * 4 + 2)
+
+    def test_json_sizes_and_exact_quota_match_standard_encoder(self):
+        codes = [0,1,8,9,10,12,13,31,32,34,92,127,128,255,256,2047,2048,0xD7FF,0xE000,0xFFFF,0x10000,0x10FFFF]
+        samples = ['', ''.join(map(chr, codes)), ''.join(map(chr, reversed(codes)))]
+        samples += [chr(code) * 3 for code in codes]
+        samples += ['x' * count + '가😀' for count in (65535, 65536, 65537)]
+        for value in samples:
+            for ascii_only in (False, True):
+                text = json.dumps(value, ensure_ascii=ascii_only, allow_nan=False)
+                encoded = text.encode('utf-8')
+                highest = max(map(ord, value), default=0)
+                width = 1 if ascii_only or highest <= 0xFF else 2 if highest <= 0xFFFF else 4
+                for copies in (1, 2):
+                    quota = len(encoded) + copies * len(text) * width
+                    with self.subTest(length=len(value), ascii=ascii_only, copies=copies):
+                        prepared, size, characters, actual_width = prepare_json_payload(
+                            value, quota, text_copies=copies, ensure_ascii=ascii_only)
+                        self.assertIs(prepared, value)
+                        self.assertEqual((size, characters, actual_width), (len(encoded), len(text), width))
+                        with self.assertRaises(PayloadBudgetExceeded):
+                            prepare_json_payload(value, quota - 1, text_copies=copies, ensure_ascii=ascii_only)
+
+    def test_unicode_budget_rejection_precedes_surrogate_error(self):
+        for value in ('\ud800' + 'x' * 70000 + '😀', '😀' + 'x' * 70000 + '\ud800'):
+            for copies in (1, 2):
+                lower = (len(value) + 2) * (1 + copies * 4)
+                with self.subTest(surrogate_first=value[0] == '\ud800', copies=copies):
+                    with self.assertRaises(PayloadBudgetExceeded):
+                        prepare_json_payload(value, lower - 1, text_copies=copies)
+                    with self.assertRaises(ValueError) as error:
+                        prepare_json_payload(value, lower, text_copies=copies)
+                    self.assertIs(type(error.exception), ValueError)
+
+    def test_ascii_lower_bound_rejects_before_any_scan(self):
+        value = self.Counted('x' * (2 * 1024 * 1024))
+        with self.assertRaises(PayloadBudgetExceeded):
+            prepare_json_payload(value, 1024, text_copies=2)
+        self.assertEqual(value.spans, [])
+
+    def test_fixed_schema_csv_sizes_match_writer(self):
+        samples = ['', ',', '"', '\r\n', '\\', 'é', '가😀', 'a' * 65536 + '"']
+        for value in samples:
+            fields = ['', value, 'end']
+            output = io.StringIO(newline='')
+            csv.writer(output).writerow(fields)
+            text = output.getvalue()
+            highest = max(map(ord, text), default=0)
+            width = 1 if highest <= 0xFF else 2 if highest <= 0xFFFF else 4
+            with self.subTest(value_length=len(value)):
+                self.assertEqual(csv_record_sizes(fields), (len(text), len(text.encode('utf-8')), width))
+
+    def test_preflight_matches_frozen_lean_unicode_and_range_vectors(self):
+        fixture = json.loads(Path(__file__).with_name('string_scan_vectors.json').read_text(encoding='utf-8'))
+        vectors = fixture['string_scan_vectors']
+        self.assertEqual(fixture['model'], 'BoundedStringScan')
+        self.assertEqual(len(vectors), 260)
+        self.assertEqual({case['expected']['status'] for case in vectors}, {'OK', 'BUDGET', 'INVALID'})
+        for index, case in enumerate(vectors):
+            if 'segments' in case:
+                value = ''.join(chr(code) * count for code, count in case['segments'])
+            else:
+                value = ''.join(map(chr, case['codepoints']))
+            with self.subTest(vector=index):
+                try:
+                    prepared, size, characters, width = prepare_json_payload(
+                        value, case['quota'], text_copies=case['copies'], ensure_ascii=case['asciiFlag'])
+                except PayloadBudgetExceeded:
+                    actual = dict(status='BUDGET', size=None, chars=None, width=None)
+                except ValueError as error:
+                    self.assertIs(type(error), ValueError)
+                    actual = dict(status='INVALID', size=None, chars=None, width=None)
+                else:
+                    self.assertIs(prepared, value)
+                    actual = dict(status='OK', size=size, chars=characters, width=width)
+                    if not case['asciiFlag']:
+                        self.assertEqual(decoded_string_bytes(value), len(value) * width)
+                self.assertEqual(actual, case['expected'])

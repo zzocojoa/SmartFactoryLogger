@@ -1,0 +1,45 @@
+mutation shorten the real processing window by one
+- def windowSize : Nat := 65536
++ def windowSize : Nat := 65535
+
+mutation omit the first range from character counts
+-   (chunks.map fun xs => countChar xs target).sum
++   ((chunks.drop 1).map fun xs => countChar xs target).sum
+
+mutation require every range to match instead of any range
+-   chunks.any fun xs => findAny xs p
++   chunks.all fun xs => findAny xs p
+
+mutation lose the first two-byte text-width boundary
+- def codeWidth (code : Nat) : Nat := if code > 65535 then 4 else if code > 255 then 2 else 1
++ def codeWidth (code : Nat) : Nat := if code > 65535 then 4 else if code > 256 then 2 else 1
+
+mutation return two-byte width at the first supplementary codepoint
+-   | code::xs => if code > 65535 then 4 else widthGo (if code > 255 then 2 else width) xs
++   | code::xs => if code > 65535 then 2 else widthGo (if code > 255 then 2 else width) xs
+
+mutation reject an exactly fitting prefix width budget
+-       if widthBudget length copies next > quota then true
++       if widthBudget length copies next >= quota then true
+
+mutation report a surrogate before a later width-budget rejection
+-   else if !ascii && prefixReject xs.length copies quota 1 xs then "BUDGET"
+-   else if !ascii && hasSurrogate xs then "INVALID"
++   else if !ascii && hasSurrogate xs then "INVALID"
++   else if !ascii && prefixReject xs.length copies quota 1 xs then "BUDGET"
+
+mutation miss the first three-byte UTF8 codepoint
+-   1 + flag (decide (code > 127)) + flag (decide (code > 2047)) + flag (decide (code > 65535))
++   1 + flag (decide (code > 127)) + flag (decide (code > 2048)) + flag (decide (code > 65535))
+
+mutation undercount long control-character escapes
+-   2 + countChar xs 34 + countChar xs 92 + 5*controlCount xs - 4*shortCount xs
++   2 + countChar xs 34 + countChar xs 92 + 4*controlCount xs - 4*shortCount xs
+
+mutation undercount supplementary ensure-ascii escapes
+- def asciiExpansion (code : Nat) : Nat := if code ≥ 127 then (if code > 65535 then 11 else 5) else 0
++ def asciiExpansion (code : Nat) : Nat := if code ≥ 127 then (if code > 65535 then 10 else 5) else 0
+
+mutation extend surrogate rejection into a valid BMP codepoint
+- def isSurrogate (code : Nat) : Bool := decide (55296 ≤ code ∧ code ≤ 57343)
++ def isSurrogate (code : Nat) : Bool := decide (55296 ≤ code ∧ code ≤ 57344)

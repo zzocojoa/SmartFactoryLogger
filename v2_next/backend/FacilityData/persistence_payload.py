@@ -32,26 +32,60 @@ class PayloadBudgetExceeded(ValueError):
     pass
 
 
+_STRING_SCAN_CHARACTERS = 64 * 1024
+
+
+def _string_storage_width(value: str) -> int:
+    """Find the Python text width without a whole-string C max operation."""
+    if value.isascii():
+        return 1
+    width = 1
+    for char in value:
+        code = ord(char)
+        if code > 0xFFFF:
+            return 4
+        if code > 0xFF:
+            width = 2
+    return width
+
+
+def _json_string_escape_extra(value: str) -> int:
+    extra = 2  # Quotes. Range scans do not allocate temporary source slices.
+    for start in range(0, len(value), _STRING_SCAN_CHARACTERS):
+        end = min(len(value), start + _STRING_SCAN_CHARACTERS)
+        extra += value.count('"', start, end) + value.count('\\', start, end)
+        extra += 5 * sum(value.count(chr(code), start, end) for code in range(32))
+        extra -= 4 * sum(value.count(char, start, end) for char in '\b\f\n\r\t')
+    return extra
+
+
 def csv_record_sizes(values: Iterable[str]) -> tuple[int, int, int]:
     """Preflight the fixed excel dialect without allocating a rendered record."""
     characters = encoded = 2  # CRLF
-    highest = 0
+    width = 1
     for index, value in enumerate(values):
         characters += int(index > 0)
         encoded += int(index > 0)
-        extra = value.count('"') + (2 if any(char in value for char in ',"\r\n') else 0)
+        extra = 0
+        needs_quotes = False
+        for start in range(0, len(value), _STRING_SCAN_CHARACTERS):
+            end = min(len(value), start + _STRING_SCAN_CHARACTERS)
+            quotes = value.count('"', start, end)
+            extra += quotes
+            if not needs_quotes:
+                needs_quotes = bool(quotes) or any(value.find(char, start, end) >= 0 for char in ',\r\n')
+        extra += 2 if needs_quotes else 0
         characters += len(value) + extra
         if value.isascii():
             encoded += len(value) + extra
         else:
-            highest = max(highest, ord(max(value)))
+            width = max(width, _string_storage_width(value))
             encoded += extra
             for char in value:
                 code = ord(char)
                 if 0xD800 <= code <= 0xDFFF:
                     raise ValueError("Unpaired surrogate in fact CSV output")
                 encoded += 1 + (code > 0x7F) + (code > 0x7FF) + (code > 0xFFFF)
-    width = 4 if highest > 0xFFFF else 2 if highest > 0xFF else 1
     return characters, encoded, width
 
 
@@ -169,9 +203,7 @@ def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
         if identity in seen:
             return 0
         seen.add(identity)
-        highest = 0 if value.isascii() else ord(max(value))
-        width = 4 if highest > 0xFFFF else 2 if highest > 0xFF else 1
-        return len(value) * width
+        return len(value) * _string_storage_width(value)
     if isinstance(value, dict):
         return sum(decoded_string_bytes(key, seen) + decoded_string_bytes(item, seen)
                    for key, item in value.items())
@@ -214,19 +246,22 @@ def prepare_json_payload(
             # surrogate code points are escaped, matching json.dumps.
             size += sum(11 if ord(char) > 0xFFFF else 5 for char in value if ord(char) >= 0x7F)
         elif not value.isascii():
-            highest = ord(max(value))
-            char_width = 4 if highest > 0xFFFF else 2 if highest > 0xFF else 1
-            if (len(value) + 2) * (1 + text_copies * char_width) > limit:
-                raise PayloadBudgetExceeded
             size = 0
+            invalid_surrogate = False
             for char in value:
                 code = ord(char)
-                if 0xD800 <= code <= 0xDFFF:
-                    raise ValueError("Unpaired surrogate in JSON payload")
+                width = 4 if code > 0xFFFF else 2 if code > 0xFF else 1
+                if width > char_width:
+                    char_width = width
+                    if (len(value) + 2) * (1 + text_copies * char_width) > limit:
+                        raise PayloadBudgetExceeded
+                invalid_surrogate |= 0xD800 <= code <= 0xDFFF
                 size += 1 + (code > 0x7F) + (code > 0x7FF) + (code > 0xFFFF)
-        escapes = 2 + value.count('"') + value.count("\\")
-        escapes += 5 * sum(value.count(chr(code)) for code in range(32))
-        escapes -= 4 * sum(value.count(char) for char in "\b\f\n\r\t")
+            # A later wider code point can make the old width lower bound fail.
+            # Preserve that budget rejection ahead of an earlier surrogate.
+            if invalid_surrogate:
+                raise ValueError("Unpaired surrogate in JSON payload")
+        escapes = _json_string_escape_extra(value)
         size += escapes
         characters = size if ensure_ascii else len(value) + escapes
         result = value
