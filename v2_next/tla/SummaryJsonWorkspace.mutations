@@ -1,0 +1,107 @@
+mutation advance beyond bounded row domain
+detects TypeOK
+only exact
+- /\ h'=[h EXCEPT !.i=@+1, !.row=TRUE, !.leaf=TRUE, !.phase=1, !.parsed=0,
++ /\ h'=[h EXCEPT !.i=@+2, !.row=TRUE, !.leaf=TRUE, !.phase=1, !.parsed=0,
+
+mutation refund ledger without returning charge
+detects Budget
+only exact
+- /\ h'=[h EXCEPT !.charged=@-h.extra, !.extra=0, !.refunds=@+(IF h.held THEN 1 ELSE 0),
++ /\ h'=[h EXCEPT !.charged=@, !.extra=0, !.refunds=@+(IF h.held THEN 1 ELSE 0),
+
+mutation charge borrowed row again in request
+detects NoDoubleCharge
+only exact
+- /\ h'=[h EXCEPT !.calls=@+(IF E>0 THEN 1 ELSE 0), !.requested=@+E,
++ /\ h'=[h EXCEPT !.calls=@+(IF E>0 THEN 1 ELSE 0), !.requested=@+E+R,
+
+mutation restore missing extra reservation
+detects QuotaCoversOwned
+only exact
+-       ELSE h'=[h EXCEPT !.grant=Give, !.extra=Amount, !.charged=@+Amount,
++       ELSE h'=[h EXCEPT !.grant=Give, !.extra=0, !.charged=@,
+
+mutation parse before admission check
+detects GrantBeforeParse
+only exact
+-                         !.held=TRUE, !.leases=@+1, !.pc="check"]
++                         !.held=TRUE, !.leases=@+1, !.pc="parse"]
+
+mutation accept short extra grant
+detects NoParseAfterDenial
+only short
+- /\ IF E=0 \/ Mode=1 \/ h.grant>=E
++ /\ IF TRUE
+
+mutation omit decoded local cleanup
+detects DecodedBeforeRefund
+only exact
+- ClearLocals == /\ h.pc="locals" /\ h'=[h EXCEPT !.locals=FALSE, !.leaf=FALSE, !.pc="refund"]
++ ClearLocals == /\ h.pc="locals" /\ h'=[h EXCEPT !.leaf=FALSE, !.pc="refund"]
+
+mutation omit completed parser frame cleanup
+detects DecodedBeforeRefund
+only parser-errors
+- ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frameJson=FALSE, !.frameInput=FALSE, !.pc="locals"]
++ ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.pc="locals"]
+
+mutation refund before leaf cleanup
+detects DecodedBeforeRefund
+only exact
+- Counts == /\ h.pc="counts" /\ h'=[h EXCEPT !.output=Canon, !.pc="locals"]
++ Counts == /\ h.pc="counts" /\ h'=[h EXCEPT !.output=Canon, !.pc="refund"]
+
+mutation borrowed row escapes outer base lease
+detects BorrowedBeforeBaseRefund
+only exact
+- DropRow == /\ h.pc="dropRow" /\ h'=[h EXCEPT !.row=FALSE,
++ DropRow == /\ h.pc="dropRow" /\ h'=[h EXCEPT !.row=TRUE,
+
+mutation return decoded strings instead of module names
+detects CanonicalOnly
+only exact
+- Counts == /\ h.pc="counts" /\ h'=[h EXCEPT !.output=Canon, !.pc="locals"]
++ Counts == /\ h.pc="counts" /\ h'=[h EXCEPT !.output={3}, !.pc="locals"]
+
+mutation replace original parse failure
+detects SameFailure
+only parser-errors
+-                  !.parsed=@+1, !.failed=TRUE, !.error=h.i, !.pc="frames"]
++                  !.parsed=@+1, !.failed=TRUE, !.error=99, !.pc="frames"]
+
+mutation clear foreign context
+detects SameFailure
+only parser-errors
+- ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frameJson=FALSE, !.frameInput=FALSE, !.pc="locals"]
++ ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frameJson=FALSE, !.frameInput=FALSE, !.context=FALSE, !.pc="locals"]
+
+mutation swallow original failure
+detects FailurePropagates
+only parser-errors
+- /\ h'=[h EXCEPT !.outcome=IF h.failed THEN "error" ELSE "ok", !.finished=@+1, !.pc="dropRow"]
++ /\ h'=[h EXCEPT !.outcome="ok", !.finished=@+1, !.pc="dropRow"]
+
+mutation double refund extra context
+detects RefundOnce
+only exact
+- /\ h'=[h EXCEPT !.charged=@-h.extra, !.extra=0, !.refunds=@+(IF h.held THEN 1 ELSE 0),
++ /\ h'=[h EXCEPT !.charged=@-h.extra, !.extra=0, !.refunds=@+(IF h.held THEN 2 ELSE 0),
+
+mutation retain leaf alias into following row
+detects RepeatedClean
+only repeated
+- DropRow == /\ h.pc="dropRow" /\ h'=[h EXCEPT !.row=FALSE,
++ DropRow == /\ h.pc="dropRow" /\ h'=[h EXCEPT !.row=FALSE, !.leaf=TRUE,
+
+mutation cleanup stalls permanently
+detects Progress
+only exact
+- OuterFinally == /\ h.pc="outerFinally" /\ h'=[h EXCEPT !.leaf=FALSE, !.pc="return"]
++ OuterFinally == /\ h.pc="outerFinally" /\ h'=[h EXCEPT !.leaf=FALSE, !.pc="outerFinally"]
+
+mutation invoke callback for zero shortage
+detects reach:ZeroSkip
+only zero
+- /\ h'=[h EXCEPT !.calls=@+(IF E>0 THEN 1 ELSE 0), !.requested=@+E,
++ /\ h'=[h EXCEPT !.calls=@+1, !.requested=@+E,

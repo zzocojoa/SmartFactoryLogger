@@ -2200,6 +2200,105 @@ realtime reader의 겹치는 내용은 남는다. 초기 reader/index·등록부
 사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다. 서버·VM·설치·배포·전체 백업은 수행하지 않았다.
 
 
+
+## 7.2 추가 — 운영 summary 진단 JSON의 작업 공간과 수명 (2026-10-30~11-03)
+
+PLAN: 종료 온도 summary의 CSV 예약만으로 `diagnostics_missing_fields`, `spot_diagnostic_evidence_codes`,
+`evidence_provenance_json`의 추가 문자열 해석을 설명할 수 없는 경계를 확인했다.
+큰 escape/Unicode provenance를 읽는 실제 CSV 재현에서 `json.loads` 전에 추가 예약이 없었다.
+이는 **reproduced**: 수정 전 실제 함수가 결정적 시험에서 실패한 경우다. 원래 RED는1시험·1실패·0.067초·exit1이며,
+당시 예상치1,049,508은 초기 제안 산식이다. 최종16/12계수의 증거로 이 옛 숫자를 재사용하지 않는다.
+실제 RSS 초과나 전체 메모리 손실을 관찰했다는 의미도 아니다.
+
+추가 위험은 예약 거절 뒤 해석 시작, short grant 수용, 완료된 parser frame이나 반환값에 decoded 문자열이 남은 채
+예약을 반환하는 순서다. 기존 unit test 외에 가능한 오류·반환 순서와 산술 경계를 검사할 가치가 있어 고위험으로 평가했다.
+Count·공정 상태·sentinel·TTL·이력 커서·설정 세대 전환 로직은 이 변경에서 수정하지 않았다.
+도구 준비의 READY를 확인한 뒤 protocol/산술을 다른 담당자에게 맡겼고, 주 담당자가 소스 대응·음성 추적·최종 검사를 통합했다.
+
+DO: [summary leaf](../../backend/FacilityData/spot_observation_fact.py#L1363)는 원문의 길이만 세고,
+기존 CSV 예약의 여유를 제외한 부족분을 해석 전에 추가 예약한다. `None` grant의 기존 전체 예약 계약·정확한 grant를 유지하고,
+짧거나 음수인 grant·거절에서는 해석을 시작하지 않는다. 부족분0이면 callback을 부르지 않는다.
+반환은 모듈에 이미 있는 canonical 필드 이름과 두 정수 count만 허용한다. 일반 해석 오류는 같은 객체로 다시 던지되
+완료된 해석 frame과 현재 leaf의 decoded 참조를 정리한 뒤 추가 예약을 반환한다. 거절 경로의 빌린 row는 바깥 CSV 예약으로
+보호되고 CSV 반환 전에 해제된다. 파일 내용·ID·온도/이미지 수집 주기·큐 한도·운영 설정은 바꾸지 않았다.
+JSON 배열에서 non-string 값은 지원 진단 이름이 될 수 없어 임의 `repr`로 만들지 않는다.
+[missing parser](../../backend/FacilityData/spot_diagnostics.py#L184)와 evidence parser의 명시적 iterable/custom-object 호출 계약은 유지한다.
+
+내용량의 기호는 raw CSV logical record 최대 bytes `N`, C CSV field capacity `P`, 두 JSON 배열의 합산 문자 수 `M`,
+provenance 문자 수 `V`다. 기존 `Q=8N+4P+262144`는 변경하지 않았고 추가분은 `max(0,16M+12V-4N)`이다.
+CSV row4N·C field4P가 살아 있는 시점의 나머지4N을 한 번만 재사용한다.
+[CPython3.12.6 JSON C 원문](https://raw.githubusercontent.com/python/cpython/v3.12.6/Modules/_json.c)과
+[UnicodeWriter 원문](https://raw.githubusercontent.com/python/cpython/v3.12.6/Objects/unicodeobject.c)을 대조했다.
+Windows의 old/new 문자 buffer capacity를 각각1.5J 이하·문자 폭4 이하로 가정해12J,
+배열 strip 사본4M을 추가한16M+12V를 쓴다. 이미 완성된 문자열도 이 내용 envelope에 포함한다.
+이 capacity·row·fixed 가정은 증명에 주어진 전제이며 C allocator/Unicode 구현 자체의 증명이 아니다.
+container·scalar·terminator·allocator·객체/RSS 비용은 기존7.3으로 구분한다.
+첫44M+8V안과 다음12M+8V안은 폐기된 제안으로 원문·로그를 보존한다. chunks/join 가정을 실제 UnicodeWriter에 맞춰 수정했으며
+속성을 약화하지 않았다. 최초 freeze 미완료 상태에서 계산식 정정 후 새 statement freeze를 했고, freeze 자체는 증명 통과가 아니다.
+
+CHECK: 형식 모델은 손으로 작성한 소스 대응이며 프로그램 전체의 정확성을 보장하지 않는다.
+TLC는 아래 작은 크기에서 모델 단계의 가능한 순서를 검사했다. 상태 수는 실제 실행 횟수가 아니다.
+Lean은 명시한 전제 아래 모든 자연수 입력에 대해 식을 증명했다. 유한 입력 전수 확인과 구분한다.
+의도적 오류 검사는 모델 사본에 잘못된 처리를 넣어 검사가 실패하는지 확인한 것이다.
+
+| 대상 | 확인한 속성·범위와 판정 |
+|---|---|
+| [SummaryJsonWorkspace](../../tla/SummaryJsonWorkspace.tla) | 추가 예약 전 해석 금지, 중복 청구 방지, decoded local/완료 frame 정리 후 반환, borrowed row의 바깥 CSV 예약 내 수명, canonical 출력, 같은 오류/context 전파, 한 번 반환, 다음 행의 깨끗한 시작. 주 담당 **11/11설정·11/11도달·339상태·exit0**, 의도적 오류18/18탐지·exit0. Rows1/2/3, E0/1/3/5, 고정 다른 점유량, exact/legacy-None/short/negative/enter/capacity denial, phase1~4 오류를 다룬다. 계속 실행 가능한 단계가 결국 실행된다는 weak fairness와 정상 반환하는 정리를 가정하며 시간 상한은 증명하지 않는다. |
+| [SummaryJsonBudget](../../lean/Model/SummaryJsonBudget.lean) | signed max와 자연수 뺄셈의 일치, 여유 내0·부족시 양수, 추가분 상한, row≤4N·field≤4P·JSON≤16M+12V·fixed≤262144 아래 합산 내용 coverage, JSON없음0, 정확 quota 허용·1부족 거절의 **정리8개**. 주 담당 전체 프로젝트 **523선언·미완성 증명/허용되지 않은 공리0·exit0**, 의도적 오류10/10탐지·exit0. 유한 검색2,793입력과 native32벡터도 일치. Python arbitrary integer와 Lean Nat이며2³²/2⁶⁴ 초과는 산술 확인만 했다. 거대한 실제 할당/운영 quota 입장을 시험한 것이 아니다. |
+| Native 검사 | 최종 집중5시험0.337초·exit0. real CSV·0/음수/short/denial/None/exact/일반 오류·동일 오류와 frame/local 정리·canonical 이름·offline 호환·JSON non-string33조건·명시적 iterable 계약을 대조했다. 실제 closed owner의 공유 예산 포화 때 JSON 해석 전 거절하고 공간 확보 후 같은 원본 검산에 성공했다. accepted/completed 보존·최종 예약0·원본 불변을 확인했다. |
+| 최종 관련 회귀 | **617시험·0 skip·578.967초·exit0**(2026-10-30). F01 포함 기존 큐/fact·CSV·이미지·종료·schema/validator·provenance·진단 reason. 고유35소스/시험/설정의 전후/current hash를 대조했다. 최종 Ruff4파일·프로젝트 Mypy14소스 exit0. 전체 health·build·설치·서버 QA 결과는 아니다. |
+
+주 담당자는 [18개 반례의 상태 변화 전체](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/summary-json-agent-counterexample-deltas-r2.log)를 읽고 source에 대조했다.
+Start/Request/Enter/Check는 row 인계·추가 예약·grant 검사, Parse/Counts는 해석·canonical 결과,
+Frames/Locals/Refund는 완료 frame·현재 leaf 정리와 추가 반환, OuterFinally/DropRow/BaseRefund는 바깥 CSV 정리/반환이다.
+04 예약 누락은 실제 RED와 대응한다. 06 short 검사·07 local·08 frame 누락은 각각 native source-copy control에서도 실패를 확인했다.
+나머지 개별 단계 변이는 **model-only**로 분류한다. 의도적으로 빠뜨린 소스 사본을 현재 제품 결함으로 세지 않는다.
+같은 함수를 메모리에서 치환한 [native controls](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-json-native-controls-r2.json)는
+예약/short/local/frame/non-string 렌더링2종의6개에서 예상 failure수1/3/3/1/1/1·errors0을 확인했다.
+실행기 exit0은 예상 실패를 확인했다는 뜻이며 각 변이를 별도 process exit1로 실행한 것은 아니다.
+custom non-string 객체 주입은 통제된 시험이며 stdlib JSON이 그런 객체를 생성한다는 뜻이 아니다.
+
+[선택 입력의 native probe](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-json-probe-r2.json)는30조건에서 peak최대6,292,389B를 관찰했다.
+모두16M+12V+262144 안에 있었지만 임의 JSON/전체 RSS 상한의 증거는 아니다. 이전 probe의 CSV/field 총계는 projection이며
+실제로 동시에 할당해 상한 초과를 관찰한 것으로 표현하지 않는다. 32개 Lean 출력 벡터는 실제 `_summary_json_workspace`와
+`_summary_csv_workspace`의 native 기대값 시험에 연결했고 큰 숫자의 실제 payload를 만들지 않았다.
+프로토콜은 source capacity 산술·CPython·offline 경로를 증명하지 않고, 산술은 순서·alias·custom hook·OOM/BaseException·외부 traceback 사본·
+무기한 I/O·전체 수집/종료를 증명하지 않는다. source 전체 읽기는 이전 전체 파일 hash와 최종 전체 diff·변경 함수 재읽기의 결합 근거이며,
+최종 파일을 통째로 새로 읽었다고 주장하지 않는다. 최종 source hash·가정·대응 범위는 모델 header에 둔다.
+
+환경 실패도 보존했다. 첫 TLC matrix는 도중 exit1, 첫 mutations는 WSL 재시작 관찰 후 중단됐고 이후 별도 실행을 통과했다.
+정확한 WSL 재시작 원인은 미확정이다. Lean freeze의 초기 무출력/실행 경로 실패·Int 정규화 tactic 오류와 수정,
+check-r2 무출력 exit1·check-r3 exit-1073741571을 통과로 표시하지 않는다. native fixture의 잘못된 private attribute와
+첫 Mypy 새 typing 오류도 고친 뒤 최종 검사를 수행했다. 재개 후 주 담당이 형식 검사를 직렬 실행해 위 결과를 얻었다.
+초기 대상별10분과 source 정정 후 추가10분의 작업 예산·TLC90초/Lean150초 명령 제한은 준비안에 기록했다.
+10월30일 중단까지의 미완료와11월3일 재개 후 최종 감사를 구분하며 전체가10분 안에 끝났다고 표현하지 않는다.
+최종 기록 감사r1은 첫 Lean VECTOR의 파일 위치 접두사를 누락한 정규식 때문에31개만 읽어 exit1이었다. r2는 해당 접두사를 허용하고32개의 출력/기대값을 대조한다. 원래 실패와 두 실행기 원문을 보존한다.
+환경 재부팅·설정 변경·도구 추가 설치는 하지 않았다.
+
+진단 파일 직접 Mypy는 기존 오류3개(130/158/209)로 exit1이다. baseline68d0의130/158/208에서도 같은 오류를 재현했다.
+프로젝트 기본 검사 통과와 구분해 [11.2 미완료](http-persistence-integrity-remaining-20261028.report.md#u08--시험-정비명세-대응최종-검사설치본)에 남긴다.
+이번 수정이 오류3개를 새로 만든 것은 아니며 이 단위에서 무관한 함수를 고치지 않았다.
+
+재검사: [native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-summary-json-regression-r1.ps1)의 runName을 새 이름으로 바꾼다.
+도구가 준비된 환경에서 다음을 사용한다. `<repo>`는 저장소 절대경로, `<skill-dir>`는 formal-verify 스킬 경로다.
+
+```bash
+timeout 90s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SummaryJsonWorkspace.matrix
+# SUMMARY 11 of 11 runs passed, 11 of 11 reach checks passed, 339 distinct states in total
+timeout 90s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SummaryJsonWorkspace.mutations
+# SUMMARY 18 of 18 mutations detected
+timeout 150s bash <skill-dir>/scripts/lean-check.sh <repo>/lean
+# PASS <repo>/lean: 523 declarations checked, no unfinished proof (sorry), no added axiom
+timeout 150s python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/SummaryJsonBudget.mutations
+# SUMMARY 10 of 10 mutations detected
+```
+
+TLC 실행의 일회성 JVM heap512MiB 조건과 정확한 명령·전체 로그·exit는
+[최종 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-json-verification-r1.json)에 연결한다.
+기존 CSV 산식·기존 형식 모델·사용자 AGENTS.md·별도 감사 문서·6개 stash·F01을 보존했다.
+서버·VM·설치·배포·전체 백업은 수행하지 않았다. **7.2는 in-progress**이며 이 단위를 전체 완료로 올리지 않는다.
+
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. runtime CSV의 파서 선예약에 이어 디코딩 오류의 object/args·완료된 디코더 프레임 입력을 예약 반환 전에 정리했다. 동일 오류 객체·chunk 위치·표준 이유·기존 원인 예외와 CSV 원본을 보존하고599개 관련 시험 및 한정 순서 모델을 검증했다. JSON 해석·SHA hex·offline metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 새 raw pass/field-limit 락의 영향은7.4로 구분한다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. runtime summary의 진단 JSON 3필드에 추가 작업 공간을 생성 전에 예약하고, 해석 오류·반환 전에 decoded 내용과 완료 프레임을 정리했다. 기존 CSV 예약의 여유를 한 번만 재사용하며 공유 원문은 중복 청구하지 않는다. 관련 회귀617개와 한정 순서 모델·가정 아래 계산식 증명을 검증했다. SHA hex·offline metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락의 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.

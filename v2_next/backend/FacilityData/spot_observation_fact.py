@@ -1360,6 +1360,50 @@ def _summary_csv_workspace(record_bytes: int) -> int:
     return 8 * record_bytes + 4 * capacity + 256 * 1024
 
 
+def _summary_json_workspace(record_bytes: int, array_chars: int, provenance_chars: int) -> int:
+    # Reuse the CSV lease's 4N beyond returned cells and the C field buffer.
+    # CPython's JSON UnicodeWriter may hold two 1.5x character buffers on
+    # Windows: <=12 bytes per source character at four-byte width. Array
+    # parsing also allows a four-byte strip copy. Parsed non-string
+    # entries cannot be diagnostic names and are never rendered with repr.
+    # Containers/scalars/RSS are separate from these character contents.
+    return max(0, 16 * array_chars + 12 * provenance_chars - 4 * record_bytes)
+
+
+def _summary_diagnostic_counts(
+    row: Any, record_bytes: int,
+    payload_reservation: Callable[[int, str], ContextManager[int | None]] | None,
+) -> tuple[tuple[str, ...], int, int]:
+    arrays = sum(len(value) for name in ("diagnostics_missing_fields", "spot_diagnostic_evidence_codes")
+                 if isinstance(value := row.get(name), str))
+    provenance_chars = len(value) if isinstance(value := row.get("evidence_provenance_json"), str) else 0
+    value = None
+    workspace = _summary_json_workspace(record_bytes, arrays, provenance_chars)
+    reservation = (payload_reservation(workspace, "fact_summary_json_byte_limit")
+                   if payload_reservation is not None and workspace else nullcontext())
+    missing = evidence_codes = provenance = None
+    try:
+        with reservation as granted:
+            if granted is not None and granted < workspace:
+                raise FactPayloadBudgetExceeded("fact_summary_json_byte_limit")
+            try:
+                missing = parse_diagnostics_missing_fields(row.get("diagnostics_missing_fields"))
+                evidence_codes = set(parse_spot_diagnostic_evidence_codes(row.get("spot_diagnostic_evidence_codes")))
+                provenance = _json_object(row.get("evidence_provenance_json"))
+                # Only canonical module strings and counts cross the lease.
+                return (tuple(field for field in SPOT_DIAGNOSTIC_OUTPUT_FIELDS if field in missing),
+                        len(evidence_codes), len(evidence_codes.intersection(provenance)))
+            except Exception as error:
+                if payload_reservation is not None:
+                    traceback.clear_frames(error.__traceback__)
+                raise
+            finally:
+                row = missing = evidence_codes = provenance = None
+    finally:
+        # Also cover a denied/short __enter__, before any interpretation.
+        row = None
+
+
 def _summary_csv_record_bytes(raw: Any) -> int:
     """Size excel logical records without constructing decoded rows.
 
@@ -1531,7 +1575,8 @@ def summarize_spot_observation_fact(
     invalid_identity_count = 0
     nonblank_key_count = 0
 
-    reader = handle = row = key = identity = evidence_codes = provenance = None
+    reader = handle = row = key = identity = None
+    missing: tuple[str, ...] | None = None
     distinct_state: sqlite3.Connection | None = None
     try:
         distinct_state = sqlite3.connect("")
@@ -1587,6 +1632,7 @@ def summarize_spot_observation_fact(
         if fact_path.exists() and fact_path.stat().st_size > 0:
             with _summary_fact_reader(fact_path, payload_reservation) as reader:
                 try:
+                    record_bytes = reader.reader.record_bytes if payload_reservation is not None else 0
                     header = list(reader.fieldnames or [])
                     for row in reader:
                         row_count += 1
@@ -1610,35 +1656,25 @@ def summarize_spot_observation_fact(
                         binding_status_counts[
                             _text(row.get("diagnostics_binding_status")).strip() or "missing"
                         ] += 1
-                        missing_field_counts.update(
-                            parse_diagnostics_missing_fields(
-                                row.get("diagnostics_missing_fields")
-                            )
-                        )
                         for fact_column in (
                             SPOT_OBSERVATION_FACT_MANIFEST_DIAGNOSTIC_FIELDS
                         ):
                             if _text(row.get(fact_column)).strip():
                                 diagnostic_field_counts[fact_column] += 1
-                        evidence_codes = set(
-                            parse_spot_diagnostic_evidence_codes(
-                                row.get("spot_diagnostic_evidence_codes")
-                            )
-                        )
-                        provenance = _json_object(row.get("evidence_provenance_json"))
-                        evidence_code_count += len(evidence_codes)
-                        provenance_code_count += len(
-                            evidence_codes.intersection(provenance)
-                        )
-                        row = key = identity = evidence_codes = provenance = None
+                        missing, codes, provenance_codes = _summary_diagnostic_counts(
+                            row, record_bytes, payload_reservation)
+                        missing_field_counts.update(missing)
+                        evidence_code_count += codes
+                        provenance_code_count += provenance_codes
+                        row = key = identity = missing = None
                 finally:
                     # These caller roots must be dropped before the helper
                     # closes its reader and returns the parser reservation.
-                    row = key = identity = evidence_codes = provenance = None
+                    row = key = identity = missing = None
 
         # Parsing is finished. Do not retain the last row, decoded provenance
         # or CSV reader's field buffer through SQL aggregation and hashing.
-        reader = handle = row = key = identity = evidence_codes = provenance = None
+        reader = handle = row = key = identity = missing = None
         flush_distinct_state()
         distinct_observation_key_count = int(
             distinct_state.execute(
@@ -1668,7 +1704,7 @@ def summarize_spot_observation_fact(
     finally:
         # A retained error may keep this frame; clear our consumed roots even
         # when parsing failed. Other/caller traceback frames remain separate.
-        reader = handle = row = key = identity = evidence_codes = provenance = None
+        reader = handle = row = key = identity = missing = None
         if distinct_state is not None:
             distinct_state.close()
 
@@ -2056,11 +2092,13 @@ def parse_spot_diagnostic_evidence_codes(value: Any) -> tuple[str, ...]:
     if value is None or value == "":
         return ()
     raw_values: Iterable[Any]
+    json_array = False
     if isinstance(value, str):
         stripped = value.strip()
         if not stripped:
             return ()
         if stripped.startswith("["):
+            json_array = True
             try:
                 parsed = json.loads(stripped)
             except json.JSONDecodeError:
@@ -2072,7 +2110,8 @@ def parse_spot_diagnostic_evidence_codes(value: Any) -> tuple[str, ...]:
         raw_values = value
     else:
         raw_values = ()
-    return tuple(sorted({str(code) for code in raw_values if str(code) in SPOT_DIAGNOSTIC_EVIDENCE_CODES}))
+    return tuple(sorted({str(code) for code in raw_values
+                         if (not json_array or isinstance(code, str)) and str(code) in SPOT_DIAGNOSTIC_EVIDENCE_CODES}))
 
 
 def _has_diagnostic_payload(snapshot: Mapping[str, Any]) -> bool:

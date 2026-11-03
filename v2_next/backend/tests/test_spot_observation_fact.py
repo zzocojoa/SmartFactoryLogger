@@ -31,6 +31,216 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_summary_json_workspace_agrees_with_lean_vectors(self):
+        from backend.FacilityData.spot_observation_fact import _summary_csv_workspace, _summary_json_workspace
+
+        # Fixed outputs printed by Model/SummaryJsonBudget.lean. Large values
+        # are arithmetic-only; no buffer is allocated for these vectors.
+        vectors = [
+            (0, 0, 0, 0, 278528), (0, 1, 0, 16, 278544), (0, 0, 1, 12, 278540),
+            (1, 0, 0, 0, 278536), (1, 1, 0, 12, 278548), (1, 0, 1, 8, 278544),
+            (1, 1, 1, 24, 278560), (2, 0, 1, 4, 278548), (3, 1, 0, 4, 278556),
+            (5, 1, 1, 8, 278576), (4, 1, 1, 12, 278572), (6, 1, 1, 4, 278580),
+            (8, 2, 1, 12, 278604), (7, 2, 1, 16, 278600), (9, 2, 1, 8, 278608),
+            (4096, 1024, 512, 6144, 317440), (4095, 1024, 512, 6148, 317436),
+            (4097, 1024, 512, 6140, 333828),
+            (1048576, 262144, 131072, 1572864, 14417920),
+            (1048575, 262144, 131072, 1572868, 14417916),
+            (1048577, 262144, 131072, 1572860, 18612228),
+            (1048576, 1048576, 0, 12582912, 25427968), (1048576, 0, 1048576, 8388608, 21233664),
+            (4294967296, 1073741824, 536870912, 6442450944, 57982320640),
+            (4294967295, 1073741824, 536870912, 6442450948, 57982320636),
+            (4294967297, 1073741824, 536870912, 6442450940, 75162189828),
+            (18446744073709551616, 4611686018427387904, 2305843009213693952,
+             27670116110564327424, 249031044995079208960),
+            (18446744073709551615, 4611686018427387904, 2305843009213693952,
+             27670116110564327428, 249031044995079208956),
+            (18446744073709551617, 4611686018427387904, 2305843009213693952,
+             27670116110564327420, 322818021289917415428),
+            (18446744073709551617, 18446744073709551617, 0,
+             221360928884514619404, 516508834063867707412),
+            (18446744073709551617, 0, 18446744073709551617,
+             147573952589676412936, 442721857769029500944),
+            (18446744073709551617, 18446744073709551617, 18446744073709551617,
+             442721857769029238808, 737869762948382326816),
+        ]
+        self.assertEqual(len(vectors), 32)
+        for size, arrays, provenance, extra, combined in vectors:
+            with self.subTest(size=size, arrays=arrays, provenance=provenance):
+                actual = _summary_json_workspace(size, arrays, provenance)
+                self.assertEqual(actual, extra)
+                self.assertEqual(_summary_csv_workspace(size) + actual, combined)
+
+    def test_summary_json_grants_cleanup_and_offline_compatibility(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            provenance = json.dumps({"alarm_low_signal": "😀" + "x" * 8192 + "\n" + "y" * 8192},
+                                    ensure_ascii=False)
+            with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=SPOT_OBSERVATION_FACT_COLUMNS)
+                writer.writeheader()
+                writer.writerow({"spot_observation_key": "grant:1", "spot_service_instance_id": "grant",
+                                 "spot_poll_seq": "1", "evidence_provenance_json": provenance,
+                                 "diagnostics_missing_fields": '["e1out"]',
+                                 "spot_diagnostic_evidence_codes": '["alarm_low_signal"]'})
+            original = path.read_bytes()
+            expected = fact_module.summarize_spot_observation_fact(fact_path=path)
+            for mode in (0, -1, "short", "denied", None, "exact", "error"):
+                with self.subTest(mode=mode):
+                    active, calls = {}, []
+                    injected = OSError("JSON interpretation failed")
+                    original_loads = json.loads
+
+                    @contextmanager
+                    def reserve(size, reason):
+                        if reason == "fact_summary_json_byte_limit" and mode == "denied":
+                            raise FactPayloadBudgetExceeded(reason)
+                        active[reason] = size
+                        try:
+                            yield (size if mode == "exact" or mode == "error" else size - 1 if mode == "short"
+                                   else mode) if reason == "fact_summary_json_byte_limit" else size
+                        finally:
+                            if reason == "fact_summary_json_byte_limit":
+                                frame = sys._getframe()
+                                try:
+                                    while frame and frame.f_code.co_name != "_summary_diagnostic_counts":
+                                        frame = frame.f_back
+                                    self.assertIsNotNone(frame)
+                                    self.assertTrue(all(frame.f_locals.get(name) is None for name in
+                                                        ("missing", "evidence_codes", "provenance", "value")))
+                                finally:
+                                    del frame
+                                if mode == "error":
+                                    error = sys.exception()
+                                    self.assertIs(error, injected)
+                                    trace = error.__traceback__
+                                    while trace:
+                                        if trace.tb_frame.f_code.co_name == "observed_loads":
+                                            self.assertIsNone(trace.tb_frame.f_locals.get("decoded"))
+                                        trace = trace.tb_next
+                            active[reason] = 0
+
+                    def observed_loads(value, *args, **kwargs):
+                        calls.append(value)
+                        decoded = original_loads(value, *args, **kwargs)
+                        if value == provenance and mode == "error":
+                            raise injected
+                        return decoded
+
+                    with patch.object(fact_module.json, "loads", observed_loads):
+                        if mode in (None, "exact"):
+                            self.assertEqual(fact_module.summarize_spot_observation_fact(
+                                fact_path=path, payload_reservation=reserve), expected)
+                            self.assertGreaterEqual(len(calls), 3)
+                        elif mode == "error":
+                            with self.assertRaises(OSError) as caught:
+                                fact_module.summarize_spot_observation_fact(fact_path=path, payload_reservation=reserve)
+                            self.assertIs(caught.exception, injected)
+                        else:
+                            with self.assertRaises(FactPayloadBudgetExceeded) as caught:
+                                fact_module.summarize_spot_observation_fact(fact_path=path, payload_reservation=reserve)
+                            self.assertEqual(caught.exception.reason, "fact_summary_json_byte_limit")
+                            self.assertEqual(calls, [], "a short or denied grant reached JSON interpretation")
+                    self.assertFalse(any(active.values()))
+                    self.assertEqual(path.read_bytes(), original)
+
+            def unexpected_reservation(*_):
+                self.fail("JSON without an extra content requirement requested another reservation")
+
+            row = {"diagnostics_missing_fields": '["e1out"]',
+                   "spot_diagnostic_evidence_codes": '["alarm_low_signal"]',
+                   "evidence_provenance_json": '{"alarm_low_signal": {}}'}
+            missing, codes, matched = fact_module._summary_diagnostic_counts(row, 1024**2, unexpected_reservation)
+            self.assertEqual((missing, codes, matched), (("e1out",), 1, 1))
+            self.assertTrue(any(missing[0] is field for field in fact_module.SPOT_DIAGNOSTIC_OUTPUT_FIELDS))
+
+    def test_json_diagnostic_arrays_skip_nonstring_rendering_and_keep_iterable_contract(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+        from backend.FacilityData.spot_diagnostics import parse_diagnostics_missing_fields
+
+        missing_values = [None, False, 123, 1.5, {}, [], {"e1out": "x" * 8192},
+                          ["e1out", "😀" * 8192], " e1out ", "alarm_low_signal", "signalpc"]
+        for first in missing_values:
+            for last in (None, "e1out", "alarm_low_signal"):
+                values = [first, last]
+                source = " \n" + json.dumps(values, ensure_ascii=False) + "\r "
+                expected_missing = tuple(sorted({str(value).strip() for value in values
+                                                  if str(value).strip() in fact_module.SPOT_DIAGNOSTIC_OUTPUT_FIELDS}))
+                expected_codes = tuple(sorted({str(value) for value in values
+                                               if str(value) in fact_module.SPOT_DIAGNOSTIC_EVIDENCE_CODES}))
+                self.assertEqual(parse_diagnostics_missing_fields(source), expected_missing)
+                self.assertEqual(fact_module.parse_spot_diagnostic_evidence_codes(source), expected_codes)
+
+        class DoNotRender:
+            def __str__(self):
+                raise AssertionError("a decoded non-string entry was rendered")
+
+        with patch.object(fact_module.json, "loads", return_value=[DoNotRender(), "e1out", "alarm_low_signal"]):
+            self.assertEqual(parse_diagnostics_missing_fields('[{}, "e1out"]'), ("e1out",))
+            self.assertEqual(fact_module.parse_spot_diagnostic_evidence_codes('[{}, "alarm_low_signal"]'),
+                             ("alarm_low_signal",))
+
+        class LegacyName:
+            def __init__(self, text):
+                self.text = text
+
+            def __str__(self):
+                return self.text
+
+        self.assertEqual(parse_diagnostics_missing_fields([LegacyName("e1out")]), ("e1out",))
+        self.assertEqual(fact_module.parse_spot_diagnostic_evidence_codes([LegacyName("alarm_low_signal")]),
+                         ("alarm_low_signal",))
+
+    def test_runtime_summary_reserves_json_before_interpretation(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            provenance = json.dumps({"alarm_low_signal": "😀" + "x" * 131072 + "\n" + "y" * 131072},
+                                    ensure_ascii=False)
+            values = {"spot_observation_key": "json:1", "spot_service_instance_id": "json", "spot_poll_seq": "1",
+                      "diagnostics_missing_fields": '["e1out"]',
+                      "spot_diagnostic_evidence_codes": '["alarm_low_signal"]',
+                      "evidence_provenance_json": provenance}
+            with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                writer = csv.DictWriter(handle, fieldnames=SPOT_OBSERVATION_FACT_COLUMNS)
+                writer.writeheader()
+                writer.writerow(values)
+            original = path.read_bytes()
+            record_bytes = fact_module._summary_csv_record_bytes(io.BytesIO(original))
+            arrays = len(values["diagnostics_missing_fields"]) + len(values["spot_diagnostic_evidence_codes"])
+            expected_extra = max(0, 16 * arrays + 12 * len(provenance) - 4 * record_bytes)
+            self.assertGreater(expected_extra, 0)
+            active, events = {}, []
+            original_loads = json.loads
+
+            @contextmanager
+            def reserve(size, reason):
+                active[reason] = size
+                events.append((size, reason))
+                try:
+                    yield size
+                finally:
+                    active[reason] = 0
+
+            def observed_loads(value, *args, **kwargs):
+                if value == provenance:
+                    self.assertGreaterEqual(active.get("fact_summary_json_byte_limit", 0), expected_extra,
+                                            "nested JSON was interpreted without its extra workspace")
+                return original_loads(value, *args, **kwargs)
+
+            with patch.object(fact_module.json, "loads", observed_loads):
+                result = fact_module.summarize_spot_observation_fact(fact_path=path, payload_reservation=reserve)
+            self.assertIn((expected_extra, "fact_summary_json_byte_limit"), events)
+            self.assertEqual(result["row_count"], 1)
+            self.assertEqual(result["diagnostics_missing_field_counts"], {"e1out": 1})
+            self.assertEqual(result["evidence_provenance_coverage"]["provenance_code_count"], 1)
+            self.assertEqual(result["sha256"], hashlib.sha256(original).hexdigest())
+            self.assertFalse(any(active.values()))
+            self.assertEqual(path.read_bytes(), original)
+
     def test_runtime_decode_error_releases_input_aliases_before_credit_return(self):
         from backend.FacilityData import spot_observation_fact as fact_module
 

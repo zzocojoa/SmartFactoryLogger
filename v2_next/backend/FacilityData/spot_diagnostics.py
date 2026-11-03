@@ -183,6 +183,7 @@ def parse_diagnostics_field_status(value: Any) -> dict[str, str]:
 
 def parse_diagnostics_missing_fields(value: Any) -> tuple[str, ...]:
     raw: object = value
+    parsed_json = isinstance(value, str)
     if isinstance(value, str):
         try:
             raw = json.loads(value)
@@ -195,7 +196,7 @@ def parse_diagnostics_missing_fields(value: Any) -> tuple[str, ...]:
             {
                 str(item).strip()
                 for item in raw
-                if str(item).strip() in SPOT_DIAGNOSTIC_OUTPUT_FIELDS
+                if (not parsed_json or isinstance(item, str)) and str(item).strip() in SPOT_DIAGNOSTIC_OUTPUT_FIELDS
             }
         )
     )

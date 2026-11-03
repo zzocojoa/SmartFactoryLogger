@@ -35,6 +35,65 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_closed_summary_json_uses_owner_budget_and_preserves_accepted_facts(self):
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            path = Path(tmp) / "spot_observation_fact.csv"
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path", "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = None
+            try:
+                for sequence in (1, 2, 3):
+                    value = observation(sequence)
+                    value.update({"spot_diagnostic_evidence_codes": ["alarm_low_signal"], "alarmstatus": "1",
+                                  "diagnostics_source": "😀" + "x" * 8192 + "\n" + "y" * 8192})
+                    await spot_api._write_spot_observation_fact_async(value)
+                current = spot_api._spot_observation_queue
+                await asyncio.to_thread(current._queue.join)
+                self.assertTrue(await asyncio.to_thread(current.close, 3))
+                original = path.read_bytes()
+                before = current.snapshot()
+                original_reserve = current._reserve_writer_payload
+                for full in (True, False):
+                    observed = []
+
+                    @contextmanager
+                    def reserve(size, reason):
+                        with original_reserve(size, reason) as grant:
+                            if reason == "fact_summary_json_byte_limit":
+                                self.assertGreaterEqual(current.snapshot()["processing_payload_bytes"], size)
+                                observed.append(size)
+                            if full and reason == "fact_summary_csv_byte_limit":
+                                state = current.snapshot()
+                                free = state["pending_payload_byte_limit"] - state["budget_pending_bytes"]
+                                with original_reserve(free, "fixture_competing_metadata"):
+                                    yield grant
+                            else:
+                                yield grant
+
+                    with patch.object(current, "_reserve_writer_payload", reserve):
+                        if full:
+                            with self.assertRaises(FactPayloadBudgetExceeded) as caught:
+                                spot_api.get_spot_observation_fact_manifest_summary(
+                                    fact_path=path, allow_offline_rebuild=False)
+                            self.assertEqual(caught.exception.reason, "fact_summary_json_byte_limit")
+                            self.assertEqual(observed, [])
+                        else:
+                            summary = spot_api.get_spot_observation_fact_manifest_summary(
+                                fact_path=path, allow_offline_rebuild=False)
+                            self.assertEqual(summary["row_count"], 3)
+                            self.assertGreaterEqual(summary["evidence_provenance_coverage"]["provenance_code_count"], 3)
+                            self.assertEqual(len(observed), 3)
+                    after = current.snapshot()
+                    self.assertEqual((after["accepted_count"], after["completed_count"]),
+                                     (before["accepted_count"], before["completed_count"]))
+                    self.assertEqual((after["budget_pending_bytes"], after["processing_payload_bytes"]), (0, 0))
+                    self.assertEqual(path.read_bytes(), original)
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 3)
+
     async def test_closed_runtime_summary_rejects_invalid_utf8_without_retaining_input(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             path = Path(tmp) / "spot_observation_fact.csv"

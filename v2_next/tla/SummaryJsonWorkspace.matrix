@@ -1,0 +1,25 @@
+spec SummaryJsonWorkspace.tla
+check INVARIANTS TypeOK Budget NoDoubleCharge QuotaCoversOwned GrantBeforeParse NoParseAfterDenial DecodedBeforeRefund BorrowedBeforeBaseRefund CanonicalOnly SameFailure FailurePropagates RefundOnce RepeatedClean
+check PROPERTIES Progress
+reach ZeroSkip | zero
+reach ExactEnter | exact
+reach LegacyEnter | legacy
+reach ShortBorrowed | short
+reach EnterDenied | enter-failure
+reach NegativeDenied | negative
+reach CapacityDenied | capacity-denied
+reach ParserFrames | parser-errors
+reach ForeignError | parser-errors
+reach RepeatedRows | repeated
+reach CleanDone | exact
+run zero | Rows=2 B=5 R=2 J=3 E=0 Other=1 Capacity=6 Mode=0 FailAt={} Foreign=FALSE
+run exact | Rows=1 B=3 R=2 J=4 E=3 Other=1 Capacity=7 Mode=0 FailAt={} Foreign=FALSE
+run legacy | Rows=2 B=3 R=2 J=2 E=1 Other=2 Capacity=6 Mode=1 FailAt={} Foreign=FALSE
+run repeated | Rows=3 B=3 R=2 J=6 E=5 Other=1 Capacity=9 Mode=0 FailAt={} Foreign=TRUE
+run short | Rows=3 B=3 R=2 J=4 E=3 Other=1 Capacity=7 Mode=2 FailAt={} Foreign=TRUE
+run short-zero | Rows=1 B=3 R=2 J=2 E=1 Other=0 Capacity=4 Mode=2 FailAt={} Foreign=FALSE
+run negative | Rows=1 B=3 R=2 J=4 E=3 Other=1 Capacity=7 Mode=3 FailAt={} Foreign=FALSE
+run enter-failure | Rows=1 B=3 R=2 J=4 E=3 Other=1 Capacity=7 Mode=4 FailAt={} Foreign=TRUE
+run capacity-denied | Rows=1 B=3 R=2 J=4 E=3 Other=1 Capacity=6 Mode=0 FailAt={} Foreign=FALSE
+run parser-errors | Rows=3 B=3 R=2 J=4 E=3 Other=1 Capacity=7 Mode=0 FailAt={1,2,3,4} Foreign=TRUE
+run zero-errors | Rows=1 B=5 R=2 J=3 E=0 Other=1 Capacity=6 Mode=0 FailAt={1,2,3,4} Foreign=TRUE
