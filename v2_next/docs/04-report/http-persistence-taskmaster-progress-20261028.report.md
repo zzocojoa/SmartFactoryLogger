@@ -2738,6 +2738,23 @@ MCP에서 **7.2 done**을 갱신한 뒤 next_task가7.3을 선택했다. 실제 
 # Ran25 / OK / exit0
 ```
 
+## 7.3 첫 계측 — 초기 이력 인덱스와 실제 프로세스 메모리 (2026-11-03)
+
+7.1·7.2 완료, 7.3 진행 중이다. 초기 이력11조건을 추적ON/OFF로 각각 실행해22회 관찰했고 입력hash·ID/행/서비스 수·선택 객체 graph·논리 예약 반환·worker 종료를 대조했다. 100,000행에서 선택 graph25.886MiB, 추적OFF native private 관찰 최대50.340MiB, 논리 payload 예약 최대4KiB로 구분했다. 첫 실행의 중계PID 메모리 값은 무효 기록으로 보존했다. spool/Path·CSV 실패·receipt 등록부·retired 세대 비용은7.3에, 실제 접수 전 지연과 poll 연속성은7.4에 남는다. U04/U06/U08/U09·별도A01, 이전 startup/control/lifespan 원인 미확정도 남는다. 제품 저장 로직·이력 상한·서버는 변경하지 않았다.
+
+실제 queue가 정상 CSV를 다시 읽도록 구성했다. 0/1/1,000/10,000/100,000행,
+서비스 cardinality·Unicode·큰 field·상태 Counter를 구분했다. 같은 입력11쌍의 선택 graph와 전체 type별 byte/count는 일치했다.
+native 메모리는 실제 작업PID로 읽었고 독립 .NET 계수와 대조했다. graph 중복참조·cycle·Path slot,
+제어 프로세스 종료·handle 정리와22회 child exit0를 검사했다. 이것은22개 unittest나 성능 합격 수가 아니다.
+관찰 최대·traced 할당·선택 객체 크기의 제외 범위를 구분했고 새 RSS 상한을 만들지 않았다.
+
+- [입력별 구분표·측정 방법·명령·한계](http-persistence-index-memory-20261103.report.md)
+- [독립 검산과 배치 hash](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.3-index-memory-verification-r2.json)
+- [잘못된 초기 native PID의 원래 기록](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.3-index-memory-smoke-r1-native-target-review.json)
+
+계측·문서만으로 제품 상태 프로토콜은 변경하지 않아 추가 형식 모델은 적용하지 않았다.
+Task7.3을 done으로 올리지 않았으며 전체 U05/health/설치본 검증으로 확대하지 않는다.
+
 ## 현재 상태
 
-7.1·7.2 완료, 7.3 진행 중이다. 큰 metadata·공유 참조·반복 복구와 실제 strict owner 수집의 근거 대조를 마쳤다. 이번 변경은 통합 시험1개와 io import뿐이며 제품 코드는 그대로다. 온도 큐111시험·추적25시험은 각각0 skip·exit0이고, 기존636개 관련 회귀는 변경 없는 제품/시험 범위의 근거로 재사용한다. 이 세 실행을 더해 새로운 전체 시험 수나 전체 health 통과로 표시하지 않는다. 7.3은 이력/index·spool/등록부·Path/Python 객체·RSS를 논리 payload와 분리해 계측한다. 7.4의 접수 전/scan/field-limit 지연·실제 poll 연속성, U04/U06/U08/U09와 별도A01은 남는다. 이전 startup 시간 초과·control/lifespan 종료 실패는11.1/11.2에서 원인 미확정으로 유지한다. 하위22개 완료·1개 진행·22개 대기, 미완료23개이며 별도A01은 이 수에 포함하지 않는다.
+7.1·7.2 완료, 7.3 진행 중이다. 초기 이력11조건을 추적ON/OFF로 각각 실행해22회 관찰했고 입력hash·ID/행/서비스 수·선택 객체 graph·논리 예약 반환·worker 종료를 대조했다. 100,000행에서 선택 graph25.886MiB, 추적OFF native private 관찰 최대50.340MiB, 논리 payload 예약 최대4KiB로 구분했다. 첫 실행의 중계PID 메모리 값은 무효 기록으로 보존했다. spool/Path·CSV 실패·receipt 등록부·retired 세대 비용은7.3에, 실제 접수 전 지연과 poll 연속성은7.4에 남는다. U04/U06/U08/U09·별도A01, 이전 startup/control/lifespan 원인 미확정도 남는다. 제품 저장 로직·이력 상한·서버는 변경하지 않았다. 하위22개 완료·1개 진행·22개 대기, 미완료23개이며 별도A01은 이 수에 포함하지 않는다.

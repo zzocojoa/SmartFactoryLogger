@@ -28,6 +28,11 @@ const {createServer}=require('./server.cjs');
     assert.equal(await page.locator('#phases .phase').count(),5);
     assert.ok((await page.locator('#stats').innerText()).includes(String(state.counts.done)));
     assert.ok((await page.locator('#detail').innerText()).includes(state.current[0].title));
+    if(state.evidence.kind==='memory-observation'){
+      assert.ok((await page.locator('#evidence').innerText()).includes('회 관찰 실행'));
+      assert.ok((await page.locator('#evidence').innerText()).includes(String(state.evidence.measurement.runs)));
+      assert.ok(!(await page.locator('#evidence').innerText()).includes('개 시험'));
+    }
     await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
     const checked=await page.locator('#checked').innerText();
     await page.waitForTimeout(5300);assert.notEqual(await page.locator('#checked').innerText(),checked,'polling should actually refresh');

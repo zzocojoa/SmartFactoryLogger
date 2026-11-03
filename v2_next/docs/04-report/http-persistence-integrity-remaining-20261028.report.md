@@ -1,7 +1,7 @@
 # 실제 코드 기준 — 앞으로 진행할 미완료 작업
 
 최종 코드 대조: **2026-11-03 재점검** · 브랜치: `codex/production-release-risk-validation-20261010`
-이번 검산 기준 HEAD는 **`c33236912c0662ac72f465536d9b6753e82e9b55`**다. 7.1·7.2 완료, 7.3 진행 중이다. 큰 metadata·공유 참조·반복 복구와 실제 strict owner 수집의 근거 대조를 마쳤다. 이번 변경은 통합 시험1개와 io import뿐이며 제품 코드는 그대로다. 온도 큐111시험·추적25시험은 각각0 skip·exit0이고, 기존636개 관련 회귀는 변경 없는 제품/시험 범위의 근거로 재사용한다. 이 세 실행을 더해 새로운 전체 시험 수나 전체 health 통과로 표시하지 않는다. 7.3은 이력/index·spool/등록부·Path/Python 객체·RSS를 논리 payload와 분리해 계측한다. 7.4의 접수 전/scan/field-limit 지연·실제 poll 연속성, U04/U06/U08/U09와 별도A01은 남는다. 이전 startup 시간 초과·control/lifespan 종료 실패는11.1/11.2에서 원인 미확정으로 유지한다. 완료 근거·예약 수명 표는 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md), 소스·명령·전체 로그는 [7.2 최종 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-operational-reconciliation-verification-r2.json)를 따른다.
+이번 계측 기준 HEAD는 **`a1abcc00f3bf83e0aa3f368d1405a0c3bf08e713`**다. 7.1·7.2 완료, 7.3 진행 중이다. 초기 이력11조건을 추적ON/OFF로 각각 실행해22회 관찰했고 입력hash·ID/행/서비스 수·선택 객체 graph·논리 예약 반환·worker 종료를 대조했다. 100,000행에서 선택 graph25.886MiB, 추적OFF native private 관찰 최대50.340MiB, 논리 payload 예약 최대4KiB로 구분했다. 첫 실행의 중계PID 메모리 값은 무효 기록으로 보존했다. spool/Path·CSV 실패·receipt 등록부·retired 세대 비용은7.3에, 실제 접수 전 지연과 poll 연속성은7.4에 남는다. U04/U06/U08/U09·별도A01, 이전 startup/control/lifespan 원인 미확정도 남는다. 제품 저장 로직·이력 상한·서버는 변경하지 않았다. [측정 구분표](http-persistence-index-memory-20261103.report.md)와 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)을 따른다.
 
 **기존 실행계획에서 남은 것은 U04·U05·U06·U08·U09의 5개 묶음·23개 하위 단계다.** 45개 중 완료22개·진행1개·대기22개다. U07의 작업4·5·6과 U05의7.1·7.2는 완료이고 현재7.3이 진행 중이다. 이는 결함 수나 기능 완료율이 아니라 작업 분해 수다. 별도 설정 주기 결함A01은 이23개에 포함하지 않는다.
 
@@ -27,9 +27,9 @@
 | 5 | U09 / 3개: 12.1–12.3 | 검증된 변경의 master 통합·원격 반영 | 통합 |
 | 별도 | A01 / 기존 23개 밖 | 설정에 저장한 주기와 실행 중 주기가 달라지는 결함 처리 | 확인된 결함·계획 등록 필요 |
 
-**진행 중인 단계는7.3**이다. 이력 인덱스·spool·metadata 등록부와 객체/Path 캐시를 분류했고 [측정 방법](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.3-object-memory-measurement-plan-r1.md)을 정했다. 새 측정값은 아직 없으며 계측 뒤 실제 누락만 보완한다.
+**진행 중인 단계는7.3**이다. 초기 이력/index의11조건·22회 관찰을 완료했다. [실측 표와 한계](http-persistence-index-memory-20261103.report.md)에 논리 payload·traced Python·고유 객체 graph·추적OFF native 메모리를 구분했다. spool/Path·metadata 실패/receipt 등록부·retired 세대에 대한 새 계측은 아직 남는다.
 
-**바로 다음 작업:** 입력 규모별 독립 자식 프로세스에서 초기 이력 읽기·인덱스의 logical payload, traced Python current/peak, 고유 객체 내용, Windows working set/private bytes를 구분해 측정한다. 기존 등록부 관찰도 연결하되 새 고정 상한이나 자동 삭제를 임의로 추가하지 않는다.
+**바로 다음 작업:** 실제 API로 생성한 spool 파일·복구 단계의 Path/stamp/offset/timing root와 CSV 실패/receipt 등록부·retired 세대 비용을 독립 프로세스에서 계측한다. 기존7.2 관찰의 source/범위를 연결하되 새 고정 상한이나 자동 삭제는 추가하지 않는다.
 
 ## U05 — 메모리 비용과 접수 전 지연
 
@@ -107,7 +107,7 @@ npm run health
 
 ## A01 — 별도 조치가 필요한 설정 주기 결함
 
-**확인된 결함이며 현재 24개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
+**확인된 결함이며 현재 23개 잔여 단계에 포함된 것으로 세지 않는다.** 기존 계획에 등록할 처리 범위를 정리한 뒤 수정·검증해야 한다.
 
 [Configuration manager](../../backend/Configuration/Configuration_DB_Manager.py#L383)는 새 INI 대신 기존 `config.INTERVAL_SEC`으로 값을 만들고, [변경 비교](../../backend/Configuration/Configuration_DB_Manager.py#L475)는 `system.intervalsec`을 사용해 생성 키 `system.interval_sec`와 다르다. [설정 저장 함수](../../backend/Configuration/service.py#L703)는 파일 저장 후 이 reload/apply 경로를 사용한다.
 
@@ -115,11 +115,11 @@ npm run health
 
 **할 일:** INI 읽기와 변경 키를 일치시키고 저장값→실행값→실제 수집 간격→응답의 적용/재시작 안내를 검증한다. [화면의 변경 항목 명칭 매핑](../../frontend/src/domains/Configuration/components/SettingsModal/useSettingsModalState.ts#L225)에도 `system.intervalsec`이 있으므로 같은 계약으로 정비한다. 여기서 `system.interval_sec`은 [PLCService의 통합 수집 주기](../../backend/FacilityData/service.py#L161)이며 SPOT 장비의 온도 HTTP 요청 간격과 동일하지 않다. SPOT도 [poll 시작 시 간격 계산](../../backend/FacilityData/drivers/spot_api.py#L4566)을 하므로 실행 중 변경의 적용 시점은 별도 검증이 필요하다. SPOT 동적 적용은 정적 검토 사항이며 위 통합 주기 결함의 재현 결과와 혼합하지 않는다. 운영 주기를 임의 변경하거나 SPOTViewer 기본값을 복사하는 작업이 아니다.
 
-**관리상 남은 조치:** A01을 정식 작업으로 등록해 담당 범위·회귀 검사를 연결해야 한다. 현재 24개만 완료한 뒤 A01을 누락한 채 “브랜치의 모든 작업 완료”로 보고하지 않는다. 이번 문서 점검에서는 작업을 새로 등록하거나 기존 실행 순서를 변경하지 않았다.
+**관리상 남은 조치:** A01을 정식 작업으로 등록해 담당 범위·회귀 검사를 연결해야 한다. 현재 23개만 완료한 뒤 A01을 누락한 채 “브랜치의 모든 작업 완료”로 보고하지 않는다. 이번 문서 점검에서는 작업을 새로 등록하거나 기존 실행 순서를 변경하지 않았다.
 
 ## 점검 근거와 적용 범위
 
-[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 이후 6.2·6.3·7.1을 완료했고 현재는 7.2 진행 1개·대기 23개다. 이전 개발 환경 provenance 수정의 소스·검사는 [7.2 개발 환경 provenance 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-dev-provenance-verification-r1.json), 당시 완료 근거는 각 단계의 이전 검산을 따른다. 그 단위의 관련 회귀 395개·0 skip·435.452초·exit0, Ruff·기본 Mypy·version 직접 Mypy는 exit0이다. 설정 지문 파일 직접 Mypy의 기존 2개 오류(exit1)는 별도 남아 있다. 앞선 파서 변경의 첫 회귀에서는 살아있는 sidecar 확인 예약34,456바이트를 CSV 행 잔량으로 오인한 시험1개가 실패했다. 같은 예약 겹침을 재현해 행 소유 예약과 종료 후 전체 잔량을 구분하도록 고쳤고 원래 실패 로그를 보존했다. 이전 최종 증거 읽기 단위의 첫 전체 실행에서 발생한 재시도 시험 실패와, 별도로 확인한 시험 관찰 읽기의 Windows 공유 간섭 재현·수정도 수행 기록에 보존했다. 그 이전 실패의 정확한 원인은 확정하지 않았다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
+[r10](../../.taskmaster/reports/remaining-code-audit-20261029-r10.json)은 6.2 수정 전 27개 대기 항목의 코드·기존 근거 대조다. 당시 후속 대조는 6.2·6.3·7.1 완료·7.2 진행 1개·대기 23개 상태였다. 현재 상태는 상단과 Task Master를 따른다. 이전 개발 환경 provenance 수정의 소스·검사는 [7.2 개발 환경 provenance 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-dev-provenance-verification-r1.json), 당시 완료 근거는 각 단계의 이전 검산을 따른다. 그 단위의 관련 회귀 395개·0 skip·435.452초·exit0, Ruff·기본 Mypy·version 직접 Mypy는 exit0이다. 설정 지문 파일 직접 Mypy의 기존 2개 오류(exit1)는 별도 남아 있다. 앞선 파서 변경의 첫 회귀에서는 살아있는 sidecar 확인 예약34,456바이트를 CSV 행 잔량으로 오인한 시험1개가 실패했다. 같은 예약 겹침을 재현해 행 소유 예약과 종료 후 전체 잔량을 구분하도록 고쳤고 원래 실패 로그를 보존했다. 이전 최종 증거 읽기 단위의 첫 전체 실행에서 발생한 재시도 시험 실패와, 별도로 확인한 시험 관찰 읽기의 Windows 공유 간섭 재현·수정도 수행 기록에 보존했다. 그 이전 실패의 정확한 원인은 확정하지 않았다. 기존 로그는 재실행 결과로 표현하지 않는다. 이미 완료한 처리를 다시 미완료로 올리거나 아직 시험하지 않은 경계를 확정 결함으로 표현하지 않는다. 전체 health·새 설치본·서버 확인·배포·원격 쓰기는 수행하지 않았다.
 
 **이전 검증의 위험 평가:** 이전 Git 출력 변경은 예약·프로세스·임시 핸들·예외 정리의 순서가 결합돼 고위험으로 평가했다. 단일 호출·고정된 다른 점유량·유한한 stdlib 종료/정리라는 가정 아래 TLA+/TLC 24설정·15도달·309상태와 의도적 오류14개를 주 담당자가 재검사했다. native RED는 예약 전 Git 실행을 재현했고, 실제 프로세스 종료와 핸들 닫힘은 회귀 시험으로 대조했다. 임시 디스크 크기·자식 메모리·RSS·동적 경합·영구 정지한 OS 종료는 이 모델의 보장이 아니다. 고정641 산식은 실제 경계 시험으로 확인했으며 새 Lean 증명을 주장하지 않는다. 이전 고정 sentinel 해시 재사용은 상태·소유권·산술 변경이 없어 별도 모델을 생략하고 실제 설명표 전체의 canonical SHA256 일치와 native 의도적 오류2개를 검사했다. 형식 모델의 통과로 표시하지 않는다. 파서 내용의 선예약·거절 후 생성 방지·정리 후 반환은 TLA+/TLC 20설정·16도달·347상태와 실제 Python에서 확인했다. 예약 산식은 명시한 내용량 가정 아래 Lean 정리6개와 실제 입력19개·한도 경계57개를 대조했다. 의도적 오류는 TLA13개·Lean12개 모두 탐지했다. CPython 내부 할당량 자체나 RSS를 증명한 것은 아니다. 이전 캐시 정규화의 예약·일반 오류 정리는 TLA+/TLC, 28×본문 문자 수 상한은 명시된 파서/Unicode 가정 아래 Lean과 native 대조로 확인했다. 이전 설정 지문 JSON의 검증도 보존한다. 파서 C 구현의 식 평가 중 임시 할당·decoder/encoder 내부 할당·RSS·동일 크기 외부 파일 변경까지 포함한 증명이 아니며 상세 결과는 수행 기록에 둔다. 이전 공정 이력 해시 읽기의 고정 8KiB 검증도 보존한다. 새 AGENTS.md에 따라 metadata 읽기의 예외·예약 이전·미종료 핸들 보유를 고위험으로 평가했다. 등록/미등록 읽기 모델의 이전 근거는 보존하고, 최종 증거 읽기의 상태 모델·예약 산술 증명·의도적 오류 검사와 native 대조를 주 담당자가 수행했다. 미확정 핸들은 복구 대기 상태로 남기며 정상 정리 완료로 간주하지 않는다. 실제 Python의 일반적인 catch 정리는 회귀 시험으로 대조했다. 상태 모델은 실제 바이트 산식을 증명하지 않으며, 산술 증명은 명시한 가정 아래 최종 읽기의 선택된 중첩 구간만 다룬다. Python GC·임의 외부 예외 보관·후속 복구 전체·시작/종료 전체는 두 모델의 범위 밖이다. 모델별 소스 대응·가정·범위·수치·명령과 초기 모델 표현의 미해결 관찰은 [수행 기록](http-persistence-taskmaster-progress-20261028.report.md)에 둔다. 모델 통과를 실제 구현 전체의 검증으로 확대하지 않는다. 앞으로 U05의 남은 작업 공간·수명과 U04의 접수·종료·설정 세대·필수 출력 집계도 [프로젝트 검증 지침](../../AGENTS.md)에 따라 평가한다.
 

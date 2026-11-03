@@ -73,3 +73,40 @@ test('latest scope evidence requires an actual matching native log hash',async t
   fs.appendFileSync(path.join(f.root,'regression-r2.log'),'changed');
   state=await (await fetch(f.url+'/api/state')).json();assert.equal(state.evidence.status,'unconfirmed');assert.equal(state.evidence.native,null);
 });
+test('memory observations stay distinct from tests and require matching paired batch bytes',async t=>{
+  const f=await fixture(t);
+  const run={case:{name:'selected-case',rows:1,input_sha256:'c'.repeat(64)},exit_code:0,
+    closed_cleanly:true,input_unchanged:true,final_budget_bytes:0,logical_payload:{end:0,peak:100,limit:200},
+    pid:123,native_memory:{target:{pid:123}},counts:{keys:1},selected_graph_unique:{bytes:300},traced_python:{enabled:true}};
+  const pair=structuredClone(run);pair.traced_python.enabled=false;
+  const batch=path.join(f.root,'batch.json'),writeBatch=results=>fs.writeFileSync(batch,JSON.stringify({results}));
+  writeBatch([run,pair]);
+  const manifest=path.join(f.root,'memory-verification-r1.json');
+  const evidence={schema:'sfl-memory-observation-verification-v1',observations:{runs:2,pairs:1},
+    batches:{selected:{path:batch,sha256:hash(fs.readFileSync(batch)),runs:2}},completed_at:'2026-11-03T09:00:00Z'};
+  const writeManifest=()=>fs.writeFileSync(manifest,JSON.stringify(evidence));writeManifest();
+  fs.writeFileSync(path.join(f.root,f.files.progress),`## Memory observations\n[proof](${manifest.replaceAll('\\','/')})`);
+  let state=await (await fetch(f.url+'/api/state')).json();
+  assert.equal(state.evidence.status,'verified');assert.equal(state.evidence.kind,'memory-observation');
+  assert.equal(state.evidence.native,null);assert.equal(state.evidence.measurement.runs,2);
+  assert.equal(state.evidence.measurement.pairs,1);
+  fs.appendFileSync(batch,' ');
+  state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.selected_graph_unique.bytes=301;writeBatch([run,pair]);
+  evidence.batches.selected.sha256=hash(fs.readFileSync(batch));writeManifest();
+  state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.selected_graph_unique.bytes=300;pair.exit_code=1;writeBatch([run,pair]);
+  evidence.batches.selected.sha256=hash(fs.readFileSync(batch));writeManifest();
+  state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.exit_code=0;pair.pid=124;writeBatch([run,pair]);
+  evidence.batches.selected.sha256=hash(fs.readFileSync(batch));writeManifest();
+  state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.pid=123;pair.logical_payload.peak=201;writeBatch([run,pair]);
+  evidence.batches.selected.sha256=hash(fs.readFileSync(batch));writeManifest();
+  state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+  pair.logical_payload.peak=100;
+  const outside=await fixture(t),outsideBatch=path.join(outside.root,'outside-batch.json');
+  fs.writeFileSync(outsideBatch,JSON.stringify({results:[run,pair]}));
+  evidence.batches.selected.path=outsideBatch;evidence.batches.selected.sha256=hash(fs.readFileSync(outsideBatch));writeManifest();
+  state=await (await fetch(f.url+'/api/state')).json();assert.notEqual(state.evidence.status,'verified');
+});

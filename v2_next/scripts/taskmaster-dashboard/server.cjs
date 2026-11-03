@@ -51,6 +51,38 @@ function parseTasks(text) {
   });
 }
 
+function memoryObservation(evidence, root) {
+  const runs=[];
+  for (const entry of Object.values(evidence.batches||{})) {
+    const file=fs.realpathSync(entry.path);
+    if (!inside(root,file)||fs.statSync(file).size>4*1024*1024) throw new Error('Observation path refused');
+    const bytes=fs.readFileSync(file);
+    if (digest(bytes)!==entry.sha256) throw new Error('Observation hash mismatch');
+    const batch=JSON.parse(bytes.toString('utf8'));
+    if (!Array.isArray(batch.results)||batch.results.length!==entry.runs) throw new Error('Observation count mismatch');
+    runs.push(...batch.results);
+  }
+  const traced=new Map(),plain=new Map();
+  for (const run of runs) {
+    if (run.exit_code!==0||run.closed_cleanly!==true||run.input_unchanged!==true||run.final_budget_bytes!==0
+        ||run.logical_payload?.end!==0||!(run.logical_payload.peak>=0)
+        ||!(run.logical_payload.peak<=run.logical_payload.limit)||run.pid!==run.native_memory?.target?.pid
+        ||run.counts?.keys!==run.case?.rows||!run.case?.name||!run.case?.input_sha256
+        ||!Number.isSafeInteger(run.selected_graph_unique?.bytes)) throw new Error('Incomplete observation');
+    const group=run.traced_python?.enabled===false?plain:traced;
+    if(group.has(run.case.name))throw new Error('Duplicate observation');
+    group.set(run.case.name,run);
+  }
+  if (!runs.length||runs.length!==evidence.observations?.runs||traced.size!==plain.size
+      ||traced.size!==evidence.observations?.pairs) throw new Error('Incomplete observation pairs');
+  for (const [name,run] of traced) {
+    const pair=plain.get(name);
+    if (!pair||pair.case.input_sha256!==run.case.input_sha256
+        ||JSON.stringify(pair.selected_graph_unique)!==JSON.stringify(run.selected_graph_unique)) throw new Error('Observation pair mismatch');
+  }
+  return {runs:runs.length,pairs:traced.size,completedAt:evidence.completed_at};
+}
+
 function latestEvidence(progress, evidenceRoot) {
   const matches=[...progress.matchAll(/\]\(([^)\r\n]*verification[^)\r\n]*\.json)\)/g)];
   if (!matches.length) return {status:'unavailable',message:'연결된 검증 기록이 없습니다.'};
@@ -60,6 +92,11 @@ function latestEvidence(progress, evidenceRoot) {
     const real=fs.realpathSync(candidate), root=fs.realpathSync(evidenceRoot);
     if (!inside(root,real)) throw new Error('outside evidence root');
     const bytes=fs.readFileSync(real), evidence=JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,''));
+    if (evidence.schema==='sfl-memory-observation-verification-v1') {
+      return {status:'verified',kind:'memory-observation',file:real,sha256:digest(bytes),
+        native:null,measurement:memoryObservation(evidence,root),scope:evidence.scope,
+        remaining:evidence.remaining||[],message:'계측 배치 해시와 비교 기록 확인'};
+    }
     const native=evidence.native;
     const logPath=real.replace(/verification[^/\\]*\.json$/,'regression-r2.log');
     // The receipt identifies its log by hash; find only same-directory regression logs.
