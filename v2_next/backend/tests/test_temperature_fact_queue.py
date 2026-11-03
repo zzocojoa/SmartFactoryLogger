@@ -35,6 +35,56 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_closed_summary_reserves_temporary_hash_and_returns_captured_string(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path", "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", tmp))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            current = None
+            try:
+                await spot_api._write_spot_observation_fact_async(observation(1))
+                current = spot_api._spot_observation_queue
+                await asyncio.to_thread(current._queue.join)
+                self.assertTrue(await asyncio.to_thread(current.close, 3))
+                path, captured = current.destination_path, current._summary
+                original, before = path.read_bytes(), current.snapshot()
+                real_digest, seen = fact_module._file_sha256_digest, []
+                self.assertEqual(before["processing_payload_bytes"], 0)
+
+                class DigestProbe:
+                    def __init__(self, digest):
+                        self.digest = digest
+
+                    def hexdigest(proxy):
+                        state = current.snapshot()
+                        seen.append(state["processing_payload_bytes"])
+                        self.assertEqual(state["processing_payload_bytes"], 64,
+                                         "temporary SHA text must be charged after its read buffer is freed")
+                        return proxy.digest.hexdigest()
+
+                def observed_digest(*args, **kwargs):
+                    return DigestProbe(real_digest(*args, **kwargs))
+
+                try:
+                    with patch.object(fact_module, "_file_sha256_digest", observed_digest):
+                        result = spot_api.get_spot_observation_fact_manifest_summary(
+                            fact_path=path, allow_offline_rebuild=False)
+                    self.assertEqual(result["sha256"], hashlib.sha256(original).hexdigest())
+                    self.assertIs(result["sha256"], captured["sha256"])
+                finally:
+                    self.assertEqual(path.read_bytes(), original)
+                    after = current.snapshot()
+                    self.assertEqual((after["accepted_count"], after["completed_count"]),
+                                     (before["accepted_count"], before["completed_count"]))
+                    self.assertEqual((after["processing_payload_bytes"], after["budget_pending_bytes"]), (0, 0))
+                    self.assertEqual(len(seen), 1)
+            finally:
+                if current is not None:
+                    await asyncio.to_thread(current.close, 3)
+
     async def test_closed_summary_json_uses_owner_budget_and_preserves_accepted_facts(self):
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             path = Path(tmp) / "spot_observation_fact.csv"
@@ -471,7 +521,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 size = min(8192, len(original))
                 with patch.object(owner, "_reserve_writer_payload", wraps=owner._reserve_writer_payload) as reserve:
                     owner.verify_historical_prefix()
-                    reserve.assert_called_once_with(size, "fact_prefix_hash_byte_limit")
+                    self.assertEqual([call.args for call in reserve.call_args_list],
+                                     [(size, "fact_prefix_hash_byte_limit"), (64, "fact_summary_hex_byte_limit")])
                 with patch("backend.FacilityData.spot_observation_queue.FACT_PENDING_PAYLOAD_BYTE_LIMIT", size - 1):
                     with self.assertRaisesRegex(FactPayloadBudgetExceeded, "fact_prefix_hash_byte_limit"):
                         owner.verify_historical_prefix()
@@ -484,7 +535,9 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         original_open = Path.open
         for length in (0, 1, 8191, 8192, 8193):
             scratch = min(8192, length)
-            for free in ((0,) if scratch == 0 else (scratch - 1, scratch)):
+            # Reading and SHA text are sequential. Even an empty prefix needs
+            # 64 bytes for comparison; the read window itself still costs 0.
+            for free in sorted({0, scratch, max(scratch, 64) - 1, max(scratch, 64)}):
                 with self.subTest(length=length, free=free), tempfile.TemporaryDirectory() as tmp:
                     path = Path(tmp) / "fact.csv"
                     prefix = bytes(index % 251 for index in range(length))
@@ -503,7 +556,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     @contextmanager
                     def reserve(size, reason):
                         nonlocal live, releases
-                        self.assertEqual((size, reason), (scratch, "fact_prefix_hash_byte_limit"))
+                        self.assertIn((size, reason), ((scratch, "fact_prefix_hash_byte_limit"),
+                                                       (64, "fact_summary_hex_byte_limit")))
                         if live + size > 17 + free:
                             raise FactPayloadBudgetExceeded(reason)
                         live += size
@@ -553,9 +607,13 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                             with self.assertRaisesRegex(FactPayloadBudgetExceeded, "fact_prefix_hash_byte_limit"):
                                 generation.verify_historical_prefix(payload_reservation=reserve)
                             self.assertEqual((opens, consumed, releases), (0, 0, 0))
+                        elif free < 64:
+                            with self.assertRaisesRegex(FactPayloadBudgetExceeded, "fact_summary_hex_byte_limit"):
+                                generation.verify_historical_prefix(payload_reservation=reserve)
+                            self.assertEqual((opens, consumed, releases), (1, length, 1))
                         else:
                             generation.verify_historical_prefix(payload_reservation=reserve)
-                            self.assertEqual((opens, consumed, releases), (1, length, 1))
+                            self.assertEqual((opens, consumed, releases), (1, length, 2))
                             self.assertEqual(len(set(buffers)), int(length > 0))
                     self.assertEqual(live, 17)
                     self.assertEqual(path.read_bytes(), original)

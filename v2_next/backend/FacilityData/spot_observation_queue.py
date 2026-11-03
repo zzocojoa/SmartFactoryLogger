@@ -29,7 +29,7 @@ from backend.FacilityData.persistence_payload import (
 )
 from backend.FacilityData.spot_observation_fact import (
     FACT_SPOOL_PENDING_BYTE_LIMIT, FactPayloadBudgetExceeded, SpotObservationFactWriter, build_spot_observation_key,
-    summarize_spot_observation_fact,
+    summarize_spot_observation_fact, _sha256_matches,
 )
 from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.spot_image_fact import _probe_storage_directory
@@ -114,7 +114,8 @@ class _RetiredFactGeneration:
         # Closeout only. Reuse the disk-backed summary join rather than
         # restoring a writer or retaining the retired generation's key index.
         summary = summarize_spot_observation_fact(
-            fact_path=self.destination_path, realtime_rows=realtime_rows, payload_reservation=payload_reservation)
+            fact_path=self.destination_path, realtime_rows=realtime_rows, payload_reservation=payload_reservation,
+            expected_sha256=self.manifest["sha256"])
         if (self.file_identity != _required_file_identity(self.destination_path.lstat())
                 or any(summary.get(key) != value for key, value in self.manifest.items()
                        if key != "link_coverage")):
@@ -158,7 +159,7 @@ class _RetiredFactGeneration:
                 if _required_file_identity(os.fstat(handle.fileno())) != before:
                     raise RuntimeError("historical observation prefix file changed while reading")
         if (_required_file_identity(self.destination_path.lstat()) != before
-                or digest.hexdigest() != self.manifest["sha256"]):
+                or not _sha256_matches(digest, self.manifest["sha256"], payload_reservation)):
             raise RuntimeError("historical observation bytes do not match the captured manifest")
 
     def storage_pressure_samples(self, *, enabled: bool = False) -> list[StoragePressureSample]:

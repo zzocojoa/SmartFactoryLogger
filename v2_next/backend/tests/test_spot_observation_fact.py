@@ -31,6 +31,109 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_summary_sha_comparison_grants_and_error_cleanup(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        expected = hashlib.sha256(b"original fact").hexdigest()
+        self.assertEqual(hashlib.sha256().digest_size * 2, 64)
+        for mode in (None, 64, 63, 0, -1, "denied", "error", "mismatch"):
+            with self.subTest(mode=mode):
+                active, calls, releases = 0, [], []
+                injected, cause = OSError("injected hex failure"), OSError("original unrelated cause")
+                injected.__cause__ = cause
+
+                @contextmanager
+                def reserve(size, reason):
+                    nonlocal active
+                    self.assertEqual((size, reason), (64, "fact_summary_hex_byte_limit"))
+                    if mode == "denied":
+                        raise FactPayloadBudgetExceeded(reason)
+                    active = size
+                    try:
+                        yield mode if mode in (None, 64, 63, 0, -1) else size
+                    finally:
+                        frame = sys._getframe()
+                        try:
+                            while frame and frame.f_code.co_name != "_sha256_matches":
+                                frame = frame.f_back
+                            self.assertIsNotNone(frame)
+                            self.assertIsNone(frame.f_locals.get("actual"))
+                        finally:
+                            del frame
+                        if mode == "error":
+                            self.assertIs(sys.exception(), injected)
+                            trace = injected.__traceback__
+                            while trace:
+                                if trace.tb_frame.f_code.co_name == "hexdigest":
+                                    self.assertIsNone(trace.tb_frame.f_locals.get("rendered"))
+                                trace = trace.tb_next
+                        releases.append(active)
+                        active = 0
+
+                class Digest:
+                    def hexdigest(inner):
+                        self.assertEqual(active, 64)
+                        calls.append("hex")
+                        rendered = expected.encode("ascii").decode("ascii")
+                        if mode == "error":
+                            raise injected
+                        return "0" * 64 if mode == "mismatch" else rendered
+
+                if mode in (63, 0, -1, "denied"):
+                    with self.assertRaises(FactPayloadBudgetExceeded) as caught:
+                        fact_module._sha256_matches(Digest(), expected, reserve)
+                    self.assertEqual(caught.exception.reason, "fact_summary_hex_byte_limit")
+                    self.assertEqual(calls, [])
+                elif mode == "error":
+                    with self.assertRaises(OSError) as caught:
+                        fact_module._sha256_matches(Digest(), expected, reserve)
+                    self.assertIs(caught.exception, injected)
+                    self.assertIs(caught.exception.__cause__, cause)
+                else:
+                    self.assertIs(fact_module._sha256_matches(Digest(), expected, reserve), mode != "mismatch")
+                    self.assertEqual(calls, ["hex"])
+                self.assertEqual(active, 0)
+                self.assertEqual(releases, [] if mode == "denied" else [64])
+
+    def test_summary_expected_hash_reuses_owned_string_and_keeps_legacy_output(self):
+        from backend.FacilityData import spot_observation_fact as fact_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fact.csv"
+            content = b"original bytes" * 4097
+            path.write_bytes(content)
+            expected = hashlib.sha256(content).hexdigest()
+            active, requested = {}, []
+
+            @contextmanager
+            def reserve(size, reason):
+                if reason == "fact_summary_hex_byte_limit":
+                    self.assertEqual(active.get("fact_summary_hash_byte_limit", 0), 0)
+                active[reason] = size
+                requested.append((size, reason))
+                try:
+                    yield size
+                finally:
+                    active[reason] = 0
+
+            actual = fact_module._file_sha256(path, expected_sha256=expected, payload_reservation=reserve)
+            self.assertIs(actual, expected)
+            self.assertEqual(requested, [(4096, "fact_summary_hash_byte_limit"), (64, "fact_summary_hex_byte_limit")])
+            self.assertFalse(any(active.values()))
+            with self.assertRaisesRegex(RuntimeError, "captured manifest"):
+                fact_module._file_sha256(path, expected_sha256="0" * 64, payload_reservation=reserve)
+            self.assertFalse(any(active.values()))
+            self.assertEqual(fact_module._file_sha256(path), expected)
+            requested.clear()
+            self.assertEqual(fact_module._file_sha256(path, payload_reservation=reserve), expected)
+            self.assertEqual(requested, [(4096, "fact_summary_hash_byte_limit")],
+                             "legacy standalone output has no captured runtime result to borrow")
+            requested.clear()
+            self.assertEqual(fact_module._file_sha256(path.with_name("missing"),
+                             expected_sha256=expected, payload_reservation=reserve), "")
+            self.assertEqual(requested, [])
+            self.assertEqual(path.read_bytes(), content)
+
     def test_summary_json_workspace_agrees_with_lean_vectors(self):
         from backend.FacilityData.spot_observation_fact import _summary_csv_workspace, _summary_json_workspace
 

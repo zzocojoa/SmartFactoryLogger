@@ -1556,6 +1556,7 @@ def summarize_spot_observation_fact(
     fact_path: Path,
     realtime_rows: Iterable[Mapping[str, Any]] | None = None,
     payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None,
+    expected_sha256: str | None = None,
 ) -> dict[str, Any]:
     realtime_row_count = 0
     linked_rows = 0
@@ -1728,7 +1729,8 @@ def summarize_spot_observation_fact(
         "per_service_poll_ranges": per_service,
         "duplicate_observation_key_count": nonblank_key_count-distinct_observation_key_count,
         "invalid_poll_identity_count": invalid_identity_count,
-        "sha256": _file_sha256(fact_path, payload_reservation=payload_reservation),
+        "sha256": _file_sha256(fact_path, payload_reservation=payload_reservation,
+                               expected_sha256=expected_sha256),
         "link_coverage": {
             "realtime_rows_with_observation_key": realtime_row_count,
             "linked_rows": linked_rows,
@@ -1752,10 +1754,40 @@ def summarize_spot_observation_fact(
 
 
 def _file_sha256(path: Path, *,
-                 payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None) -> str:
+                 payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = None,
+                 expected_sha256: str | None = None) -> str:
     if not path.exists() or not path.is_file():
         return ""
-    return _file_sha256_digest(path, payload_reservation=payload_reservation).hexdigest()
+    digest = _file_sha256_digest(path, payload_reservation=payload_reservation)
+    if expected_sha256 is not None:
+        if not _sha256_matches(digest, expected_sha256, payload_reservation):
+            raise RuntimeError("retired observation fact does not match its captured manifest")
+        # The runtime caller already owns this immutable string. A newly
+        # rendered digest never escapes its temporary comparison lease.
+        return expected_sha256
+    return digest.hexdigest()  # Legacy standalone/offline result ownership.
+
+
+def _sha256_matches(
+    digest: Any, expected: str,
+    payload_reservation: Callable[[int, str], ContextManager[int | None]] | None,
+) -> bool:
+    # SHA256 renders exactly 64 ASCII characters. Hash-state, object and
+    # allocator overhead are separate from these character contents.
+    reservation = (payload_reservation(64, "fact_summary_hex_byte_limit")
+                   if payload_reservation is not None else nullcontext())
+    actual = None
+    with reservation as granted:
+        if granted is not None and granted < 64:
+            raise FactPayloadBudgetExceeded("fact_summary_hex_byte_limit")
+        try:
+            return (actual := digest.hexdigest()) == expected
+        except Exception as error:
+            if payload_reservation is not None:
+                traceback.clear_frames(error.__traceback__)
+            raise
+        finally:
+            actual = None
 
 
 def _file_sha256_digest(path: Path, *,

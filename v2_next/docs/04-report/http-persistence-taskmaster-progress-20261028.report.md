@@ -2299,6 +2299,77 @@ TLC 실행의 일회성 JVM heap512MiB 조건과 정확한 명령·전체 로그
 서버·VM·설치·배포·전체 백업은 수행하지 않았다. **7.2는 in-progress**이며 이 단위를 전체 완료로 올리지 않는다.
 
 
+
+## 7.2 추가 — 종료 검산 SHA 문자열의 임시 예약 (2026-11-03)
+
+PLAN: 기준 HEAD `da961ee47c5cb7c5614c69120811645727ebfd34`에서 실제 closed owner/API를 재현했다.
+읽기 버퍼 예약이 반환된 뒤 새64자 SHA를 만드는 시점의 root processing/budget은 모두0이었다.
+이는 **reproduced**: 현재 호출 경로의 누락을 결정적 native 시험으로 재현했다는 뜻이며 실제 RSS 초과·CSV 손상·관측 손실을 뜻하지 않는다.
+사전 probe1시험·0.201초·exit1에 이어 기존 시험에 고정한 RED1시험·0.105초·exit1,
+최소 수정 후 같은 시험 GREEN1시험·0.101초·exit0이다. 원문·소스·원본 CSV 보존을 대조했다.
+[위험 평가·시간 예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-hex-plan-r1.md)은
+예약·오류 프레임·반환 내용의 수명을 고위험 protocol로 정했다. 도구 READY를 확인하고 모델 담당1명과 주 담당 통합으로 수행했다.
+
+DO: [SHA 비교 leaf](../../backend/FacilityData/spot_observation_fact.py#L1771)는64 ASCII 문자 내용을 생성 전에 예약하고,
+정확 grant와 기존 owned-None 계약을 수용한다. short/0/음수/거절은 hexdigest 전에 중단한다.
+반환값은 bool뿐이며 임시 문자열 local과 오류를 낸 완료 frame을 정리한 뒤 예약을 반환한다. 원래 예외 객체·기존 cause는 유지한다.
+64는 stdlib SHA256 digest_size32×2를 native로 확인한 고정 길이다. 새로운 변수 산술·Lean 정리 통과를 주장하지 않는다.
+hash-state·객체·allocator·RSS는7.3 범위다. Count·공정 상태·sentinel·캐시/TTL·커서·설정 세대 로직은 변경하지 않았다.
+
+[종료/retired 호출자](../../backend/FacilityData/spot_observation_queue.py#L107)는 이미 보유한 expected SHA를 전달한다.
+파일을 다시 읽고 실제 digest와 비교한 후 그 canonical 문자열 자체를 반환한다. 기존 identity·모든 manifest 필드 대조와
+가변 container 분리는 유지한다. 문자열 재사용 때문에 실제 해시 검사를 생략하지 않는다.
+[과거 구간 검산](../../backend/FacilityData/spot_observation_queue.py#L131)도 원래 구간만 읽고 읽기 예약을 반환한 뒤 같은 leaf로 비교한다.
+빈 prefix도64바이트의 비교 단계가 필요하다. 기존0바이트 read window는 유지하고 free0 성공 기대만 새 비용에 맞춰 수정했다.
+읽기와 비교는 순차적이므로 요구 여유는 두 크기의 합이 아닌 각각의 단계에 달렸다.
+실제 인계의1바이트 읽기 창·예산 거절 후 재시도·stop·기존 실패 이력은 그대로 확인했다.
+
+기존 standalone/offline 함수는 expected SHA 없이 새 문자열을 돌려주는 호환 계약을 유지한다.
+그 경로의 retained 출력에 공유 예산 보장을 새로 부여한 것으로 표현하지 않는다. callback이 있더라도 expected SHA 없는 직접 호출의
+임시/반환 비용은 이번 strict runtime 검산의 보장 범위가 아니며 남은7.2에서 점검한다. 운영 수집 주기·한도·서버 설정은 변경하지 않았다.
+
+| 검사 | 결과와 의미 |
+|---|---|
+| Native 집중 | 9시험·3.941초·exit0. 64/None/63/0/-1/denied/error/mismatch, 생성 이전 예약과 읽기 이후 비교, 같은 오류/cause, 완료 frame/local 정리·한 번 반환, canonical identity·legacy/missing 출력 호환, prefix0/1/8191/8192/8193과 원본 보존을 확인했다. 실제 root·closed/retired 검산·1바이트 인계/예산 재시도·원래 파일 변경 거절·기존 container 분리 시험을 포함했다. |
+| [SummaryHexLifetime](../../tla/SummaryHexLifetime.tla) | 주 담당 TLC **12/12설정·13/13도달·361상태·exit0**, 의도적 오류18/18탐지·exit0. 작은 모델 크기에서 단계의 가능한 순서를 검사한 결과이며361은 실제 실행 횟수가 아니다. 예약 전 생성 금지, 내용 정리 후 반환, 읽기와 비교의 분리, 원래 오류 전파, 한 번 반환, mismatch 성공 금지와 canonical 반환을 확인했다. |
+| 최종 관련 회귀 | **620시험·0 skip·552.282초·exit0**. F01 포함 기존35소스/시험/설정의 실행 전후/current hash를 대조했다. 최종 Ruff4파일과 제품 소스가 같은 시점의 프로젝트 Mypy14소스 exit0. 전체 health·새 build/설치·서버 QA 결과는 아니다. 기존 직접 Mypy 오류는11.2에 유지한다. |
+
+모델은 Calls1/2/3, 읽기 창0/1/3, 실제64자를 추상화한 Hex1/2, 고정 다른 점유량을 다룬다.
+exact/owned-None/short/negative/enter·capacity denial, 같은 값/불일치, read/render/compare 오류 세 지점을 선택했다.
+계속 실행 가능한 단계가 결국 실행된다는 weak fairness와 정상 반환하는 I/O·정리를 가정한다. 시간 상한의 증명이 아니다.
+render/compare 오류는 통제된 native 주입을 과대근사하며 stdlib SHA/str이 그 일반 Python 오류를 실제로 낸다는 뜻이 아니다.
+암호학·파일 snapshot 일관성·SQL/index·전체 owner lifecycle·arbitrary foreign copy/hook·OOM/BaseException·RSS/allocator와
+standalone/offline 비예약 출력은 범위 밖이다. 모델 header에 전체 소스 읽기·최종 hash·가정·소스 위치를 연결했다.
+
+주 담당자는 [18개 반례 전체의 상태 변화](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/summary-hex-agent-counterexample-deltas-r2.log)를 읽고 소스에 대응했다.
+ReadEnter/Build/Clean/Refund는 digest/prefix의 읽기와 정리, HexEnter/Check/Render/Compare는 leaf의 예약·grant·생성·비교,
+Frames/Local/HexRefund는 완료 frame/active local 정리와 반환, Caller는 expected SHA 반환 또는 mismatch 처리다.
+03 원래 예약 누락은 실제 RED에 대응한다. 07 short·08 local·09 frame·11 canonical·12 mismatch는
+[native source-copy controls](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-hex-native-controls-r1.json)와 의미상 대응한다.
+그 외 개별 변이는 **model-only**이며 현재 제품 결함으로 세지 않는다. 18은 Local 단계의 영구 정체다.
+Native 사본6종은 failure8/3/3/1/3/1·errors0을 확인했다. 실행기 exit0은 예상 실패를 확인했다는 뜻이며 각 사본을 별도 process exit1로 실행한 것은 아니다.
+원래 함수 복원·제품 hash 불변을 확인했다. custom Digest 주입과 원래 제품에서 자연 발생한 오류를 구분한다.
+
+초기 trace delta 축약기r1은 substring으로 선택된 두 mismatch 실행 사이에서 이전 delta를 유지했다.
+raw trace·r1을 보존하고 r2에서 각 초기 상태를 다시 출력했다. TLC 실패나 모델 속성 변경을 통과로 숨긴 것이 아니다.
+모델 담당/주 담당의 matrix·mutations 검사는 모두 exit0이었고 범위를 약화하지 않았다.
+대상별10분/통합10분의 형식 작업 예산과 명령별90초 제한을 정했다. Native 회귀 시간과 혼합하지 않는다.
+
+재검사: [native 실행기](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/executed-summary-hex-regression-r1.ps1)의 runName을 새 이름으로 정한다.
+도구가 준비된 환경에서는 다음을 사용한다. 실제 TLC 실행의 일회성 JVM heap512MiB 조건과 정확한 명령은 최종 검산에 있다.
+
+```bash
+timeout 90s bash <skill-dir>/scripts/tlc-matrix.sh <repo>/tla/SummaryHexLifetime.matrix
+# SUMMARY 12 of 12 runs passed, 13 of 13 reach checks passed, 361 distinct states in total
+timeout 90s python3 <skill-dir>/scripts/mutate.py <repo>/tla/SummaryHexLifetime.mutations
+# SUMMARY 18 of 18 mutations detected
+```
+
+ACT: [소스·명령·전체 로그·exit·보존 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.2-summary-hex-verification-r1.json)에 연결한다.
+사용자 AGENTS.md·별도 감사 문서·6개 stash·F01·이전 형식 모델을 보존했다. 서버·VM·설치·배포·전체 백업은 하지 않았다.
+**7.2는 in-progress**다. standalone/offline SHA 출력·metadata·realtime reader의 중첩 내용은 남는다.
+
+
 ## 현재 상태
 
-7.1 완료, 7.2 진행 중이다. runtime summary의 진단 JSON 3필드에 추가 작업 공간을 생성 전에 예약하고, 해석 오류·반환 전에 decoded 내용과 완료 프레임을 정리했다. 기존 CSV 예약의 여유를 한 번만 재사용하며 공유 원문은 중복 청구하지 않는다. 관련 회귀617개와 한정 순서 모델·가정 아래 계산식 증명을 검증했다. SHA hex·offline metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락의 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+7.1 완료, 7.2 진행 중이다. runtime summary 진단 JSON에 이어 종료/과거 구간 검산의 SHA 문자열을 생성 전에 예약하고, 비교·오류 정리 후 반환한다. 실제 파일은 다시 읽어 검산하고 반환 SHA는 이미 보유한 문자열을 재사용한다. 관련 회귀620개와 한정 순서 모델을 검증했다. standalone/offline SHA 출력·metadata·realtime reader의 겹치는 내용 비용은7.2에 남는다. 초기 이력 reader/index·등록부·Path·객체/RSS는7.3, 접수 전 지연과 raw pass/field-limit 락 영향은7.4다. 하위21개 완료·1개 진행·23개 대기이며 현재7.2를 포함해24개가 남는다. 별도A01은 이 수에 포함하지 않는다. 실제 상태는 `.taskmaster/tasks/tasks.json`, 상세는 [미완료 목록](http-persistence-integrity-remaining-20261028.report.md)을 따른다.
