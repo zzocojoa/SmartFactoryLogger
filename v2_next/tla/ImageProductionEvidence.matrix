@@ -1,0 +1,37 @@
+spec ImageProductionEvidence.tla
+check INVARIANTS TypeOK DispositionConservation AcceptedHasCredit IdentityDetailTruth RangePartition BoundedOwnership ClaimPublicationTruth TerminalTruth InvalidRequestsHonest
+check PROPERTIES BindingPinned FrozenBoundary ClaimTokenStable DueNotPostponed CloseReturns HealthyCompletes
+reach IdentityOmitted | identity1
+reach BindingRefused | binding1
+reach AcquiredBeforeSettlement | mixed3
+reach LateBound | accepted1
+reach OutOfOrder | mixed3
+reach FrozenPending | accepted1
+reach TraceFull | mixed3
+reach RangeOmitted | disabled3-cap1
+reach RetryOwned | retry1
+reach ExactClaimAcked | disabled1
+reach IncompleteReleased | identity1
+reach SummaryBeforeExit | accepted1
+reach TimeoutRetained | lost1
+reach ConfigChangedOldBinding | accepted1
+reach EmptyDone | empty0
+reach FailedReleasedWithoutTerminal | failed-worker0
+reach BoundThenRejected | rejected-after-bind1
+run empty0 | Items=0 Slots=1 Cap=1 Pattern="mixed" Fault="none" Lost=FALSE
+run accepted1 | Items=1 Slots=2 Cap=1 Pattern="accepted" Fault="none" Lost=FALSE
+run disabled1 | Items=1 Slots=1 Cap=1 Pattern="disabled" Fault="none" Lost=FALSE
+run mixed3 | Items=3 Slots=2 Cap=2 Pattern="mixed" Fault="none" Lost=FALSE
+run accepted3-slot1 | Items=3 Slots=1 Cap=2 Pattern="accepted" Fault="none" Lost=FALSE
+run disabled3-cap1 | Items=3 Slots=2 Cap=1 Pattern="disabled" Fault="none" Lost=FALSE
+run mixed5 | Items=5 Slots=2 Cap=2 Pattern="mixed" Fault="none" Lost=FALSE
+run actual4096 | Items=3 Slots=2 Cap=4096 Pattern="mixed" Fault="none" Lost=FALSE
+run identity1 | Items=1 Slots=2 Cap=1 Pattern="accepted" Fault="identity" Lost=FALSE
+run binding1 | Items=1 Slots=2 Cap=1 Pattern="accepted" Fault="binding" Lost=FALSE
+run retry1 | Items=1 Slots=2 Cap=1 Pattern="disabled" Fault="retry" Lost=FALSE
+run failed-start1 | Items=1 Slots=2 Cap=1 Pattern="accepted" Fault="start" Lost=FALSE
+run failed-worker1 | Items=1 Slots=2 Cap=1 Pattern="accepted" Fault="worker" Lost=FALSE
+run failed-worker0 | Items=0 Slots=2 Cap=1 Pattern="accepted" Fault="worker" Lost=FALSE
+run lost1 | Items=1 Slots=2 Cap=1 Pattern="accepted" Fault="none" Lost=TRUE
+run rejected-after-bind1 | Items=1 Slots=2 Cap=1 Pattern="rejectedAfterBind" Fault="none" Lost=FALSE
+run rejected-after-bind3 | Items=3 Slots=2 Cap=2 Pattern="rejectedAfterBind" Fault="none" Lost=FALSE

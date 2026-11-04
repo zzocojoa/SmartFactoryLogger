@@ -3901,6 +3901,172 @@ MCP가 다음8.2를 선택한 뒤 실제 이미지 취득·접수·복구/종료
 다음은 같은 JPEG를 별도 취득하는 제어 재현으로 원래 ID·정책 제외·접수·재시도를 대조한다.
 8.2 제품 수정이나 새 재현의 GREEN은 아직 없다. [착수 범위·첫 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/plan.md)를 따른다.
 
+## 8.2 제어 재현·구성요소 검증 — 실제 이미지 경로 연결은 미완료 (2026-11-04)
+
+같은 유효 JPEG를 실제 `_refresh_spot_image_cache`→접수→image fact/JPEG writer 경로로7번 취득했다.
+독립 입력은 **취득7=접수3+제외3+거절1**이며, 저장한3개 ID와 JPEG hash를 대조했다.
+비활성1·간격정책4·이벤트정책5·종료중 거절7의 원래 취득 ID는 영속 trace에 없었고,
+같은6번 ID의 저장 재시도2회는 새 취득으로 증가하지 않았다. 이 재현은 synthetic 입력이며 장비/서버에 접속하지 않았다.
+원래1차 도우미는 shutdown baseline을 시작하지 않은 상태에서 `writes_drained`를 검사해 실패했다.
+2차는 기존 `begin_spot_image_capture_shutdown()`만 호출해 그 도우미 전제조건을 바로잡았으며 제품/판정 조건을 바꾸지 않았다.
+원래 로그와 실제 requirement RED(exit1), 입력7개·저장 CSV/JPEG·원문/hash·thread0을 모두 보존했다.
+
+새 `ImageProductionRecorder` 구성요소는 모든 취득의 원래 UUID를 bounded trace에 기록하고,
+선택한 실제 설정 세대와 fact/JPEG 목적지의 불변 binding이 같은 실행 trace에 확보된 뒤에만 접수를 허용한다.
+UUID 기록을 확보하지 못하면 집계를 유지하고 상세 증거는 계속 `INCOMPLETE`다. 숫자 범위만으로 누락된 UUID를 복원했다고 처리하지 않는다.
+원래 온도 publisher의 bounded append/claim/commit/close 동작은 재사용하며, 경로·kind·thread·pressure 이름의 구분만 추가했다.
+전체 JPEG·URL·관측 snapshot의 새 사본이나 무제한 UUID map은 추가하지 않았다.
+
+관련 **5모듈79개 고유 native 시험(38+41),0skip·exit0**을 확인했다. 경쟁하는 producer의 정상 잠금과 publisher 자신의 잠금을 혼동하지 않도록
+I/O-gate 시험에 종료 barrier를 보완한 뒤 해당1개를 별도 재검해 exit0을 확인했다. Ruff3파일·Mypy제품2파일도 exit0이다.
+이 결과는 구성요소와 기존 온도 실제 경로의 호환성 범위다. 새 이미지 구성요소를 실제 driver에 연결한 GREEN은 아직 없다.
+
+- [7회 실제 취득의 보존된 requirement RED](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/baseline-r2/result.json)
+- [native79개·실제 명령/로그/hash·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/component-green-r2/native-verification-r1.json)
+- 위 native 검산 SHA256: `69d454050b34cf93a147ff3244d3d73784d0409c4e4f9cf761cd326bbdc9a557`.
+
+동결 계약 SHA256은 `bdf946222a37715f03eb7ae5f2b774a9c5b49a01715880a85fd257fa8f13ae30`이다.
+`ImageProductionEvidence` 모델의 구성요소 전체 검사·의도적 오류·주 담당자 독립 검산은 아직 미완료다.
+초기 실행이 mixed5 조건 중 SUMMARY 없이 중단돼 `NOT VERIFIED`로 보존했고, 원인·실행기 제한을 확인하고 있다.
+부분 통과를 전체 모델 PASS로 세지 않으며 bounds/속성을 낮추지 않는다.
+**8.2는 계속 in-progress**다. 다음은 형식 검사 마감과 실제 이미지 취득/원래 native preparation/취소/cache/재시도/시작·종료의 연결,
+같은7회 입력의 독립 CSV/JPEG/trace 대조다. 전체U04/health/설치본/운영 승격 완료로 확대하지 않는다.
+
+## 8.2 실제 경로 연결·366개 회귀 — 형식 최종 검산은 진행 중 (2026-11-04)
+
+구성요소를 실제 시작·이미지 HTTP 성공 취득·접수·native preparation·종료에 연결했다.
+HTTP await 전에 원래 recorder를 고정하고, 실제 성공 횟수와 원래 UUID를 기록한다.
+선택한 실제 stage의 generation/두 목적지와 원래 계획을 native binding에 보존하며, 취소된 waiter 대신 실제 native 작업이 최종 결과를 확정한다.
+이미지 producer가 아직 종료하지 않았으면 raw 경계를 먼저 freeze하지 않고, 종료 요약 commit·자원 해제를 확인한 뒤에만 새 실행으로 교체한다.
+정책 제외·거절·저장 재시도·cache 조회를 새 취득/저장 성공으로 섞지 않았다.
+
+새 연결의 completed preparation Task가 상속한 ContextVar에 종료 recorder 전체를 계속 보유하는 문제를 weakref로 native RED 재현했다.
+Task/callback 생성 중 image submission 문맥만 비우고 원래 명시적 binding을 유지하도록 고쳤으며, 같은 재현 GREEN과 최종 회귀를 확인했다.
+이는 실제 코드의 수명 결함(`reproduced`)이며 TLA 모델의 GC/OS 메모리 순서 증명으로 대신하지 않는다.
+
+최종 관련 **8모듈366개 고유 시험·0skip·exit0**, Ruff6파일·Mypy제품3파일 exit0을 확인했다.
+실제 취소 후 native 완료, A→B 설정 변경의 원래 binding 보존, metadata 거절 시 live cache 유지,
+cache/HTTP 실패의 취득 수 비증가, binding 뒤 native 거절, trace 시작 실패/재시작 차단을 포함한다.
+cache 시험에서 존재하지 않는 HTTP 헤더를 가정한 도우미 오류는 실제 반환 metadata/cache identity 계약에 맞춰 고쳤고 원래 실패 로그를 보존했다.
+제품 API를 시험 가정에 맞춰 바꾸지 않았다.
+
+최종 소스의 별도7회 취득 재현도 exit0이다. **취득7=접수3+제외3+거절1**, 원래 UUID7개와 제외1/4/5·거절7이 trace에 남고,
+실제 fact/JPEG에는2/3/6만 각1회다. retry6은 같은 ID2회이며 새 취득이 아니다. 실제 trace5파일과 CSV/JPEG/hash·thread0을 재검산했다.
+이 실행의 admission evidence는 완료됐어도 알려진 거절이 있어 앱 완료는False, 전체 data integrity는 `NOT_EVALUATED`다.
+
+- [366개·최종 소스/로그/실제 파일/보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/final-native-r1/verification-native-r1.json)
+- SHA256: `98237dc629d7e70a1e89d7737cb5a872a833e91007c6028fddfa5f23f80c2269`.
+
+**8.2는 계속in-progress다.** 주 담당자가 `ImageProductionEvidence` 최종17구성·17도달·18개 의도적 오류를 독립 검사 중이다.
+원래120초와 이후600초 mixed5의 NOT VERIFIED를 보존했다. 최종 모델은 동일한 요청 후속 상태의 중복 생성만 제거했고,
+작은 구성의 전후 상태 수/도달길이가 같음을 대조했다. 기존15속성/bounds를 줄이지 않았으며 terminal ID 게시 일치와 bind후 거절 경계를 추가했다.
+600초는 해당5개 혼합 조건의 계산 예산이며 제품 timeout/요구사항 변경이 아니다.
+형식 검사·최종 소스/커밋 대조·완료 조건 검산 전8.2를done으로 바꾸지 않는다. U04 8.3–8.6과U06/U08/U09는 남는다.
+
+## 8.2 형식 검산 중간 결과 — 16/17구성·17/17도달·18/18변이 (2026-11-04)
+
+주 담당자의 최종 동일 소스 전체 실행은15/17구성·17/17도달,exit1이었다.
+`mixed5`는600초, `rejected-after-bind3`는120초에 끝나지 않아 둘 다 `NOT VERIFIED`로 보존했다. 반례가 발견된 결과가 아니다.
+같은 모델/행동/15속성/bounds를 유지하고 **미완료 조건에만** 계산 예산을 늘려 재검한다.
+`rejected-after-bind3`는600초 예산에서3,892,796상태로 완주해 exit0이다.
+기존15조건과 합쳐 현재 **16/17구성·17/17도달**이며, 의도적 오류 전체18/18도 주 담당자 별도 실행에서 검출됐다(exit0).
+상태 수는 실제 앱 실행 횟수가 아니라 명시한 작은 모델의 탐색 크기다. 변이는 모델 복사본의 `model-only` 오류다.
+
+남은 것은 같은 `mixed5` 조건1개다. 3,600초 계산 예산으로 한 실행을 시작해 실제Java PID/원래cfg/3600초 watchdog을 확인했으며,
+현재 동일 실행을 계속 관찰한다. 원래600초 결과와 전체 로그/exit1은 보존하고, 관찰 출력이 없다는 이유만으로 새 실행을 중복 시작하지 않는다.
+제품 timeout·주기·허용 기준이나 검증 속성을 낮추지 않았다. 반복할 필요가 없는 기존15구성/17도달/18변이도 재실행하지 않는다.
+
+- [native366개·형식16/17·원시 로그·남은 실행 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/final-native-r1/verification-r1.json)
+- SHA256: `9d95f35f8a2fe0103154f2dfbeab62d46e0852b7955be92f3debafbd3db9d11d`.
+- [정확한 계산 예산과 부분 결과 재사용 기준](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/execution-budget-r2.md)
+- 재검은 기존 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/ImageProductionEvidence.matrix [label]`와
+  `<skill-dir>/scripts/mutate.py <repo>/tla/ImageProductionEvidence.mutations`에 외부 per-Java watchdog을 적용한다.
+  실제 실행기는 위예산기록과검산JSON에 연결돼 있으며 설치된 skill/helper는 변경하지 않았다.
+
+전체17/17 SUMMARY가 있었다고 기록하지 않는다. 기존15조건·추가1조건·남은1조건의 실제 명령/종료/해시를 따로 확인한다.
+**8.2는 계속in-progress이며 커밋·전체U04·health·설치본·목표 완료를 선언하지 않는다.**
+
+## 8.2 마지막 형식 검사 R3 — 입력·속성 유지, 최종 전체 검사 진행 (2026-11-04)
+
+기존 주 담당자 R2 실행은2026-11-04 17:54:39에 wrapper exit1로 종료됐다.
+마지막 주기 출력은32,400,076 distinct states/대기1,160,209개였고, temporal 검사 도중 출력 뒤에 SUMMARY0/1이 남았다.
+이는 완료한 상태 수나 PASS 수가 아니다. 보존 출력에는 반례가 없지만, 설치된 helper가 원래 Java 종료 코드와 전체 임시 로그를 남기지 않아
+종료 원인은 **미확정**이다. 시간 초과·메모리 부족·실제 모델 위반 중 하나로 임의 확정하지 않는다.
+R2 exit1과 원래120초/600초 NOT VERIFIED는 모두 보존했다.
+
+공식 `-lncheck final` 옵션과 실제 pinned JAR의 파싱·최종 검사 호출을 확인했다.
+이 옵션은 중간 상태 그래프의 반복 temporal 검사를 미루고 **완전한 그래프의 마지막 검사**를 수행한다.
+모델·입력·공정성·9개 invariant/6개 action·liveness 속성과 BFS는 바꾸지 않았다.
+[공식 옵션 설명](https://github.com/tlaplus/tlaplus/blob/master/general/docs/current-tools.md)의 `-lncheck`를 따른다.
+완전 탐색과 마지막 temporal 검사 성공 전 timeout/오류/종료는 계속 `NOT VERIFIED`다.
+
+R3 사전 대조는 같은 accepted1의2,592상태·4/4도달·exit0으로 기존과 일치했다.
+별도 임시 복사본에서 Exit 단계를 막은 의도적 결함은 최종 temporal 검사에서 검출됐다(예상 checker exit13).
+반례는 요약 commit 뒤 pc=exit/released=False에서 머무르는 `model-only` 사례이며 제품 코드 결함을 새로 발견했다는 뜻이 아니다.
+원래 모델 파일3개와 제품/시험 소스는 바꾸지 않았다. 제품의 poll/flush/retry/timeout도 동일하다.
+
+남은 정확한 mixed5(Items5/Slots2/Cap2/mixed/none/LostFalse)는 R3 한 실행으로 관찰한다.
+같은 pin/8workers/10GiB heap, 외부 계산 예산7,200초이며 checkpoint recovery는 사용하지 않는다.
+외부 실행기만 보완해 helper 정리 전에 전체 Java 출력·생성 cfg·argv·실제 종료 코드·경과 시간을 실행별로 보존한다.
+원래 R2의 기본 중간 검사 일정을 계산 목적으로만 바꾸며, 설치된 skill/helper는 수정하지 않았다.
+
+- [R2 종료·native366개·정확한 모듈/클래스 구분 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/final-native-r1/verification-terminal-r2.json)
+  SHA256 `334030c930120af55502599ba4f90e3909c975a901d0b876ea9d2950dcede4bc`.
+- [R3 실제 PID/설정·동일 그래프·결함 검출·남은 범위 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/final-native-r1/verification-r3.json)
+  SHA256 `6f1837b5eed6dc9614006dfe8d0f0525db11b1fb8cd15d4166d7dbd9baa4cb36`.
+- [실행 전 동결한 R3 계산 범위·예산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/execution-budget-r3.md).
+
+이전 검산 JSON의 native.modules에는 실제로9개 시험 클래스가 들어 있었다. 원래 바이트는 수정하지 않고 새 검산에
+8개 모듈·9개 클래스·366개 고유 시험을 구분했다. 시험 수를 새로 늘리거나 기존 결과를 전체 health로 확대하지 않았다.
+원래 전체 회귀 로그의366개 개별 결과·명령·hash와 현재 소스/보호 자료/stash6개도 재검산했다.
+현재 형식 완료 범위는 여전히16/17구성·17/17도달·18/18변이다. **8.2는 in-progress,8.3은 pending**이며 최종 소스/커밋 대조도 남는다.
+
+## 8.2 R3 상태 탐색 완료 — 마지막 종료 속성 검사 중 (2026-11-04)
+
+R3 원시 로그에서18:44:30의 전체 상태 탐색 완료를 확인했다: **35,880,782 distinct states, 대기0**.
+이후 완전한 상태 그래프의 두 temporal 분기를 검사하고 있으며, 실제 PID438/실행 handle28212와 증가하는 CPU 작업 시간을 확인했다.
+로그의71,761,564는 두 분기의 그래프 수를 합친 값으로, 서로 다른 실제 앱 실행 수나 독립 상태 수로 집계하지 않는다.
+최종 temporal 성공·Java exit0·helper PASS/SUMMARY는 아직 없으므로 mixed5는 계속 **NOT VERIFIED**, 전체 구성 통과 수는16/17이다.
+준비한 마감 검산기는 이 실행의 성공 종료가 확인돼야 원시 로그·정확한17조건/17도달/18변이·native366개·실제 파일·소스/index를 대조한다.
+검산기 구문 검사는 통과했으나 완료 검산은 아직 실행하지 않았다. 제품·모델·Task Master 상태를 변경하지 않았으며8.2는in-progress다.
+
+## 8.2 최종 모델·실제 파일 검산 완료 — 커밋 결합 대기 (2026-11-04)
+
+남은 mixed5가2026-11-04 18:53:58에 **35,880,782상태·최종 temporal 검사 성공·Java/helper exit0**으로 완료됐다.
+전체 원시 로그에서 대기0·최종 temporal 검사9분26초·`No error has been found`를 읽었으며 실제 Java 경과는3,084초다.
+기존 모델·matrix·mutations의 SHA256은 전후 동일하다. 중간 검사 시점만 바꿨고 입력·공정성·15속성·제품 주기/timeout은 동일하다.
+
+| 실제 실행 | 완료한 구성/도달 | 상태 수 | exit |
+|---|---|---:|---:|
+| 원래 주 담당자 전체 matrix R1 |15/17구성·17/17도달; 미완료2조건 보존|1,050,972|1|
+| 동일 소스 rejected-after-bind3 추가 검사 |1/1구성|3,892,796|0|
+| 동일 소스 mixed5 R3 추가 검사 |1/1구성|35,880,782|0|
+
+실제17개 구성 이름과17개 도달 조건 이름을 최종 matrix와 대조했고, 완료한 구성만 합쳐 **40,824,550상태**다.
+accepted1 일정 대조의2,592상태는 중복 합산하지 않는다. 하나의 전체 명령이17/17·exit0이었다고 바꾸어 쓰지 않는다.
+원래 전체 matrix의exit1과120초/600초/3,600초 예산 기록, R2 Java 종료 원인 미확정은 모두 보존했다.
+별도 주 담당자 의도적 오류 검사는18/18검출·15속성 전부 대응·exit0이며 제품 결함이 아니라 `model-only` 복사본 검사다.
+
+TLC는 명시한 작은 모델의 단계 순서를 탐색한다. Items0/1/3/5, traceSlots1/2, rangeCap1/2/4096의 구성요소 범위이며
+실제 HTTP/cache/native preparation/GC와 파일 내용은 native 검사로 대조한다. 모델은 UUID 공급·잠금 아래 원자 단계·실행 가능한 소유 단계의
+약한 공정성을 가정한다. 임의 OOM/프로세스 종료·파일시스템 전체·실제 장비 성능을 증명하지 않는다.
+R3가 출력한 fingerprint 충돌에 따른 누락 확률 추정은 calculated3.2e-4/actual-fingerprints1.2e-4이며 절대적 완전 증명으로 표현하지 않는다.
+
+준비한 마감 검산기를 실제 성공 종료 뒤 실행해 **exit0**을 확인했다.
+366개 고유 시험의 개별ok·0skip·원래 전체 로그/소스 hash, Ruff6파일/Mypy3제품 소스,
+7회 실제 취득의 원래UUID·취득7=접수3+제외3+거절1·CSV/JPEG/trace·같은ID 재시도·thread0을 재검산했다.
+동결8조건과 시험 이름을 대응했고 index13파일의 실제 바이트/줄바꿈만 다른 경우의 동일AST,
+사용자AGENTS·감사 원본·stash6개·기록된 개발 자료24개의 hash도 대조했다.
+
+- [실제 완료 조건·17구성/17도달/18변이·소스/index 마감 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/final-native-r1/verification-precommit-completion-r1.json)
+- SHA256 `25c9a06cbe9577a6ea9a8391d6159c6ac8c7ba07bd676b25c275ce4b897bdb6c`.
+- 재검 명령은 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/ImageProductionEvidence.matrix [label]`와
+  `<skill-dir>/scripts/mutate.py <repo>/tla/ImageProductionEvidence.mutations`이며 R3의 계산 일정/예산·실제argv/cfg/로그는 연결된 검산과 R3 예산 기록에 있다.
+
+현재 검증된 제품 소스를 실제 커밋에 결합하는 대조만 남았다. **그 전까지8.2는in-progress,8.3은pending**이다.
+접수 증거의 완료와 데이터 무결성의 성공을 구분하며, 알려진 거절이 있는7회 재현의 앱 완료False/dataNOT_EVALUATED도 그대로 유지한다.
+전체U04·health·설치본·현장·master/원격 반영 완료가 아니다.
+
 ## 현재 상태
 
 **U05 및 U04의8.1 완료, 8.2 진행 중**이다. 하위25개 완료·1개 진행·19개 대기이며 U04/U06/U08/U09의20개 하위 단계가 남는다. 별도A01은 집계 밖이다.

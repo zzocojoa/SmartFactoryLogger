@@ -30,11 +30,15 @@ class TemperatureAdmissionPlan:
 
 
 class TemperatureProductionRecorder:
+    # Image evidence reuses the same bounded publication/claim/close protocol;
+    # acquisition and binding semantics remain in its separate subclass.
+    _stream_name = 'temperature'
+
     def __init__(self, root: Path, producer_id: str, *, after_sequence: int = 0):
         self._ledger = ProductionAdmissionLedger(producer_id, after_sequence=after_sequence)
         self.producer_id = producer_id
         self.scope_id = uuid4().hex
-        self.trace_root = root / '.sfl_trace' / 'temperature' / self.scope_id
+        self.trace_root = root / '.sfl_trace' / self._stream_name / self.scope_id
         # This generation identifies the fixed run trace anchor, not the data
         # destination generation captured separately for each production ID.
         self._trace = PersistenceTraceWriter(self.trace_root, producer_id, config_generation=0)
@@ -61,7 +65,7 @@ class TemperatureProductionRecorder:
             if self._started:
                 return not self._writer_failed
             self._started = True
-            self._thread = threading.Thread(target=self._run, name='SPOT-TemperatureTrace', daemon=True)
+            self._thread = threading.Thread(target=self._run, name=f'SPOT-{self._stream_name.title()}Trace', daemon=True)
             thread = self._thread
         try:
             # A small bounded append, not a file open. Register before starting
@@ -183,17 +187,17 @@ class TemperatureProductionRecorder:
                              and not state['pending_outcome_count'] and not trace['pending_bytes']
                              and not trace['unresolved_access_handle_count'])
         state['trace'] = trace
-        state['trace_generation_scope'] = 'temperature_run_trace_anchor'
+        state['trace_generation_scope'] = f'{self._stream_name}_run_trace_anchor'
         state['data_integrity_status'] = 'NOT_EVALUATED'
         return state
 
     def storage_pressure_sample(self) -> StoragePressureSample:
         return replace(self._trace.storage_pressure_sample(
             enabled=not self.snapshot()['released'],
-            writer_alive=self._thread is not None and self._thread.is_alive()), sink_id='temperature_trace')
+            writer_alive=self._thread is not None and self._thread.is_alive()), sink_id=f'{self._stream_name}_trace')
 
     def _start_record(self) -> dict[str, Any]:
-        return {'kind': 'temperature_producer_start', 'scope_id': self.scope_id,
+        return {'kind': f'{self._stream_name}_producer_start', 'scope_id': self.scope_id,
                 'after_producer_seq': self._after_sequence}
 
     def _acknowledge(self) -> None:
@@ -220,7 +224,7 @@ class TemperatureProductionRecorder:
                     item = self._claimed
                     with self._append_lock:
                         self._claim_token = self._trace.append({
-                            'kind': 'temperature_disposition_range', 'scope_id': self.scope_id,
+                            'kind': f'{self._stream_name}_disposition_range', 'scope_id': self.scope_id,
                             'first_producer_seq': item.first_sequence, 'last_producer_seq': item.last_sequence,
                             'status': item.status, 'reason': item.reason,
                             'config_generation': item.config_generation or None,
@@ -242,11 +246,11 @@ class TemperatureProductionRecorder:
                 with self._append_lock:
                     if self._stop_token is None:
                         self._stop_token = self._trace.append({
-                            'kind': 'temperature_producer_stop', 'scope_id': self.scope_id,
+                            'kind': f'{self._stream_name}_producer_stop', 'scope_id': self.scope_id,
                             'final_producer_seq': state['last_producer_seq']})
                     if self._stop_token is not None and self._summary_token is None:
                         self._summary_token = self._trace.append({
-                            'kind': 'temperature_producer_summary', 'scope_id': self.scope_id,
+                            'kind': f'{self._stream_name}_producer_summary', 'scope_id': self.scope_id,
                             **{key: value for key, value in state.items()
                                if key not in {'trace', 'writer_alive', 'released', 'evidence_complete',
                                               'terminal_evidence_committed'}},

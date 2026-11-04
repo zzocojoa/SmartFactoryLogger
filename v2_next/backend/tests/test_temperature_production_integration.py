@@ -34,7 +34,7 @@ class TemperatureProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         }.items():
             self.stack.enter_context(patch.object(spot.config, name, value))
         for name, value in {
-            '_spot_temperature_production': None, '_spot_observation_queue': None,
+            '_spot_temperature_production': None, '_spot_image_production': None, '_spot_observation_queue': None,
             '_spot_observation_queue_path': None, '_spot_observation_fact_writer': None,
             '_spot_observation_storage_generation': 0, '_spot_poll_seq': 0,
             '_spot_observation_seq': 0, '_spot_service_instance_id': 'u04-boundary',

@@ -227,8 +227,12 @@ from backend.FacilityData.spot_observation_queue import (
     FACT_DESTINATION_OWNER_LIMIT, FactAdmissionResult, FactDestinationLimit, FactPersistencePending, SpotObservationQueue,
 )
 from backend.FacilityData.temperature_production_trace import TemperatureAdmissionPlan, TemperatureProductionRecorder
+from backend.FacilityData.image_production_trace import ImageAcquisitionPlan, ImageProductionRecorder
 
 _spot_temperature_production: TemperatureProductionRecorder | None = None
+_spot_image_production: ImageProductionRecorder | None = None
+_spot_image_submission_scope: ContextVar[tuple[ImageProductionRecorder, ImageAcquisitionPlan] | None] = ContextVar(
+    'spot_image_submission_scope', default=None)
 _spot_temperature_submission_scope: ContextVar[tuple[TemperatureProductionRecorder, int] | None] = ContextVar(
     'spot_temperature_submission_scope', default=None)
 
@@ -347,6 +351,8 @@ def _storage_pressure_samples(
             "temperature_fact", None, "", True, "unknown", writer_alive=False))
     if _spot_temperature_production is not None:
         samples.append(_spot_temperature_production.storage_pressure_sample())
+    if _spot_image_production is not None:
+        samples.append(_spot_image_production.storage_pressure_sample())
     samples.extend(get_spot_image_storage_pressure_samples())
     return tuple(samples)
 
@@ -413,6 +419,7 @@ class _ImageCaptureAdmissionBinding:
     min_interval_sec: float
     stage: _ImageCapturePendingStage
     token: object
+    production_scope: tuple[ImageProductionRecorder, ImageAcquisitionPlan] | None = None
 
 
 _SPOT_IMAGE_CAPTURE_QUEUE_MAX = 128
@@ -1869,8 +1876,38 @@ def _maybe_enqueue_spot_image_capture(
             capture_id=capture_id,
         )
     if isinstance(binding, ImageCaptureAdmissionResult):
-        return binding
+        return _settle_spot_image_production(binding)
+    binding = _bind_spot_image_production(binding)
+    if isinstance(binding, ImageCaptureAdmissionResult):
+        return _settle_spot_image_production(binding)
     return _complete_bound_spot_image_capture(binding)
+
+
+def _settle_spot_image_production(result: ImageCaptureAdmissionResult) -> ImageCaptureAdmissionResult:
+    scope = _spot_image_submission_scope.get()
+    if scope is not None:
+        recorder, plan = scope
+        recorder.settle(plan, result.status, result.reason, capture_id=result.capture_id)
+    return result
+
+
+def _bind_spot_image_production(
+    binding: _ImageCaptureAdmissionBinding,
+) -> _ImageCaptureAdmissionBinding | ImageCaptureAdmissionResult:
+    global _spot_image_capture_dropped_count
+    scope = _spot_image_submission_scope.get()
+    if scope is None:
+        return binding  # Legacy direct helpers do not invent an acquisition run.
+    recorder, plan = scope
+    rejected = recorder.bind(plan, binding.stage.config_generation, binding.stage.destinations)
+    if rejected is not None:
+        _release_spot_image_preparation(binding)
+        with _spot_image_capture_lock:
+            _spot_image_capture_dropped_count += 1
+        status: Literal['REJECTED_LIMIT', 'REJECTED_UNAVAILABLE'] = (
+            'REJECTED_LIMIT' if rejected[0] == 'REJECTED_LIMIT' else 'REJECTED_UNAVAILABLE')
+        return ImageCaptureAdmissionResult(status, rejected[1], binding.capture.capture_id)
+    return replace(binding, production_scope=scope)
 
 
 def _release_spot_image_preparation(binding: _ImageCaptureAdmissionBinding) -> None:
@@ -1882,7 +1919,11 @@ def _release_spot_image_preparation(binding: _ImageCaptureAdmissionBinding) -> N
 def _complete_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) -> ImageCaptureAdmissionResult:
     # This finally belongs to the actual worker, not a cancelled async waiter.
     try:
-        return _enqueue_bound_spot_image_capture(binding)
+        result = _enqueue_bound_spot_image_capture(binding)
+        if binding.production_scope is not None:
+            recorder, plan = binding.production_scope
+            recorder.settle(plan, result.status, result.reason, capture_id=result.capture_id)
+        return result
     finally:
         _release_spot_image_preparation(binding)
 
@@ -1904,11 +1945,11 @@ async def _maybe_enqueue_spot_image_capture_async(
 ) -> ImageCaptureAdmissionResult:
     global _img_capture_preparation_task, _spot_image_capture_dropped_count
     if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set():
-        return ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id)
+        return _settle_spot_image_production(ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id))
     if _img_capture_preparation_task is not None:
         with _spot_image_capture_lock:
             _spot_image_capture_dropped_count += 1
-        return ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_preparation_pending", capture_id)
+        return _settle_spot_image_production(ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_preparation_pending", capture_id))
     # No await between acquisition binding and publication of the owned task.
     # At most one async preparation is submitted, including unreaped failures.
     with config.PERSISTENCE_CONFIG_LOCK:
@@ -1916,16 +1957,28 @@ async def _maybe_enqueue_spot_image_capture_async(
             image_bytes=image_bytes, captured_at=captured_at, image_url=image_url,
             source=source, image_age_ms=image_age_ms, capture_id=capture_id)
     if isinstance(binding, ImageCaptureAdmissionResult):
-        return binding
+        return _settle_spot_image_production(binding)
+    binding = _bind_spot_image_production(binding)
+    if isinstance(binding, ImageCaptureAdmissionResult):
+        return _settle_spot_image_production(binding)
     coroutine = _run_spot_image_preparation(binding)
+    # The immutable binding already owns the original plan. Do not also keep
+    # its entire recorder in a completed Task/callback's inherited Context.
+    preparation_context_token = _spot_image_submission_scope.set(None)
     try:
-        preparation = asyncio.create_task(coroutine)
-    except BaseException:
-        coroutine.close()
-        _release_spot_image_preparation(binding)
-        raise
-    _img_capture_preparation_task = preparation
-    preparation.add_done_callback(_consume_spot_image_refresh_result)
+        try:
+            preparation = asyncio.create_task(coroutine)
+        except BaseException:
+            coroutine.close()
+            _release_spot_image_preparation(binding)
+            if binding.production_scope is not None:
+                recorder, plan = binding.production_scope
+                recorder.settle(plan, 'INVALID', 'image_preparation_task_creation_failed')
+            raise
+        _img_capture_preparation_task = preparation
+        preparation.add_done_callback(_consume_spot_image_refresh_result)
+    finally:
+        _spot_image_submission_scope.reset(preparation_context_token)
     result = await asyncio.shield(preparation)
     # Cancellation/exception retains the handle, even if it finishes later.
     # Only a successful awaited result or explicit stop may reap that work.
@@ -4652,6 +4705,13 @@ async def _refresh_spot_image_cache(
     global _img_upstream_request_count, _img_refresh_success_count, _img_refresh_failure_count
     global _img_last_upstream_started_at, _img_last_upstream_completed_at
 
+    # Capture the original run before HTTP yields. Never bind a late response
+    # to a newer global owner created by another lifecycle.
+    recorder = _spot_image_production
+    if recorder is not None and recorder.snapshot()['production_closed']:
+        # Direct legacy helpers outside an installed run do not reopen its
+        # evidence. The public fetch path already refuses new work at stop.
+        recorder = None
     client = _get_http_client()
     started_at_epoch = time.time()
     started_at_monotonic = time.monotonic()
@@ -4668,6 +4728,8 @@ async def _refresh_spot_image_cache(
 
     captured_at_epoch = time.time()
     captured_at_monotonic = time.monotonic()
+    capture_id = (f"spotimg_{datetime.fromtimestamp(captured_at_epoch, timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}_"
+                  f"{uuid4().hex}")
     entry = _SpotImageCacheEntry(
         image_bytes=bytes(data),
         captured_at_epoch=captured_at_epoch,
@@ -4676,21 +4738,29 @@ async def _refresh_spot_image_cache(
         image_url=image_url,
         # One identity per successful upstream acquisition, including equal
         # bytes and equal wall-clock timestamps. Cache readers reuse this ID.
-        capture_id=(f"spotimg_{datetime.fromtimestamp(captured_at_epoch, timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}_"
-                    f"{uuid4().hex}"),
+        capture_id=capture_id,
     )
     _img_cache_entry = entry
     _img_refresh_success_count += 1
     _img_last_upstream_completed_at = captured_at_epoch
     _record_image_success()
-    admission = await _maybe_enqueue_spot_image_capture_async(
-        image_bytes=entry.image_bytes,
-        captured_at=entry.captured_at_epoch,
-        image_url=image_url,
-        source="official_image_jpg",
-        image_age_ms=0.0,
-        capture_id=entry.capture_id,
-    )
+    scope = None
+    if recorder is not None:
+        plan = recorder.acquire(_img_refresh_success_count, capture_id,
+                                captured_at=entry.captured_at_epoch, image_bytes_count=len(entry.image_bytes))
+        scope = (recorder, plan)
+    context_token = _spot_image_submission_scope.set(scope)
+    try:
+        admission = await _maybe_enqueue_spot_image_capture_async(
+            image_bytes=entry.image_bytes,
+            captured_at=entry.captured_at_epoch,
+            image_url=image_url,
+            source="official_image_jpg",
+            image_age_ms=0.0,
+            capture_id=entry.capture_id,
+        )
+    finally:
+        _spot_image_submission_scope.reset(context_token)
     if not admission.accepted and admission.status != "DISABLED":
         _logger.warning(
             "SPOT image capture admission rejected %s",
@@ -4956,7 +5026,7 @@ async def _start_spot_poll_loop(
     global _spot_observation_queue
     global _storage_pressure_monitor, _spot_shutdown_pressure_monitor_stopped
     global _spot_journal_initialization_task
-    global _spot_temperature_production
+    global _spot_temperature_production, _spot_image_production
     if _spot_journal_initialization_task is not None:
         raise RuntimeError("SPOT journal initialization shutdown is incomplete")
     if _spot_poll_task and not _spot_poll_task.done():
@@ -4981,6 +5051,10 @@ async def _start_spot_poll_loop(
     if (_spot_temperature_production is not None
             and not _spot_temperature_production.snapshot()['terminal_evidence_committed']):
         raise RuntimeError('SPOT temperature production terminal evidence is incomplete')
+    if _spot_image_production is not None:
+        image_evidence = _spot_image_production.snapshot()
+        if not image_evidence['released'] or not image_evidence['terminal_evidence_committed']:
+            raise RuntimeError('SPOT image production evidence shutdown is incomplete')
 
     if bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
         with _spot_observation_queue_lock:
@@ -5040,6 +5114,9 @@ async def _start_spot_poll_loop(
             _spot_temperature_production = TemperatureProductionRecorder(
                 Path(config.LOG_PATH), _spot_service_instance_id, after_sequence=_spot_poll_seq)
         _spot_temperature_production.start()
+        _spot_image_production = ImageProductionRecorder(
+            Path(config.LOG_PATH), _spot_service_instance_id, after_sequence=_img_refresh_success_count)
+        _spot_image_production.start()
         _img_accepting_requests = True
         _spot_poll_running = True
         coroutine = _spot_poll_loop()
@@ -5052,6 +5129,8 @@ async def _start_spot_poll_loop(
         _spot_poll_running = False
         if _spot_temperature_production is not None:
             await asyncio.to_thread(_spot_temperature_production.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC)
+        if _spot_image_production is not None:
+            await asyncio.to_thread(_spot_image_production.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC)
         await _stop_storage_pressure_monitor()
         raise
 
@@ -5208,6 +5287,14 @@ async def _stop_spot_poll_loop() -> bool:
     production_evidence_drained = (recorder is None or await asyncio.to_thread(
         recorder.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC))
     production_not_rejected = recorder is None or recorder.snapshot()['rejected_count'] == 0
+    image_recorder = _spot_image_production
+    # A timed-out native preparation or network response still owns this run.
+    # Do not freeze its acquisition boundary until the actual producer stops.
+    image_evidence_drained = image_recorder is None
+    if image_recorder is not None and image_refresh_stopped:
+        image_evidence_drained = await asyncio.to_thread(
+            image_recorder.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC)
+    image_not_rejected = image_recorder is None or image_recorder.snapshot()['rejected_count'] == 0
     return (
         task_shutdown_succeeded
         and observation_fact_drained
@@ -5216,6 +5303,8 @@ async def _stop_spot_poll_loop() -> bool:
         and pressure_monitor_stopped
         and production_evidence_drained
         and production_not_rejected
+        and image_evidence_drained
+        and image_not_rejected
     )
 
 
@@ -5301,12 +5390,17 @@ def get_spot_poll_shutdown_status() -> Dict[str, Any]:
     production_drained = production_state is None or (production_state['evidence_complete']
                                                       and production_state['released'])
     production_not_rejected = production_state is None or production_state['rejected_count'] == 0
+    image_production_state = _spot_image_production.snapshot() if _spot_image_production is not None else None
+    image_production_drained = image_production_state is None or (
+        image_production_state['evidence_complete'] and image_production_state['released'])
+    image_production_not_rejected = image_production_state is None or image_production_state['rejected_count'] == 0
     return {
         "tasks": task_states,
         "tasks_drained": tasks_drained,
         "tasks_settled": tasks_settled,
         "observation_fact_drained": observation_fact_drained,
         "temperature_production": production_state,
+        "image_production": image_production_state,
         "image_refresh_stopped": image_refresh_stopped,
         "transport_stopped": transport_stopped,
         "pressure_monitor_stopped": pressure_monitor_stopped,
@@ -5318,6 +5412,8 @@ def get_spot_poll_shutdown_status() -> Dict[str, Any]:
             and pressure_monitor_stopped
             and production_drained
             and production_not_rejected
+            and image_production_drained
+            and image_production_not_rejected
         ),
     }
 
