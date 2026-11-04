@@ -3798,6 +3798,39 @@ U05의7.4 완료 후 모든7.x done을 재조회했고, Task Master next_task가
 - [실제poll 경계 재현·명령·로그hash](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-temperature-producer-boundary-r1/baseline-check.json)
 - [8.1 재사용 경로·완료 조건·위험 평가](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-temperature-producer-boundary-r1/plan.md)
 
+## 8.1 진행 — 독립 생산 대조 구성요소와 토큰 복사 경계 (2026-11-04)
+
+기존 `AdmissionRejectionLedger`를 감싼 `temperature_production.py`를 추가했다. 생산 번호를 먼저 고정하고 비동기 접수 결과를 역순으로 받아도 그 경계를 유지한다.
+opaque ticket은 원문/ledger 전체를 보유하지 않으며 동일한 생산 건을 한 번만 확정한다. freeze는 새 생산만 막고 미해결 callback은 남긴다.
+기존 거절/정책 제외 범위4,096개 한도·범위 압축·상세 누락 표시와 정확한 claimed 객체의 확인 방식을 재사용했다. 접수 성공을 파일/증거 성공으로 바꾸지 않는다.
+
+처음14개·기존trace 포함39개가 통과했으나 source 대조에서 `copy.copy`와 `dataclasses.replace`가 별도 미해결 토큰을 만들어 생산1·집계2·pending-1이 되는 결함을 재현했다.
+새 회귀2개는 복사/교체에서2실패·1오류였고 그 로그를 보존했다. 토큰을 일반 복사 시 같은 객체를 유지하는 slotted capability로 바꿨다.
+이제 shallow/deepcopy가 같은 단발성 상태를 공유하고 dataclass 교체로 새 토큰을 만들 수 없다. 사적 필드 위조를 보장하는 보안 기능이라는 뜻은 아니다.
+이 결함은 아직 실제 앱에 연결하지 않은 새 구성요소의 재현이며, 현재 운영 호출부가 토큰을 복사한다는 근거는 아니다.
+
+최종 구성요소16개+기존trace25개 **41개·10.245초·0skip·exit0**, Ruff2파일·Mypy새소스1파일·diff 검사 exit0이다.
+새source SHA256은 `8eb722b8b0975df6035e4ebd1feddfc14658400ec770cc916d4ffc765da4c514`이며10개 관련 소스/시험 hash가 최종 실행 전후와 검산 시 같다.
+처음 API부재 import 오류·중간39개 통과·복제RED를 최종41개와 구분한다. 기존trace시험과 driver/queue/validator 코드는 변경하지 않았다.
+
+|한정 모델|확인한 속성·범위|주 담당자 독립 결과|
+|---|---|---|
+|`TemperatureProductionLedger`|단일 생산자·두 callback 호출자·한 publisher,mutex 단위 API. 독립 생산 경계/생산=확정+미해결·중복/타인 토큰 거절·freeze·claimed 범위 소유·한도/누락·확인 집계·획득한 호출의 반환. Items0/1/3/4,range cap0/1/2/4096.|TLC8/8구성·19/19도달·423,619상태,exit0. 의도적 오류14/14검출,exit0.|
+
+TLC는 명시한 작은 크기의 순서를 전수 탐색한 것이며423,619번의 실제 실행이 아니다. native는 실제4,097범위 입력도 대조했다.
+속성은 제품 구현 전에 동결했고 `0f797e35b87e1020c07e771e0b6d8df6dfeb4b82cd2bf1fc24190de87f50e2f7` 그대로다.
+확인 요청 전에 실제 대응 게시를 검증했다는 호출자 가정과 획득한 API가 실행된다는 약한 공정성만 사용한다. 유실된 ticket의 종결이나 파일 게시가 결국 성공한다고 가정하지 않는다.
+실제 driver의 설정 세대 캡처·파일 내구성/trace담당의 진실성·모든 정수/RSS·할당 실패·사적 필드 위조는 이 모델의 검증 범위 밖이다.
+모델14개 의도적 오류는model-only, 일반 토큰 복사는 실제 새 구성요소에서reproduced로 구분한다. 초기 모델 구문/index 오류도 NOT VERIFIED 기록으로 보존한다.
+
+- [최종41개·명령/로그/소스·독립 모델·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-temperature-producer-boundary-r1/ledger-trace-regression-r3/verification.json)
+- SHA256: `866e6474ac9a94b7f004f6647c899f2e4bc91aa2ebe5b85206b68b7e7f1f504b`.
+- [실제 연결 전에 확인할 생산/요청번호·설정/trace 경계](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-temperature-producer-boundary-r1/integration-boundaries-r1.md)
+- 재검사는 JSON의 native/static 명령과 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/TemperatureProductionLedger.matrix`, `<skill-dir>/scripts/mutate.py <repo>/tla/TemperatureProductionLedger.mutations`를 사용한다. 각 공식 checker에는120초 제한을 적용했다.
+
+**8.1은 계속in-progress다.** 새 구성요소는 실제poll/영속trace에 아직 연결하지 않았다. 원래3회poll RED는 여전히 미완료다.
+다음은 실제 생산 경계·접수당시 설정/목적지 결합·callback·영속trace담당의 통합이다. 현재41개를 실제poll/전체U04·health·설치본 검증으로 확대하지 않는다.
+
 ## 현재 상태
 
 **U05 완료, U04의8.1 진행 중**이다. 하위24개 완료·1개 진행·20개 대기이며 U04/U06/U08/U09의21개 하위 단계가 남는다. 별도A01은 집계 밖이다.
