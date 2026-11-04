@@ -19,7 +19,9 @@ from backend.FacilityData.persistence_trace import TRACE_SEGMENT_BYTE_LIMIT, TRA
 # is not a CSV row limit. Hash reads retain only one 4 KiB chunk.
 CSV_ROW_READ_LIMIT = 64 * 1024**2
 CSV_READ_CHUNK_BYTES = 4096
-CSV_METADATA_READ_LIMIT = TRACE_SEGMENT_BYTE_LIMIT
+# A metadata commit stores its extent/hash, not the metadata body in the trace.
+# Sidecars follow the existing CSV payload bound; trace segments stay at 1 MiB.
+CSV_METADATA_READ_LIMIT = CSV_ROW_READ_LIMIT
 
 
 def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -586,6 +588,8 @@ def _read_csv_metadata(record: dict[str, Any], roots: Sequence[tuple[Path, Path]
             return None, {"csv_metadata_not_regular_file"}
         with resolved_path.open("rb") as handle:
             before = os.fstat(handle.fileno())
+            if before.st_size > CSV_METADATA_READ_LIMIT:
+                return None, {"csv_metadata_byte_limit"}
             raw = handle.read(CSV_METADATA_READ_LIMIT + 1)
             after = os.fstat(handle.fileno())
             if _file_signature(before) != _file_signature(after) or _file_signature(after) != _file_signature(resolved_path.stat()):

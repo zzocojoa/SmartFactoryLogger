@@ -1869,7 +1869,9 @@ class CSVLoggerService:
     ) -> None:
         if self._persistence_trace is None:
             return  # Compatibility/offline refresh has no producer trace.
-        if recovery.expected_bytes > TRACE_SEGMENT_BYTE_LIMIT:
+        # The trace records an extent/hash, not the metadata body. This read
+        # reuses the stage's reserved workspace under the CSV payload budget.
+        if recovery.expected_bytes > CSV_PENDING_PAYLOAD_BYTE_LIMIT:
             raise _CSVRecordUncertain("metadata_update_exceeds_readback_limit")
         # The stage already owns text plus its bounded readback workspace.
         # Reuse that extent and owner, including uncertain-close retention;
@@ -2058,7 +2060,7 @@ class CSVLoggerService:
                 reserved = True
                 content = json.dumps(prepared, ensure_ascii=False, indent=2, sort_keys=True)
                 raw = content.encode("utf-8")
-                if len(raw) > TRACE_SEGMENT_BYTE_LIMIT:
+                if len(raw) > CSV_PENDING_PAYLOAD_BYTE_LIMIT:
                     raise _CSVRecordUncertain("metadata_update_exceeds_readback_limit")
                 update = _CSVSidecarRecovery(
                     csv_path, self._sidecar_file_identity(csv_path.lstat()), content, len(raw),
@@ -2256,7 +2258,7 @@ class CSVLoggerService:
             try:
                 csv_identity = self._sidecar_file_identity(os.fstat(csv_handle.fileno()))
                 stamp = self._sidecar_file_stamp(path.lstat())
-                if stamp[2] > TRACE_SEGMENT_BYTE_LIMIT:
+                if stamp[2] > CSV_PENDING_PAYLOAD_BYTE_LIMIT:
                     raise _CSVRecordUncertain("metadata_existing_exceeds_readback_limit")
                 with self._runtime_lock:
                     previous = self._csv_sidecar_receipts.get(key)

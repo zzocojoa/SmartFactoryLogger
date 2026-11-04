@@ -1,10 +1,14 @@
 /-!
-Source: backend/FacilityData/repository.py, entire5399 lines read afresh;
-_stage_csv_sidecar_update1915ff, reservation1939, retained content1943ff;
-_record_csv_metadata_commit1751ff delegates1761 to
-_verify_csv_sidecar_recovery_file2776ff: expected_bytes+1 read2787,
-raw cleared2793 before close2794. persistence_payload.py entire190 lines read,
-prepare_json_payload94-190 supplies characters/width (padding179-184).
+Source mapping refreshed for backend/FacilityData/repository.py (5553 lines),
+SHA256732a6b673a7f3b6871a2b471bd30829ffe2d0dff61f8d2207edfd1a6918a50d7.
+_stage_csv_sidecar_update2033ff, reservation2058, retained content2062ff;
+_record_csv_metadata_commit1867ff delegates1880 to
+_verify_csv_sidecar_recovery_file2930ff: expected_bytes+1 read2943,
+raw cleared2949 before close2950. persistence_payload.py prepare_json_payload
+267ff supplies characters/width; its source/formula is unchanged from the
+previous reviewed mapping. Only this header changed; frozen body/statements
+are identical. Metadata size gates now use the existing64MiB CSV bound rather
+than the1MiB trace segment bound; neither size was a hypothesis of this proof.
 This is only an arithmetic projection of the final staged evidence read.
 C is accurate preflight characters=len(rendered content), E is its UTF-8 size,
 W is accurate text storage width (runtime1/2/4), B is one reader buffer8192.

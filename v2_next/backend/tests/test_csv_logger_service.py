@@ -2060,6 +2060,68 @@ class CSVLoggerServiceTests(unittest.TestCase):
             for path, (raw, _) in facts.items():
                 self.assertEqual(path.read_bytes(), raw)
 
+    def test_registered_metadata_above_trace_segment_limit_closes_and_validates(self) -> None:
+        from backend.FacilityData.persistence_trace import TRACE_SEGMENT_BYTE_LIMIT
+
+        with self.create_temp_dir() as tmp_dir, patch.object(config, "SPOT_MODEL_INFO", "é" * (2 * 1024**2)):
+            service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            service.start()
+            try:
+                receipt = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
+                self.assertEqual(receipt["status"], "ACCEPTED")
+            finally:
+                stopped = service.stop(timeout_sec=15)
+            files = list(tmp_dir.glob("Factory_Integrated_Log_v2_*.csv"))
+            self.assertEqual(len(files), 1)
+            metadata_path = files[0].with_suffix(".metadata.json")
+            self.assertGreater(metadata_path.stat().st_size, TRACE_SEGMENT_BYTE_LIMIT)
+            self.assertTrue(stopped, service.get_runtime_state())
+            metadata = json.loads(metadata_path.read_bytes())
+            self.assertEqual(metadata["spot_configuration_snapshot"]["spot_model_info"], config.SPOT_MODEL_INFO)
+            self.assertTrue(metadata["csv_closeout"]["finalized"])
+            with files[0].open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(len(rows), 1)
+            state = service.get_runtime_state()
+            self.assertEqual(state["pending_payload_bytes"], 0)
+            self.assertEqual(state["csv_sidecar_pending"], [])
+            self.assertEqual(state["csv_sidecar_write_failure_count"], 0)
+            traces = sorted(tmp_dir.rglob("*.trace.jsonl"))
+            self.assertTrue(all(path.stat().st_size <= TRACE_SEGMENT_BYTE_LIMIT for path in traces))
+            verified = validate_csv_persistence_trace(traces, data_roots=[tmp_dir])
+            self.assertEqual(verified["issues"], [])
+            self.assertEqual(verified["csv_integrity_status"], "VERIFIED")
+            self.assertEqual(verified["checked_csv_rows"], 1)
+
+    def test_existing_metadata_above_trace_limit_registers_without_rewriting(self) -> None:
+        from backend.FacilityData.persistence_trace import TRACE_SEGMENT_BYTE_LIMIT
+
+        with self.create_temp_dir() as tmp_dir, patch.object(config, "SPOT_MODEL_INFO", "é" * (2 * 1024**2)):
+            original = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            original.apply_config(csv_v2_sidecar_enabled=True)
+            path = tmp_dir / "existing-large-metadata.csv"
+            path.write_text("Time,Spot\n", encoding="utf-8")
+            with path.open("r+", encoding="utf-8") as handle:
+                original._write_v2_sidecar(path, csv_handle=handle)
+            metadata_path = path.with_suffix(".metadata.json")
+            original_metadata, original_csv = metadata_path.read_bytes(), path.read_bytes()
+            self.assertGreater(len(original_metadata), TRACE_SEGMENT_BYTE_LIMIT)
+            replacement = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            replacement.apply_config(csv_v2_sidecar_enabled=True)
+            with path.open("r+", encoding="utf-8") as handle:
+                replacement._write_v2_sidecar(path, csv_handle=handle)
+            self.assertEqual(metadata_path.read_bytes(), original_metadata)
+            self.assertEqual(path.read_bytes(), original_csv)
+            state = replacement.get_runtime_state()
+            self.assertEqual(state["csv_sidecar_pending"], [])
+            self.assertEqual(state["pending_payload_bytes"], 0)
+            self.assertEqual(state["csv_sidecar_write_failure_count"], 0)
+            receipt, = replacement._csv_sidecar_receipts.values()
+            self.assertIsNone(receipt.registration)
+            self.assertEqual(receipt.expected_bytes, len(original_metadata))
+            self.assertEqual(receipt.expected_sha256, hashlib.sha256(original_metadata).hexdigest())
+
     def test_metadata_commit_read_fits_owned_workspace(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
@@ -6025,6 +6087,8 @@ raise AssertionError('The actual retirement boundary was not reached')
             metadata_path.write_bytes(original)
 
     def test_validator_requires_actual_csv_metadata(self) -> None:
+        from backend.FacilityData.persistence_validation import CSV_METADATA_READ_LIMIT
+
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
             service.apply_config(csv_v2_sidecar_enabled=True)
@@ -6058,7 +6122,7 @@ raise AssertionError('The actual retirement boundary was not reached')
             for content, issue in ((b"{", "invalid_csv_metadata"), (b"[]", "invalid_csv_metadata"),
                                    (b"\xff", "invalid_csv_metadata"),
                                    (b'{"schema_metadata":{},"schema_metadata":{}}', "invalid_csv_metadata"),
-                                   (b" " * (1024**2 + 1), "csv_metadata_byte_limit")):
+                                   (b" " * (CSV_METADATA_READ_LIMIT + 1), "csv_metadata_byte_limit")):
                 with self.subTest(issue=issue, size=len(content)):
                     metadata_path.write_bytes(content)
                     result = validate_csv_persistence_trace(paths, data_roots=[tmp_dir])

@@ -1,0 +1,58 @@
+# Production formulas are unchanged. Capacity is MetadataLimit in every run.
+spec MetadataSizeContract.tla
+check INVARIANTS TypeOK NoSpuriousCap SizeBound BudgetSafe CreditOwned IdentitySafe CleanTruthful TraceSmall
+check PROPERTIES Progress
+reach FullLifecycleSuccess | shipped-latin1
+reach AboveTraceSuccess | shipped-latin1
+reach ReadAtFull | read-equal
+reach AggregateAtFull | aggregate-equal
+reach BudgetRetry | peer-pressure
+reach RetryExhaustedPending | peer-pressure
+reach BudgetPending | aggregate-above
+reach RetainedClose | close-before
+reach ClosedUncertain | close-after
+reach IdentityRejected | commit-identity
+reach ReopenBoundaryAccepted | metadata-equal-reopen
+reach MetadataBoundRejected | metadata-above-validate
+reach ValidatorAtMetadataBound | metadata-equal-validate
+run trace-below | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=31 Chars=16 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run trace-equal | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=32 Chars=17 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run trace-above | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run shipped-latin1 | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=4217878 Chars=2120726 Width=1 Base=0 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-trace-below | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=1048575 Chars=524288 Width=1 Base=0 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-trace-equal | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=1048576 Chars=524288 Width=1 Base=0 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-trace-above | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=1048577 Chars=524289 Width=1 Base=0 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run aggregate-below | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=1585 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run aggregate-equal | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=1586 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run aggregate-above | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=1587 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run read-below | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=1740 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run read-equal | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=1741 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run read-above | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=1742 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run shipped-aggregate-below | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=4217878 Chars=2120726 Width=1 Base=10036842 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-aggregate-equal | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=4217878 Chars=2120726 Width=1 Base=10036843 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-aggregate-above | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=4217878 Chars=2120726 Width=1 Base=10036844 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-read-below | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=4217878 Chars=2120726 Width=1 Base=29139760 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-read-equal | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=4217878 Chars=2120726 Width=1 Base=29139761 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run shipped-read-above | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=4217878 Chars=2120726 Width=1 Base=29139762 PeerBytes=0 TraceEnvelope=2048 Entry="create" Fault="none"
+run peer-pressure | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=1586 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="none"
+run source-identity | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="sourceIdentity"
+run publish-identity | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="publishIdentity"
+run commit-identity | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="commitIdentity"
+run close-before | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="closeBefore"
+run close-after | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="closeAfter"
+run append-failure | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="append"
+run reopen-identity | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="reopenIdentity"
+run validation-hash | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=33 Chars=17 Width=1 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="validationHash"
+run tiny-original-credit | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=2 Chars=2 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="create" Fault="none"
+run width2 | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=34 Chars=17 Width=2 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="none"
+run width4 | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=68 Chars=17 Width=4 Base=0 PeerBytes=1 TraceEnvelope=16 Entry="create" Fault="none"
+run metadata-below-reopen | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=2047 Chars=1024 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="reopen" Fault="none"
+run metadata-equal-reopen | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=2048 Chars=1024 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="reopen" Fault="none"
+run metadata-above-reopen | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=2049 Chars=1025 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="reopen" Fault="none"
+run metadata-below-validate | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=2047 Chars=1024 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="validate" Fault="none"
+run metadata-equal-validate | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=2048 Chars=1024 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="validate" Fault="none"
+run metadata-above-validate | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=2049 Chars=1025 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="validate" Fault="none"
+run shipped-metadata-below | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=67108863 Chars=33554432 Width=1 Base=0 PeerBytes=0 TraceEnvelope=2048 Entry="validate" Fault="none"
+run shipped-metadata-equal | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=67108864 Chars=33554432 Width=1 Base=0 PeerBytes=0 TraceEnvelope=2048 Entry="validate" Fault="none"
+run shipped-metadata-above | TraceLimit=1048576 MetadataLimit=67108864 BufferBytes=8192 Bytes=67108865 Chars=33554433 Width=1 Base=0 PeerBytes=0 TraceEnvelope=2048 Entry="validate" Fault="none"
+run zero-invalid | TraceLimit=32 MetadataLimit=2048 BufferBytes=1 Bytes=0 Chars=0 Width=1 Base=0 PeerBytes=0 TraceEnvelope=16 Entry="validate" Fault="invalidJSON"
