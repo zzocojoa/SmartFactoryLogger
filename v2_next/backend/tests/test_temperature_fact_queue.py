@@ -7049,7 +7049,16 @@ class FactQueueTests(unittest.TestCase):
                         target == path or target.parent == spool_directory):
                     raise OSError("synthetic disk failure")
                 return original(target, mode, *args, **kwargs)
-            with patch.object(Path, "open", failing_open):
+            outcomes = []
+            write_detailed = writer.write_fact_detailed
+
+            def observed_outcome(*args, **kwargs):
+                result = write_detailed(*args, **kwargs)
+                outcomes.append(result)
+                return result
+
+            with patch.object(Path, "open", failing_open), \
+                    patch.object(writer, "write_fact_detailed", side_effect=observed_outcome):
                 owner = SpotObservationQueue(lambda: writer)
                 self.assertTrue(owner.enqueue(observation()))
                 self.assertFalse(owner.close(2))
@@ -7057,6 +7066,10 @@ class FactQueueTests(unittest.TestCase):
             self.assertGreater(state["write_failure_count"], 0)
             self.assertEqual(state["spool_failure_count"], 1)
             self.assertFalse(state["writes_drained"])
+            self.assertEqual(len(outcomes), 1)
+            self.assertEqual(outcomes[0].state, "FAILED")
+            self.assertIsNone(outcomes[0].fact)
+            self.assertIsNone(outcomes[0].content_digest)
 
     def test_restart_spool_recovery_and_duplicate_current_key(self):
         with tempfile.TemporaryDirectory() as tmp:

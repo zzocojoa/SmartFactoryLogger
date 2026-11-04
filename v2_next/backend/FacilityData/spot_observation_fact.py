@@ -20,7 +20,7 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import InitVar, dataclass, field
 import io
 from pathlib import Path
-from typing import Any, Callable, ContextManager, Iterator, NoReturn, Optional
+from typing import Any, Callable, ContextManager, Iterator, Literal, NoReturn, Optional
 from uuid import uuid4
 
 from backend.FacilityData.metadata_publication import MetadataFile
@@ -251,6 +251,23 @@ def _fact_content_digest(row: Mapping[str, Any]) -> bytes:
         del encoder
 
 
+@dataclass(frozen=True, slots=True)
+class FactWriteOutcome:
+    """One synchronous data result, not trace/whole-event commitment.
+
+    The successful fact and 32-byte digest share the writer's existing objects.
+    Callers own this transient result under their existing payload reservation;
+    the writer does not retain a last-result registry. ALREADY_COMMITTED is a
+    matching-key confirmation, separate from a newly appended observation.
+    NO_OUTPUT preserves the existing startup/missing-observation exclusion; it
+    cannot satisfy an admitted event's required output.
+    """
+    state: Literal['DATA_WRITTEN', 'ALREADY_COMMITTED', 'RECOVERY_PENDING', 'UNCERTAIN', 'FAILED', 'NO_OUTPUT']
+    observation_key: str
+    fact: dict[str, str] | None = field(default=None, repr=False)
+    content_digest: bytes | None = field(default=None, repr=False)
+
+
 @dataclass
 class SpotObservationFactWriter:
     output_path: Path
@@ -367,35 +384,58 @@ class SpotObservationFactWriter:
         self, snapshot: Mapping[str, Any], *, defer_to_spool: bool = False,
         admission: tuple[float, str] | None = None,
     ) -> Optional[dict[str, str]]:
+        # Preserve the established caller contract, including None for both a
+        # matching duplicate and retained recovery. New handovers use details.
+        return self.write_fact_detailed(snapshot, defer_to_spool=defer_to_spool, admission=admission).fact
+
+    def write_fact_detailed(
+        self, snapshot: Mapping[str, Any], *, defer_to_spool: bool = False,
+        admission: tuple[float, str] | None = None,
+    ) -> FactWriteOutcome:
         if _poll_identity(snapshot) is None and not _is_startup_pending_snapshot(snapshot):
             self.invalid_input_count += 1
             self.failure_count += 1
-            return None
+            return FactWriteOutcome('FAILED', '')
         fact = build_spot_observation_fact(snapshot)
         key = fact["spot_observation_key"]
         if not key:
-            return None
+            return FactWriteOutcome('NO_OUTPUT', key)
         try:
             if self._known_fact_matches(fact):
-                return None
+                digest = self._seen_keys.get(key)
+                return FactWriteOutcome('ALREADY_COMMITTED' if digest is not None else 'UNCERTAIN',
+                                        key, content_digest=digest)
             if defer_to_spool:
                 # Keep the existing recovery schedule for new arrivals.
-                self._spool_fact(fact, admission=admission)
-                return None
+                retained = self._spool_fact(fact, admission=admission)
+                return self._spooled_write_outcome(key, retained)
             self.output_path.parent.mkdir(parents=True, exist_ok=True)
             self._flush_spool()
             if self._known_fact_matches(fact):
-                return None
+                digest = self._seen_keys.get(key)
+                return FactWriteOutcome('ALREADY_COMMITTED' if digest is not None else 'UNCERTAIN',
+                                        key, content_digest=digest)
             self._append_fact(fact)
-            return fact
+            digest = self._seen_keys.get(key)
+            return FactWriteOutcome('DATA_WRITTEN' if digest is not None else 'UNCERTAIN', key, fact, digest)
         except FactPayloadBudgetExceeded:
             # No disk write was attempted by the refused allocation. The owner
             # records terminal failure under the admitted observation identity.
             raise
         except Exception:
             self.failure_count += 1
-            self._spool_fact(fact, admission=admission)
-            return None
+            retained = self._spool_fact(fact, admission=admission)
+            return self._spooled_write_outcome(key, retained)
+
+    def _spooled_write_outcome(self, key: str, retained: bool) -> FactWriteOutcome:
+        # A closed spool does not confirm an uncertain main-file append. A
+        # recovery may also have recorded this key before a later error; without
+        # this command's content comparison, do not borrow that cached receipt.
+        uncertain = (self._uncertain_spool_path is not None or self._pending_append is not None
+                     or self._append_manual_recovery or key in self._seen_keys)
+        if uncertain:
+            return FactWriteOutcome('UNCERTAIN', key)
+        return FactWriteOutcome('RECOVERY_PENDING' if retained else 'FAILED', key)
 
     def _known_fact_matches(self, fact: Mapping[str, str]) -> bool:
         expected = self._seen_keys.get(fact["spot_observation_key"])
@@ -779,14 +819,14 @@ class SpotObservationFactWriter:
             raise error from cause
         raise error
 
-    def _spool_fact(self, fact: Mapping[str, str], *, admission: tuple[float, str] | None = None) -> None:
+    def _spool_fact(self, fact: Mapping[str, str], *, admission: tuple[float, str] | None = None) -> bool:
         writing_path: Path | None = None
         try:
             with self._spool_state_lock:
                 if self._uncertain_spool_path is not None:
                     self.spool_failure_count += 1
                     self.spool_last_error_code = "spool_write_uncertain"
-                    return
+                    return False
                 timed = (admission is not None and finite_number(admission[0]) is not None
                          and 0 <= admission[0] <= time.monotonic() and admission[1] == clock_domain_id())
                 serialized: dict[str, Any] = dict(fact)
@@ -801,17 +841,17 @@ class SpotObservationFactWriter:
                 except PayloadBudgetExceeded:
                     self.spool_failure_count += 1
                     self.spool_last_error_code = "spool_row_too_large"
-                    return
+                    return False
                 payload_size += 1  # newline
                 if payload_size > FACT_SPOOL_RECOVERY_BYTE_LIMIT:
                     self.spool_failure_count += 1
                     self.spool_last_error_code = "spool_row_too_large"
-                    return
+                    return False
                 pending_bytes, _ = self.spool_storage_usage()
                 if pending_bytes + payload_size > FACT_SPOOL_PENDING_BYTE_LIMIT:
                     self.spool_failure_count += 1
                     self.spool_last_error_code = "spool_byte_limit"
-                    return
+                    return False
                 text_size = (text_characters + 1) * text_width
                 # Join JSON chunks and the newline in one text allocation;
                 # then encode within the larger two-copy workspace phase.
@@ -851,6 +891,7 @@ class SpotObservationFactWriter:
                             self._spool_pending_count_cache += 1
                     finally:
                         payload = b""
+                return True
         except FactPayloadBudgetExceeded as exc:
             with self._spool_state_lock:
                 self.spool_failure_count += 1
@@ -864,6 +905,7 @@ class SpotObservationFactWriter:
                     self.spool_last_error_code = "spool_write_uncertain"
                 else:
                     self.spool_last_error_code = "spool_write_failed"
+        return False
 
     def _effective_spool_path(self) -> Path:
         if self.spool_path is not None:

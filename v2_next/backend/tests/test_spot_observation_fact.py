@@ -2254,6 +2254,26 @@ class SpotObservationFactTests(unittest.TestCase):
         self.assertEqual(build_spot_observation_key({**base, "temperature_output_status": "startup_pending"}), "")
         self.assertEqual(build_spot_observation_key({**base, "temperature_status_shadow": "startup_pending"}), "")
 
+    def test_detailed_write_keeps_no_observation_separate_from_failure(self) -> None:
+        base = {"spot_service_instance_id": "svc-1", "spot_poll_seq": 1,
+                "spot_observation_seq": 1, "spot_poll_status": "success",
+                "spot_last_poll_completed_at": "2026-06-26T00:00:00Z"}
+        for source, state, failures in (
+            ({**base, "temperature_output_status": "startup_pending"}, "NO_OUTPUT", 0),
+            ({**base, "spot_last_poll_completed_at": ""}, "NO_OUTPUT", 0),
+            ({}, "FAILED", 1),
+        ):
+            with self.subTest(state=state, source=source), tempfile.TemporaryDirectory() as tmp:
+                writer = SpotObservationFactWriter(Path(tmp) / "facts.csv")
+                result = writer.write_fact_detailed(source)
+                self.assertEqual((result.state, result.observation_key), (state, ""))
+                self.assertIsNone(result.fact)
+                self.assertIsNone(result.content_digest)
+                self.assertEqual(writer.failure_count, failures)
+                self.assertIsNone(writer.write_fact(source))
+                self.assertEqual(writer.failure_count, 2 * failures)
+                self.assertEqual(list(Path(tmp).iterdir()), [], "a missing observation created data or a spool")
+
     def test_writer_is_idempotent_per_poll_key(self) -> None:
         snapshot = {
             "spot_service_instance_id": "svc-1",
@@ -2268,11 +2288,24 @@ class SpotObservationFactTests(unittest.TestCase):
             output_path = Path(tmp) / "spot_observation_fact.csv"
             writer = SpotObservationFactWriter(output_path)
 
-            first = writer.write_fact(snapshot)
-            second = writer.write_fact(snapshot)
+            first = writer.write_fact_detailed(snapshot)
+            second = writer.write_fact_detailed(snapshot)
 
-            self.assertIsNotNone(first)
-            self.assertIsNone(second)
+            self.assertIsNotNone(first.fact)
+            self.assertEqual((first.state, first.observation_key), ("DATA_WRITTEN", "svc-1:42"))
+            self.assertEqual((second.state, second.observation_key), ("ALREADY_COMMITTED", "svc-1:42"))
+            self.assertIsNone(second.fact)
+            self.assertEqual(first.content_digest, second.content_digest)
+            self.assertIsNotNone(first.content_digest)
+            with output_path.open(encoding="utf-8-sig", newline="") as handle:
+                reader = csv.DictReader(handle)
+                actual_row = next(reader)
+                canonical = io.StringIO(newline="")
+                csv.DictWriter(canonical, fieldnames=reader.fieldnames).writerow(actual_row)
+            self.assertEqual(first.content_digest, hashlib.sha256(canonical.getvalue().encode("utf-8")).digest())
+            before = output_path.read_bytes()
+            self.assertIsNone(writer.write_fact(snapshot), "legacy duplicate confirmation changed its return contract")
+            self.assertEqual(output_path.read_bytes(), before)
             rows = output_path.read_text(encoding="utf-8-sig").splitlines()
             self.assertEqual(len(rows), 2)
 
@@ -2625,7 +2658,10 @@ class SpotObservationFactTests(unittest.TestCase):
 
                 try:
                     with patch.object(Path, "open", fail_write):
-                        self.assertIsNone(writer.write_fact(snapshot))
+                        outcome = writer.write_fact_detailed(snapshot)
+                        self.assertIsNone(outcome.fact)
+                        self.assertEqual((outcome.state, outcome.observation_key), ("UNCERTAIN", "audit:1"))
+                        self.assertIsNone(outcome.content_digest)
                     original = output.read_bytes()
                     self.assertEqual(writer.spool_pending_count(), 1)
                     if fault in ("partial_raise", "short_write", "unclosed"):
@@ -3632,7 +3668,7 @@ class SpotObservationFactTests(unittest.TestCase):
                 return FailedClose(handle) if path.parent == directory and mode == "xb" else handle
 
             with patch.object(Path, "open", failing_open):
-                writer._spool_fact(self.current_fact_row(1))
+                self.assertFalse(writer._spool_fact(self.current_fact_row(1)))
             first = list(directory.glob("*.jsonl"))
             self.assertEqual(len(first), 1)
             original = first[0].read_bytes()
@@ -3722,7 +3758,11 @@ class SpotObservationFactTests(unittest.TestCase):
                 invalid_parent / "spot_observation_fact.csv",
                 spool_path=spool_path,
             )
-            self.assertIsNone(failing_writer.write_fact(failed_snapshot))
+            outcome = failing_writer.write_fact_detailed(failed_snapshot)
+            self.assertEqual((outcome.state, outcome.observation_key), ("RECOVERY_PENDING", "svc-1:7"))
+            self.assertIsNone(outcome.fact)
+            self.assertIsNone(outcome.content_digest)
+            self.assertFalse(failing_writer.output_path.exists())
             self.assertEqual(failing_writer.failure_count, 1)
             segments = spool_path.with_name(spool_path.name + ".segments-v1")
             self.assertFalse(spool_path.exists())
