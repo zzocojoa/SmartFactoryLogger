@@ -86,6 +86,14 @@ class FactAdmissionResult:
         return self.status == "ACCEPTED"
 
 
+@dataclass(frozen=True)
+class FactAdmissionBinding:
+    """The selected owner's identity; callbacks must not borrow a newer owner."""
+    owner_instance_id: str | None
+    config_generation: int | None
+    destination_path: Path | None
+
+
 class FactPersistencePending(RuntimeError):
     """Normal asynchronous work remains; it is not a disk failure."""
 
@@ -364,6 +372,8 @@ class SpotObservationQueue:
             "admission_worker_active": False,
             "last_preparation_queue_residence_ms": None, "last_admission_duration_ms": None,
         }
+        self._admission_binding = FactAdmissionBinding(
+            self._state["owner_instance_id"], config_generation, destination_path)
         if isinstance(destination_predecessor, SpotObservationQueue):
             # A ready predecessor can hand over queued admissions after its
             # thread exits. While recovery is pending, do not fill its shared
@@ -375,6 +385,10 @@ class SpotObservationQueue:
             self._generation_index = len(self._budget.generations)
             self._budget.generations.append(self)
         self._thread.start()
+
+    @property
+    def admission_binding(self) -> FactAdmissionBinding:
+        return self._admission_binding
 
     def enqueue(self, snapshot: Mapping[str, Any]) -> bool:
         """Compatibility wrapper; callers needing provenance use enqueue_detailed."""

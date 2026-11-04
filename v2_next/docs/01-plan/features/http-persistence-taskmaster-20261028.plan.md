@@ -2,8 +2,9 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-04 현재: **하위 단계 완료24개·진행1개·대기20개**. U05의7.1–7.4 완료, **U04 8.1 진행 중**이다. 최종 관련11모듈834개·0skip·exit0, Unicode 산술 증명과 실제 시간/설정·게시 보호 관찰9조건으로 U05 완료 조건을 검산했다. 전체health·설치본·U04/U06/U08/U09·별도A01은 남는다. 이전FAIL/INCOMPLETE와 원시 관찰을 보존하며 [수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-04 현재: **하위 단계 완료25개·진행1개·대기19개**. U05의7.1–7.4와 **U04 8.1 완료, 8.2 진행 중**이다. U05는 관련11모듈834개·0skip·exit0, Unicode 산술 증명과 실제 시간/설정·게시 보호 관찰9조건으로 검산했다. U04는 아래8.1 범위만 완료했으며 전체health·설치본·U04/U06/U08/U09·별도A01은 남는다. 이전FAIL/INCOMPLETE와 원시 관찰을 보존하며 [수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
+- 8.1 완료: 실제 온도 생산/선택 owner/callback/영속 trace/종료를 연결하고 관련9모듈534개·0skip·exit0, 보존한3회poll의 파일/ID 대조, TLC18/18구성·24/24도달·3,009,069상태와 의도적 오류17/17을 주 담당자가 독립 검산했다. 5개 비순서 callback 조건은 같은 속성/조건에서 계산 예산만300초로 늘려 끝까지 확인했고 원래120초 NOT VERIFIED는 보존했다. 8.2는 실제 취득/제외/재시도 코드 검토와 제어 재현 준비에 착수했다.
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`
 - Task Master 태그: `master` — 작업 목록의 이름이다. Git `master`에 병합했다는 뜻이 아니다.

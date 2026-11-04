@@ -13,6 +13,7 @@ import time
 from collections.abc import Iterable, Mapping
 from concurrent.futures import Future as ConcurrentFuture
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from functools import partial
@@ -225,6 +226,11 @@ _spot_observation_fact_writer: Optional[SpotObservationFactWriter] = None
 from backend.FacilityData.spot_observation_queue import (
     FACT_DESTINATION_OWNER_LIMIT, FactAdmissionResult, FactDestinationLimit, FactPersistencePending, SpotObservationQueue,
 )
+from backend.FacilityData.temperature_production_trace import TemperatureAdmissionPlan, TemperatureProductionRecorder
+
+_spot_temperature_production: TemperatureProductionRecorder | None = None
+_spot_temperature_submission_scope: ContextVar[tuple[TemperatureProductionRecorder, int] | None] = ContextVar(
+    'spot_temperature_submission_scope', default=None)
 
 _spot_observation_queue: Optional[SpotObservationQueue] = None
 _spot_observation_queue_path: Optional[Path] = None
@@ -339,6 +345,8 @@ def _storage_pressure_samples(
     elif enabled:
         samples.append(StoragePressureSample(
             "temperature_fact", None, "", True, "unknown", writer_alive=False))
+    if _spot_temperature_production is not None:
+        samples.append(_spot_temperature_production.storage_pressure_sample())
     samples.extend(get_spot_image_storage_pressure_samples())
     return tuple(samples)
 
@@ -3248,6 +3256,10 @@ def _begin_spot_temperature_poll() -> SpotPollContext:
     with _spot_temperature_snapshot_lock:
         _spot_poll_seq += 1
         poll_seq = _spot_poll_seq
+        recorder = _spot_temperature_production
+        if (recorder is not None and recorder.producer_id == _spot_service_instance_id
+                and not recorder.snapshot()['production_closed']):
+            recorder.note_produced(poll_seq)
     return SpotPollContext(
         service_instance_id=_spot_service_instance_id,
         poll_seq=poll_seq,
@@ -3321,6 +3333,55 @@ def _report_spot_observation_admission(completed: ConcurrentFuture[FactAdmission
 
 def _submit_spot_observation_fact(snapshot: Dict[str, Any]) -> Optional[ConcurrentFuture[FactAdmissionResult]]:
     """Bind source and destination before native work, without delaying polling."""
+    scope = _spot_temperature_submission_scope.get()
+    if scope is not None:
+        recorder, sequence = scope
+        if not bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
+            recorder.prepare(sequence, None, snapshot)
+            return None
+        key = f'{recorder.producer_id}:{sequence}'
+        try:
+            owner = _get_spot_observation_queue()
+        except FactDestinationLimit as exc:
+            rejection = exc.owner.reject_destination(snapshot)
+            recorder.prepare(sequence, None, snapshot, forced_result=rejection)
+            future: ConcurrentFuture[FactAdmissionResult] = ConcurrentFuture()
+            future.set_result(rejection)
+        except Exception:
+            rejection = FactAdmissionResult('REJECTED_UNAVAILABLE', 'temperature_owner_unavailable', key)
+            recorder.prepare(sequence, None, snapshot, forced_result=rejection)
+            future = ConcurrentFuture()
+            future.set_result(rejection)
+        else:
+            plan = recorder.prepare(sequence, owner.admission_binding, snapshot)
+            if plan.result is not None:
+                future = ConcurrentFuture()
+                future.set_result(plan.result)
+            else:
+                try:
+                    future = owner.submit_detailed(snapshot)
+                except Exception:
+                    future = ConcurrentFuture()
+                    future.set_result(FactAdmissionResult(
+                        'REJECTED_UNAVAILABLE', 'temperature_admission_exception', key))
+
+                callback_scope: tuple[TemperatureProductionRecorder, TemperatureAdmissionPlan] | None = (recorder, plan)
+
+                def record_disposition(completed: ConcurrentFuture[FactAdmissionResult]) -> None:
+                    nonlocal callback_scope
+                    owned = callback_scope
+                    callback_scope = None
+                    if owned is None:
+                        return
+                    try:
+                        owned[0].resolve(owned[1], completed.result())
+                    except Exception as exc:
+                        # Preserve unresolved ownership if a callback has no
+                        # trustworthy disposition. It must block clean close.
+                        _logger.error('SPOT admission evidence unresolved error_type=%s', type(exc).__name__)
+                future.add_done_callback(record_disposition)
+        future.add_done_callback(_report_spot_observation_admission)
+        return future
     if not bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
         return None
     try:
@@ -3856,6 +3917,29 @@ async def _refresh_spot_temperature(
     schedule_diagnostics: bool = False,
 ) -> None:
     poll_context = _begin_spot_temperature_poll()
+    recorder = _spot_temperature_production
+    if (recorder is None or recorder.producer_id != poll_context.service_instance_id
+            or recorder.snapshot()['production_closed']):
+        await _refresh_spot_temperature_attempt(client, poll_context, schedule_diagnostics=schedule_diagnostics)
+        return
+    token = _spot_temperature_submission_scope.set((recorder, poll_context.poll_seq))
+    cancelled = False
+    try:
+        await _refresh_spot_temperature_attempt(client, poll_context, schedule_diagnostics=schedule_diagnostics)
+    except asyncio.CancelledError:
+        cancelled = True
+        raise
+    finally:
+        _spot_temperature_submission_scope.reset(token)
+        try:
+            recorder.resolve_unbound(poll_context.poll_seq, cancelled=cancelled)
+        except Exception as exc:
+            _logger.error('SPOT unbound production evidence unresolved error_type=%s', type(exc).__name__)
+
+
+async def _refresh_spot_temperature_attempt(
+    client: httpx.AsyncClient, poll_context: SpotPollContext, *, schedule_diagnostics: bool,
+) -> None:
     poll_seq = poll_context.poll_seq
     poll_started_at = poll_context.started_at_epoch
     if schedule_diagnostics:
@@ -4872,6 +4956,7 @@ async def _start_spot_poll_loop(
     global _spot_observation_queue
     global _storage_pressure_monitor, _spot_shutdown_pressure_monitor_stopped
     global _spot_journal_initialization_task
+    global _spot_temperature_production
     if _spot_journal_initialization_task is not None:
         raise RuntimeError("SPOT journal initialization shutdown is incomplete")
     if _spot_poll_task and not _spot_poll_task.done():
@@ -4891,6 +4976,11 @@ async def _start_spot_poll_loop(
         raise RuntimeError("SPOT producer shutdown is incomplete")
     if _storage_pressure_monitor is not None:
         raise RuntimeError("Storage pressure monitor shutdown is incomplete")
+    if _spot_temperature_production is not None and not _spot_temperature_production.snapshot()['released']:
+        raise RuntimeError('SPOT temperature production evidence shutdown is incomplete')
+    if (_spot_temperature_production is not None
+            and not _spot_temperature_production.snapshot()['terminal_evidence_committed']):
+        raise RuntimeError('SPOT temperature production terminal evidence is incomplete')
 
     if bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
         with _spot_observation_queue_lock:
@@ -4946,10 +5036,22 @@ async def _start_spot_poll_loop(
     try:
         _storage_pressure_monitor.start()
         _start_spot_http_transport()
+        with _spot_temperature_snapshot_lock:
+            _spot_temperature_production = TemperatureProductionRecorder(
+                Path(config.LOG_PATH), _spot_service_instance_id, after_sequence=_spot_poll_seq)
+        _spot_temperature_production.start()
         _img_accepting_requests = True
         _spot_poll_running = True
-        _spot_poll_task = asyncio.create_task(_spot_poll_loop())
+        coroutine = _spot_poll_loop()
+        try:
+            _spot_poll_task = asyncio.create_task(coroutine)
+        except BaseException:
+            coroutine.close()
+            raise
     except BaseException:
+        _spot_poll_running = False
+        if _spot_temperature_production is not None:
+            await asyncio.to_thread(_spot_temperature_production.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC)
         await _stop_storage_pressure_monitor()
         raise
 
@@ -5056,6 +5158,10 @@ async def _stop_spot_poll_loop() -> bool:
     if _internal_temperature_task is None or _internal_temperature_task.done():
         _internal_temperature_task = None
 
+    recorder = _spot_temperature_production
+    if recorder is not None:
+        recorder.freeze()
+
     try:
         image_refresh_stopped = await _stop_spot_image_refresh_for_shutdown()
     except Exception as exc:
@@ -5099,12 +5205,17 @@ async def _stop_spot_poll_loop() -> bool:
             },
         )
     pressure_monitor_stopped = await _stop_storage_pressure_monitor()
+    production_evidence_drained = (recorder is None or await asyncio.to_thread(
+        recorder.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC))
+    production_not_rejected = recorder is None or recorder.snapshot()['rejected_count'] == 0
     return (
         task_shutdown_succeeded
         and observation_fact_drained
         and image_refresh_stopped
         and transport_stopped
         and pressure_monitor_stopped
+        and production_evidence_drained
+        and production_not_rejected
     )
 
 
@@ -5186,11 +5297,16 @@ def get_spot_poll_shutdown_status() -> Dict[str, Any]:
     tasks_drained = all(state in drained_states for state in task_states.values())
     tasks_settled = all(state in settled_states for state in task_states.values())
     observation_fact_drained = spot_observation_fact_writes_drained()
+    production_state = _spot_temperature_production.snapshot() if _spot_temperature_production is not None else None
+    production_drained = production_state is None or (production_state['evidence_complete']
+                                                      and production_state['released'])
+    production_not_rejected = production_state is None or production_state['rejected_count'] == 0
     return {
         "tasks": task_states,
         "tasks_drained": tasks_drained,
         "tasks_settled": tasks_settled,
         "observation_fact_drained": observation_fact_drained,
+        "temperature_production": production_state,
         "image_refresh_stopped": image_refresh_stopped,
         "transport_stopped": transport_stopped,
         "pressure_monitor_stopped": pressure_monitor_stopped,
@@ -5200,6 +5316,8 @@ def get_spot_poll_shutdown_status() -> Dict[str, Any]:
             and image_refresh_stopped
             and transport_stopped
             and pressure_monitor_stopped
+            and production_drained
+            and production_not_rejected
         ),
     }
 

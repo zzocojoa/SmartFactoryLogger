@@ -3831,9 +3831,80 @@ TLC는 명시한 작은 크기의 순서를 전수 탐색한 것이며423,619번
 **8.1은 계속in-progress다.** 새 구성요소는 실제poll/영속trace에 아직 연결하지 않았다. 원래3회poll RED는 여전히 미완료다.
 다음은 실제 생산 경계·접수당시 설정/목적지 결합·callback·영속trace담당의 통합이다. 현재41개를 실제poll/전체U04·health·설치본 검증으로 확대하지 않는다.
 
+## 8.1 진행 — 실제 생산 경계·접수·영속 추적 연결 (2026-11-04)
+
+새 `temperature_production_trace.py`를 실제 시작·온도 HTTP 요청·응답 게시·접수 callback·종료 경로에 연결했다.
+HTTP 전에 원래 `service_id:poll_seq`의 생산 경계를 고정한다. 응답 후 선택한 큐의 immutable owner/설정 세대/경로와
+관측 번호·원문/설정 fingerprint를 작은 생산 기록으로 먼저 보존한 경우에만 같은 owner에 저장을 위임한다.
+ContextVar와 단발성 plan으로 callback이 나중의 전역 owner를 차용하지 않게 했다. 비활성·초기화 실패·포화·종료 거절도
+원래 생산 ID의 범위로 기록하며, 저장 거절 때문에 HTTP/cache 감시를 중단하지 않는다.
+
+실행마다 고정된 trace anchor와 기존 `PersistenceTraceWriter` 하나를 사용한다. 기존2 segment/2MiB와 제외·거절 범위4,096개 한도,
+flush/retry/probe 주기를 재사용하고 producer/state/gate 잠금 밖의 전용 스레드에서만 파일 I/O를 수행한다.
+trace의 generation0은 고정 실행 anchor의 식별값이며, 각 event의 실제 fact 설정 세대와 구분한다.
+시작/마지막 생산 경계와 집계 요약을 게시하고, 같은 writer가 해당 범위의 segment token을 실제 commit한 뒤에만 확인 처리한다.
+증거 완료·자원 해제·데이터 무결성은 서로 다른 상태다. 접수 성공을 저장 성공이나 전체 PASS로 바꾸지 않았다.
+
+새 연결 코드에서 세 경계를 native RED로 재현하고 수정했다.
+
+- 요약 게시 뒤 worker의 마지막 종료를 막으면 `close(.02)`가 True였다. 이제 증거 완료와 실제 자원 해제를 모두 요구한다.
+- 완료 Future의 callback closure가 종료한 recorder 전체를 계속 보유했다. 결과 확정 뒤 bounded callback 참조를 해제하고 weakref로 확인했다.
+- 일반 trace 게시 뒤 worker가 오류로 끝나면 자원은 해제됐어도 종료 요약 없이 새 실행으로 대체할 수 있었다.
+  별도 `terminal_evidence_committed`를 실제 요약 commit 때만 설정하고, 새 시작은 자원 해제와 그 영속 종료 근거를 모두 확인한다.
+
+원래3회poll RED와 원문/hash는 보존했다. 새 별도 재현은 실제 시작·HTTP replay·fact writer·trace·정상 종료 경로에
+독립 입력1..3을 주어 **생산3=제외1+접수1+거절1**, 실제 fact의 ID는2만 한 번임을 확인했다.
+시작 경계0/마지막3·제외1/거절3 범위·요약과 실제 파일 hash를 보존했고 남은 thread는0이다.
+이 실행은 거절 이력이 있어 앱 정상 종료 판정은False이며 `data_integrity_status=NOT_EVALUATED`다.
+설명된 거절을 정상 저장으로 채우거나 파일 min/max2..2에서 생산 범위를 만들지 않았다.
+
+최종 관련9모듈 **534개 고유 시험을3회로 분할(204+213+117), 모두0skip·exit0**으로 검사했다.
+Ruff5파일·Mypy제품3파일 exit0, 실제 F01 hash·명령/환경/로그·최종 소스 전후 동일성을 주 담당자가 검산했다.
+포화 재현 도우미의 인자 서명과 잘못 추정한 snapshot 키로 실패한 두 실행은 원래 로그를 보존하고, 실제 호출 서명/`pending_write_count`에 맞춰 도우미만 수정했다.
+이는 제품 결함 수정이나 허용 시간 연장으로 처리하지 않았다. 서버·장비·수집/flush 주기는 변경하지 않았다.
+
+- [534개·전체 명령/로그/소스·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-stream-integration-r1/final-core-queue-r2/verification-native-r1.json)
+- SHA256: `c092da1ef7eba43477492c641d4bd332ea0d36bfc862ee24d5c936b0df00a0e5`.
+- [보존한 실제3회poll의 입력/ID/파일/종료 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-stream-integration-r1/actual-three-poll-r2/result.json)
+
+**8.1은 계속in-progress다.** 고위험 callback/범위 게시/종료/재시작 모델의 최종 전체 검사와 주 담당자 독립 재검산이 남는다.
+속성 literal은 구현 전 동결한 `ff7774dd368f5586a994a3e0e958312529684b1542b9a924336448e8befc37dc`를 유지한다.
+5개 접수의 비순서 callback 조건은120초에 끝나지 않아 NOT VERIFIED로 보존했고, 같은 조건/속성을 유지한 독립 재검사는
+그 조건에만300초, 나머지 checker에는120초 예산으로 실행한다. 제품의 시간 기준·검증 속성·입력 크기를 완화하는 변경이 아니다.
+이번 native534개를 형식 모델 전체 통과·U04 전체·health·설치본·현장 성능으로 확대하지 않는다.
+
+## 8.1 완료 — 독립 모델·소스·실제 파일 최종 검산 (2026-11-04)
+
+주 담당자가 최종 모델 전체와 의도적 오류 검사를 별도로 실행했다. 같은 속성/상태 공간에서5개 접수 조건만300초 계산 예산을 사용해,
+이전120초 시간 초과로 끝나지 않았던 조건도2,093,336상태에서 끝까지 확인했다. 원래17/18·NOT VERIFIED 기록은 보존한다.
+
+|대상|확인한 코드 속성과 한계|주 담당자 최종 결과|
+|---|---|---|
+|`TemperatureProductionStream`|단일 원래 생산자·비순서 callback·선택 owner의 불변 binding·생산 기록 없는 접수 차단·같은 writer의 claimed 범위 commit·원래 due 보존·cancel/close/재시작 소유권. Items0/1/3/5,trace slots1/2,range cap1/2/4096; HTTP/파일 I/O의 반환·기존 하위 trace/ledger 계약을 가정한 작은 모델이다.|TLC18/18구성·24/24도달,3,009,069상태,exit0. 의도적 오류17/17검출,exit0.|
+
+상태 수는 실제 실행 횟수가 아니라 명시한 작은 모델의 순서를 탐색한 크기다. 의도적 오류는 모델 복사본에 심은 model-only 변형이며
+검사기가 실패를 잡는지 확인한다. 무제한 크기의 증명·OS 메모리 순서·JSON/RSS 재증명·임의 영구 파일 손상·전체 앱 정확성은 보장하지 않는다.
+코드에서 재현한 종료/미완료 Future 참조/종료 근거 없는 재시작 결함은 native reproduced로 구분한다.
+별도3회poll·최종534개 로그/소스·동결 속성·모델/명령/한계·보호 자료를 독립 검산한 뒤8.1만done으로 갱신했다. 전체U04를 완료로 올리지 않았다.
+
+- [8.1 최종 native/형식/소스 대조](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-stream-integration-r1/final-core-queue-r2/verification-r2.json)
+- SHA256: `64c8ffddeb527c7826f99ca738bcea651b9c5caf074d334a9ba6376b51ed7a55`.
+- 재검사는 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/TemperatureProductionStream.matrix`와 `<skill-dir>/scripts/mutate.py <repo>/tla/TemperatureProductionStream.mutations`를 사용한다.
+  실행별120초/accepted5만300초·8workers/10GiB의 정확한 외부 실행기는 JSON의명령과 `main-model-r1/execution-budget.md`에 있다.
+  SUMMARY는각각`18 of 18 runs passed,24 of 24 reach checks passed,3009069 distinct states in total`, `17 of 17 mutations detected`이다.
+
+## 8.2 착수 — 이미지 취득·정책 제외·거절의 실제 경계 (2026-11-04)
+
+MCP가 다음8.2를 선택한 뒤 실제 이미지 취득·접수·복구/종료 코드를 읽고8.2만in-progress로 갱신했다.
+새 capture ID는 실제 성공한 upstream 취득 후 생성되며 같은 bytes라도 다르고, cache 조회는 기존 ID를 재사용한다.
+현재 off/mode/interval 제외와 거절 결과는 있지만, 저장된 행에서 그 결과의 전체 취득 ID를 독립 복원할 수는 없다.
+다음은 같은 JPEG를 별도 취득하는 제어 재현으로 원래 ID·정책 제외·접수·재시도를 대조한다.
+8.2 제품 수정이나 새 재현의 GREEN은 아직 없다. [착수 범위·첫 검사](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.2-image-production-boundary-r1/plan.md)를 따른다.
+
 ## 현재 상태
 
-**U05 완료, U04의8.1 진행 중**이다. 하위24개 완료·1개 진행·20개 대기이며 U04/U06/U08/U09의21개 하위 단계가 남는다. 별도A01은 집계 밖이다.
-이번 완료 검산은 개발 소스의 U05 범위다. 전체health·설치본·master/원격 반영·서버 배포는 완료되지 않았다.
+**U05 및 U04의8.1 완료, 8.2 진행 중**이다. 하위25개 완료·1개 진행·19개 대기이며 U04/U06/U08/U09의20개 하위 단계가 남는다. 별도A01은 집계 밖이다.
+U04의 온도 생산/접수/영속 trace 연결은534개 native와 별도3회poll,최종한정모델/독립검산으로8.1 완료 범위를 확인했다. 이미지·전체 필수 출력/validator/마감은8.2–8.6에 남는다.
+전체health·설치본·master/원격 반영·서버 배포는 완료되지 않았다.
 AGENTS·감사 원본·stash6개·기록된 개발 자료24개는 보존했고, Task Master는 승인된 상태/갱신 시각/완료 집계만 변경했다.
 24개 사후 inventory는 비격리 시험 사고 이전 바이트 보존 증거가 아니다. 기존FAIL/INCOMPLETE와 원시 관찰도 모두 보존한다.
