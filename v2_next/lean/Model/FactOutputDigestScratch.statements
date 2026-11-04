@@ -1,0 +1,238 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.FactOutputDigestScratch",
+  "declarations": [
+    {
+      "name": "FactOutputDigestScratch.CsvBuffersCovered",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "1fb2bae5622111314a4a2072d5033fd0323478509e6d1dc727795838f889a299",
+      "valueHash": "c398069a3727626e75e7ec2066b894e6e2a513ed79f05feb481cc26c93d701e2"
+    },
+    {
+      "name": "FactOutputDigestScratch.CsvFloor",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "1fb2bae5622111314a4a2072d5033fd0323478509e6d1dc727795838f889a299",
+      "valueHash": "165743789218abc1500ccba27fa1abc1d1d001f61941867cb389d264adf76a7a"
+    },
+    {
+      "name": "FactOutputDigestScratch.ScratchBound",
+      "kind": "definition",
+      "type": "Nat → Nat → Prop",
+      "typeHash": "dacec5d5c4636c7d16519c9e09337b027942f11ac229621102c98787913591e4",
+      "valueHash": "02967e6fefed513c11993392b95405967a6a0d7230493775867760f84595ccde"
+    },
+    {
+      "name": "FactOutputDigestScratch.actual_scratch_exact",
+      "kind": "theorem",
+      "type": "FactOutputDigestScratch._fact_digest_scratch FactOutputDigestScratch.fact_chunk_characters 4 = 204828",
+      "typeHash": "c71cc95cdc990acf3bdfd4346d4c9fd940eb1e0cfe142162238b0b8fcc5de391",
+      "valueHash": null
+    },
+    {
+      "name": "FactOutputDigestScratch.badCsvBuffers",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "987e70ae75460bad213a9e4f3b17d78b25439662c6154dd7f311047ad0dac9e0"
+    },
+    {
+      "name": "FactOutputDigestScratch.badCsvFloors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "7371cd4eaac9cbf2fb08a4f2a212047c36f325cf94e8843cb04f0c152d211772"
+    },
+    {
+      "name": "FactOutputDigestScratch.badCsvFloors.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat) → ((r h t e : Nat) → motive (r, h, t, e)) → motive x",
+      "typeHash": "fb75a4cb773629f56fd2a38b473938e695418bf2baa0a5b3058c9c48c0e63648",
+      "valueHash": "64afd1a305c7990380aa8822a9ffd8f64388574e8f4df49a6195ebaf8000b8c0"
+    },
+    {
+      "name": "FactOutputDigestScratch.badScratchInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "214bd37635e13f2dcf3839244060367c4679835d977d394560a54d61919fb6c2"
+    },
+    {
+      "name": "FactOutputDigestScratch.badScratchInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat → Sort u_1) → (x : Nat × Nat) → ((c w : Nat) → motive (c, w)) → motive x",
+      "typeHash": "ccf7ef539f1c57f86586c679c1859500c0ce9277311ad4a77ecc012e4efb9f85",
+      "valueHash": "b5aadb8e9880d4c4a546dd82c78f59cdde951831909442228c867aac4a7b6e29"
+    },
+    {
+      "name": "FactOutputDigestScratch.boundedCsvInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "7c028ca937834ec1d980564bd63bf3bf84ae8cc58b62a755e566140c289c75d7"
+    },
+    {
+      "name": "FactOutputDigestScratch.boundedScratchInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "805ac8df6c0993703f440472c6552a025122b752a8651605305e56741d215a5c"
+    },
+    {
+      "name": "FactOutputDigestScratch.chunk_characters",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "43b1ff81f15c354477a4a4b455ece47c0c655f45790f9679f8393f8bf178bd6c",
+      "valueHash": "34ab1377b9117f1b463ab2e7388719f30b681003ec86d611b01023d715b955f7"
+    },
+    {
+      "name": "FactOutputDigestScratch.csvBoundaryCharacters",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "ca7b383c46d3a1fb1f75afddc0c6ce31725aff03356fa4b1acac24e5587f62f1"
+    },
+    {
+      "name": "FactOutputDigestScratch.csvVectorInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "9bd509b67558d6b9c501957f7f25a0777adda55ea31b43b82985254a24eef8c6"
+    },
+    {
+      "name": "FactOutputDigestScratch.csv_buffers_covered",
+      "kind": "theorem",
+      "type": "∀ (r h t e : Nat), FactOutputDigestScratch.CsvBuffersCovered r h t e",
+      "typeHash": "06697acc34b10933b3149117305b08b0208d5b571ec67ed37b711ac2a8049faf",
+      "valueHash": null
+    },
+    {
+      "name": "FactOutputDigestScratch.csv_empty_exact",
+      "kind": "theorem",
+      "type": "FactOutputDigestScratch._csv_output_reservation 0 0 0 0 = 270339",
+      "typeHash": "c751ae743ec848e01103bd0fc8cc14d46c5502711a87eeaa789c14ba3193d6f8",
+      "valueHash": null
+    },
+    {
+      "name": "FactOutputDigestScratch.csv_floor",
+      "kind": "theorem",
+      "type": "∀ (r h t e : Nat), FactOutputDigestScratch.CsvFloor r h t e",
+      "typeHash": "4af44a29e44ee64e8c7ae50e3965e7ea304c6f40b1ca9bc89fe52007dc73ee76",
+      "valueHash": null
+    },
+    {
+      "name": "FactOutputDigestScratch.encoded_fragment",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "46120272aaf5354686c1e0b8c68baa39a6007198274e16ab6825cfa06a5a9669",
+      "valueHash": "769172b13dab67adb0605150b3b1a63df16b9b66f1495af37494d5eb4baac7e3"
+    },
+    {
+      "name": "FactOutputDigestScratch.escaped_text",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "9bf04ea6a97a082752bb9a32a3d39be1d52263f8f9463421b18cd01eb43f5eb9",
+      "valueHash": "4be821bee431406574b604e02ac37958d99c868413347c45357ea9578216dc35"
+    },
+    {
+      "name": "FactOutputDigestScratch.fact_chunk_characters",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "39da9635272ef9cf04a1654c1614f2ea8a1927fd99b1caffc7e433cdad440599"
+    },
+    {
+      "name": "FactOutputDigestScratch.fragment_peak",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "2f2303ad7422951f143c405a9a283517ee6bb9ae66ae20c1a98e75a8e71f81d9",
+      "valueHash": "e9dbbe2e771db41e3ebd23487ee7457a5c788132cc93eefc2ef12c59c3f7955a"
+    },
+    {
+      "name": "FactOutputDigestScratch.image_chunk_characters",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "bcc336d3a2929007df5c795aefedc7f8e7db9bb5f531d4674667cf5d76789405"
+    },
+    {
+      "name": "FactOutputDigestScratch.image_snapshot_encoding_workspace",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "2f2303ad7422951f143c405a9a283517ee6bb9ae66ae20c1a98e75a8e71f81d9",
+      "valueHash": "c70d852e2b45c3a2602909d64db8353ada2ddc17d0d39da63716a77c957caeeb"
+    },
+    {
+      "name": "FactOutputDigestScratch.instDecidableCsvBuffersCovered",
+      "kind": "definition",
+      "type": "(r h t e : Nat) → Decidable (FactOutputDigestScratch.CsvBuffersCovered r h t e)",
+      "typeHash": "6cb702120a07d7bb26a59b1cb0ad9748bdfe33b138abddf5f8abb416eda59a4c",
+      "valueHash": "5ba63c2d4c72f30db4616e9086cd67058ddecfb54f045c219043d98c23eb24de"
+    },
+    {
+      "name": "FactOutputDigestScratch.instDecidableCsvFloor",
+      "kind": "definition",
+      "type": "(r h t e : Nat) → Decidable (FactOutputDigestScratch.CsvFloor r h t e)",
+      "typeHash": "3faaa24d8684b8f300e6d0b0f144dfafcb6e37e896b9237e992c017468eb2c3d",
+      "valueHash": "ca4f515ceeadb030c81b80e4547b8a7744500b522619514ad86caca891547f2c"
+    },
+    {
+      "name": "FactOutputDigestScratch.instDecidableScratchBound",
+      "kind": "definition",
+      "type": "(c width : Nat) → Decidable (FactOutputDigestScratch.ScratchBound c width)",
+      "typeHash": "8045c4f81f27aaabe6c278910f95fd120e486cdde58a339ef50ff2392d42d241",
+      "valueHash": "9dd3a63d1ea930597b52e47170c93e0e62a53152debec355ce8bb5c35207400f"
+    },
+    {
+      "name": "FactOutputDigestScratch.larger_window_exceeds",
+      "kind": "theorem",
+      "type": "FactOutputDigestScratch.scratch_limit < FactOutputDigestScratch._fact_digest_scratch 4096 4",
+      "typeHash": "8ed29ca3352cbc894d41b6d14b1be609e6b74a2a0f8eec69b76b7ab0e449456a",
+      "valueHash": null
+    },
+    {
+      "name": "FactOutputDigestScratch.record_buffer",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "43b1ff81f15c354477a4a4b455ece47c0c655f45790f9679f8393f8bf178bd6c",
+      "valueHash": "2dfd9cfad2da50696cd1f3a4d46b4800b257c3aac62faffd67a3ef1c139daa57"
+    },
+    {
+      "name": "FactOutputDigestScratch.scratchVectorInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "eb2d1feef777d602cbb86d05b0539e739df04feee22ebb1545c3b282088f3fa6"
+    },
+    {
+      "name": "FactOutputDigestScratch.scratch_bound",
+      "kind": "theorem",
+      "type": "∀ (c width : Nat), c ≤ FactOutputDigestScratch.fact_chunk_characters → 1 ≤ width → width ≤ 4 → FactOutputDigestScratch._fact_digest_scratch c width ≤ FactOutputDigestScratch.scratch_limit",
+      "typeHash": "3aa0b147232aeea7c07c24245195bdb9e974c5a095ed3c4273cc295f6cc8501e",
+      "valueHash": null
+    },
+    {
+      "name": "FactOutputDigestScratch.scratch_limit",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "7101f8b40ec1d4d47edb393df315d541edc46a12f847c0b1a23e0e40d7fb84fa"
+    },
+    {
+      "name": "FactOutputDigestScratch.source_slice",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "9bf04ea6a97a082752bb9a32a3d39be1d52263f8f9463421b18cd01eb43f5eb9",
+      "valueHash": "1adaec3d35e7a4c607499ad1b1b621a9f74463db812dc37e429395955c8febc4"
+    },
+    {
+      "name": "FactOutputDigestScratch.text_bytes",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "9bf04ea6a97a082752bb9a32a3d39be1d52263f8f9463421b18cd01eb43f5eb9",
+      "valueHash": "b406497c4f23703ce844f5ad804d364c2f2058f673f976756c529b0617081823"
+    }
+  ]
+}

@@ -152,10 +152,14 @@ def image_snapshot_encoding_workspace(payload_bytes: int, characters: int, width
                payload_bytes + text_bytes + 2 * source_slice + 2 * escaped_text + encoded_fragment)
 
 
-def _image_json_string_chunks(value: str) -> Iterator[bytes]:
+def _image_json_string_chunks(value: str, *, chunk_characters: int = _IMAGE_JSON_CHUNK_CHARACTERS) -> Iterator[bytes]:
+    # Fact hashes use a smaller window inside the existing CSV reservation.
+    # Existing image callers keep the same default and encoded bytes.
+    if not 1 <= chunk_characters <= _IMAGE_JSON_CHUNK_CHARACTERS:
+        raise ValueError('Invalid bounded JSON string window')
     yield b'"'
-    for start in range(0, len(value), _IMAGE_JSON_CHUNK_CHARACTERS):
-        source = value[start:start + _IMAGE_JSON_CHUNK_CHARACTERS]
+    for start in range(0, len(value), chunk_characters):
+        source = value[start:start + chunk_characters]
         escaped = json.encoder.encode_basestring(source)
         yield escaped[1:-1].encode('utf-8')
     yield b'"'

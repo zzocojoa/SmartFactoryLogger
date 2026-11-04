@@ -21,6 +21,7 @@ lean/Model/UnicodeRunProfile.* -text whitespace=trailing-space,space-before-tab,
 lean/Model/FactAdmissionSourceBound.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 lean/Model/FactDecodeCapacityBounds.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 lean/Model/RequiredSinkCurrentStates.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
+lean/Model/FactOutputDigestScratch.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 lean/Model/MetadataEvidenceReadBudget.lean -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/FactAdmissionPipeline.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/TemperatureProductionLedger.* -text whitespace=trailing-space,space-before-tab,cr-at-eol

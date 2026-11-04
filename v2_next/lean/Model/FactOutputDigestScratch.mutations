@@ -1,0 +1,38 @@
+# Deliberate arithmetic bugs in temporary copies; none edits production.
+# Each is required to fail both a theorem and its relevant bounded #guard.
+
+mutation double the outer fragment escape multiplier
+-   let fragment := 6 * c + 2
++   let fragment := 12 * c + 2
+
+mutation use max for the source slice cap
+-   min (text_bytes characters width) (chunk_characters characters * width)
++   max (text_bytes characters width) (chunk_characters characters * width)
+
+mutation use max for the escaped text cap
+-   min (text_bytes characters width) ((6 * chunk_characters characters + 2) * width)
++   max (text_bytes characters width) ((6 * chunk_characters characters + 2) * width)
+
+mutation use max for the legacy image fragment window
+- def chunk_characters (characters : Nat) : Nat := min characters image_chunk_characters
++ def chunk_characters (characters : Nat) : Nat := max characters image_chunk_characters
+
+mutation take the smaller of legacy floors and conservative fragment peak
+-   max (max (max (2 * text_bytes characters width)
++   min (max (max (2 * text_bytes characters width)
+
+mutation omit conservative temporary escaped text allowance
+-     2 * escaped_text characters width + encoded_fragment payload_bytes characters
++     0 * escaped_text characters width + encoded_fragment payload_bytes characters
+
+mutation omit the extra CSV record growth block
+-   (characters / 32768 + 1) * 32768 * 4
++   (characters / 32768 + 0) * 32768 * 4
+
+mutation use the smaller CSV row and header record buffer
+-   let record := max (record_buffer row_characters) (record_buffer header_characters)
++   let record := min (record_buffer row_characters) (record_buffer header_characters)
+
+mutation omit the existing CSV IO buffer allowance
+-   2 * record + text_and_encoded + header_encoded + 3 + 8192
++   2 * record + text_and_encoded + header_encoded + 3 + 0

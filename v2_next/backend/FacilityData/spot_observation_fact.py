@@ -24,6 +24,7 @@ from typing import Any, Callable, ContextManager, Iterator, Literal, NoReturn, O
 from uuid import uuid4
 
 from backend.FacilityData.metadata_publication import MetadataFile
+from backend.FacilityData.fact_output_content import fact_output_payload_digest
 from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, csv_parser_field_limit, encode_json_payload, prepare_json_payload
 from backend.FacilityData.persistence_payload import csv_record_sizes as _csv_record_sizes
 from backend.FacilityData.spot_low_signal import (
@@ -266,6 +267,7 @@ class FactWriteOutcome:
     observation_key: str
     fact: dict[str, str] | None = field(default=None, repr=False)
     content_digest: bytes | None = field(default=None, repr=False)
+    output_payload_digest: bytes | None = field(default=None, repr=False)
 
 
 @dataclass
@@ -401,23 +403,26 @@ class SpotObservationFactWriter:
         if not key:
             return FactWriteOutcome('NO_OUTPUT', key)
         try:
-            if self._known_fact_matches(fact):
+            output_digest = self._known_fact_payload_digest(fact)
+            if output_digest is not None:
                 digest = self._seen_keys.get(key)
                 return FactWriteOutcome('ALREADY_COMMITTED' if digest is not None else 'UNCERTAIN',
-                                        key, content_digest=digest)
+                                        key, content_digest=digest, output_payload_digest=output_digest)
             if defer_to_spool:
                 # Keep the existing recovery schedule for new arrivals.
                 retained = self._spool_fact(fact, admission=admission)
                 return self._spooled_write_outcome(key, retained)
             self.output_path.parent.mkdir(parents=True, exist_ok=True)
             self._flush_spool()
-            if self._known_fact_matches(fact):
+            output_digest = self._known_fact_payload_digest(fact)
+            if output_digest is not None:
                 digest = self._seen_keys.get(key)
                 return FactWriteOutcome('ALREADY_COMMITTED' if digest is not None else 'UNCERTAIN',
-                                        key, content_digest=digest)
-            self._append_fact(fact)
+                                        key, content_digest=digest, output_payload_digest=output_digest)
+            output_digest = self._append_fact(fact)
             digest = self._seen_keys.get(key)
-            return FactWriteOutcome('DATA_WRITTEN' if digest is not None else 'UNCERTAIN', key, fact, digest)
+            return FactWriteOutcome('DATA_WRITTEN' if digest is not None and output_digest is not None else 'UNCERTAIN',
+                                    key, fact, digest, output_digest)
         except FactPayloadBudgetExceeded:
             # No disk write was attempted by the refused allocation. The owner
             # records terminal failure under the admitted observation identity.
@@ -438,27 +443,34 @@ class SpotObservationFactWriter:
         return FactWriteOutcome('RECOVERY_PENDING' if retained else 'FAILED', key)
 
     def _known_fact_matches(self, fact: Mapping[str, str]) -> bool:
+        return self._known_fact_payload_digest(fact) is not None
+
+    def _known_fact_payload_digest(self, fact: Mapping[str, str]) -> bytes | None:
         expected = self._seen_keys.get(fact["spot_observation_key"])
         if expected is None:
-            return False
+            return None
         reservation = (self.payload_reservation(_csv_output_reservation(fact), "csv_output_byte_limit")
                        if self.payload_reservation is not None else nullcontext())
         with reservation:
             matches = _fact_content_digest(fact) == expected
-        if not matches:
-            self.write_last_error_code = "fact_content_conflict"
-            self._append_manual_recovery = True
-            raise RuntimeError("observation fact same ID has conflicting content")
-        return True
+            if matches:
+                return fact_output_payload_digest(SPOT_OBSERVATION_FACT_COLUMNS, fact)
+        self.write_last_error_code = "fact_content_conflict"
+        self._append_manual_recovery = True
+        raise RuntimeError("observation fact same ID has conflicting content")
 
-    def _append_fact(self, fact: Mapping[str, str]) -> None:
+    def _append_fact(self, fact: Mapping[str, str]) -> bytes:
         reservation = (self.payload_reservation(_csv_output_reservation(fact), "csv_output_byte_limit")
                        if self.payload_reservation is not None else nullcontext())
         with reservation:
+            # The minimum existing CSV workspace covers this bounded canonical
+            # hash. Compute it before writing, while the final fact is fixed.
+            output_digest = fact_output_payload_digest(SPOT_OBSERVATION_FACT_COLUMNS, fact)
             with _SPOT_OBSERVATION_FACT_FILE_LOCK:
                 if self._append_manual_recovery:
                     raise RuntimeError("observation fact append requires manual recovery")
                 self._append_reserved_fact(fact)
+            return output_digest
 
     def _append_reserved_fact(self, fact: Mapping[str, str]) -> None:
         location = self._pending_append

@@ -2303,6 +2303,12 @@ class SpotObservationFactTests(unittest.TestCase):
                 canonical = io.StringIO(newline="")
                 csv.DictWriter(canonical, fieldnames=reader.fieldnames).writerow(actual_row)
             self.assertEqual(first.content_digest, hashlib.sha256(canonical.getvalue().encode("utf-8")).digest())
+            output_payload = {'contract_version': 'SPOT_OBSERVATION_FACT_ROW_CONTENT_V1',
+                              'columns': reader.fieldnames, 'values': [actual_row[key] for key in reader.fieldnames]}
+            output_bytes = json.dumps(output_payload, ensure_ascii=False, allow_nan=False,
+                                      sort_keys=True, separators=(',', ':')).encode('utf-8')
+            self.assertEqual(first.output_payload_digest, hashlib.sha256(output_bytes).digest())
+            self.assertEqual(second.output_payload_digest, first.output_payload_digest)
             before = output_path.read_bytes()
             self.assertIsNone(writer.write_fact(snapshot), "legacy duplicate confirmation changed its return contract")
             self.assertEqual(output_path.read_bytes(), before)
