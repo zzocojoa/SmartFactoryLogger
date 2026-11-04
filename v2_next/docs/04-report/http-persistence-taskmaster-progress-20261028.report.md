@@ -4193,6 +4193,40 @@ native 명령은 격리 환경에서 `backend/.venv/Scripts/python.exe -X utf8 -
 이미지 JPEG/fact 연결과 독립 validator·종료 전체 대조도 남는다. **8.3은in-progress, 전체26/1/18을 유지**하며 전체health·설치본·master/원격·서버 적용은 완료하지 않았다.
 사용자AGENTS·감사 원본·Task Master·stash6개·사후 inventory의24개 자료는 커밋에 포함하거나 변경하지 않았다.
 
+## 8.3 진행 — 원래 접수 JSON의 canonical source hash 준비 (2026-11-04)
+
+`fact_source_payload_digest`는 큐가 접수한 바이트를 실제로 해석한 immutable JSON 전체의 canonical SHA256을 계산한다.
+raw 장비 본문 hash·spaced envelope 바이트 hash·최종 출력 행 hash와 다르다. 기존 접수 인코딩을 정렬 방식으로 바꾸지 않아,
+scalar key·동일 문자열로 변환되는 중복 key·tuple의 JSON 변환 동작을 유지한다. 재시도 상태는 원래 snapshot 외부에 둬야 한다.
+이 함수는 아직 실제 큐/영속 trace에 연결하지 않았다. 실제 저장 담당자의 작업 공간 예약과 원래 관측 ID 결합이 다음 구현이다.
+
+기존 이미지 인코더의 bounded chunk 순회를 `iter_canonical_json_payload`로 분리해 이미지와 원본 해시가 재사용한다.
+기존 이미지 기본4096창·key 정렬·scalar/오류 처리·최종 join은 유지했다. 원본 해시는 출력 hash와 같은2048창/204,828바이트 작업 계약을 사용하며 전체 JSON 본문을 추가로 만들지 않는다.
+기존 순회 함수 본체의 AST를 새 순회 본체와 대조했다. 문자열 함수의 새 window 인자를 제외하면 정확히 같고,
+기존 접수 encoder·문자열 chunk·container 순회·workspace 함수 AST도 바뀌지 않았다.
+
+- 미구현 RED: import 오류1개·exit1 보존. 첫 집중 검사27개·0skip·exit0, Ruff3/Mypy2도exit0이었다.
+- 최종 **7모듈337개·0skip·129.645초·exit0**, F01 포함. 최종Ruff7파일/Mypy4제품 파일도exit0이다.
+  직전332개/추가4개와 합산하지 않는다. 이337개에는 원본 해시4개와 기존 출력 hash·산술 벡터·실제 파일·큐·생산·이미지 종료 회귀가 포함된다.
+- 독립 JSON encoder와 nested/scalar/긴 key·값/Unicode/control 문자·오류 종류를 대조했다.
+  약100만 문자 NUL/emoji 필드의 추적 peak는262,144바이트 이하 조건을 충족했다.
+  이는 그 입력의 임시 할당 검사이며 임의 container 형태·객체 header·RSS·실제 런타임 예약 상한을 입증하지 않는다.
+- 구현/시험3파일을 **6394e6dbb60bf068128e2fbde8226cf2d00b992e**에 커밋하고 실제 blob과 검사한 index/소스를 대조했다.
+- 위험 평가: 새 산술·대기·I/O·소유권 이전·장기 등록부는 없다. 변경하지 않은 산술의 기존 명제와 native AST/벡터 검사를 재사용하며,
+  이번 순회 분리에 새 형식 모델을 추가하지 않았다. 다음 실제 예약/순서/소유권 인계에는 별도 한정 프로토콜 검사가 필요하다.
+
+실제 native 명령은 격리 환경에서 `backend/.venv/Scripts/python.exe -X utf8 -B -m unittest backend.tests.test_fact_source_content backend.tests.test_fact_output_content backend.tests.test_spot_observation_fact backend.tests.test_temperature_fact_queue backend.tests.test_image_snapshot_encoding backend.tests.test_image_shutdown_evidence backend.tests.test_temperature_production_integration -v`였다.
+APPDATA/LOCALAPPDATA/config 분리·MOCK·dotenv 비활성·PYTHONPATH 제거·F01 hash를 프로세스 시작 전에 확인했다.
+
+- [원본 해시 준비 범위·337개 회귀·인코더 대응·실제 커밋·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.3-required-output-state-r1/fact-source-content-regression-r1/verification-fact-source-content-commit-binding-r1.json)
+- SHA256 `674aad3e36640d7c8e4c579a402e29fc7eae2e416a971c2b67e9a4feae037e72`.
+
+[다음 온도 출력 인계 구현 계약](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.3-required-output-state-r1/temperature-output-evidence-contract-r1.md)은
+원래 ID/owner/run/세대·같은 trace token·상호배타 상태·spool·실제 source 수명·실패 이력·한도를 명시한다. 아직 구현/검증 완료 문서가 아니다.
+기존 data성공/trace실패 RED는 미해결이고 이미지 JPEG/fact·독립 validator·종료 전체 대조도 남아 있다.
+**8.3 in-progress와26/1/18은 유지**했다. 전체health·설치본·master/원격·서버 적용은 실행하지 않았다.
+사용자AGENTS·감사 원본·Task Master·stash6개·사후 inventory의24개 자료도 그대로 보존했다.
+
 ## 현재 상태
 
 **U05 및 U04의8.1·8.2 완료, 8.3 진행 중**이다. 하위26개 완료·1개 진행·18개 대기이며 U04/U06/U08/U09의19개 하위 단계가 남는다. 별도A01은 집계 밖이다.

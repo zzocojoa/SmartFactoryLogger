@@ -20,7 +20,7 @@
 |4|U09 /3개:12.1–12.3|검증된 변경의master 통합·원격 반영|통합|
 |별도|A01 /위19개 밖|설정과 실제 수집 주기 불일치 처리|확인된 결함·계획 등록 필요|
 
-**바로 다음 작업:** U04 8.3의 원래 입력 canonical source hash와 온도 데이터→원래 관측 ID/owner/세대의 영속 증거 인계를 구현한다. 데이터 반환/호환성은4158b986, 새 최종 출력 내용 hash·기존 CSV 작업 공간은5bfa575b의 실제 파일/큐/생산 연결332개와 추가4개(고유333개)·F01·한정 산술 증명/72회 실제 대조로 검증했다. 이 결과는 원래 필수 출력의 현재 집계나 trace 확정 인계의 완료가 아니다. 실제 생산 경로의 data성공/trace실패 RED는 아직 미구현 필드로 실패한다. 기존 owner/spool/한정 trace publisher를 재사용하고 새 순서/소유권 전이는 작은 모델로 별도 검증한다. 이미지 JPEG/fact 연결도 남아 있다. 일부 데이터 성공을 전체 성공으로 올리거나 확인된 데이터를 다시 쓰지 않는다. 8.3은in-progress이고 이전FAIL/NOT VERIFIED를 보존했다. 전체U04·health·설치본·운영 승격 완료를 뜻하지 않는다.
+**바로 다음 작업:** U04 8.3의 원래 입력 hash를 실제 저장 담당자의 예약 안에서 계산하고, 원래 관측 ID/owner/run/세대의 데이터→영속 증거 인계를 구현한다. 데이터 반환/호환성은4158b986, 최종 출력 내용 hash·CSV 작업 공간은5bfa575b, 원래 접수 JSON의 canonical source hash 함수와 기존 이미지 인코더 재사용은6394e6db의 최종337개·0skip·F01·exit0으로 범위를 검증했다. 원본 해시 함수는 아직 실제 큐/trace에 연결하지 않았으며 전체 출력 현재 집계·trace 확정 인계가 완료된 것은 아니다. 기존 data성공/trace실패 RED도 미해결이다. [인계 구현 계약](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.3-required-output-state-r1/temperature-output-evidence-contract-r1.md)에 따라 기존 owner/spool/한정 publisher를 재사용하고 새 순서/소유권 전이를 한정 모델과 실제 파일로 검증한다. 이미지 JPEG/fact 연결도 남아 있다. 일부 데이터 성공을 전체 성공으로 올리거나 확인된 데이터를 다시 쓰지 않는다. 8.3은in-progress이고 이전FAIL/NOT VERIFIED를 보존했다. 전체U04·health·설치본·운영 승격 완료를 뜻하지 않는다.
 
 ## U04 — 세 저장 경로의 생산부터 종료까지 독립 대조
 
