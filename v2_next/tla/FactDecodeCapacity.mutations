@@ -1,0 +1,108 @@
+# Every frozen checked property has a targeted plausible bug. Checks run on
+# temporary model copies, never on the production files or frozen statements.
+
+mutation refund one extra byte on event completion
+detects TypeOK
+only full-hash
+-  /\ charged'=charged-Payload(e)+nc-cap[o]
++  /\ charged'=charged-Payload(e)+nc-cap[o]-1
+
+mutation omit the reserved owner maximum from live admission accounting
+detects BudgetSafe
+only full-hash
+-               total==charged-a.enc+Payload(e)+(nc-cap[o])
++               total==charged-a.enc+Payload(e)
+
+mutation retained replacement forgets larger queued future claims
+detects CapacitySafe
+only descending
+-                      nc==RequiredWith(o,cs,Kept(e),loan) IN
++                      nc==Kept(e) IN
+
+mutation publish one byte less than the required event claim
+detects AcceptedPeak
+only full-hash
+-          /\ claims'=[claims EXCEPT ![e]=Need(e)] /\ tokenLive'=tokenLive\cup{e}
++          /\ claims'=[claims EXCEPT ![e]=Need(e)-1] /\ tokenLive'=tokenLive\cup{e}
+
+mutation removing one token frees the other live event tokens too
+detects TokenOwned
+only descending
+-  /\ registered'=registered\{e} /\ tokenLive'=tokenLive\{tokenOf[e]} /\ claims'=cs
++  /\ registered'=registered\{e} /\ tokenLive'={} /\ claims'=cs
+
+mutation a callback borrows another owner worker capacity
+detects OwnerIsolation
+only full-hash
+-  /\ borrower'=[borrower EXCEPT ![s]=o] /\ charged'=charged+cost
++  /\ borrower'=[borrower EXCEPT ![s]=o+1] /\ charged'=charged+cost
+
+mutation callback grants more bytes than its tracked loan and extra lease
+detects LoanBacked
+only full-hash
+-  /\ loan'=[loan EXCEPT ![s]=borrowed] /\ extra'=[extra EXCEPT ![s]=cost] /\ grant'=[grant EXCEPT ![s]=size]
++  /\ loan'=[loan EXCEPT ![s]=borrowed] /\ extra'=[extra EXCEPT ![s]=cost] /\ grant'=[grant EXCEPT ![s]=size+1]
+
+mutation decoder binding ignores a still outstanding loan
+detects NoDecodeLoan
+only retained-context
+-  /\ (IF claims[tokenOf[e]]=Need(e) /\ cap[o]>=Need(e) /\ Borrowed(o)=0
++  /\ (IF claims[tokenOf[e]]=Need(e) /\ cap[o]>=Need(e)
+
+mutation queued events are consumed as a stack
+detects OrderOnce
+only descending
+-          /\ queues'=[queues EXCEPT ![o]=Append(@,e)] /\ sourceLease'=[sourceLease EXCEPT ![e]=TRUE]
++          /\ queues'=[queues EXCEPT ![o]= <<e>> \o @] /\ sourceLease'=[sourceLease EXCEPT ![e]=TRUE]
+
+mutation processing failure loses its admitted observation identity
+detects FailureIdentity
+only all-failure
+-  /\ (IF e \in FailAt THEN /\ failed'=failed\cup{e} /\ failureKey'=[failureKey EXCEPT ![e]=e]
++  /\ (IF e \in FailAt THEN /\ failed'=failed\cup{e} /\ failureKey'=[failureKey EXCEPT ![e]=0]
+
+mutation event refunds before dropping its decoded content root
+detects CleanupBeforeRefund
+only full-hash
+-  /\ decodedRoot'=[decodedRoot EXCEPT ![e]=FALSE] /\ eventFrame'=[eventFrame EXCEPT ![e]=FALSE]
++  /\ UNCHANGED decodedRoot /\ eventFrame'=[eventFrame EXCEPT ![e]=FALSE]
+
+mutation exceptional borrowed scope refunds without clearing completed frames
+detects NoEscape
+only callback-error
+- DropScope(o,s,initial) == /\ w[o].pc=(IF initial THEN "initDrop" ELSE IF s=2*o THEN "drop2" ELSE "drop1")
+-  /\ scopeRoot'=[scopeRoot EXCEPT ![s]=FALSE] /\ scopeFrame'=[scopeFrame EXCEPT ![s]=FALSE]
++ DropScope(o,s,initial) == /\ w[o].pc=(IF initial THEN "initDrop" ELSE IF s=2*o THEN "drop2" ELSE "drop1")
++  /\ scopeRoot'=[scopeRoot EXCEPT ![s]=FALSE] /\ UNCHANGED scopeFrame
+
+mutation close reports clean as soon as admission finishes
+detects NoPhantomClean
+only full-hash
+- PublishClean == /\ Terminated /\ ~clean /\ lock=0
+-  /\ charged=Base /\ failed={} /\ rejected={} /\ ~InitFail /\ ~Manual
++ PublishClean == /\ a.pc="done" /\ ~clean /\ lock=0
++  /\ failed={} /\ rejected={} /\ ~InitFail /\ ~Manual
+
+mutation decoder tries to acquire its full peak again after acceptance
+detects NoLateDenial
+only full-hash
+-  /\ (IF claims[tokenOf[e]]=Need(e) /\ cap[o]>=Need(e) /\ Borrowed(o)=0
+-     THEN /\ w'=[w EXCEPT ![o].pc="parse",![o].phase="decode"] /\ UNCHANGED <<failed,failureKey,lateDenied>>
+-     ELSE /\ w'=[w EXCEPT ![o].pc="eventDrop"] /\ failed'=failed\cup{e} /\ failureKey'=[failureKey EXCEPT ![e]=e]
+-          /\ lateDenied'=(IF cap[o]<Need(e) \/ claims[tokenOf[e]]#Need(e) THEN lateDenied\cup{e} ELSE lateDenied))
++  /\ (IF claims[tokenOf[e]]=Need(e) /\ cap[o]>=Need(e) /\ Borrowed(o)=0 /\ charged+Need(e)<=Limit
++     THEN /\ w'=[w EXCEPT ![o].pc="parse",![o].phase="decode"] /\ UNCHANGED <<failed,failureKey,lateDenied>>
++     ELSE /\ w'=[w EXCEPT ![o].pc="eventDrop"] /\ failed'=failed\cup{e} /\ failureKey'=[failureKey EXCEPT ![e]=e]
++          /\ lateDenied'=(IF charged+Need(e)>Limit \/ cap[o]<Need(e) \/ claims[tokenOf[e]]#Need(e) THEN lateDenied\cup{e} ELSE lateDenied))
+
+mutation close never publishes the stop request
+detects Progress
+only full-hash
+- Close == /\ ~closing /\ (CloseEarly \/ a.pc="done") /\ lock=0 /\ closing'=TRUE
++ Close == /\ ~closing /\ FALSE /\ (CloseEarly \/ a.pc="done") /\ lock=0 /\ closing'=TRUE
+
+mutation initialization hash loses same-worker idle future credit
+detects reach:FullCapacityHash
+only full-hash
+- EnterScope(o,s,initial) == LET spare==Max({0,cap[o]-w[o].retained-Borrowed(o)})
++ EnterScope(o,s,initial) == LET spare==0

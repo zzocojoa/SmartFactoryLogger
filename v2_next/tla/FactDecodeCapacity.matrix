@@ -1,0 +1,28 @@
+spec FactDecodeCapacity.tla
+check INVARIANTS TypeOK BudgetSafe CapacitySafe AcceptedPeak TokenOwned OwnerIsolation LoanBacked NoDecodeLoan OrderOnce FailureIdentity CleanupBeforeRefund NoEscape NoPhantomClean NoLateDenial
+check PROPERTIES Progress
+reach FullCapacityHash | full-hash
+reach ConcurrentDecodes | shared
+reach PeakReplaced | descending
+reach NestedLoan | descending
+reach ExceptionalFrame | callback-error
+reach LoanOutlivesEvent | retained-context
+reach PeerRefused | full-hash
+reach ClosedPreparation | close-race
+reach RejectedPreparation | preparation-error
+reach InitializationBacklog | initialization-failure
+reach AllFailed | all-failure
+reach CleanReached | full-hash
+reach PendingFull | close-race
+reach CommitRefusal | full-hash
+run empty | Owners=1 Events=0 Limit=6 SlotLimit=1 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run full-hash | Owners=1 Events=1 Limit=6 SlotLimit=1 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run descending | Owners=1 Events=3 Limit=14 SlotLimit=3 Base=0 Recipe="descending" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run shared | Owners=2 Events=2 Limit=12 SlotLimit=2 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run all-failure | Owners=1 Events=3 Limit=12 SlotLimit=3 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={1,2,3} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run callback-error | Owners=1 Events=2 Limit=10 SlotLimit=2 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={} LeakAt={} ErrorAt={1} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run retained-context | Owners=1 Events=2 Limit=10 SlotLimit=2 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={} LeakAt={1} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run close-race | Owners=1 Events=3 Limit=10 SlotLimit=2 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=TRUE PeerSize=1 ScopeSize=1
+run preparation-error | Owners=1 Events=3 Limit=6 SlotLimit=1 Base=0 Recipe="flat" InitFail=FALSE Manual=FALSE FailAt={} PrepFail={1,2,3} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run initialization-failure | Owners=1 Events=1 Limit=6 SlotLimit=1 Base=0 Recipe="flat" InitFail=TRUE Manual=FALSE FailAt={} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1
+run manual-unresolved | Owners=1 Events=1 Limit=6 SlotLimit=1 Base=0 Recipe="flat" InitFail=FALSE Manual=TRUE FailAt={} PrepFail={} LeakAt={} ErrorAt={} CloseEarly=FALSE PeerSize=1 ScopeSize=1

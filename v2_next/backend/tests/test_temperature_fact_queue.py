@@ -1155,7 +1155,11 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                         # The CSV scan now legitimately needs its own lease.
                         # Isolate the artificial 1-byte pressure to the hash
                         # phase whose adaptive grant this test measures.
-                        with current._reserve_writer_payload(held, "fixture_hash_competitor"):
+                        # Consume this worker's idle decode promise as well as
+                        # independent free space, leaving exactly `available`
+                        # for the adaptive hash window under test.
+                        with current._reserve_writer_payload(
+                                held + current.snapshot()["decode_capacity_payload_bytes"], "fixture_hash_competitor"):
                             in_hash.set()
                             try:
                                 return original_digest(path, **kwargs)
@@ -1195,7 +1199,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     def readinto(self, target):
                         if in_hash.is_set():
                             state = current.snapshot()
-                            reads.append((len(target), state["processing_payload_bytes"] - held,
+                            reads.append((len(target), state["processing_payload_bytes"] - held
+                                          - state["decode_capacity_payload_bytes"],
                                           state["budget_pending_bytes"]))
                         return self.stream.readinto(target)
 
@@ -1268,9 +1273,10 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                         self.assertIsNone(current._writer)
                     if stop_during_wait:
                         state = current.snapshot()
-                        self.assertEqual(state["budget_pending_bytes"], state["pending_source_payload_bytes"])
+                        self.assertEqual(state["budget_pending_bytes"], state["pending_source_payload_bytes"]
+                                         + state["decode_capacity_payload_bytes"])
                         self.assertGreater(state["budget_pending_bytes"], 0)
-                        self.assertEqual(state["processing_payload_bytes"], 0)
+                        self.assertEqual(state["processing_payload_bytes"], state["decode_capacity_payload_bytes"])
                         self.assertIsNotNone(current._destination_predecessor)
                         self.assertEqual({path: path.read_bytes() for path in paths}, originals)
                         continue
@@ -3607,6 +3613,402 @@ def observation(seq=1):
 
 
 class FactQueueTests(unittest.TestCase):
+    @contextmanager
+    def first_decode_failure(self):
+        """Exercise the failure handler independently of the fixed pressure race."""
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        actual = json.loads
+        failed = False
+
+        def decode(payload, *args, **kwargs):
+            nonlocal failed
+            value = actual(payload, *args, **kwargs)
+            if (not failed and threading.current_thread().name == "SPOT-ObservationFact"
+                    and isinstance(value, dict) and value.get("spot_poll_seq") == 1):
+                failed = True
+                raise queue_module._PayloadBudgetExceeded
+            return value
+
+        with patch.object(queue_module.json, "loads", decode):
+            yield
+        self.assertTrue(failed, "The explicit processing fault did not reach the decoder")
+
+    @contextmanager
+    def gated_decode_owner(self, path):
+        entered, release = threading.Event(), threading.Event()
+
+        def factory():
+            entered.set()
+            if not release.wait(15):
+                raise TimeoutError("decode capacity fixture did not release initialization")
+            return SpotObservationFactWriter(path)
+
+        owner = SpotObservationQueue(factory)
+        try:
+            self.assertTrue(entered.wait(3))
+            yield owner, release
+        finally:
+            release.set()
+            owner.close(15)
+            self.assertFalse(owner.snapshot()["writer_alive"])
+
+    def test_admission_owns_decode_peak_before_acknowledging_event(self):
+        from backend.FacilityData.persistence_payload import prepare_json_payload
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            value = dict(observation(), source_payload_for_budget="x" * (4 * 1024**2))
+            prepared, payload, chars, width = prepare_json_payload(value, 16 * 1024**2)
+            prepared = None
+            received = []
+            actual_write = SpotObservationFactWriter.write_fact
+
+            def write(writer, snapshot, *args, **kwargs):
+                content = snapshot["source_payload_for_budget"]
+                received.append((len(content), hashlib.sha256(content.encode()).hexdigest()))
+                return actual_write(writer, snapshot, *args, **kwargs)
+
+            with self.gated_decode_owner(path) as (owner, release), \
+                    patch.object(SpotObservationFactWriter, "write_fact", write):
+                result = owner.enqueue_detailed(value)
+                self.assertTrue(result.accepted, result)
+                state = owner.snapshot()
+                self.assertEqual(state["pending_payload_bytes"], payload + 2 * chars * width)
+                self.assertEqual(state["decode_capacity_payload_bytes"], 2 * chars * width)
+                self.assertEqual(state["decode_claim_count"], 1)
+                self.assertEqual(state["pending_source_payload_bytes"], payload)
+                self.assertEqual(state["budget_decode_capacity_bytes"], 2 * chars * width)
+                release.set()
+                self.assertTrue(owner.close(15), owner.snapshot())
+                self.assertEqual(received, [(len(value["source_payload_for_budget"]),
+                                            hashlib.sha256(value["source_payload_for_budget"].encode()).hexdigest())])
+                self.assertEqual([row["spot_observation_key"] for row in self.read_rows(path)], [result.observation_key])
+                self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
+
+    def test_serial_owner_shares_maximum_decode_peak_across_queued_events(self):
+        from backend.FacilityData.persistence_payload import prepare_json_payload
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            demands, payloads, results = [], [], []
+            with self.gated_decode_owner(path) as (owner, release):
+                for sequence, size in ((1, 3), (2, 2), (3, 1)):
+                    value = dict(observation(sequence), source_payload_for_budget="x" * (size * 1024**2))
+                    prepared, payload, chars, width = prepare_json_payload(value, 16 * 1024**2)
+                    prepared = None
+                    demands.append(2 * chars * width)
+                    payloads.append(payload)
+                    outcome = owner.enqueue_detailed(value)
+                    self.assertTrue(outcome.accepted, outcome)
+                    results.append(outcome)
+                state = owner.snapshot()
+                self.assertEqual(state["pending_payload_bytes"], sum(payloads) + max(demands))
+                self.assertLess(state["pending_payload_bytes"], sum(payloads) + sum(demands))
+                self.assertEqual(state["decode_capacity_payload_bytes"], max(demands))
+                self.assertEqual(state["decode_claim_count"], 3)
+                self.assertEqual(len(owner._decode_reservations), 3)
+                self.assertTrue(all(not isinstance(token, int) for token in owner._decode_reservations))
+                release.set()
+                self.assertTrue(owner.close(15), owner.snapshot())
+                self.assertEqual([r["spot_observation_key"] for r in self.read_rows(path)],
+                                 [r.observation_key for r in results])
+                closed = owner.snapshot()
+                self.assertEqual(closed["write_failure_count"], 0)
+                self.assertEqual((closed["pending_payload_bytes"], closed["decode_claim_count"],
+                                  closed["decode_capacity_payload_bytes"]), (0, 0, 0))
+
+    def test_later_admissions_cannot_steal_a_fitting_events_decode_capacity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "facts.csv"
+            outcomes = []
+            with self.gated_decode_owner(path) as (owner, release):
+                for sequence, size in ((1, 4), (2, 3), (3, 2)):
+                    outcomes.append(owner.enqueue_detailed(dict(
+                        observation(sequence), source_payload_for_budget="x" * (size * 1024**2))))
+                self.assertEqual([r.status for r in outcomes], ["ACCEPTED", "REJECTED_LIMIT", "REJECTED_LIMIT"])
+                self.assertEqual([r.observation_key for r in outcomes], ["synthetic-A:1", "synthetic-A:2", "synthetic-A:3"])
+                self.assertEqual([r.reason for r in outcomes], [None, "pending_byte_limit", "pending_byte_limit"])
+                release.set()
+                self.assertFalse(owner.close(15), "The two admission rejections must stay visible")
+                state = owner.snapshot()
+                self.assertEqual((state["accepted_count"], state["completed_count"], state["rejected_count"]), (1, 1, 2))
+                self.assertEqual(state["write_failure_count"], 0)
+                self.assertEqual([r["spot_observation_key"] for r in self.read_rows(path)], ["synthetic-A:1"])
+                self.assertEqual(state["pending_payload_bytes"], 0)
+
+    def test_distinct_serial_owners_sum_their_concurrent_decode_peaks(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+        from backend.FacilityData.persistence_payload import prepare_json_payload
+
+        ready = [threading.Event(), threading.Event()]
+        release, decoding, finish = threading.Event(), threading.Barrier(3), threading.Event()
+        owners, paths, peaks, payloads = [], [], [], []
+        actual = json.loads
+
+        def decode(value, *args, **kwargs):
+            if any(threading.current_thread() is owner._thread and owner._decode_in_progress for owner in owners):
+                decoding.wait(5)
+                if not finish.wait(5):
+                    raise TimeoutError("test did not release concurrent decoders")
+            return actual(value, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                for index in range(2):
+                    path = Path(tmp) / f"owner-{index}.csv"
+                    paths.append(path)
+
+                    def factory(index=index, path=path):
+                        ready[index].set()
+                        if not release.wait(10):
+                            raise TimeoutError("test did not release owners")
+                        return SpotObservationFactWriter(path)
+
+                    owner = SpotObservationQueue(factory, previous_owner=owners[-1] if owners else None)
+                    owners.append(owner)
+                    self.assertTrue(ready[index].wait(2))
+                    value = dict(observation(index + 1), source_payload_for_budget="x" * (2 * 1024**2))
+                    prepared, payload, chars, width = prepare_json_payload(value, 16 * 1024**2)
+                    prepared = None
+                    self.assertTrue(owner.enqueue(value))
+                    payloads.append(payload)
+                    peaks.append(2 * chars * width)
+                before = owners[0].snapshot()
+                self.assertEqual(before["budget_decode_capacity_bytes"], sum(peaks))
+                self.assertEqual(before["budget_pending_bytes"], sum(payloads) + sum(peaks))
+                with patch.object(queue_module.json, "loads", decode):
+                    release.set()
+                    decoding.wait(5)
+                    for owner, peak in zip(owners, peaks):
+                        self.assertTrue(owner._decode_in_progress)
+                        self.assertEqual(owner.snapshot()["decode_capacity_payload_bytes"], peak)
+                    self.assertEqual(owners[0].snapshot()["budget_decode_capacity_bytes"], sum(peaks))
+                    finish.set()
+                    for owner in owners:
+                        self.assertTrue(owner.close(10), owner.snapshot())
+                for index, path in enumerate(paths):
+                    self.assertEqual([r["spot_observation_key"] for r in self.read_rows(path)],
+                                     [f"synthetic-A:{index + 1}"])
+                self.assertEqual(owners[0].snapshot()["budget_pending_bytes"], 0)
+            finally:
+                release.set()
+                finish.set()
+                for owner in owners:
+                    owner.close(10)
+                    self.assertFalse(owner._thread.is_alive())
+
+    def test_exact_full_pool_initial_hash_borrows_only_its_own_future_capacity(self):
+        from backend.FacilityData.persistence_payload import prepare_json_payload
+
+        limit, seen = 16 * 1024**2, []
+        value = dict(observation(), source_payload_for_budget="é")
+        _, _, base_chars, _ = prepare_json_payload(value, limit)
+        value["source_payload_for_budget"] = "x" * ((limit - 1) // 3 - base_chars) + "é"
+        prepared, payload, chars, width = prepare_json_payload(value, limit)
+        prepared = None
+        self.assertEqual((width, payload + 2 * chars), (1, limit))
+        actual = SpotObservationQueue._reserve_writer_payload
+
+        @contextmanager
+        def reserve(owner, size, reason, **kwargs):
+            before = owner.snapshot()["budget_pending_bytes"]
+            with actual(owner, size, reason, **kwargs) as grant:
+                if reason == "fact_digest_byte_limit":
+                    seen.append((before, owner.snapshot(), grant))
+                yield grant
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(SpotObservationQueue, "_reserve_writer_payload", reserve):
+            path = Path(tmp) / "facts.csv"
+            with self.gated_decode_owner(path) as (owner, release):
+                self.assertTrue(owner.enqueue(value))
+                self.assertEqual(owner.snapshot()["budget_pending_bytes"], limit)
+                release.set()
+                self.assertTrue(owner.close(15), owner.snapshot())
+                self.assertTrue(any(before == limit and state["decode_borrowed_payload_bytes"] > 0
+                                    and state["budget_pending_bytes"] == limit for before, state, _ in seen), seen)
+                self.assertTrue(all(0 < grant and state["budget_pending_bytes"] <= limit for _, state, grant in seen))
+                self.assertEqual([r["spot_observation_key"] for r in self.read_rows(path)], ["synthetic-A:1"])
+                self.assertEqual(owner.snapshot()["budget_pending_bytes"], 0)
+
+    def test_worker_loans_are_nested_and_do_not_extend_to_foreign_threads(self):
+        entered, finish = threading.Event(), threading.Event()
+        actual_write = SpotObservationFactWriter.write_fact
+        observed = []
+
+        def write(writer, value, *args, **kwargs):
+            if value["spot_poll_seq"] == 1:
+                base = owner.snapshot()
+                with owner._reserve_writer_payload(64, "fixture_outer"):
+                    outer = owner.snapshot()
+                    with owner._reserve_writer_payload(32, "fixture_inner", sink_id="temperature_spool"):
+                        inner = owner.snapshot()
+                        observed.extend((base, outer, inner))
+                        entered.set()
+                        if not finish.wait(5):
+                            raise TimeoutError("test did not release nested loans")
+                    self.assertEqual(owner.snapshot()["decode_borrowed_payload_bytes"], 64)
+                self.assertEqual(owner.snapshot()["decode_borrowed_payload_bytes"], 0)
+            return actual_write(writer, value, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.gated_decode_owner(Path(tmp) / "facts.csv") as (owner, release), \
+                    patch.object(SpotObservationFactWriter, "write_fact", write):
+                self.assertTrue(owner.enqueue(dict(observation(1), source_payload_for_budget="x" * 1024**2)))
+                self.assertTrue(owner.enqueue(dict(observation(2), source_payload_for_budget="x" * (2 * 1024**2))))
+                try:
+                    release.set()
+                    self.assertTrue(entered.wait(5))
+                    base, outer, inner = observed
+                    self.assertEqual([s["decode_borrowed_payload_bytes"] for s in (base, outer, inner)], [0, 64, 96])
+                    self.assertEqual([s["budget_pending_bytes"] for s in (base, outer, inner)], [base["budget_pending_bytes"]] * 3)
+                    with owner._reserve_writer_payload(48, "fixture_foreign_thread"):
+                        state = owner.snapshot()
+                        self.assertEqual(state["decode_borrowed_payload_bytes"], 96)
+                        self.assertEqual(state["budget_pending_bytes"], inner["budget_pending_bytes"] + 48)
+                    self.assertEqual(owner.snapshot()["budget_pending_bytes"], inner["budget_pending_bytes"])
+                finally:
+                    finish.set()
+                self.assertTrue(owner.close(10), owner.snapshot())
+
+    def test_exception_frames_are_released_before_returning_borrowed_capacity(self):
+        class Content:
+            pass
+
+        actual_write = SpotObservationFactWriter.write_fact
+        references, errors = [], []
+
+        def raise_from_completed_frame():
+            content = Content()
+            content.data = bytearray(64)
+            references.append(weakref.ref(content))
+            raise FactPayloadBudgetExceeded("fixture_exception")
+
+        def write(writer, value, *args, **kwargs):
+            if value["spot_poll_seq"] == 1:
+                try:
+                    with owner._reserve_writer_payload(64, "fixture_exception"):
+                        raise_from_completed_frame()
+                except FactPayloadBudgetExceeded as error:
+                    errors.append(error)
+                    gc.collect()
+                    self.assertIsNone(references[0](), "Completed callback frame still retains loaned content")
+                    self.assertEqual(error.reason, "fixture_exception")
+                    self.assertEqual(owner.snapshot()["decode_borrowed_payload_bytes"], 0)
+            return actual_write(writer, value, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.gated_decode_owner(Path(tmp) / "facts.csv") as (owner, release), \
+                    patch.object(SpotObservationFactWriter, "write_fact", write):
+                self.assertTrue(owner.enqueue(dict(observation(1), source_payload_for_budget="x" * 1024**2)))
+                self.assertTrue(owner.enqueue(dict(observation(2), source_payload_for_budget="x" * (2 * 1024**2))))
+                release.set()
+                self.assertTrue(owner.close(10), owner.snapshot())
+                self.assertEqual(len(errors), 1)
+                self.assertIsNone(references[0]())
+
+    def test_decoder_phase_cannot_borrow_even_if_larger_queued_peak_exists(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        actual, seen = json.loads, []
+
+        def decode(value, *args, **kwargs):
+            if threading.current_thread() is owner._thread and owner._decode_in_progress:
+                before = owner.snapshot()
+                self.assertTrue(owner._decode_in_progress)
+                with owner._reserve_writer_payload(64, "fixture_during_decode"):
+                    after = owner.snapshot()
+                    self.assertEqual(after["decode_borrowed_payload_bytes"], 0)
+                    self.assertEqual(after["budget_pending_bytes"], before["budget_pending_bytes"] + 64)
+                    seen.append(True)
+            return actual(value, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.gated_decode_owner(Path(tmp) / "facts.csv") as (owner, release), \
+                    patch.object(queue_module.json, "loads", decode):
+                self.assertTrue(owner.enqueue(dict(observation(1), source_payload_for_budget="x" * 1024)))
+                self.assertTrue(owner.enqueue(dict(observation(2), source_payload_for_budget="x" * 2048)))
+                release.set()
+                self.assertTrue(owner.close(10), owner.snapshot())
+                self.assertEqual(len(seen), 2)
+
+    def test_outliving_foreign_scope_retains_floor_and_blocks_false_clean(self):
+        # Real source callbacks are synchronous. Exercise a foreign caller's
+        # retained lease separately: it cannot disappear with the event token.
+        actual_write = SpotObservationFactWriter.write_fact
+        leases, event_refs, refund_checks = [], [], []
+        actual_get = None
+
+        def write(writer, value, *args, **kwargs):
+            if value["spot_poll_seq"] == 1:
+                lease = owner._reserve_writer_payload(64, "fixture_outliving_scope")
+                lease.__enter__()
+                leases.append(lease)
+            return actual_write(writer, value, *args, **kwargs)
+
+        def get(*args, **kwargs):
+            event = actual_get(*args, **kwargs)
+            event_refs.append(weakref.ref(event))
+            return event
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.gated_decode_owner(Path(tmp) / "facts.csv") as (owner, release), \
+                    patch.object(SpotObservationFactWriter, "write_fact", write):
+                actual_get = owner._queue.get
+                actual_sync = owner._sync_decode_capacity_locked
+
+                def sync():
+                    if event_refs and not owner._decode_reservations:
+                        refund_checks.append(event_refs[0]() is None)
+                    return actual_sync()
+
+                with patch.object(owner._queue, "get", get), patch.object(owner, "_sync_decode_capacity_locked", sync):
+                    self.assertTrue(owner.enqueue(observation(1)))
+                    self.assertTrue(owner.enqueue(dict(observation(2), source_payload_for_budget="x" * 2048)))
+                    release.set()
+                    owner._queue.join()
+                    state = owner.snapshot()
+                    self.assertEqual((state["pending_write_count"], state["decode_claim_count"]), (0, 0))
+                    self.assertEqual((state["decode_capacity_payload_bytes"], state["decode_borrowed_payload_bytes"]), (64, 64))
+                    self.assertEqual(state["pending_payload_bytes"], 64)
+                    self.assertFalse(state["writes_drained"])
+                    # Foreign misuse is not the synchronous callback contract:
+                    # next decode refuses a live loan rather than overspend it.
+                    self.assertEqual(state["write_failure_count"], 1)
+                    self.assertEqual(state["last_failed_observation_key"], "synthetic-A:2")
+                    self.assertFalse(owner.close(3))
+                    self.assertTrue(refund_checks and all(refund_checks), refund_checks)
+                    for lease in leases:
+                        lease.__exit__(None, None, None)
+                    self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
+                    self.assertFalse(owner.close(3), "The foreign misuse failure must remain recorded")
+
+    def test_native_decode_capacity_matches_closed_lean_vectors(self):
+        from backend.FacilityData import spot_observation_queue as queue_module
+
+        fixture = json.loads(Path(__file__).with_name("fact_decode_capacity_vectors.json").read_text(encoding="utf-8"))
+        self.assertEqual(fixture["model"], "FactDecodeCapacityBounds")
+        self.assertEqual(len(fixture["vectors"]), 130)
+        counts = {}
+        for index, case in enumerate(fixture["vectors"]):
+            kind = case["kind"]
+            counts[kind] = counts.get(kind, 0) + 1
+            with self.subTest(vector=index, kind=kind):
+                if kind == "fact_decode_capacity":
+                    actual = queue_module._fact_decode_capacity(case["claims"], case["retained"], case["borrowed"])
+                elif kind == "fact_decode_transfer_total":
+                    self.assertGreaterEqual(case["pending"], case["encoding"])
+                    actual = queue_module._fact_decode_transfer_total(
+                        case["pending"], case["encoding"], case["payload"], case["required"], case["capacity"])
+                    self.assertEqual(actual <= case["limit"], case["accepted"])
+                elif kind == "fact_decode_loan":
+                    actual = list(queue_module._fact_decode_loan(
+                        case["size"], case["capacity"], case["retained"], case["borrowed"]))
+                else:
+                    self.fail(f"Unknown differential vector kind: {kind}")
+                self.assertEqual(actual, case["expected"])
+        self.assertEqual(counts, dict(fact_decode_capacity=25, fact_decode_transfer_total=80, fact_decode_loan=25))
+
     def test_native_source_ledger_matches_frozen_lean_arithmetic_vectors(self):
         from collections import deque
         from backend.FacilityData import spot_observation_queue as queue_module
@@ -3629,11 +4031,16 @@ class FactQueueTests(unittest.TestCase):
             owner._queue = queue_module.queue.Queue()
             owner._pending_admissions = {}
             owner._pending_enqueued_at = deque()
+            owner._decode_reservations = {}
+            owner._decode_capacity_bytes = 0
+            owner._decode_retained_bytes = 0
+            owner._decode_borrowed_bytes = 0
             owner._state = dict(required_file_manual_recovery=False, spool_manual_recovery=False,
                                 storage_probe_manual_recovery=False, initialization_state='ready',
                                 accepting=True, rejected_count=0, last_error_code=None,
                                 pending_admission_count=preparing, pending_preparation_characters=characters,
-                                pending_payload_bytes=0, pending_source_payload_bytes=0, accepted_count=0)
+                                pending_payload_bytes=0, pending_source_payload_bytes=0, accepted_count=0,
+                                processing_payload_bytes=0)
             return owner
 
         def projected(owner):
@@ -3907,14 +4314,15 @@ class FactQueueTests(unittest.TestCase):
                     available = limit - state["budget_pending_bytes"]
                     self.assertGreater(available, 0)
                     self.assertLess(available, 4096)
-                    self.assertEqual(state["processing_payload_bytes"], 0)
+                    self.assertEqual(state["processing_payload_bytes"], state["decode_capacity_payload_bytes"])
+                    decode_capacity = state["decode_capacity_payload_bytes"]
                     release.set()
                     deadline = time.perf_counter() + 3
                     while owner.snapshot()["initialization_state"] != "ready":
                         self.assertLess(time.perf_counter(), deadline,
                                         "pending payloads must not starve a hash that fits in remaining space")
                         time.sleep(.01)
-                    self.assertFalse(owner.close(15))  # Pressure failures remain in closeout.
+                    self.assertFalse(owner.close(15))  # Separate CSV-output pressure failures remain visible.
                     state = owner.snapshot()
                     self.assertFalse(state["writer_alive"])
                     self.assertEqual(state["initialization_failure_count"], 0)
@@ -3924,9 +4332,10 @@ class FactQueueTests(unittest.TestCase):
                     self.assertEqual(state["pending_payload_bytes"], 0)
                     self.assertEqual(state["processing_payload_bytes"], 0)
                     self.assertTrue(failed)
+                    self.assertTrue(all(code == "csv_output_byte_limit" for code, _ in failed), failed)
                     self.assertEqual(state["write_failure_count"], len(failed))
                     self.assertTrue(reads)
-                    self.assertLessEqual(reads[0][0], available)
+                    self.assertLessEqual(reads[0][0], available + decode_capacity)
                     for size, processing, total in reads:
                         self.assertGreater(size, 0)
                         self.assertLessEqual(size, 4096)
@@ -5060,8 +5469,8 @@ class FactQueueTests(unittest.TestCase):
                                 event = owner._queue.queue[0]
                                 self.assertEqual(event.observation_key, 'synthetic-A:2')
                                 self.assertEqual(json.loads(event.payload), observation(2))
-                                self.assertEqual(state['pending_payload_bytes'], len(event.payload))
-                                self.assertEqual(state['budget_pending_bytes'], len(event.payload))
+                                self.assertEqual(state['pending_payload_bytes'], len(event.payload) + 2 * event.text_storage_bytes)
+                                self.assertEqual(state['budget_pending_bytes'], len(event.payload) + 2 * event.text_storage_bytes)
                             self.assertEqual(state['budget_pending_count'], 1)
                             self.assertEqual(path.read_bytes(), saved)
                             self.assertEqual(spool.read_bytes(), original)
@@ -6075,7 +6484,9 @@ class FactQueueTests(unittest.TestCase):
                 try:
                     first, second = observation(1), observation(2)
                     first["source_payload_for_budget"] = "a" * (2 * 1024**2)
-                    second["source_payload_for_budget"] = "b" * (5 * 1024**2)
+                    # Both encoding AND its future decode must fit alongside
+                    # the first in-flight source and retained strings.
+                    second["source_payload_for_budget"] = "b" * (4 * 1024**2)
                     self.assertTrue(owner.enqueue(first))
                     self.assertTrue(started.wait(3))
                     before = owner.snapshot()
@@ -6173,12 +6584,15 @@ class FactQueueTests(unittest.TestCase):
             owner = SpotObservationQueue(factory)
             try:
                 self.assertTrue(started.wait(2))
-                for sequence, size in [(1, 6), (2, 4), (3, 2)]:
+                # Ordinary pressure now refuses before ACCEPTED. Keep this
+                # handler regression with an explicit first decoder fault.
+                for sequence, size in [(1, 3), (2, 2), (3, 1)]:
                     snapshot = observation(sequence)
                     snapshot["source_payload_for_budget"] = "x" * (size * 1024**2)
                     self.assertTrue(owner.enqueue(snapshot))
-                release.set()
-                closed = owner.close(10)
+                with self.first_decode_failure():
+                    release.set()
+                    closed = owner.close(10)
                 state = owner.snapshot()
                 self.assertEqual(state["write_failure_count"], 1)
                 self.assertEqual(state["last_error_code"], "decode_byte_limit")
@@ -6217,13 +6631,13 @@ class FactQueueTests(unittest.TestCase):
                     raise TimeoutError("test initialization not released")
                 return writer
 
-            with patch.object(Path, "open", fail_first_append), self.assertLogs(
+            with self.first_decode_failure(), patch.object(Path, "open", fail_first_append), self.assertLogs(
                 "backend.FacilityData.spot_observation_queue", "ERROR"
             ) as logs:
                 owner = SpotObservationQueue(factory)
                 try:
                     self.assertTrue(started.wait(2))
-                    for sequence, size in [(1, 6), (2, 4), (3, 2)]:
+                    for sequence, size in [(1, 3), (2, 2), (3, 1)]:
                         snapshot = observation(sequence)
                         snapshot["source_payload_for_budget"] = "x" * (size * 1024**2)
                         self.assertTrue(owner.enqueue(snapshot))
@@ -6318,8 +6732,10 @@ class FactQueueTests(unittest.TestCase):
                     release.set()
                     owner._queue.join()
                     state = owner.snapshot()
-                    self.assertEqual(state["spool_failure_count"], 1)
-                    self.assertEqual(state["spool_last_error_code"], "spool_memory_byte_limit")
+                    # The same worker can now reuse idle decode space for its
+                    # spool serialization; primary I/O failure stays recorded.
+                    self.assertEqual(state["spool_failure_count"], 0)
+                    self.assertIsNone(state["spool_last_error_code"])
                     self.assertEqual(state["spool_pending_count"], 0)
                     self.assertEqual(state["pending_payload_bytes"], 0)
                     self.assertEqual(state["processing_payload_bytes"], 0)
@@ -6330,12 +6746,19 @@ class FactQueueTests(unittest.TestCase):
                     owner.close(20)
                     self.assertFalse(owner.snapshot()["writer_alive"])
             self.assertTrue(failed_once)
-            keys = [row["spot_observation_key"] for row in self.read_rows(path)]
-            self.assertNotIn("synthetic-A:1", keys)
+            # The recovered row now exists and its genuine155k field exceeds
+            # the stdlib default. Use the same bounded reader field guard.
+            from backend.FacilityData.persistence_payload import csv_parser_field_limit
+            with csv_parser_field_limit(path.stat().st_size):
+                rows = self.read_rows(path)
+            keys = [row["spot_observation_key"] for row in rows]
+            self.assertIn("synthetic-A:1", keys)
+            self.assertEqual(rows[0]["instrument_info"], first["instrument_info"])
             self.assertEqual(keys[-1], "synthetic-A:999")
             self.assertEqual(len(keys), len(set(keys)))
             self.assertEqual(owner.snapshot()["pending_payload_bytes"], 0)
-            self.assertEqual(owner.snapshot()["spool_failure_count"], 1)
+            self.assertEqual(owner.snapshot()["spool_failure_count"], 0)
+            self.assertEqual(writer.failure_count, 1)
 
     def test_spool_recovery_shares_owner_budget_and_preserves_source(self):
         started, release = threading.Event(), threading.Event()
@@ -6368,7 +6791,7 @@ class FactQueueTests(unittest.TestCase):
                 owner.close(20)
                 state = owner.snapshot()
                 self.assertEqual(state["initialization_state"], "failed")
-                self.assertEqual(state["processing_payload_bytes"], 0)
+                self.assertEqual(state["processing_payload_bytes"], state["decode_capacity_payload_bytes"])
                 self.assertGreater(state["pending_payload_bytes"], 12 * 1024**2)
                 self.assertEqual(state["accepted_count"], 12)
                 self.assertEqual(state["completed_count"], 0)

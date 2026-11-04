@@ -3635,11 +3635,84 @@ CSV 문법/extent·산술·모든 외부 traceback 별칭·임의 OOM·실제 al
 - SHA256: `28024ac998f0ff650cbc50e9a773e25b1946e34e2e7e95908dc248b308278aa7`.
 - 재검사: JSON의 native/static 명령과 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/CsvPrefixRead.matrix`, `python3 <skill-dir>/scripts/mutate.py <repo>/tla/CsvPrefixRead.mutations`를 사용한다. 실제 root 명령·전체 로그·exit/hash는 JSON에 연결했다.
 
+## 7.4 진행 — 접수한 온도 fact의 decode 공간 소유권
+
+기준 `b08c2c05`에서 실제16MiB 예산과 잠시 보류한 초기화로 `[6,4,2]`·`[4,3,2]`MiB 입력을 각각 접수했다.
+두 경우 모두3건을 ACCEPTED한 뒤 `synthetic-A:1`이 `decode_byte_limit`로 실패하고2·3만 저장되는 RED였다.
+두 번째의4MiB 입력은 단독으로는 들어가므로 후속 접수가 먼저 약속한 decode 공간을 차지하는 실제 결함이다.
+원래 RED와 당시 source hash를 보존했다. Git blob의 LF를 CRLF로 바꾸면 native 원본의 `3b8940a8…`와 byte 단위로 일치한다.
+
+이제 접수 전에 payload와 **그 serial owner가 필요로 하는 최대 decode 공간**을 함께 확보한다.
+한 owner 안에서는 순서대로 처리하므로 최대값을 공유하고, 동시에 실행 가능한 다른 owner의 최대값은 합산한다.
+새 한도·입력 자르기·주기 변경은 없다. 인코딩은 잠금 밖에서 수행하고 publication 시 살아 있는 합산 점유를 다시 검사한다.
+실제 자료를 버린 뒤 반환할 때까지 고유한 payload-free object token이 예약을 식별한다. `id(event)`의 주소 재사용에 의존하지 않는다.
+등록된 decoder는 다시 공간 확보 경쟁을 하지 않는다. 성공 후에는 실제 남은 문자열과 뒤따르는 최대 요구를 보존한다.
+같은 worker의 동기 callback만 자기 미사용 공간을 잠시 이용하며, 중첩 사용·다른 thread·decode 중 사용을 구분한다.
+사용이 event보다 오래 남은 외부 오용은 바닥 예약과 실패로 드러내며 clean 종료로 바꾸지 않는다.
+
+오류 추적을 `None`으로 만드는 것만으로는 부족했다. Python contextlib가 원래 traceback을 다시 붙여 완료된 helper frame의 내용을 유지하는 RED도 확인했다.
+완료된 frame을 `traceback.clear_frames`로 먼저 정리한다. 실행 중인 호출자의 buffer는 해당 호출자의 명시적 정리가 필요하며, 임의 외부 별칭·error 인수 사본까지 해제한다고 주장하지 않는다.
+
+### 실제 회귀와 판정 보존
+
+핵심3개·동시 owner/정확한 full16MiB/중첩 사용/오류 frame/오용 바닥 예약 등 추가6개를 통과했다.
+최종 관련7모듈 **719개·657.763초·0 skip·exit0**, Ruff 변경2파일·Mypy 설정14소스·diff 검사 exit0이다.
+마지막 소스의14개 hash가 검사 전후 동일하다. source·fixture·명령·환경·전체 로그는 아래 검산 기록에 연결했다.
+
+기존 두 오류 집계 시험은 들어갈 수 있는3/2/1MiB 입력과 명시적인 첫 decode 오류로 원래 ID·실패 수·저장 순서·종료 거부 검사를 유지했다.
+두 시험의 모든 assert/fail과 기존 모든 wait/sleep/close 호출의 인수·개수는 AST로 같음을 확인했다. 예전 실제 압력 RED를 이 합성 오류 시험의 PASS로 재해석하지 않는다.
+나머지 기존 변경은 새 예약을 포함한 ledger, 정확한 hash 여유 공간, 부분 arithmetic fixture, 들어갈 수 있는 인코더 입력에 대응한다.
+한도에 촘촘히 채운206건은 decode 실패 없이 처리되지만 별도 `csv_output_byte_limit`3건과 비정상 마감이 남는 것을 그대로 검사한다.
+기존 primary append 오류1건의 spool 행은 이제 같은 worker의 공간을 재사용해 실제 복구되며,155,000문자 원문·중복0·과거 I/O 실패를 대조했다.
+테스트 판독기에도 실제 크기에 맞는 기존 CSV field guard를 사용했다.
+
+첫 확대130개 실패12·오류9와 다음137개 실패1·오류1, 계측 fixture 오류, 처음의 완료-frame RED를 모두 보존했다.
+719개 확대 전 잘못 지정한 두 모듈명이 있는 격리 실행은 중단·미검증 기록 후 실제 모듈명으로 다시 실행했다.
+검산 도구의 AST 순회 순서 및 예상 validator `FAILURES` 제목 오인도 제품 결함·회귀 통과와 구분한다.
+보호 AGENTS·감사 원본·Task Master JSON·stash6개·기록된 개발 자료24개의 hash는 그대로다.24개는 과거 사고 이전의 byte 기준을 증명하지 않는다.
+
+### 한정 모델과 산술 증명
+
+|대상|검사한 내용·가정|최종 결과|
+|---|---|---|
+|`FactDecodeCapacity`|owner1/2·event0~3·worker별 중첩2개와 남은 context. 접수한 peak 유지, owner 합산/격리, FIFO/한 번 완료, 내용/frame 정리 뒤 반환, 오류 ID·미해결 종료 표시. mutex·유한 callback 반환·공정한 실행을 가정한다.|root 독립 TLC11/11구성·14/14도달 확인·80,223상태·exit0. 의도적 오류16/16검출·exit0.|
+|`FactDecodeCapacityBounds`|capacity/transfer/loan의 비음수 무제한 정수 산술. encoding≤pending, peak 교체 시 borrowed=0, retained≤peak 등 실제 호출 전제는 명시적 가정이다.|22개 명제 증명, 전체 Lean1,160선언 검사·exit0. 제한 입력55,909개 실패0. 실제 Python130벡터(25/80/25) 일치. 의도적 오류17/17검출·exit0.|
+
+TLC는 나열한 작은 크기의 순서를 전수 탐색한 것이며80,223번의 실제 실행이 아니다.
+Lean은 명시한 전제 아래 모든 Nat 입력에 대한 산술 증명이다. 두 방식 모두 JSON/CSV 문법·임의 callback/별칭·OS handle 정리·전체256항목/8owner 상태 공간·allocator/RSS·시간 성능을 증명하지 않는다.
+byte 예산에 새 token/dict의 Python 객체 overhead가 포함된다고 주장하지 않는다. 기존 접수 건수 한도와 별도 객체 비용 계측을 구분한다.
+TLA 속성15개는 UTC02:45:51, Lean 명제/정의는 UTC02:45:09에 제품 runtime 구현 전에 동결했고 동일 내용을 검산했다.
+초기 parsing/미할당 변수/모델 terminal·scope 재사용 오류, mutation 사용 오류와 전체 matrix120초 timeout은 **NOT VERIFIED**로 보존한다.
+실제 독립 context 수명과 대응하도록 모델 action을 고쳤고 속성을 약화하지 않았다. 최종은 같은 checks·상수·경계를 라벨별120초 이내로 실행해 전부 검산했다.
+옛 코드의 두11상태 반례는 제한 projection이며, 실제 결함은 위 native RED가 재현한다.
+
+### 수정 후 시간 관찰 — 합격 판정 아님
+
+앞선6회와 byte가 같은 진단기로 독립 온도·이미지 coroutine, 별도 CSV source thread, 실제1초 data/trace flush를 다시6조건 관찰했다.
+HTTP는 F01 고정 자료를 이용한 합성 응답이고 실제 장비·PLC/history monitor 전체나 현장 성능 시험은 아니다.
+다른 native/formal 실행을 마친 뒤 순서대로 실행했다. 각 child exit0은 관찰기 실행 성공이며 아래 부적합을 PASS로 바꾸지 않는다.
+
+|온도 주기·입력·이미지 위상|fact 접수/거절/실제 저장|CSV행|fact·CSV 정상 마감|최대 요청 간격|
+|---|---|---|---|---|
+|0.5초·작은 입력·늦은 위상|8/0/8|8|둘 다 true|513.8305ms|
+|0.5초·작은 입력·이른 위상|8/0/8|8|둘 다 true|525.7025ms|
+|0.5초·Latin1 2MiB·늦은 위상|4/4/4|8|둘 다 false|603.1163ms|
+|0.5초·Latin1 2MiB·이른 위상|3/5/3|8|둘 다 false|625.4151ms|
+|기본3초·작은 입력|8/0/8|8|둘 다 true|3013.8318ms|
+|기본3초·Latin1 2MiB|8/0/8|8|둘 다 true|3025.4027ms|
+
+모두 온도 요청8건·예정 tick 재설정0·접수 후 decode/쓰기 실패0·최종 예약0·남은 thread0이었다.
+각 조건의 접수 ID 목록과 실제 fact 행의 순서를 대조하고 파일 hash를 남겼다. 거절 ID는 저장 성공으로 세지 않았으며, 전체 내용의 독립 대조는 U04에 남는다.
+0.5초 큰 입력의 거절과 최대 예정시각 지연 약140ms는 여전히 남는다. 이전 최대0.607초도 보존하며, 이번 최대0.6254151초가 개선됐다고 주장하지 않는다.
+마지막 outer exec handle은 continuation 뒤 사라졌지만6개 child exit0·최종 결과와 live process 부재를 확인했다. 재실행하지 않았다.
+
+- [719개 회귀·최종 모델·시간 관찰·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-fact-decode-capacity-r1/regression-wide-r4/verification.json)
+- SHA256: `a4dd40aac92e54b722839d391ec2f08ff847f98d25ca06bbd0fc62da56a24f5d`.
+- 재검사: JSON의 실제 native/static 명령, `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactDecodeCapacity.matrix <label>`의 모든11라벨, `<skill-dir>/scripts/lean-check.sh <repo>/lean`, 각 모델의 `<skill-dir>/scripts/mutate.py` 명령을 사용한다. 실제 root 명령·exit·전체 로그·hash는 JSON/참조 receipt에 있다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 대기열·이미지 인코딩/전체decode의 선택한 메모리 비용은 새18회/9쌍으로 확인했다.
-큰 CSV 설명 파일의 생성/마감1MiB 계약 불일치와 호환성 설명 파일의 예약·오류/닫기 소유권을 보완·검증했다.
-CSV 선두 읽기의 미예약·기본 field limit·오류/닫기 소유권은 관련496개 회귀와 한정 모델로 보완·검증했다.
-읽기불확실성의잘못된schema전환은차단·검증했다. 공유 예산 거절·0.5초fact 후속decode 실패의 처리/마감도 남는다.
-이전14회와새6회 시간관찰·최대0.607초 간격과모든 이전실패/측정값을보존한다.
+7.1·7.2·7.3 완료, **7.4 진행 중**이다. 접수 후 fact decode 공간 경쟁·오류 frame 정리를719개 회귀와 한정 모델로 보완·검산했다.
+다음은0.5초 큰 입력의4/4·3/5 접수/거절과625.4151ms 간격을 접수 전·인코딩·worker·CSV 단계별로 분리하고 원인을 수정하는 일이다.
+주기/한도 변경·필드 자르기로 통과시키지 않는다. 이전496개 CSV 선두 검증·객체 비용18회/9쌍·모든 이전FAIL과 시간 관찰은 그대로 보존한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

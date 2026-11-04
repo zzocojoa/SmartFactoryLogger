@@ -11,7 +11,7 @@ import io
 from collections import deque
 from concurrent.futures import Future
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import logging
 import os
@@ -20,7 +20,8 @@ import queue
 import stat
 import threading
 import time
-from typing import Any, Callable, ContextManager, Iterator, Literal, Mapping
+import traceback
+from typing import Any, Callable, ContextManager, Iterable, Iterator, Literal, Mapping
 from uuid import uuid4
 
 from backend.FacilityData.persistence_payload import (
@@ -47,6 +48,23 @@ FactAdmissionStatus = Literal[
     "ACCEPTED", "REJECTED_FULL", "REJECTED_LIMIT", "REJECTED_UNAVAILABLE",
     "REJECTED_CLOSED", "DISABLED", "INVALID",
 ]
+
+
+def _fact_decode_capacity(claims: Iterable[int], retained: int, borrowed: int) -> int:
+    """One serial worker's future peak or its current retained/loaned space."""
+    return max(max(claims, default=0), retained + borrowed)
+
+
+def _fact_decode_transfer_total(pending: int, encoding: int, payload: int,
+                                required: int, capacity: int) -> int:
+    # The caller still owns encoding inside pending; its buffers are gone by
+    # publication. Only an increased per-owner decode maximum needs new credit.
+    return pending - encoding + payload + max(0, required - capacity)
+
+
+def _fact_decode_loan(size: int, capacity: int, retained: int, borrowed: int) -> tuple[int, int]:
+    loan = min(size, max(0, capacity - retained - borrowed))
+    return loan, size - loan
 
 
 def _required_file_identity(info: os.stat_result) -> tuple[int, int, int, int]:
@@ -86,6 +104,9 @@ class _FactEvent:
     enqueued_at: float
     clock_domain: str
     submitted_at: float
+    # A payload-free object stays owned by the registry until removal. An
+    # integer id(event) could be recycled after the payload is released.
+    reservation_token: object = field(default_factory=object, compare=False, repr=False)
 
 
 @dataclass
@@ -106,6 +127,10 @@ def _discard_admission_tracebacks(error: BaseException) -> None:
         if id(current) in seen:
             continue
         seen.add(id(current))
+        # contextlib may restore the original traceback after __exit__ returns.
+        # Clear completed frames too, so restoring it cannot restore their
+        # temporary content roots. Executing callers retain their own cleanup.
+        traceback.clear_frames(current.__traceback__)
         current.__traceback__ = None
         if current.__cause__ is not None:
             pending.append(current.__cause__)
@@ -201,6 +226,7 @@ class _FactQueueBudget:
         self.capacity = capacity
         self.pending_count = 0
         self.payload_bytes = 0
+        self.decode_capacity_bytes = 0
         self.destination_rejected_count = 0
         self.pending_destination_key: str | None = None
         self.generations: list[SpotObservationQueue | _RetiredFactGeneration] = []
@@ -281,6 +307,12 @@ class SpotObservationQueue:
         self._pending_enqueued_at: deque[float] = deque()
         self._pending_admissions: dict[int, float] = {}
         self._lock = self._budget.lock
+        self._decode_reservations: dict[object, int] = {}
+        self._decode_capacity_bytes = 0
+        self._decode_retained_bytes = 0
+        self._decode_borrowed_bytes = 0
+        self._decode_in_progress = False
+        self._decode_active_token: object | None = None
         self._stop = threading.Event()
         self._writer: SpotObservationFactWriter | None = None
         self._worker_failure_count = 0
@@ -311,6 +343,8 @@ class SpotObservationQueue:
             "last_queue_residence_ms": None, "existing_fact_hash_ms": None, "existing_fact_index_ms": None,
             "pending_payload_bytes": 0, "pending_source_payload_bytes": 0,
             "processing_payload_bytes": 0, "last_failed_observation_key": None,
+            "decode_capacity_payload_bytes": 0, "decode_retained_payload_bytes": 0,
+            "decode_borrowed_payload_bytes": 0, "decode_claim_count": 0,
             "pending_payload_byte_limit": FACT_PENDING_PAYLOAD_BYTE_LIMIT,
             "required_file_availability": "unknown", "required_file_scope": "read_write_open",
             "required_file_error_type": None, "required_file_failure_count": 0,
@@ -489,16 +523,22 @@ class SpotObservationQueue:
             prepared = source = None
             preparation.source = None
             with self._lock:
+                required = 2 * text_bytes
+                if _fact_decode_transfer_total(self._budget.payload_bytes, reservation, payload_size,
+                                               required, self._decode_capacity_bytes) > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
+                    raise _PayloadBudgetExceeded
                 self._queue.put_nowait(event)
                 self._pending_enqueued_at.append(event.submitted_at)
                 self._state['accepted_count'] += 1
                 self._state['pending_source_payload_bytes'] += payload_size
+                self._decode_reservations[event.reservation_token] = required
                 # A fast file worker can finish as soon as this lock opens.
                 # It must then own the only admission-side byte/event refs.
                 event = None
                 payload = b''
                 self._release_preparation_locked(preparation)
                 self._adjust_payload_locked(payload_size - reservation)
+                self._sync_decode_capacity_locked()
                 self._state['last_admission_duration_ms'] = admission_duration_ms
                 accepted = True
             return FactAdmissionResult('ACCEPTED', None, observation_key)
@@ -543,6 +583,21 @@ class SpotObservationQueue:
         self._state["pending_payload_bytes"] += delta
         self._budget.payload_bytes += delta
 
+    def _sync_decode_capacity_locked(self) -> None:
+        # Maxima share space only within THIS serial worker. Every live owner
+        # adds its own maximum to the common pool; owners may decode together.
+        capacity = _fact_decode_capacity(self._decode_reservations.values(),
+                                         self._decode_retained_bytes, self._decode_borrowed_bytes)
+        delta = capacity - self._decode_capacity_bytes
+        self._decode_capacity_bytes = capacity
+        self._budget.decode_capacity_bytes += delta
+        self._adjust_payload_locked(delta)
+        self._state["processing_payload_bytes"] += delta
+        self._state.update(decode_capacity_payload_bytes=capacity,
+                           decode_retained_payload_bytes=self._decode_retained_bytes,
+                           decode_borrowed_payload_bytes=self._decode_borrowed_bytes,
+                           decode_claim_count=len(self._decode_reservations))
+
     def _reject(self, status: FactAdmissionStatus, code: str, observation_key: str) -> FactAdmissionResult:
         with self._lock:
             return self._reject_locked(status, code, observation_key)
@@ -559,6 +614,7 @@ class SpotObservationQueue:
             state["budget_count_limit"] = self._budget.capacity
             state["budget_pending_count"] = self._budget.pending_count
             state["budget_pending_bytes"] = self._budget.payload_bytes
+            state["budget_decode_capacity_bytes"] = self._budget.decode_capacity_bytes
             state["destination_owner_limit"] = FACT_DESTINATION_OWNER_LIMIT
             state["destination_rejected_count"] = self._budget.destination_rejected_count
             state["pending_destination_key"] = self._budget.pending_destination_key
@@ -596,6 +652,7 @@ class SpotObservationQueue:
             and not state["spool_manual_recovery"]
             and not state["storage_probe_manual_recovery"]
             and not state['admission_worker_active'] and not state['admission_worker_failed']
+            and state['pending_payload_bytes'] == 0
         )
         return state
 
@@ -682,26 +739,45 @@ class SpotObservationQueue:
                                 sink_id: Literal["temperature_fact", "temperature_spool"] = "temperature_fact"
                                 ) -> Iterator[int]:
         with self._lock:
+            # Only this serial worker can share its idle future peak. A caller
+            # on another thread must acquire independent space, and no loan is
+            # allowed while JSON's full text/result are being decoded.
+            can_borrow = threading.current_thread() is self._thread and not self._decode_in_progress
+            spare = max(0, self._decode_capacity_bytes - self._decode_retained_bytes - self._decode_borrowed_bytes) if can_borrow else 0
             if reason == "fact_digest_byte_limit":
                 # Hashing can make progress with any positive window. Pending
                 # payloads cannot drain until the initial hash has completed.
-                available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes
+                available = FACT_PENDING_PAYLOAD_BYTE_LIMIT - self._budget.payload_bytes + spare
                 if available > 0:
                     size = min(size, available)
-            if self._budget.payload_bytes + size > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
+            borrowed, charged = (_fact_decode_loan(size, self._decode_capacity_bytes,
+                                                  self._decode_retained_bytes, self._decode_borrowed_bytes)
+                                 if can_borrow else (0, size))
+            if self._budget.payload_bytes + charged > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
                 raise FactPayloadBudgetExceeded(reason)
-            self._adjust_payload_locked(size)
-            self._state["processing_payload_bytes"] += size
+            self._decode_borrowed_bytes += borrowed
+            self._state["decode_borrowed_payload_bytes"] = self._decode_borrowed_bytes
+            self._adjust_payload_locked(charged)
+            self._state["processing_payload_bytes"] += charged
             stage = self._processing_stages.setdefault(
                 sink_id, {"bytes": 0, "depth": 0, "oldest_monotonic": time.monotonic()})
             stage["bytes"] += size
             stage["depth"] += 1
         try:
             yield size
+        except BaseException as error:
+            if borrowed:
+                # Unwound writer/codec frames must not keep their temporary
+                # buffers after the same capacity can serve the next decoder.
+                # Preserve the original type/reason/chaining for recovery.
+                _discard_admission_tracebacks(error)
+            raise
         finally:
             with self._lock:
-                self._adjust_payload_locked(-size)
-                self._state["processing_payload_bytes"] -= size
+                self._adjust_payload_locked(-charged)
+                self._state["processing_payload_bytes"] -= charged
+                self._decode_borrowed_bytes -= borrowed
+                self._sync_decode_capacity_locked()
                 stage["bytes"] -= size
                 stage["depth"] -= 1
                 if stage["depth"] == 0:
@@ -1164,7 +1240,7 @@ class SpotObservationQueue:
             started = time.monotonic()
             decoded = None
             stored = None
-            processing_bytes = 0
+            token = event.reservation_token
             with self._lock:
                 self._state["inflight"] = True
                 self._state["last_queue_residence_ms"] = (started-event.enqueued_at)*1000
@@ -1174,17 +1250,21 @@ class SpotObservationQueue:
                 # text bound computed at admission; queued bytes remain owned.
                 decode_reservation = 2 * event.text_storage_bytes
                 with self._lock:
-                    if self._budget.payload_bytes + decode_reservation > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
-                        raise _PayloadBudgetExceeded
-                    self._adjust_payload_locked(decode_reservation)
-                    self._state["processing_payload_bytes"] += decode_reservation
-                    processing_bytes = decode_reservation
+                    if (self._decode_reservations.get(token) != decode_reservation
+                            or self._decode_capacity_bytes < decode_reservation
+                            or self._decode_borrowed_bytes or self._decode_active_token is not None):
+                        raise RuntimeError("Fact decode capacity lost its admission binding")
+                    self._decode_active_token = token
+                    self._decode_in_progress = True
                 decoded = json.loads(event.payload)
                 decoded_bytes = _decoded_string_bytes(decoded)
+                if decoded_bytes > decode_reservation:
+                    raise RuntimeError("Fact contents exceeded their admitted decode bound")
                 with self._lock:
-                    self._adjust_payload_locked(decoded_bytes - processing_bytes)
-                    self._state["processing_payload_bytes"] -= processing_bytes - decoded_bytes
-                    processing_bytes = decoded_bytes
+                    self._decode_in_progress = False
+                    self._decode_retained_bytes = decoded_bytes
+                    self._decode_reservations[token] = decoded_bytes
+                    self._sync_decode_capacity_locked()
                 failures_before = writer.failure_count
                 spool_failures_before = writer.spool_failure_count
                 # During normal collection, new arrivals do not override the
@@ -1219,9 +1299,13 @@ class SpotObservationQueue:
                     self._pending_enqueued_at.popleft()
                     self._state["completed_count"] += 1
                     self._budget.pending_count -= 1
-                    self._adjust_payload_locked(-payload_size - processing_bytes)
+                    self._adjust_payload_locked(-payload_size)
                     self._state["pending_source_payload_bytes"] -= payload_size
-                    self._state["processing_payload_bytes"] -= processing_bytes
+                    self._decode_reservations.pop(token, None)
+                    self._decode_active_token = None
+                    self._decode_in_progress = False
+                    self._decode_retained_bytes = 0
+                    self._sync_decode_capacity_locked()
                     self._state["last_write_duration_ms"] = (time.monotonic()-started)*1000
                 self._queue.task_done()
 
