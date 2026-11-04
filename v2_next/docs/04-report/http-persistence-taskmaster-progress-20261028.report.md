@@ -4126,6 +4126,37 @@ CSV 범위 구현·시험·모델9파일을 **98c1b3ef7e4025c1e5739d79352812b67e
 새 순서/소유권 전이가 필요하면 별도 한정 상태 모델과 실제 재현을 적용한다. CSV 산술 증명은 이를 대신하지 않는다.
 독립 validator·종료 전체 대조·전체health·설치본·master/원격 반영도 남아 있다.
 
+## 8.3 진행 — 온도 단일 쓰기의 데이터 결과 구분 (2026-11-04)
+
+실제 큐의 `completed_count`는 처리한 작업 수이며 파일에 기록한 성공 수가 아니다. 쓰기 실패로 스풀에 남은 자료도 포함하지만,
+기존 `writes_drained`/종료는 별도의 실패·스풀 잔량으로 보호됐다. 이를 기존 전체 종료의 오판 결함으로 표현하지 않는다.
+원래 관측 ID를 다음 증거 단계에 전달할 수 있도록 `FactWriteOutcome`과 `write_fact_detailed`를 추가했다.
+기존 `write_fact`는 동일한 fact/None 반환을 유지하며 큐·스풀 한도와 파일 쓰기·재시도 순서를 바꾸지 않았다.
+
+단일 호출의 데이터 결과는 `DATA_WRITTEN / ALREADY_COMMITTED / RECOVERY_PENDING / UNCERTAIN / FAILED / NO_OUTPUT`이다.
+이는 CSV의6상태 전체 출력 계약과 다른 **데이터 쓰기 결과**다. `ALREADY_COMMITTED`는 같은 키/내용의 확인이며 새 관측이나
+trace 확정을 뜻하지 않는다. 성공 결과는 기존 fact 객체와32-byte 내용 digest를 공유하며, 실제 CSV를 다시 읽어 독립적으로 렌더링한 행 hash도 대조했다.
+닫기/부분 쓰기·spool 불확실은 성공으로 올리지 않는다. 결과는 일시적인 반환 객체이며 writer에 마지막 결과나 별도 ID 등록부를 보관하지 않는다.
+
+- 최초 RED: 새 상세 반환이 없어 기존 실제 파일 시험2개 오류·exit1. 첫 보완 후2개 및 확대5개는exit0이었다.
+- 첫2모듈 전체 회귀228개·0skip·117.331초·exit0 후, 초기 대기/완성되지 않은 관측의 기존 비오류 반환을 FAILED로 분류한 초안 오류를 추가 검토했다.
+  새 시험1개·2하위조건에서exit1을 보존하고 `NO_OUTPUT`으로 수정했다. 데이터/스풀은 만들지 않고 기존 실패 counter도 늘리지 않는다.
+  `NO_OUTPUT`을 접수된 필수 출력의 완료나PASS로 처리할 수는 없다.
+- 최종 **3모듈245개·0skip·112.731초·exit0**, F01 포함. 앞선228개와 합산하지 않는다. 최종Ruff3파일/Mypy1제품 파일도exit0이다.
+- 64비트 Python에서 반환 descriptor는64바이트였고 fact/digest는 같은 객체를 참조했다. 이는 객체 크기 관찰이며 RSS·전체 메모리 상한 검증이 아니다.
+- 실제 커밋 **4158b986dda3593f7b4d4f120d4f1e44a5abb389**의3개 blob을 검사한 index/소스와 대조했다(exit0).
+
+최종 native 명령은 격리 환경에서 `backend/.venv/Scripts/python.exe -X utf8 -B -m unittest backend.tests.test_spot_observation_fact backend.tests.test_temperature_fact_queue backend.tests.test_temperature_production_integration -v`였다.
+프로세스 시작 전 APPDATA/LOCALAPPDATA/config 분리·MOCK·dotenv 비활성·PYTHONPATH 제거와 F01 hash를 확인했다.
+
+- [온도 데이터 호출의 실제 커밋·245개 회귀·원래RED·소스 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.3-required-output-state-r1/temperature-outcome-regression-r2/verification-temperature-outcome-commit-binding-r1.json)
+- SHA256 `ecf790f98fd96eff015ea27028ff7fb338bd0b4e2a19f34e5a5faddbbb7ae000`.
+
+위험 평가: 이 변경은 기존 동기 반환 지점의 보고를 추가하며 새 I/O·대기·자원 인계·등록부를 만들지 않아 별도 형식 모델을 실행하지 않았다.
+실제 파일/부분 쓰기/스풀/예산/owner 회귀를 유지했다. **데이터→영속 trace의 동시 인계와 원래 필수 출력별 현재 집계는 아직 미구현·미검증**이다.
+이 다음 고위험 순서/소유권 변경에는 source에 맞춘 작은 프로토콜 모델과 실제 재현이 필요하다. CSV 산술 증명을 온도 인계의 증명으로 재사용하지 않는다.
+8.3 전체·이미지 출력·독립 validator·전체health·설치본·master/원격 반영은 미완료이며 Task Master26/1/18과8.3in-progress를 유지했다.
+
 ## 현재 상태
 
 **U05 및 U04의8.1·8.2 완료, 8.3 진행 중**이다. 하위26개 완료·1개 진행·18개 대기이며 U04/U06/U08/U09의19개 하위 단계가 남는다. 별도A01은 집계 밖이다.
