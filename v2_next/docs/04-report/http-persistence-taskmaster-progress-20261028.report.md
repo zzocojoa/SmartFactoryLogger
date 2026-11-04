@@ -3586,11 +3586,60 @@ CSV header/첫 행의 예약은 별도 미완료다. 같은 후보에서 실제 
 - SHA256: `eef5dc462cf3a5e13263fca7a4863cf6f91bf4dbae1e84191e0194ec158b8509`.
 - 재검사: JSON의 native/static 명령과 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataCompatibilityRead.matrix`, `python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataCompatibilityRead.mutations`를 사용한다. 최종 root 명령·전체 로그·exit/hash는 JSON에 연결했다.
 
+## 7.4 진행 — CSV 선두 판독 예약·496개 회귀 확인, fact decode 압력 미완료 (2026-11-04)
+
+기준 `2b00d79e`에서 CSV 호환성·기존 schema·rollover의 세 사전 읽기를 기존64MiB 예약에 연결했다.
+필요한 첫1~2개 논리 행만 고정 창으로 조사하고, 실제 판독기는 그 byte extent로 제한한다.
+전체 이력 파일을 매번 읽지 않으며 새 임의 상한이나 필드 자르기를 추가하지 않았다.
+빈 행·CR/LF/CRLF·따옴표 안 줄바꿈·doubled quote·BOM·EOF·Unicode를 표준 CSV 파서와 **195,324조건** 대조해 차이0이었다.
+기존 전체 파일 profile도 **97,659조건**에서 이전 구현과 같았다. 작업공간/guard의10개 함수·클래스 AST는 그대로여서
+기존 조건부 산술 근거를 재사용한다. 이 대조는 가능한 CSV 문법 전체나 실제 RSS의 증명이 아니다.
+
+집중10개 시험과 관련6모듈 **496개·539.563초·0 skip·exit0**을 확인했다.
+실제 접수·저장·정상 종료한 원래1MiB CSV를 그대로 다시 열었고, full64MiB 점유 때는 내용 읽기 전 거절했다.
+격리 사본에 같은 파일로 새 producer/sample 행을 추가해2행·정상 종료·기존 byte prefix 보존도 대조했다.
+새 집중 시험에는각1,048,576문자인 ASCII·Latin1·이모지 필드(UTF-8 내용은각1/2/4MiB)가 포함된다.
+뒤쪽5MiB의 잘못된 UTF-8/큰 행이 선두 검사에 영향을 주지 않는 것도 확인했다.
+
+### 예약과 오류 정리
+
+고정 preflight4,099·선택 Unicode preflight64KiB·기존 파서 workspace 예약을 ExitStack이 소유한다.
+원래 오류 문맥과 header/row/C-reader/line 참조를 정리하고, text/transport/view/raw의 닫기를 확인한 뒤에만 반환한다.
+닫기 전 오류나 silent closed=False이면 전체 남은 chain과 예약을 map으로 옮기고 재읽기·clean stop·재시작을 차단한다.
+닫은 뒤 오류도 미확정 marker로 남기되, 자원 정리가 확인되면 예약을 반환한다. 임의 producer 세대/receipt를 만들지 않았다.
+source stamp·열린 identity·판독 후 stamp·닫은 뒤 경로를 확인하며, 읽기 불확실성을 schema mismatch나 rollover 근거로 쓰지 않는다.
+새 runtime 두 항목은 미확정/열린 source 수를 드러낸다. API·화면의 최종 상태 통합은 U06에서 계속 확인해야 한다.
+추가3개 실제 오류 조건(silent raw/text close, 파서 예약 거절+raw close-before)에서도 원문 불변과 소유권을 확인했다.
+오류 주입용 handle을 시험에서 수동 정리한 뒤 credit0을 확인한 것이며, 앱의 자동 복구 성공을 뜻하지 않는다.
+
+첫 확대496개 중1개는 기존 설명 파일 환불 관찰기가 새 CSV 예약2건까지 세어 `[True, True, True]`를 반환한 실패였다.
+실제 설명 파일 helper 범위만 관찰하도록 수정했다. 기존209개 함수 및 이1개 시험의 모든 assert/fail/wait/sleep AST는 보존했다.
+제품 수정 없이 집중 재검사1개를 통과했고, 최종496개에서도 통과했다. 원래 실패·Mypy 초안 오류·외부 감사 실행기의 encoding 오류는 보존한다.
+Ruff 변경3파일 exit0, Mypy 설정14소스 exit0이며 Mypy 이후 제품 소스가 바뀌지 않은 것을 검산했다.
+
+### CSV 선두 판독 소유권의 한정 모델
+
+|대상|검사한 속성과 범위|결과|
+|---|---|---|
+|`CsvPrefixRead`|한두 호출·update/runtime/전역 field lock·유한 peer. 세 예약의 겹침, 원래 오류/내용 정리, borrowed raw의 마지막 close, 닫기 전/후·부분 구성·복합 오류, map 이전과 미확정 재읽기/clean 마감 차단.|TLC31/31구성·9/9도달·4,201상태·exit0. 의도적 오류17/17검출·exit0. Root가 최종 파일로 독립 실행.|
+
+이는 작은 상태에서 나열한 순서를 전수 탐색한 결과이며, 실제 실행4,201회나 전체 프로그램의 증명이 아니다.
+정상 잠금 해제·map/ExitStack 동작·OS 호출 완료와 모델에 적은 별칭을 가정한다.
+CSV 문법/extent·산술·모든 외부 traceback 별칭·임의 OOM·실제 allocator/RSS·OS I/O 시간은 범위 밖이다.
+속성은 제품 구현 이후 UTC01:58:01.798156에 동결했고 그 사실을 명시했다. 이후 literal 속성 SHA는 `a6d5f0319b74d484d74c69bd9f9127866f11776737502cf1f15ca4f6944610c6`로 동일하다.
+초기 CRLF spec 조회 실패와 PeerReserve/Reserve IF 대입 오류는 **NOT VERIFIED**인 도구/모델 오류로 보존했다.
+동작과 대응하지 않는 모델 action만 고쳤고 속성을 약화하지 않았다. 유효 baseline은 미예약 raw open의5상태 반례였다.
+실제 읽기의 재현은 앞선 native full-budget CSV 결과가 뒷받침한다. baseline projection의 lock/stat 단계가 구 코드에도 있었다고 주장하지 않는다.
+
+- [496개 회귀·최종 소유권 모델·원래 실패·원본과 보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-csv-prefix-budget-r1/regression-wide-r2/verification.json)
+- SHA256: `28024ac998f0ff650cbc50e9a773e25b1946e34e2e7e95908dc248b308278aa7`.
+- 재검사: JSON의 native/static 명령과 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/CsvPrefixRead.matrix`, `python3 <skill-dir>/scripts/mutate.py <repo>/tla/CsvPrefixRead.mutations`를 사용한다. 실제 root 명령·전체 로그·exit/hash는 JSON에 연결했다.
+
 ## 현재 상태
 
 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 대기열·이미지 인코딩/전체decode의 선택한 메모리 비용은 새18회/9쌍으로 확인했다.
 큰 CSV 설명 파일의 생성/마감1MiB 계약 불일치와 호환성 설명 파일의 예약·오류/닫기 소유권을 보완·검증했다.
-CSV 첫 행의 미예약과 기본 field limit 문제는 별도로 남는다.
+CSV 선두 읽기의 미예약·기본 field limit·오류/닫기 소유권은 관련496개 회귀와 한정 모델로 보완·검증했다.
 읽기불확실성의잘못된schema전환은차단·검증했다. 공유 예산 거절·0.5초fact 후속decode 실패의 처리/마감도 남는다.
 이전14회와새6회 시간관찰·최대0.607초 간격과모든 이전실패/측정값을보존한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

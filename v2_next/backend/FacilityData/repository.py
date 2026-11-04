@@ -63,6 +63,16 @@ from backend.FacilityData.spot_observation_fact import (
     build_spot_observation_key,
     parse_spot_diagnostic_evidence_codes,
     _summary_fact_reader,
+    FACT_DIGEST_BUFFER_BYTES,
+    _summary_csv_record_profile,
+    _summary_csv_utf8_profile,
+    _realtime_csv_workspace,
+    _realtime_utf8_csv_workspace,
+    _SummaryCsvPrefixRaw,
+    _SummaryAsciiRaw,
+    _SummaryUtf8Raw,
+    _SummaryPhysicalLines,
+    _SummaryRecordReader,
 )
 from backend.FacilityData.spot_config_provenance import build_spot_configuration_snapshot
 from backend.FacilityData.spot_image_fact import (
@@ -565,6 +575,8 @@ class CSVLoggerService:
         # Keep uncertain cleanup separately; do not invent a required output.
         self._csv_metadata_read_failures: dict[Path, BinaryIO | None] = {}
         self._csv_metadata_read_reservations: dict[Path, ContextManager[None]] = {}
+        self._csv_prefix_read_failures: dict[Path, tuple[Any, ...] | None] = {}
+        self._csv_prefix_read_reservations: dict[Path, ExitStack] = {}
         self._csv_recovery_sinks: set[tuple[int, str]] = set()
         self._csv_probe_failure_count = 0
         self._csv_probe_workspace_bytes = 0
@@ -700,6 +712,8 @@ class CSVLoggerService:
                     raise RuntimeError("CSV metadata remains unresolved for the previous generation.")
                 if self._csv_metadata_read_failures:
                     raise RuntimeError("CSV metadata reader cleanup requires manual recovery before restart.")
+                if self._csv_prefix_read_failures:
+                    raise RuntimeError("CSV prefix reader cleanup requires manual recovery before restart.")
                 admission = self._admission_ledger.snapshot()
                 if (admission["pending_rejection_count"]
                         or (self._persistence_trace is not None and admission["pending_exclusion_count"])):
@@ -782,9 +796,10 @@ class CSVLoggerService:
             else:
                 flush_succeeded = False
             with self._runtime_lock:
-                return stopped and flush_succeeded and not self._csv_metadata_read_failures
+                return (stopped and flush_succeeded and not self._csv_metadata_read_failures
+                        and not self._csv_prefix_read_failures)
         with self._lifecycle_lock, self._runtime_lock:
-            if self._csv_metadata_read_failures:
+            if self._csv_metadata_read_failures or self._csv_prefix_read_failures:
                 return False
             if self._shutdown_flush_succeeded is None:
                 return True
@@ -1334,8 +1349,7 @@ class CSVLoggerService:
         schema_suffix = contract.schema_version.replace(".", "_")
         schema_path = csv_path.with_name(f"{csv_path.stem}_{schema_suffix}{csv_path.suffix}")
         if contract.operational_fields_enabled:
-            with csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
-                same_columns = next(csv.reader(handle), None) == list(contract.columns)
+            same_columns = self._v2_csv_prefix_summary(csv_path, contract, read_first_row=False)[1]
             if same_columns or (
                 schema_path.exists()
                 and schema_path.stat().st_size > 0
@@ -1402,21 +1416,114 @@ class CSVLoggerService:
             return None, None
 
     def _v2_header_matches_known_schema(self, csv_path: Path) -> bool:
-        try:
-            with csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
-                reader = csv.reader(handle)
-                header = next(reader, None)
-        except Exception as exc:
-            self.logger.warning("Failed to read CSV v2 header for schema rollover check: %s", exc)
-            return False
-        known_headers = (V2_3_CSV_COLUMNS, V2_4_CSV_COLUMNS, V2_5_CSV_COLUMNS)
-        legacy_headers = tuple([column for column in columns if column != "spot_poll_duration_status"]
-                               for columns in known_headers)
-        if header in (*known_headers, *legacy_headers):
-            return True
-        if not header:
-            return False
-        return header[: len(V2_3_CSV_COLUMNS)] == V2_3_CSV_COLUMNS
+        return self._v2_csv_prefix_summary(csv_path, self._get_active_v2_contract(), read_first_row=False)[0]
+
+    def _v2_csv_prefix_summary(
+        self, path: Path, contract: V2CsvContract, *, read_first_row: bool = True,
+    ) -> tuple[bool, bool, int, bool, bool]:
+        # No decoded content crosses this method. The view bounds read-ahead
+        # to the profiled prefix, rather than profiling historical rows again.
+        with self._csv_sidecar_update_lock:
+            with self._runtime_lock:
+                if path in self._csv_prefix_read_failures:
+                    raise _CSVRecordUncertain("csv_prefix_cleanup_unconfirmed")
+            resources = ExitStack()
+            raw: Any = None
+            prefix: Any = None
+            transport: Any = None
+            text: Any = None
+            reader: Any = None
+            lines: Any = None
+            header = first_row = None
+            failure_name: Optional[str] = None
+            cleanup_failed = False
+            summary = (False, False, 0, False, True)
+            try:
+                resources.enter_context(self._reserve_csv_output(FACT_DIGEST_BUFFER_BYTES + 3))
+                stamp = self._sidecar_file_stamp(path.lstat())
+                raw = path.open("rb", buffering=0)
+                if self._sidecar_file_stamp(os.fstat(raw.fileno())) != stamp:
+                    raise _CSVRecordUncertain("csv_prefix_source_changed")
+                record_bytes, header_bytes, ascii_only, has_bom = _summary_csv_record_profile(
+                    raw, max_records=2 if read_first_row else 1)
+                prefix = _SummaryCsvPrefixRaw(raw, raw.tell())
+                utf8_profile = None
+                if not ascii_only:
+                    resources.enter_context(self._reserve_csv_output(64 * 1024))
+                    utf8_profile = _summary_csv_utf8_profile(prefix)
+                workspace = (_realtime_utf8_csv_workspace(
+                    utf8_profile[0], utf8_profile[3], utf8_profile[4], utf8_profile[5])
+                    if utf8_profile is not None else
+                    _realtime_csv_workspace(record_bytes, header_bytes, ascii_only=ascii_only))
+                resources.enter_context(self._reserve_csv_output(workspace))
+                prefix.seek(0)
+                if utf8_profile is not None:
+                    transport = io.BufferedReader(_SummaryUtf8Raw(
+                        prefix, utf8_profile[2], utf8_profile[3], utf8_profile[4], utf8_profile[5]),
+                        buffer_size=io.DEFAULT_BUFFER_SIZE)
+                elif ascii_only:
+                    transport = io.BufferedReader(_SummaryAsciiRaw(prefix, has_bom), buffer_size=io.DEFAULT_BUFFER_SIZE)
+                text = io.TextIOWrapper(transport if transport is not None else prefix, encoding="utf-8-sig", newline="")
+                lines = _SummaryPhysicalLines(text, record_bytes)
+                reader = _SummaryRecordReader(
+                    csv.reader(lines), lines, record_bytes, first_record_bytes=header_bytes,
+                    record_chars=utf8_profile[0] if utf8_profile is not None else None,
+                    first_record_chars=utf8_profile[1] if utf8_profile is not None else None)
+                with csv_parser_field_limit(max(1, record_bytes)):
+                    header = next(reader, None)
+                    first_row = next(reader, None) if read_first_row else None
+                    known_headers = (V2_3_CSV_COLUMNS, V2_4_CSV_COLUMNS, V2_5_CSV_COLUMNS)
+                    legacy_headers = tuple([column for column in columns if column != "spot_poll_duration_status"]
+                                           for columns in known_headers)
+                    known = (header in (*known_headers, *legacy_headers)
+                             or bool(header and header[:len(V2_3_CSV_COLUMNS)] == V2_3_CSV_COLUMNS))
+                    summary = (known, header == list(contract.columns), len(header or []),
+                               bool(first_row), not first_row or first_row[0] == contract.schema_version)
+                if self._sidecar_file_stamp(os.fstat(raw.fileno())) != stamp:
+                    raise _CSVRecordUncertain("csv_prefix_source_changed")
+            except Exception as exc:
+                failure_name = type(exc).__name__
+                _clear_completed_error_frames(exc)
+            finally:
+                header = first_row = None
+                if reader is not None:
+                    reader.reader = None
+                if lines is not None:
+                    lines.handle = None
+                reader = lines = None
+                # A failed close before closed=True leaves the entire chain
+                # with its owner. Do not retry or independently close a child.
+                handles = (text, transport, prefix, raw)
+                for handle in handles:
+                    if handle is not None and not handle.closed:
+                        try:
+                            handle.close()
+                        except Exception as exc:
+                            cleanup_failed = True
+                            failure_name = type(exc).__name__
+                            _clear_completed_error_frames(exc)
+                        if not handle.closed:
+                            break
+                unclosed = any(handle is not None and not handle.closed for handle in handles)
+                if unclosed and failure_name is None:
+                    failure_name = "UnclosedResource"
+                if cleanup_failed or unclosed:
+                    with self._runtime_lock:
+                        self._csv_prefix_read_failures[path] = handles if unclosed else None
+                        if unclosed:
+                            self._csv_prefix_read_reservations[path] = resources
+                # All parser roots are detached before any credit is returned.
+                raw = prefix = transport = text = None
+                del handles, handle
+                if not unclosed:
+                    resources.close()
+            if failure_name is not None:
+                if failure_name == "CSVOutputBudgetExceeded":
+                    raise CSVOutputBudgetExceeded("csv_output_byte_limit")
+                raise _CSVRecordUncertain("csv_prefix_" + failure_name)
+            if self._sidecar_file_stamp(path.lstat()) != stamp:
+                raise _CSVRecordUncertain("csv_prefix_source_replaced")
+            return summary
 
     def _v2_metadata_matches_current_schema(self, path: Path, contract: V2CsvContract) -> bool:
         # Only scalar results may outlive this source workspace. In particular,
@@ -1468,20 +1575,8 @@ class CSVLoggerService:
     ) -> bool:
         active_contract = contract or self._get_active_v2_contract()
         try:
-            with csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
-                reader = csv.reader(handle)
-                header = first_row = None
-                try:
-                    header = next(reader, None)
-                    first_row = next(reader, None)
-                    header_matches = header == list(active_contract.columns)
-                    actual_count = len(header or [])
-                    has_first_row = bool(first_row)
-                    first_row_matches = not first_row or first_row[0] == active_contract.schema_version
-                finally:
-                    del reader
-                    header = first_row = None
-            del handle
+            _, header_matches, actual_count, has_first_row, first_row_matches = self._v2_csv_prefix_summary(
+                csv_path, active_contract)
             sidecar_path = csv_path.with_suffix(".metadata.json")
             if sidecar_path.exists():
                 if not self._v2_metadata_matches_current_schema(sidecar_path, active_contract):
@@ -4359,7 +4454,7 @@ class CSVLoggerService:
 
     def _csv_needs_manual_recovery(self) -> bool:
         with self._runtime_lock:
-            return self._csv_manual_recovery_required
+            return self._csv_manual_recovery_required or bool(self._csv_prefix_read_failures)
 
     def _append_csv_file_boundary(self, record: dict[str, Any]) -> None:
         trace = self._persistence_trace
@@ -5079,6 +5174,10 @@ class CSVLoggerService:
             csv_metadata_read_unresolved_count = len(self._csv_metadata_read_failures)
             csv_metadata_read_unclosed_handle_count = sum(
                 handle is not None and not handle.closed for handle in self._csv_metadata_read_failures.values())
+            csv_prefix_read_unresolved_count = len(self._csv_prefix_read_failures)
+            csv_prefix_read_unclosed_source_count = sum(
+                handles is not None and any(handle is not None and not handle.closed for handle in handles)
+                for handles in self._csv_prefix_read_failures.values())
             csv_probe_workspace_bytes = self._csv_probe_workspace_bytes
             probe = self._csv_active_probe
             csv_probe_stage = ({"config_generation": probe[0], "sink_id": probe[1], "started_monotonic": probe[3]}
@@ -5131,6 +5230,8 @@ class CSVLoggerService:
             "csv_sidecar_write_failure_count": csv_sidecar_write_failure_count,
             "csv_metadata_read_unresolved_count": csv_metadata_read_unresolved_count,
             "csv_metadata_read_unclosed_handle_count": csv_metadata_read_unclosed_handle_count,
+            "csv_prefix_read_unresolved_count": csv_prefix_read_unresolved_count,
+            "csv_prefix_read_unclosed_source_count": csv_prefix_read_unclosed_source_count,
             "csv_probe_workspace_bytes": csv_probe_workspace_bytes,
             "csv_probe_stage": csv_probe_stage,
             "csv_pending_data_stages": csv_pending_data_stages,

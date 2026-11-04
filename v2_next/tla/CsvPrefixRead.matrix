@@ -1,0 +1,43 @@
+spec CsvPrefixRead.tla
+check INVARIANTS TypeOK BudgetSafe ReadOwned PrefixBound CleanupBeforeRefund RetainedOwned MarkerTruthful RetrySafe BorrowedRaw CloseOrder FieldRestored ScalarTruthful NoEscape TerminalClean
+check PROPERTIES Progress
+reach FullDenied | full-budget
+reach ParserDenied | parser-denied
+reach Successful | success
+reach Failed | parse-error
+reach Retained | before-top
+reach ClosedUncertain | after-raw
+reach BlockedLater | blocked-later
+reach HeaderOnly | header-only
+reach EmptyFirst | empty-first
+run success | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run full-budget | Callers=1 Capacity=67108864 Base=67108864 Peer=0 Pre=4099 Uni=65536 Parser=524288 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=16 History=104857600 Window=4096 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run parser-denied | Callers=1 Capacity=1 Base=0 Peer=0 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run unicode | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run parse-error | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="parse" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run source-error | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="opened" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run stamp-error | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="stamp" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run path-error | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="path" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run profile-error | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="profile" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run before-top | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeBefore" Depth=3 CloseTarget="top" SamePath=TRUE Ordered=TRUE
+run after-top | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeAfter" Depth=3 CloseTarget="top" SamePath=TRUE Ordered=TRUE
+run before-raw | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeBefore" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run after-raw | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeAfter" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run silent-open | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="silentOpen" Depth=3 CloseTarget="top" SamePath=TRUE Ordered=TRUE
+run blocked-later | Callers=2 Capacity=20 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeBefore" Depth=3 CloseTarget="top" SamePath=TRUE Ordered=TRUE
+run same-race | Callers=2 Capacity=20 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeBefore" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=FALSE
+run different-path | Callers=2 Capacity=20 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeBefore" Depth=3 CloseTarget="top" SamePath=FALSE Ordered=FALSE
+run header-only | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=1 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=4 History=100 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run empty-first | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=TRUE Match=TRUE Prefix=8 History=8 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run empty-file | Callers=1 Capacity=10 Base=0 Peer=0 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=0 Wanted=2 HeaderBlank=TRUE FirstBlank=TRUE Match=TRUE Prefix=0 History=0 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run mismatch | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=FALSE Prefix=8 History=100 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run open-error | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="open" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run unicode-preflight-io | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="unicode" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run unicode-denied | Callers=1 Capacity=1 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="ok" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run construct-depth1 | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="construct" Depth=1 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run construct-depth2 | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="construct" Depth=2 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run construct-depth3 | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="construct" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE
+run construct-before-depth1 | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="constructBefore" Depth=1 CloseTarget="top" SamePath=TRUE Ordered=TRUE
+run construct-before-depth2 | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="constructBefore" Depth=2 CloseTarget="top" SamePath=TRUE Ordered=TRUE
+run parse-before | Callers=1 Capacity=10 Base=0 Peer=2 Pre=1 Uni=2 Parser=5 Unicode=TRUE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="parseBefore" Depth=3 CloseTarget="top" SamePath=TRUE Ordered=TRUE
+run parser-denied-close-before | Callers=1 Capacity=1 Base=0 Peer=0 Pre=1 Uni=2 Parser=5 Unicode=FALSE Records=2 Wanted=2 HeaderBlank=FALSE FirstBlank=FALSE Match=TRUE Prefix=8 History=100 Window=4 FailAt=1 Mode="closeBefore" Depth=3 CloseTarget="raw" SamePath=TRUE Ordered=TRUE

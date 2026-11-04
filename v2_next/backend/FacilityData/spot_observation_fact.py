@@ -1433,13 +1433,17 @@ def _summary_csv_record_bytes(raw: Any) -> int:
     return _summary_csv_record_profile(raw)[0]
 
 
-def _summary_csv_record_profile(raw: Any) -> tuple[int, int, bool, bool]:
+def _summary_csv_record_profile(raw: Any, *, max_records: int | None = None) -> tuple[int, int, bool, bool]:
     """Size excel logical records without constructing decoded rows.
 
     Only default DictReader syntax is used here: comma, double quotes,
     doublequote=True, no escapechar/skipinitialspace, strict=False. Values are
     still parsed by stdlib csv; this scan only sizes their raw record boundary.
+    A prefix scan leaves raw at the end of its last required record. At most
+    one fixed window is read ahead; consuming decoders must use that extent.
     """
+    if max_records is not None and max_records < 1:
+        raise ValueError("CSV prefix requires at least one record")
     signature = raw.read(3)
     has_bom = signature == b"\xef\xbb\xbf"
     record = 3 if has_bom else 0
@@ -1451,11 +1455,15 @@ def _summary_csv_record_profile(raw: Any) -> tuple[int, int, bool, bool]:
     ascii_only = True
     state = 0  # field start / unquoted / quoted / after closing quote
     pending_cr = False
+    completed = 0
     with memoryview(bytearray(FACT_DIGEST_BUFFER_BYTES)) as window:
-        while count := raw.readinto(window):
+        while True:
+            start = raw.tell()
+            count = raw.readinto(window)
+            if not count:
+                break
             for index in range(count):
                 value = window[index]
-                ascii_only = ascii_only and value < 128
                 if pending_cr:
                     pending_cr = False
                     if value == 10:
@@ -1463,11 +1471,21 @@ def _summary_csv_record_profile(raw: Any) -> tuple[int, int, bool, bool]:
                         if header is None:
                             header = record + 1
                         record = state = 0
+                        completed += 1
+                        if completed == max_records:
+                            raw.seek(start + index + 1)
+                            return largest, header, ascii_only, has_bom
                         continue
                     largest = max(largest, record)
                     if header is None:
                         header = record
                     record = state = 0
+                    completed += 1
+                    if completed == max_records:
+                        # This byte belongs to the next record, not the CR.
+                        raw.seek(start + index)
+                        return largest, header, ascii_only, has_bom
+                ascii_only = ascii_only and value < 128
                 record += 1
                 if state == 2:
                     if value == 34:
@@ -1479,6 +1497,10 @@ def _summary_csv_record_profile(raw: Any) -> tuple[int, int, bool, bool]:
                     if header is None:
                         header = record
                     record = state = 0
+                    completed += 1
+                    if completed == max_records:
+                        raw.seek(start + index + 1)
+                        return largest, header, ascii_only, has_bom
                 elif state == 3:
                     state = 2 if value == 34 else (0 if value == 44 else 1)
                 elif state == 0:
@@ -1486,6 +1508,45 @@ def _summary_csv_record_profile(raw: Any) -> tuple[int, int, bool, bool]:
                 elif value == 44:
                     state = 0
     return max(largest, record), record if header is None else header, ascii_only, has_bom
+
+
+class _SummaryCsvPrefixRaw(io.RawIOBase):
+    """A seekable extent-limited view; the caller retains the actual file."""
+
+    def __init__(self, raw: Any, extent: int):
+        self.raw = raw
+        self.extent = extent
+        self.name = getattr(raw, "name", None)
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self.raw.tell()
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        position = offset + (self.tell() if whence == io.SEEK_CUR else self.extent if whence == io.SEEK_END else 0)
+        if whence not in (io.SEEK_SET, io.SEEK_CUR, io.SEEK_END) or not 0 <= position <= self.extent:
+            raise ValueError("seek outside CSV prefix")
+        return self.raw.seek(position)
+
+    def readinto(self, target: Any) -> int:
+        if self.closed:
+            raise ValueError("read of closed CSV prefix")
+        remaining = self.extent - self.tell()
+        if remaining < 0:
+            raise csv.Error("CSV prefix position changed")
+        with memoryview(target).cast("B") as view:
+            return self.raw.readinto(view[:min(len(view), remaining)]) or 0
+
+    def close(self) -> None:
+        # TextIO/BufferedReader may close this view, never the actual file.
+        # The owner confirms that file's close before refunding its leases.
+        self.raw = None
+        super().close()
 
 
 class _SummaryAsciiRaw(io.RawIOBase):

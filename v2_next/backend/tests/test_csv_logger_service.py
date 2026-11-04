@@ -70,6 +70,361 @@ except Exception:
 
 
 class CSVLoggerServiceTests(unittest.TestCase):
+    def test_csv_prefix_profile_matches_raw_csv_records_without_scanning_tail(self) -> None:
+        import itertools
+        from backend.FacilityData.spot_observation_fact import _summary_csv_record_profile, _SummaryCsvPrefixRaw
+
+        # Independent stdlib reader counts the physical lines actually used.
+        class Lines:
+            def __init__(self, value):
+                self.text = io.StringIO(value, newline="")
+                self.bytes = 0
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                line = self.text.readline()
+                if not line:
+                    raise StopIteration
+                self.bytes += len(line.encode("utf-8"))
+                return line
+
+        samples = itertools.chain(
+            ("".join(values) for size in range(5) for values in itertools.product('a,"\r\n', repeat=size)),
+            ['é,汉\n😀,é\r\n' + "z" * 10000, '\n\r\n😀', '"é\r\n汉","a""😀"\rZ\n',
+             '\ufeffa,b\n1,2\n', '\ufeff', '"' + 'x' * 4095 + '\r\n' + 'y' * 4096 + '"\r\nnext\n'])
+        for value in samples:
+            encoded = value.encode("utf-8")
+            bom = value.startswith("\ufeff")
+            for limit in (1, 2):
+                lines = Lines(value[1:] if bom else value)
+                reference = csv.reader(lines)
+                expected = [next(reference, None) for _ in range(limit)]
+                raw = io.BytesIO(encoded)
+                _summary_csv_record_profile(raw, max_records=limit)
+                extent = raw.tell()
+                self.assertEqual(extent, lines.bytes + (3 if bom else 0), (value[:100], limit))
+                raw.seek(0)
+                view = _SummaryCsvPrefixRaw(raw, extent)
+                with io.TextIOWrapper(io.BufferedReader(view), encoding="utf-8-sig", newline="") as text:
+                    self.assertEqual(list(csv.reader(text)), [row for row in expected if row is not None])
+                self.assertFalse(raw.closed, "The extent view must not own the actual source close")
+                raw.close()
+
+    def test_csv_prefix_reopens_actual_admitted_large_fields_without_changing_bytes(self) -> None:
+        from backend.FacilityData.persistence_payload import csv_parser_field_limit
+
+        for character in ("X", "é", "😀"):
+            with self.subTest(character=character), self.create_temp_dir() as root:
+                service = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_sidecar_enabled=False, csv_v2_operational_fields_enabled=False,
+                                     csv_v2_temperature_hardening_enabled=False)
+                value = character * (1024**2)
+                data = self.create_data("2026-03-09T07:20:25.000", 30.0)
+                data.operator_metadata_missing_fields = [value]
+                with patch.object(config, "SPOT_OBSERVATION_FACT_ENABLED", False), \
+                        patch.object(config, "SPOT_IMAGE_CAPTURE_ENABLED", False):
+                    service.start()
+                    try:
+                        self.assertEqual(service.enqueue_detailed(data)["status"], "ACCEPTED")
+                    finally:
+                        self.assertTrue(service.stop(timeout_sec=15))
+                path, = self.list_v2_files(root)
+                original, previous_limit = path.read_bytes(), csv.field_size_limit()
+                self.assertTrue(service._v2_header_matches_current_schema(path))
+                self.assertTrue(service._v2_header_matches_known_schema(path))
+                self.assertEqual(csv.field_size_limit(), previous_limit)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                with path.open(encoding="utf-8-sig", newline="") as handle, \
+                        csv_parser_field_limit(len(original)):
+                    self.assertEqual(next(csv.DictReader(handle))["operator_metadata_missing_fields"], value)
+
+    def test_csv_prefix_all_prechecks_refuse_full_pool_before_opening_source(self) -> None:
+        from backend.FacilityData.repository import CSV_PENDING_PAYLOAD_BYTE_LIMIT, CSVOutputBudgetExceeded
+
+        with self.create_temp_dir() as root:
+            service, path, metadata = self._seed_v2_compatibility_metadata(root)
+            original = {p: p.read_bytes() for p in (path, metadata)}
+            opened = []
+            original_open = Path.open
+
+            def observed_open(file, *args, **kwargs):
+                opened.append(file)
+                return original_open(file, *args, **kwargs)
+
+            checks = (lambda: service._v2_header_matches_current_schema(path),
+                      lambda: service._v2_header_matches_known_schema(path),
+                      lambda: service._v2_rollover_path_for_contract(path, service._get_active_v2_contract()))
+            with service._reserve_csv_output(CSV_PENDING_PAYLOAD_BYTE_LIMIT), patch.object(Path, "open", observed_open):
+                for check in checks:
+                    with self.assertRaises(CSVOutputBudgetExceeded):
+                        check()
+            self.assertEqual(opened, [])
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual({p: p.read_bytes() for p in original}, original)
+
+    def test_csv_prefix_preflight_and_decoder_only_read_required_records(self) -> None:
+        with self.create_temp_dir() as root:
+            service, path, _ = self._seed_v2_compatibility_metadata(root)
+            prefix = path.read_bytes()
+            # Invalid/huge later rows cannot affect a header/first-row check.
+            path.write_bytes(prefix + b'\xff,"' + b"z" * (5 * 1024**2))
+            original = path.read_bytes()
+            opened, reads = [], []
+            original_open = Path.open
+
+            class Reader:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def read(self, size=-1):
+                    reads.append((self.handle.tell(), size, service.get_runtime_state()["pending_payload_bytes"]))
+                    return self.handle.read(size)
+
+                def readinto(self, target):
+                    reads.append((self.handle.tell(), len(target), service.get_runtime_state()["pending_payload_bytes"]))
+                    return self.handle.readinto(target)
+
+            def observed_open(file, mode="r", *args, **kwargs):
+                handle = original_open(file, mode, *args, **kwargs)
+                if file == path and "r" in mode:
+                    opened.append(Reader(handle))
+                    return opened[-1]
+                return handle
+
+            with patch.object(Path, "open", observed_open):
+                self.assertTrue(service._v2_header_matches_current_schema(path))
+            self.assertEqual(len(opened), 1)
+            self.assertTrue(opened[0].closed)
+            self.assertTrue(reads)
+            self.assertTrue(all(size >= 0 and charge > 0 for _, size, charge in reads))
+            self.assertLessEqual(max(start + size for start, size, _ in reads), len(prefix) + 4096)
+            self.assertLessEqual(sum(size for _, size, _ in reads), len(prefix) * 2 + 4099)
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+
+    def test_csv_prefix_preserves_blank_first_record_and_header_only_semantics(self) -> None:
+        with self.create_temp_dir() as root:
+            service = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=False, csv_v2_operational_fields_enabled=False,
+                                 csv_v2_temperature_hardening_enabled=False)
+            path = root / "source.csv"
+            contract = service._get_active_v2_contract()
+            for ending in ("\r", "\n", "\r\n"):
+                header = ",".join(contract.columns) + ending
+                for body, expected in ((header, True), (header + ending + "wrong,ignored" + ending, True),
+                                       (header + "wrong,version" + ending, False), (ending + header, False)):
+                    with self.subTest(ending=ending, body=body[:30]):
+                        path.write_bytes(body.encode("utf-8"))
+                        self.assertEqual(service._v2_header_matches_current_schema(path), expected)
+
+    def test_csv_prefix_uncertain_source_close_retains_credit_and_blocks_reuse(self) -> None:
+        for after_close in (False, True):
+            with self.subTest(after_close=after_close), self.create_temp_dir() as root:
+                service, path, metadata = self._seed_v2_compatibility_metadata(root)
+                original = {p: p.read_bytes() for p in (path, metadata)}
+                readers = []
+                original_open = Path.open
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+                        self.close_calls = 0
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def close(self):
+                        self.close_calls += 1
+                        if after_close:
+                            self.handle.close()
+                        raise OSError("injected prefix raw close uncertainty")
+
+                def observed_open(file, mode="r", *args, **kwargs):
+                    handle = original_open(file, mode, *args, **kwargs)
+                    if file == path and "r" in mode:
+                        readers.append(Reader(handle))
+                        return readers[-1]
+                    return handle
+
+                try:
+                    with patch.object(Path, "open", observed_open):
+                        with self.assertRaises(OSError) as caught:
+                            service._v2_header_matches_current_schema(path)
+                        self.assertIsNone(caught.exception.__context__)
+                        state = service.get_runtime_state()
+                        self.assertEqual(state["csv_prefix_read_unresolved_count"], 1)
+                        self.assertEqual(state["csv_prefix_read_unclosed_source_count"], int(not after_close))
+                        self.assertEqual(state["pending_payload_bytes"] > 0, not after_close)
+                        self.assertEqual(path in service._csv_prefix_read_reservations, not after_close)
+                        self.assertFalse(service.stop())
+                        with self.assertRaises(OSError):
+                            service._v2_header_matches_current_schema(path)
+                        with self.assertRaisesRegex(RuntimeError, "prefix reader cleanup"):
+                            service.start()
+                        self.assertEqual(len(readers), 1)
+                        self.assertEqual(readers[0].close_calls, 1)
+                    self.assertFalse(service._csv_sidecar_generations)
+                    self.assertFalse(service._csv_sidecar_receipts)
+                    self.assertEqual({p: p.read_bytes() for p in original}, original)
+                finally:
+                    for reader in readers:
+                        reader.handle.close()
+                    for reservation in service._csv_prefix_read_reservations.values():
+                        reservation.close()
+
+    def test_csv_prefix_parse_error_releases_error_contents_before_refund(self) -> None:
+        import gc
+        import weakref
+
+        with self.create_temp_dir() as root:
+            service, path, _ = self._seed_v2_compatibility_metadata(root)
+            original, previous_limit = path.read_bytes(), csv.field_size_limit()
+            documents, refunds = [], []
+            reserve = service._reserve_csv_output
+
+            class Document(str):
+                pass
+
+            class FailedReader:
+                def __next__(self):
+                    content = Document("X" * (1024**2))
+                    documents.append(weakref.ref(content))
+                    raise ValueError(content)
+
+            @contextmanager
+            def observed_reserve(size, **kwargs):
+                with reserve(size, **kwargs):
+                    try:
+                        yield
+                    finally:
+                        gc.collect()
+                        refunds.append(all(document() is None for document in documents))
+
+            with patch.object(service, "_reserve_csv_output", observed_reserve), \
+                    patch.object(csv, "reader", side_effect=lambda *_args, **_kwargs: FailedReader()):
+                with self.assertRaises(OSError) as caught:
+                    service._v2_header_matches_current_schema(path)
+            self.assertIsNone(caught.exception.__context__)
+            self.assertIsNone(caught.exception.__cause__)
+            self.assertEqual(len(documents), 1)
+            self.assertTrue(refunds and all(refunds))
+            self.assertEqual(csv.field_size_limit(), previous_limit)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_csv_prefix_text_close_failure_keeps_the_entire_chain_until_manual_cleanup(self) -> None:
+        from backend.FacilityData import repository
+
+        for after_close in (False, True):
+            with self.subTest(after_close=after_close), self.create_temp_dir() as root:
+                service, path, _ = self._seed_v2_compatibility_metadata(root)
+                original, wrappers = path.read_bytes(), []
+                constructor = io.TextIOWrapper
+
+                class Text:
+                    def __init__(self, handle):
+                        self.handle = handle
+                        self.close_calls = 0
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def close(self):
+                        self.close_calls += 1
+                        if after_close:
+                            self.handle.close()
+                        raise OSError("injected text close uncertainty")
+
+                def observed_text(*args, **kwargs):
+                    wrappers.append(Text(constructor(*args, **kwargs)))
+                    return wrappers[-1]
+
+                try:
+                    with patch.object(repository.io, "TextIOWrapper", observed_text):
+                        with self.assertRaises(OSError):
+                            service._v2_header_matches_current_schema(path)
+                    retained = service._csv_prefix_read_failures[path]
+                    self.assertEqual(wrappers[0].close_calls, 1)
+                    self.assertEqual(retained is not None, not after_close)
+                    if retained is not None:
+                        self.assertIs(retained[0], wrappers[0])
+                        self.assertFalse(retained[-1].closed, "Do not close a child after its owner's close failed")
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"] > 0, not after_close)
+                    self.assertFalse(service.stop())
+                    self.assertEqual(path.read_bytes(), original)
+                finally:
+                    for wrapper in wrappers:
+                        wrapper.handle.close()
+                    for handles in service._csv_prefix_read_failures.values():
+                        for handle in handles or ():
+                            if handle is not None and not handle.closed:
+                                handle.close()
+                    for reservation in service._csv_prefix_read_reservations.values():
+                        reservation.close()
+
+    def test_csv_prefix_parser_denial_closes_raw_without_allocating_reader(self) -> None:
+        from backend.FacilityData.repository import CSV_PENDING_PAYLOAD_BYTE_LIMIT, CSVOutputBudgetExceeded
+        from backend.FacilityData.spot_observation_fact import FACT_DIGEST_BUFFER_BYTES
+
+        with self.create_temp_dir() as root:
+            service, path, _ = self._seed_v2_compatibility_metadata(root)
+            original, readers = path.read_bytes(), []
+            original_open, original_reader = Path.open, csv.reader
+
+            def observed_open(file, *args, **kwargs):
+                result = original_open(file, *args, **kwargs)
+                if file == path:
+                    readers.append(result)
+                return result
+
+            with service._reserve_csv_output(CSV_PENDING_PAYLOAD_BYTE_LIMIT - FACT_DIGEST_BUFFER_BYTES - 3), \
+                    patch.object(Path, "open", observed_open), patch.object(csv, "reader", wraps=original_reader) as parser:
+                with self.assertRaises(CSVOutputBudgetExceeded):
+                    service._v2_header_matches_current_schema(path)
+                parser.assert_not_called()
+            self.assertEqual(len(readers), 1)
+            self.assertTrue(readers[0].closed)
+            self.assertFalse(service._csv_prefix_read_failures)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(path.read_bytes(), original)
+
+    def test_csv_prefix_replaced_or_invalid_source_refuses_without_rollover(self) -> None:
+        with self.create_temp_dir() as root:
+            service, path, metadata = self._seed_v2_compatibility_metadata(root)
+            original = {p: p.read_bytes() for p in (path, metadata)}
+            saved, swapped = root / "preserved.csv", False
+            original_open = Path.open
+
+            def swapped_open(file, mode="r", *args, **kwargs):
+                nonlocal swapped
+                if file == path and "r" in mode and not swapped:
+                    swapped = True
+                    path.rename(saved)
+                    path.write_bytes(b"foreign CSV\n")
+                return original_open(file, mode, *args, **kwargs)
+
+            with patch.object(Path, "open", swapped_open), self.assertRaises(OSError):
+                service._v2_header_matches_current_schema(path)
+            self.assertEqual(path.read_bytes(), b"foreign CSV\n")
+            self.assertEqual(saved.read_bytes(), original[path])
+            self.assertEqual(metadata.read_bytes(), original[metadata])
+            self.assertFalse(service._csv_prefix_read_failures)
+            path.write_bytes(b"\xffinvalid first record\n")
+            previous_limit = csv.field_size_limit()
+            with self.assertRaises(OSError) as caught:
+                service._v2_header_matches_current_schema(path)
+            self.assertIsNone(caught.exception.__context__)
+            self.assertEqual(csv.field_size_limit(), previous_limit)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(path.read_bytes(), b"\xffinvalid first record\n")
+            self.assertEqual(set(root.glob("*.csv")), {path, saved})
+
     def test_manifest_csv_reader_mixed_width_rows_keep_independent_storage_bounds(self) -> None:
         for wide_fields in (["é😀"], ["😀" * (3 * 1024**2 // 4)] * 2):
             with self.subTest(wide_characters=sum(map(len, wide_fields))):
@@ -10853,6 +11208,8 @@ raise AssertionError('The actual retirement boundary was not reached')
             service, path, metadata = self._seed_v2_compatibility_metadata(root, "é" * (2 * 1024**2))
             original = metadata.read_bytes()
             reserve = service._reserve_csv_output
+            metadata_check = service._v2_metadata_matches_current_schema
+            reading_metadata = False
             documents = []
             refunds = []
             parse_charges = []
@@ -10866,16 +11223,28 @@ raise AssertionError('The actual retirement boundary was not reached')
                 parse_charges.append(service.get_runtime_state()["pending_payload_bytes"])
                 raise json.JSONDecodeError("injected metadata decode failure", document, 0)
 
+            def observed_metadata_check(*args, **kwargs):
+                nonlocal reading_metadata
+                reading_metadata = True
+                try:
+                    return metadata_check(*args, **kwargs)
+                finally:
+                    reading_metadata = False
+
             @contextmanager
             def observed_reserve(size, **kwargs):
                 with reserve(size, **kwargs):
                     try:
                         yield
                     finally:
-                        gc.collect()
-                        refunds.append(all(document() is None for document in documents))
+                        # The CSV prefix now has its own earlier reservations.
+                        # Keep this observer on the actual metadata call only.
+                        if reading_metadata:
+                            gc.collect()
+                            refunds.append(all(document() is None for document in documents))
 
-            with patch.object(json, "loads", failed_parse), patch.object(service, "_reserve_csv_output", observed_reserve):
+            with patch.object(json, "loads", failed_parse), patch.object(service, "_reserve_csv_output", observed_reserve), \
+                    patch.object(service, "_v2_metadata_matches_current_schema", observed_metadata_check):
                 with self.assertRaises((OSError, json.JSONDecodeError)) as failure:
                     service._v2_header_matches_current_schema(path)
             self.assertEqual(parse_charges, [9 * (len(original) + 1) + io.DEFAULT_BUFFER_SIZE])
