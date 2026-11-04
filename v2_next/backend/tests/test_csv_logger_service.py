@@ -10596,6 +10596,63 @@ raise AssertionError('The actual retirement boundary was not reached')
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             self.assertIsNone(metadata["schema_metadata"]["git_commit"])
 
+    def test_v2_metadata_read_uncertainty_does_not_select_schema_rollover(self) -> None:
+        from backend.FacilityData.temperature_operational import TEMPERATURE_OPERATIONAL_RULE_VERSION
+
+        cases = (("permission", PermissionError("metadata temporarily locked"), None),
+                 ("read", OSError("metadata transient read error"), None),
+                 ("invalid_json", None, b"{"), ("invalid_utf8", None, b"\xff"))
+        for name, failure, damaged in cases:
+            with self.subTest(failure=name), self.create_temp_dir() as tmp_dir:
+                service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
+                service.apply_config(csv_v2_operational_fields_enabled=True, csv_v2_sidecar_enabled=True)
+                contract = service._get_active_v2_contract()
+                path = tmp_dir / "Factory_Integrated_Log_v2_20260309_072025.csv"
+                with path.open("w", encoding="utf-8-sig", newline="") as handle:
+                    writer = csv.writer(handle)
+                    writer.writerow(contract.columns)
+                    writer.writerow([contract.schema_version, *[""] * (len(contract.columns) - 1)])
+                metadata_path = path.with_suffix(".metadata.json")
+                metadata_text = json.dumps({"schema_metadata": {
+                    "schema_version": contract.schema_version,
+                    "temperature_operational_rule_version": TEMPERATURE_OPERATIONAL_RULE_VERSION,
+                }})
+                metadata_path.write_text(metadata_text, encoding="utf-8")
+                if damaged is not None:
+                    metadata_path.write_bytes(damaged)
+                original = {file: file.read_bytes() for file in tmp_dir.iterdir()}
+                open_file = Path.open
+
+                def temporarily_locked(file, mode="r", *args, **kwargs):
+                    if file == metadata_path and "r" in mode and failure is not None:
+                        raise failure
+                    return open_file(file, mode, *args, **kwargs)
+
+                with patch.object(Path, "open", temporarily_locked):
+                    handle, writer = service._open_v2_log_file("20260309_072025", "Factory_Integrated_Log_v2")
+                    if handle is not None:
+                        handle.close()
+                self.assertEqual(set(tmp_dir.iterdir()), set(original),
+                                 "An unreadable current contract must not create a schema rollover")
+                for file, content in original.items():
+                    self.assertEqual(file.read_bytes(), content)
+                self.assertIsNone(handle)
+                self.assertIsNone(writer)
+                if damaged is not None:
+                    # Explicit fixture repair is separate from the product's
+                    # refusal; the open operation must not rewrite bad data.
+                    metadata_path.write_text(metadata_text, encoding="utf-8")
+                    original[metadata_path] = metadata_path.read_bytes()
+                handle, writer = service._open_v2_log_file("20260309_072025", "Factory_Integrated_Log_v2")
+                try:
+                    self.assertIsNotNone(handle)
+                    self.assertIsNotNone(writer)
+                    self.assertEqual(service._current_v2_csv_path, path)
+                finally:
+                    if handle is not None:
+                        handle.close()
+                self.assertEqual({file: file.read_bytes() for file in tmp_dir.iterdir()}, original)
+
     def test_v2_writer_refuses_append_when_existing_header_mismatches_schema(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)

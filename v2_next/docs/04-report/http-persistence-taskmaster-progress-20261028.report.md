@@ -3494,10 +3494,47 @@ Latin1 설정 전체2Mi문자는 설명 파일에서 그대로 확인했으며, 
 - SHA256: `48e9066d095f26193890ec72bdc85c040938d153207e72bce4f645022e06717f`.
 - 재검사: JSON의 native/static 명령을 사용한다. 모델은 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataSizeContract.matrix`, `python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataSizeContract.mutations`, `<skill-dir>/scripts/lean-check.sh <repo>/lean`이다. 이번 실행의 원래 명령/전체 출력/exit/hash는 JSON에 연결돼 있다.
 
+## 7.4 진행 — 불확실한 읽기의 CSV 전환 차단·283개 회귀 확인, 미예약 읽기 RED 보존 (2026-11-04)
+
+크기 계약 수정 commit은 `c66417ca`다. 다음 호환성 검사에서 정상 기존 CSV의 metadata 읽기 실패를
+`False`로 반환해 새 schema/rule CSV를 만드는 RED를 확인했다. 파일 잠금·일반 OSError·손상JSON·잘못된UTF-8의4조건과,
+중간 schema 전환 대상의 metadata 잠금 조건을 실제 파일로 재현했다. 원본 파일은 삭제/변경하지 않고도 잘못된 새 경로가 생성된다.
+두 시험의5개 실패 조건·exit1·원래 로그는 [RED 명령/소스/로그](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-compatibility-read-budget-r1/red-r3/receipt.json)에 있다.
+읽기 실패를 상위 open의 중단으로 전달하도록 최소 수정했다. 두 회귀 시험의5조건은 GREEN이며 원본과파일 목록을 보존하고 오류 해소 뒤 원래 경로를 다시 사용했다.
+최종 소스의 `test_csv_logger_service`·`test_csv_v2_4_operational_contract`·`test_temperature_diagnostics_reason`
+**283개·417.032초·0 skip·exit0**을 확인했다. 13개 소스의 전후hash와 전체 로그를 대조했다.
+확인된 구형 schema/rule 전환·이전 전환 파일 재사용·충돌 대상 보존·CSV 저장/마감 회귀를 포함한다.
+Ruff 변경3파일·프로젝트 Mypy14소스도 exit0이다. 직전728개 검산은 `c66417ca`의 크기 계약 근거로 보존하며
+이번283개와 합산해 서로 다른 독립 시험 수로 부르지 않는다. 전체health·설치본 검사는 아직 아니다.
+
+|형식 검사 대상|속성·가정·범위|결과|
+|---|---|---|
+|`CSVCompatibilityDecision`|읽기 불확실성이 다른 경로 선택/append 허가의 근거가 되지 않음(`NoUnknownAuthorization`), 확인한 mismatch/known 결과에서만 전환(`RolloverProof`), 기존 최종 대상은 실제current 확인 뒤에만 open 허가(`OpenProof`). 단일writer·고정된 파일 상태와 일시적읽기fault·최대2회명시호출.|TLC23/23구성·9/9도달 검사·163상태·exit0. 의도적오류9/9검출·exit0.|
+
+이는 지정한 유한 판정 상태/순서를 탐색한 결과이며 실제파일 전체/파서/동시파일변경/append transaction/메모리/닫기 소유권 증명이 아니다.
+속성은 제품 수정 전 UTC00:35:26.398321에 동결했다. 기본경로와중간schema후보에서 원래unknown→False를 복원한 모델 RED는
+같은 실제파일 실패에 대응하므로 **reproduced**다. 운영옵션OFF/ON을 모두 별도네이티브 시험했다고 확대하지 않는다.
+읽기에 성공한 old/missing legacy rule은 mismatch로 구분해 정상전환을 유지했다. model-only 실패는 없었다.
+두 번째호출은 오류가해소된 뒤 사용자가명시적으로 다시open한 유한조건이며 자동재시도/무한I/O종료/공정실행 보장이 아니다.
+CSV 경로 선택과 보존은 고위험이어서 일반회귀에 더해 이 판정모델을 적용했다. 큐/drain/예약 산술·Count/sentinel/TTL·이력/커서는 바꾸지 않았다.
+
+### 다음 경계 — 예약 없는 호환성 읽기의 실제 RED
+
+같은 최종소스에서 CSV 공유credit **67,108,864바이트 전부**를 다른 작업의 점유로 둔 격리재현을 수행했다.
+기존CSV 첫행과 **4,194,478바이트** metadata를 실제로 읽고호환성True를 반환했다.
+추가예약이 불가능할 때 `CSVOutputBudgetExceeded`를 기대한 시험은 **1개실패·0오류·exit1**이었다.
+원래입력2파일의hash·최종credit0·제품소스불변을 확인했다. 실제RSS초과나전체재시작을측정한 것이 아니라,
+해당읽기가합산예약을거치지않는다는재현이다. 새실패를기존283개통과에숨기거나이읽기경계를완료로표시하지않는다.
+기존CSV전체를매번preflight하는퇴행을피하면서header/첫logical행과설명파일의작업공간·오류/close소유권을보완하는것이다음작업이다.
+
+- [283개 회귀·판정 모델·다음 읽기 예약 RED 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-compatibility-read-budget-r1/regression-wide-r1/verification.json)
+- SHA256: `bc5d614716b508774e725892394fb3d62a3d85c8e2d8ff956ed0867252293b50`.
+- 재검사: JSON의native/static 명령과 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/CSVCompatibilityDecision.matrix`, `python3 <skill-dir>/scripts/mutate.py <repo>/tla/CSVCompatibilityDecision.mutations`를 사용한다. 실제명령/로그/exit/hash는JSON의root 재실행기록에있다.
+
 ## 현재 상태
 
 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 대기열·이미지 인코딩/전체decode의 선택한 메모리 비용은 새18회/9쌍으로 확인했다.
 큰 CSV 설명 파일의 생성/마감1MiB 계약 불일치는 보완·검증했다. 기존 파일 호환성 검사에서는 아직 CSV 첫 행과 설명 파일을 예약 없이 읽는다.
-이 경계의 예산 부족을 schema 불일치로 오인하는지도 재현해 보완해야 한다. 공유 예산 거절·0.5초fact 후속decode 실패의 처리/마감도 남는다.
-최종14회 시간 관찰의 tick재설정0·최대0.607초 간격과 모든 이전 실패/측정값은 보존한다.
+읽기불확실성의잘못된schema전환은차단·검증했다. 공유 예산 거절·0.5초fact 후속decode 실패의 처리/마감도 남는다.
+이전14회와새6회 시간관찰·최대0.607초 간격과모든 이전실패/측정값을보존한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.

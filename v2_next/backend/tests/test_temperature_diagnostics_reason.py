@@ -219,6 +219,40 @@ class DiagnosticsReasonCsvTests(unittest.TestCase):
             for path, original in preserved.items():
                 self.assertEqual(path.read_bytes(), original)
 
+    def test_unreadable_schema_target_does_not_create_another_rule_rollover(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            writer, timestamp, _, schema_target, preserved = self._prepare_existing_schema_rollover(
+                root, "temperature-operational-v6")
+            metadata_path = schema_target.with_suffix(".metadata.json")
+            original_open = Path.open
+
+            def unreadable_metadata(path, mode="r", *args, **kwargs):
+                if path == metadata_path and "r" in mode:
+                    raise PermissionError("schema target metadata temporarily locked")
+                return original_open(path, mode, *args, **kwargs)
+
+            with patch.object(Path, "open", unreadable_metadata):
+                handle, csv_writer = writer._open_v2_log_file(writer._filename_timestamp(timestamp),
+                                                            "Factory_Integrated_Log_v2")
+                writer._close_file(handle)
+            self.assertEqual(set(root.iterdir()), set(preserved))
+            for path, content in preserved.items():
+                self.assertEqual(path.read_bytes(), content)
+            self.assertIsNone(handle)
+            self.assertIsNone(csv_writer)
+            handle, csv_writer = writer._open_v2_log_file(writer._filename_timestamp(timestamp),
+                                                        "Factory_Integrated_Log_v2")
+            try:
+                self.assertIsNotNone(handle)
+                self.assertIsNotNone(csv_writer)
+                self.assertEqual(writer._current_v2_csv_path, schema_target)
+            finally:
+                writer._close_file(handle)
+            self.assertEqual(set(root.iterdir()), set(preserved))
+            for path, content in preserved.items():
+                self.assertEqual(path.read_bytes(), content)
+
     def test_conflicting_rule_target_after_schema_rollover_is_not_overwritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

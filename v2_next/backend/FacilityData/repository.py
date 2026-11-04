@@ -1446,7 +1446,9 @@ class CSVLoggerService:
                 return False
         except Exception as exc:
             self.logger.warning("Failed to read CSV v2 header for compatibility check: %s", exc)
-            return False
+            # An unreadable contract is not evidence of a schema mismatch.
+            # Let the opener refuse this attempt instead of choosing a new file.
+            raise
         expected_columns = list(active_contract.columns)
         if header != expected_columns:
             expected_count = len(expected_columns)
