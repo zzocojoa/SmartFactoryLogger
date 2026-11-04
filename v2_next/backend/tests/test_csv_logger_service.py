@@ -8136,6 +8136,13 @@ raise AssertionError('The actual retirement boundary was not reached')
                 self.assertFalse(result["closed"])
                 self.assertEqual(result["state"]["pending_event_count"], 20)
                 self.assertEqual(result["state"]["uncertain_csv_file_count"], 1)
+                outcomes = result["state"]["csv_persistence_outcomes"]
+                self.assertTrue(outcomes["current_state_counts_reconciled"])
+                states = outcomes["current_state_counts"]["csv_v1"]
+                self.assertGreater(states["UNCERTAIN"], 0)
+                self.assertEqual((states["COMMITTED"], states["DATA_WRITTEN_EVIDENCE_PENDING"], states["FAILED"]),
+                                 (0, 0, 0))
+                self.assertEqual(sum(states.values()), 20)
 
     def test_csv_retry_does_not_restore_unexpectedly_removed_rows(self) -> None:
         def remove_written_rows(path):
@@ -8410,6 +8417,14 @@ raise AssertionError('The actual retirement boundary was not reached')
                         self.assertEqual(outcomes["sinks"]["csv_v1"]["committed_count"], 0)
                         self.assertEqual(outcomes["sinks"]["csv_v2"]["committed_count"], 0)
                         self.assertTrue(outcomes["counts_reconciled"])
+                        self.assertEqual(outcomes["current_state_contract"], "REQUIRED_SINK_CURRENT_STATES_V1")
+                        self.assertTrue(outcomes["current_state_counts_reconciled"])
+                        for sink in ("csv_v1", "csv_v2"):
+                            selected = sink == "csv_v1" or v2
+                            self.assertEqual(outcomes["current_state_counts"][sink], {
+                                "COMMITTED": 0, "DATA_WRITTEN_EVIDENCE_PENDING": 2 if selected else 0,
+                                "RECOVERY_PENDING": 0, "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
+                            })
                         before_bytes = {path: path.read_bytes() for path in tmp_dir.glob("*.csv")}
                         self.assertEqual(len(before_bytes), 2 if v2 else 1)
                         self.assertTrue(all(len(self.read_rows(path)) == 3 for path in before_bytes))
@@ -8422,6 +8437,14 @@ raise AssertionError('The actual retirement boundary was not reached')
                             time.sleep(.01)
                         self.assertEqual(after["pending_event_count"], 0, "recovered evidence did not release CSV events")
                         self.assertEqual(after["csv_data_written_evidence_pending_count"], 0)
+                        outcomes = after["csv_persistence_outcomes"]
+                        self.assertTrue(outcomes["current_state_counts_reconciled"])
+                        for sink in ("csv_v1", "csv_v2"):
+                            selected = sink == "csv_v1" or v2
+                            self.assertEqual(outcomes["current_state_counts"][sink], {
+                                "COMMITTED": 2 if selected else 0, "DATA_WRITTEN_EVIDENCE_PENDING": 0,
+                                "RECOVERY_PENDING": 0, "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
+                            })
                         self.assertEqual(after["pending_source_payload_bytes"], 0)
                         with service._runtime_lock:
                             self.assertEqual(service._pending_decoded_payloads, {},
@@ -8585,6 +8608,15 @@ raise AssertionError('The actual retirement boundary was not reached')
                     self.assertEqual(outcomes["sinks"]["csv_v2"],
                                      {"accepted_count": 1, "committed_count": 0, "failed_count": 0, "outstanding_count": 1})
                     self.assertTrue(outcomes["counts_reconciled"])
+                    self.assertTrue(outcomes["current_state_counts_reconciled"])
+                    self.assertEqual(outcomes["current_state_counts"]["csv_v1"], {
+                        "COMMITTED": 1, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 0,
+                        "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
+                    })
+                    self.assertEqual(outcomes["current_state_counts"]["csv_v2"], {
+                        "COMMITTED": 0, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 1,
+                        "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
+                    })
                 finally:
                     allow_v2.set()
                     closed = service.stop(timeout_sec=5)
@@ -8597,6 +8629,10 @@ raise AssertionError('The actual retirement boundary was not reached')
             for sink in ("csv_v1", "csv_v2"):
                 self.assertEqual(outcomes["sinks"][sink],
                                  {"accepted_count": 1, "committed_count": 1, "failed_count": 0, "outstanding_count": 0})
+                self.assertEqual(outcomes["current_state_counts"][sink], {
+                    "COMMITTED": 1, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 0,
+                    "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
+                })
             for path in self.list_v1_files(tmp_dir) + self.list_v2_files(tmp_dir):
                 self.assertEqual(len(self.read_rows(path)), 2)
 
@@ -9737,6 +9773,13 @@ raise AssertionError('The actual retirement boundary was not reached')
                     second = service.enqueue_detailed(self.create_data("2026-03-09T07:20:26.000", 31.0))
                     service.apply_config(log_path=new_dir, csv_v1_enabled=False, csv_v2_enabled=True)
                     third = service.enqueue_detailed(self.create_data("2026-03-09T07:20:27.000", 32.0))
+                    outcomes = service.get_runtime_state()["csv_persistence_outcomes"]
+                    self.assertTrue(outcomes["current_state_counts_reconciled"])
+                    for sink, count in (("csv_v1", 2), ("csv_v2", 1)):
+                        self.assertEqual(outcomes["current_state_counts"][sink], {
+                            "COMMITTED": 0, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 0,
+                            "UNCERTAIN": 0, "PENDING": count, "FAILED": 0,
+                        }, "queued output must retain its admitted sink across the configuration change")
                 finally:
                     release.set()
                     self.assertTrue(service.stop(timeout_sec=5))
@@ -9774,6 +9817,15 @@ raise AssertionError('The actual retirement boundary was not reached')
             state = service.get_runtime_state()["persistence_trace"]
             self.assertEqual(state["pending_records"], 0)
             self.assertEqual(state["failure_count"], 0)
+
+            outcomes = service.get_runtime_state()["csv_persistence_outcomes"]
+            self.assertTrue(outcomes["current_state_counts_reconciled"])
+            self.assertEqual(outcomes["fully_committed_event_count"], 3)
+            for sink, count in (("csv_v1", 2), ("csv_v2", 1)):
+                self.assertEqual(outcomes["current_state_counts"][sink], {
+                    "COMMITTED": count, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 0,
+                    "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
+                })
 
     def test_config_flush_error_preserves_next_generation_event(self) -> None:
         started, release, failed = threading.Event(), threading.Event(), threading.Event()
@@ -9944,6 +9996,10 @@ raise AssertionError('The actual retirement boundary was not reached')
             for sink in ("csv_v1", "csv_v2"):
                 self.assertEqual(outcomes["sinks"][sink],
                                  {"accepted_count": 2, "committed_count": 1, "failed_count": 1, "outstanding_count": 0})
+                self.assertEqual(outcomes["current_state_counts"][sink], {
+                    "COMMITTED": 1, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 0,
+                    "UNCERTAIN": 0, "PENDING": 0, "FAILED": 1,
+                })
             self.assertTrue(outcomes["counts_reconciled"])
             self.assertEqual(state["pending_event_count"], 0)
             self.assertEqual(state["pending_payload_bytes"], 0)
@@ -10014,6 +10070,13 @@ raise AssertionError('The actual retirement boundary was not reached')
                         self.assertEqual(state["pending_event_count"], 1)
                         self.assertGreater(state["pending_payload_bytes"], 0)
                         self.assertEqual(state["csv_persistence_outcomes"]["failed_event_count"], 0)
+                        outcomes = state["csv_persistence_outcomes"]
+                        self.assertTrue(outcomes["current_state_counts_reconciled"])
+                        for sink in ("csv_v1", "csv_v2"):
+                            self.assertEqual(outcomes["current_state_counts"][sink], {
+                                "COMMITTED": 0, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 0,
+                                "UNCERTAIN": 0, "PENDING": 0, "FAILED": 1,
+                            })
                         if recover:
                             release.set()
                             deadline = time.monotonic() + 10

@@ -1,0 +1,46 @@
+# Deliberate source-like bugs in temporary copies; no product or model toggle.
+# Each must fail a bounded guard and a relevant universally quantified theorem.
+
+mutation let confirmed data override uncertainty
+-   if uncertain then .uncertain
++   if uncertain && !data_written then .uncertain
+
+mutation let recovery override confirmed data
+-   else if data_written then .evidence
++   else if data_written && !recovery_pending then .evidence
+
+mutation collapse recovery into ordinary pending
+-   else if recovery_pending then .recovery
++   else if recovery_pending then .pending
+
+mutation treat ordinary pending as confirmed data
+-   else .pending
++   else .evidence
+
+mutation count evidence retries twice
+-   | .evidence => { s with evidence := s.evidence + 1 }
++   | .evidence => { s with evidence := s.evidence + 2 }
+
+mutation classify recovery increments as uncertainty
+-   | .recovery => { s with recovery := s.recovery + 1 }
++   | .recovery => { s with uncertain := s.uncertain + 1 }
+
+mutation lose an uncertain output
+-   | .uncertain => { s with uncertain := s.uncertain + 1 }
++   | .uncertain => s
+
+mutation accidentally commit an ordinary pending output
+-   | .pending => { s with pending := s.pending + 1 }
++   | .pending => { s with committed := s.committed + 1 }
+
+mutation overwrite original committed total
+-   ⟨committed, 0, 0, 0, 0, failed⟩
++   ⟨0, 0, 0, 0, 0, failed⟩
+
+mutation overwrite original failed total
+-   ⟨committed, 0, 0, 0, 0, failed⟩
++   ⟨committed, 0, 0, 0, 0, 0⟩
+
+mutation fold each original pending output twice as retry attempts
+-   pending.foldl increment (initialCounts committed failed)
++   (pending ++ pending).foldl increment (initialCounts committed failed)

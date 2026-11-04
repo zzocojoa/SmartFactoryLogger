@@ -33,6 +33,9 @@ from backend.FacilityData.persistence_payload import (
     PayloadBudgetExceeded, csv_parser_field_limit, csv_record_sizes, decoded_string_bytes, encode_json_payload, prepare_json_payload,
 )
 from backend.FacilityData.persistence_pressure import StoragePressureSample
+from backend.FacilityData.persistence_outcomes import (
+    CURRENT_STATE_CONTRACT, PendingOutputState, build_sink_state_counts, pending_output_state,
+)
 from backend.FacilityData.persistence_trace import (
     AdmissionRejectionLedger, PersistenceTraceWriter, TRACE_SEGMENT_BYTE_LIMIT, TRACE_SEGMENT_RECORD_LIMIT,
 )
@@ -552,7 +555,7 @@ class CSVLoggerService:
         self.queue: queue.Queue[Optional[CSVEventEnvelope]] = queue.Queue(maxsize=CSV_PENDING_EVENT_LIMIT)
         self._pending_events: dict[int, tuple[CSVEventEnvelope, set[str]]] = {}
         self._csv_admission_tokens: dict[int, int] = {}
-        self._pending_row_events: dict[int, tuple[list, int]] = {}
+        self._pending_row_events: dict[int, tuple[list, int, str]] = {}
         # Locations live only while the admitted rows remain pending. Paths are
         # shared with their writer; retained digest bytes have an explicit charge.
         self._pending_csv_locations: dict[int, _CSVRowLocation] = {}
@@ -941,10 +944,10 @@ class CSVLoggerService:
         if result["status"] not in {"ACCEPTED", "DISABLED", "REJECTED_CLOSED"}:
             self.logger.warning("CSV persistence rejected an event.", extra=result)
 
-    def _bind_pending_row(self, row: list, envelope: CSVEventEnvelope) -> None:
+    def _bind_pending_row(self, row: list, envelope: CSVEventEnvelope, sink: str) -> None:
         with self._runtime_lock:
             # Retain the row itself: an id must not be reused while its binding exists.
-            self._pending_row_events[id(row)] = (row, envelope.producer_seq)
+            self._pending_row_events[id(row)] = (row, envelope.producer_seq, sink)
 
     def _complete_pending_rows(self, rows: list[Tuple[list, datetime]], sink: str) -> None:
         with self._runtime_lock:
@@ -4884,11 +4887,45 @@ class CSVLoggerService:
                       + len(self._pending_events)
                       and all(counts["accepted_count"] == counts["committed_count"]
                               + counts["failed_count"] + counts["outstanding_count"] for counts in sinks.values()))
+        # This temporary index contains only original scalar IDs, never rows or
+        # payload copies. It is bounded by the already accepted required outputs
+        # (at most two per pending event) and does not outlive this snapshot.
+        row_ids: dict[tuple[int, str], Optional[int]] = {}
+        for row_id, (_, sequence, sink) in self._pending_row_events.items():
+            pending = self._pending_events.get(sequence)
+            if pending is not None and sink in pending[1]:
+                key = sequence, sink
+                # Multiple row identities for one output cannot be borrowed as
+                # proof of the original row; retain an uncertain classification.
+                row_ids[key] = None if key in row_ids else row_id
+
+        def pending_states(sink: str) -> Iterator[PendingOutputState]:
+            for envelope, required in self._pending_events.values():
+                if sink not in required:
+                    continue
+                key = envelope.producer_seq, sink
+                row_id = row_ids.get(key)
+                location = self._pending_csv_locations.get(row_id) if row_id is not None else None
+                uncertain = (key in row_ids and row_id is None) or (
+                    location is not None and (location.path in self._uncertain_csv_paths
+                        or (location.data_reported and location.sink_id != sink)))
+                yield pending_output_state(
+                    uncertain=uncertain,
+                    data_written=location is not None and location.data_reported and location.sink_id == sink,
+                    recovery_pending=(envelope.write_config.generation, sink) in self._csv_recovery_sinks)
+
+        state_counts = {sink: build_sink_state_counts(counts["committed_count"], counts["failed_count"],
+                                                     pending_states(sink)) for sink, counts in sinks.items()}
+        state_reconciled = reconciled and all(
+            sinks[sink]["accepted_count"] == sum(counts.values()) and all(n >= 0 for n in counts.values())
+            for sink, counts in state_counts.items())
         return {"contract_version": "CSV_PERSISTENCE_OUTCOMES_V1", "coverage": "IN_MEMORY_REQUIRED_SINK_COUNTS",
                 "accepted_event_count": accepted, "fully_committed_event_count": self._fully_committed_event_count,
                 "failed_event_count": self._terminal_failed_event_count,
                 "outstanding_event_count": len(self._pending_events), "sinks": sinks,
-                "counts_reconciled": reconciled, "data_integrity_status": "NOT_EVALUATED"}
+                "counts_reconciled": reconciled, "data_integrity_status": "NOT_EVALUATED",
+                "current_state_contract": CURRENT_STATE_CONTRACT, "current_state_counts": state_counts,
+                "current_state_counts_reconciled": state_reconciled}
 
     def _csv_storage_targets_locked(self, current: CSVWriteConfig) -> dict[tuple[int, str], Path]:
         targets = {(current.generation, sink): current.log_dir for sink in current.required_sinks}
@@ -5485,10 +5522,10 @@ class CSVLoggerService:
                         current_file_date = item_file_date
 
                     if csv_v1_enabled:
-                        self._bind_pending_row(row, envelope)
+                        self._bind_pending_row(row, envelope, "csv_v1")
                         buffer.append((row, timestamp))
                     if v2_row is not None:
-                        self._bind_pending_row(v2_row, envelope)
+                        self._bind_pending_row(v2_row, envelope, "csv_v2")
                         v2_buffer.append((v2_row, timestamp))
                     self._buffer_size = len(buffer)
 
@@ -5630,7 +5667,7 @@ class CSVLoggerService:
                     timestamp = self._parse_timestamp(deferred_data)
                     row = self._build_row(deferred_data, timestamp)
                     if csv_v1_enabled:
-                        self._bind_pending_row(row, deferred_item)
+                        self._bind_pending_row(row, deferred_item, "csv_v1")
                         f_handle, writer = self._open_log_file(
                             self._filename_timestamp(timestamp),
                             prefix=file_prefix,
@@ -5649,7 +5686,7 @@ class CSVLoggerService:
                             self._sample_seq,
                             row,
                         )
-                        self._bind_pending_row(v2_row, deferred_item)
+                        self._bind_pending_row(v2_row, deferred_item, "csv_v2")
                         v2_handle, v2_writer = self._open_v2_log_file(
                             self._filename_timestamp(timestamp),
                             prefix=v2_file_prefix,
