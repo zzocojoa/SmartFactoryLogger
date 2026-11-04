@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import threading
 from contextlib import contextmanager
 from itertools import chain
@@ -33,18 +34,46 @@ class PayloadBudgetExceeded(ValueError):
 
 
 _STRING_SCAN_CHARACTERS = 64 * 1024
+_UNICODE_RUN_PATTERNS = tuple(re.compile(pattern) for pattern in (
+    r'[\u0080-\u00ff]+', r'[\u0100-\u07ff]+', r'[\u0800-\ud7ff\ue000-\uffff]+',
+    r'[\ud800-\udfff]+', r'[\U00010000-\U0010ffff]+',
+))
+_WIDE_TEXT = re.compile(r'[\u0100-\U0010ffff]')
+_NONBMP_TEXT = re.compile(r'[\U00010000-\U0010ffff]')
+
+
+def _unicode_string_profile(value: str) -> tuple[int, int, bool, int]:
+    """Count disjoint Unicode runs without copying source text or encoding it.
+
+    Each native search has a bounded range. Only match offsets are consumed;
+    match/group substrings and a growing aggregate buffer are never created.
+    Surrogate byte counts are virtual: the caller keeps its rejection order.
+    """
+    counts = [0, 0, 0, 0, 0]
+    del_count = 0
+    ascii_only = value.isascii()
+    for start in range(0, len(value), _STRING_SCAN_CHARACTERS):
+        end = min(len(value), start + _STRING_SCAN_CHARACTERS)
+        del_count += value.count('\x7f', start, end)
+        if not ascii_only:
+            for index, pattern in enumerate(_UNICODE_RUN_PATTERNS):
+                counts[index] += sum(match.end() - match.start() for match in pattern.finditer(value, start, end))
+    latin1, two_byte, bmp, surrogate, nonbmp = counts
+    return (len(value) + latin1 + two_byte + 2 * (bmp + surrogate) + 3 * nonbmp,
+            4 if nonbmp else 2 if two_byte + bmp + surrogate else 1,
+            bool(surrogate), 5 * (del_count + latin1 + two_byte + bmp + surrogate) + 11 * nonbmp)
 
 
 def _string_storage_width(value: str) -> int:
-    """Find the Python text width without a whole-string C max operation."""
+    """Find text width with bounded native ranges and no source slices."""
     if value.isascii():
         return 1
     width = 1
-    for char in value:
-        code = ord(char)
-        if code > 0xFFFF:
+    for start in range(0, len(value), _STRING_SCAN_CHARACTERS):
+        end = min(len(value), start + _STRING_SCAN_CHARACTERS)
+        if _NONBMP_TEXT.search(value, start, end):
             return 4
-        if code > 0xFF:
+        if width == 1 and _WIDE_TEXT.search(value, start, end):
             width = 2
     return width
 
@@ -79,13 +108,11 @@ def csv_record_sizes(values: Iterable[str]) -> tuple[int, int, int]:
         if value.isascii():
             encoded += len(value) + extra
         else:
-            width = max(width, _string_storage_width(value))
-            encoded += extra
-            for char in value:
-                code = ord(char)
-                if 0xD800 <= code <= 0xDFFF:
-                    raise ValueError("Unpaired surrogate in fact CSV output")
-                encoded += 1 + (code > 0x7F) + (code > 0x7FF) + (code > 0xFFFF)
+            string_bytes, string_width, invalid_surrogate, _ = _unicode_string_profile(value)
+            if invalid_surrogate:
+                raise ValueError("Unpaired surrogate in fact CSV output")
+            width = max(width, string_width)
+            encoded += extra + string_bytes
     return characters, encoded, width
 
 
@@ -296,19 +323,20 @@ def prepare_json_payload(
             # JSON escapes a BMP character as six ASCII bytes and a non-BMP
             # character as a pair of six-byte surrogate escapes. Existing
             # surrogate code points are escaped, matching json.dumps.
-            size += sum(11 if ord(char) > 0xFFFF else 5 for char in value if ord(char) >= 0x7F)
+            size += _unicode_string_profile(value)[3]
         elif not value.isascii():
-            size = 0
-            invalid_surrogate = False
-            for char in value:
-                code = ord(char)
-                width = 4 if code > 0xFFFF else 2 if code > 0xFF else 1
-                if width > char_width:
-                    char_width = width
-                    if (len(value) + 2) * (1 + text_copies * char_width) > limit:
-                        raise PayloadBudgetExceeded
-                invalid_surrogate |= 0xD800 <= code <= 0xDFFF
-                size += 1 + (code > 0x7F) + (code > 0x7FF) + (code > 0xFFFF)
+            # Only search a width threshold when it could already refuse the
+            # source. Keep early wide-text rejection without charging every
+            # fitting input for another full set of Unicode counts.
+            for threshold, pattern in ((2, _WIDE_TEXT), (4, _NONBMP_TEXT)):
+                if (len(value) + 2) * (1 + text_copies * threshold) > limit:
+                    for start in range(0, len(value), _STRING_SCAN_CHARACTERS):
+                        end = min(len(value), start + _STRING_SCAN_CHARACTERS)
+                        if pattern.search(value, start, end):
+                            raise PayloadBudgetExceeded
+            size, char_width, invalid_surrogate, _ = _unicode_string_profile(value)
+            if (len(value) + 2) * (1 + text_copies * char_width) > limit:
+                raise PayloadBudgetExceeded
             # A later wider code point can make the old width lower bound fail.
             # Preserve that budget rejection ahead of an earlier surrogate.
             if invalid_surrogate:

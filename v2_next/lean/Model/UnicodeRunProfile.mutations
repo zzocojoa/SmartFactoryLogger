@@ -1,0 +1,113 @@
+mutation overlap ASCII with DEL category
+-   | .ascii => decide (code < 127)
++   | .ascii => decide (code ≤ 127)
+
+mutation leave a hole at the upper Latin1 boundary
+-   else if code ≤ 255 then .latin else if code ≤ 2047 then .low
++   else if code ≤ 254 then .latin else if code ≤ 2047 then .low
+
+mutation omit the first post-surrogate BMP codepoint
+-   | .bmp => decide ((2048 ≤ code ∧ code < 55296) ∨ (57344 ≤ code ∧ code ≤ 65535))
++   | .bmp => decide ((2048 ≤ code ∧ code < 55296) ∨ (57345 ≤ code ∧ code ≤ 65535))
+
+mutation extend surrogate membership into valid BMP text
+-   | .surrogate => decide (55296 ≤ code ∧ code ≤ 57343)
++   | .surrogate => decide (55296 ≤ code ∧ code ≤ 57344)
+
+mutation incorrectly allow codepoints above the Unicode domain
+- def validCode (code : Nat) : Prop := code ≤ 1114111
++ def validCode (code : Nat) : Prop := code ≤ 1114112
+
+mutation omit two-byte UTF8 deltas
+-   | .latin | .low => 1
++   | .latin | .low => 0
+
+mutation understate BMP storage width
+-   | .low | .bmp | .surrogate => 2
++   | .low | .bmp | .surrogate => 1
+
+mutation undercount BMP and DEL ensure-ascii expansion
+-   | _ => 5
++   | _ => 4
+
+mutation undercount supplementary ensure-ascii expansion
+-   | .supplementary => 11
++   | .supplementary => 10
+
+mutation drop the counted surrogate flag
+-     d != 0,5*(countKind xs .del+a+b+c+d)+11*e⟩
++     false,5*(countKind xs .del+a+b+c+d)+11*e⟩
+
+mutation omit one supplementary UTF8 byte per character
+-   ⟨xs.length+a+b+2*(c+d)+3*e,if e>0 then 4 else if b+c+d>0 then 2 else 1,
++   ⟨xs.length+a+b+2*(c+d)+2*e,if e>0 then 4 else if b+c+d>0 then 2 else 1,
+
+mutation forget the DEL count in the native count formula
+-     d != 0,5*(countKind xs .del+a+b+c+d)+11*e⟩
++     d != 0,5*(a+b+c+d)+11*e⟩
+
+mutation allow an empty run to widen the text
+-   ⟨n+n*delta kind,if n=0 then 1 else kindWidth kind,
++   ⟨n+n*delta kind,kindWidth kind,
+
+mutation use minimum width when joining runs
+-   ⟨a.bytes+b.bytes,max a.width b.width,a.surrogate || b.surrogate,a.asciiExtra+b.asciiExtra⟩
++   ⟨a.bytes+b.bytes,min a.width b.width,a.surrogate || b.surrogate,a.asciiExtra+b.asciiExtra⟩
+
+mutation omit the first bounded chunk
+-   | xs::chunks => merge (profile xs) (chunkFold chunks)
++   | _::chunks => chunkFold chunks
+
+mutation duplicate one codepoint per compressed run
+-   segments.map fun (kind,xs) => (kind,xs.length)
++   segments.map fun (kind,xs) => (kind,xs.length+1)
+
+mutation change the native processing window by one
+- def windowSize : Nat := 65536
++ def windowSize : Nat := 65535
+
+mutation reject a surrogate before a later wider budget failure
+-   else if !asciiFlag && BoundedStringScan.widthBudget xs.length copies width > quota then "BUDGET"
+-   else if !asciiFlag && (countProfile xs).surrogate then "INVALID"
++   else if !asciiFlag && (countProfile xs).surrogate then "INVALID"
++   else if !asciiFlag && BoundedStringScan.widthBudget xs.length copies width > quota then "BUDGET"
+
+mutation use source width for ensure-ascii output
+-   (size,if asciiFlag then size else xs.length+BoundedStringScan.escapeExtra xs,if asciiFlag then 1 else p.width)
++   (size,if asciiFlag then size else xs.length+BoundedStringScan.escapeExtra xs,p.width)
+
+mutation reject an exactly fitting initial quota
+-   if BoundedStringScan.widthBudget xs.length copies 1 > quota then "BUDGET"
++   if BoundedStringScan.widthBudget xs.length copies 1 >= quota then "BUDGET"
+
+mutation remove the nonvacuous surrogate-before-wide search input
+-   codes.flatMap (fun a => codes.map (fun b => [a,b])) ++ [[127,128,256,2048,55296,65536],[55296,65,65536]]
++   codes.flatMap (fun a => codes.map (fun b => [a,b])) ++ [[127,128,256,2048,55296,65536]]
+
+mutation miss the first two-byte source-width codepoint
+-   else if xs.any (fun code => decide (code>255)) then 2 else 1
++   else if xs.any (fun code => decide (code>256)) then 2 else 1
+
+mutation understate source width at an early supplementary match
+-   if xs.any (fun code => decide (code>65535)) then 4
++   if xs.any (fun code => decide (code>65535)) then 2
+
+mutation omit run-length multiplication from UTF8 increments
+-   ⟨n+n*delta kind,if n=0 then 1 else kindWidth kind,
++   ⟨n+delta kind,if n=0 then 1 else kindWidth kind,
+
+mutation expand the final partial chunk beyond the source
+- def windowEnd (length position : Nat) : Nat := min length (windowStart position + windowSize)
++ def windowEnd (length position : Nat) : Nat := max length (windowStart position + windowSize)
+
+mutation use a four-byte budget for the BMP threshold search
+-   (decide (BoundedStringScan.widthBudget length copies 2 > quota) && xs.any (fun code => decide (code>255))) ||
++   (decide (BoundedStringScan.widthBudget length copies 4 > quota) && xs.any (fun code => decide (code>255))) ||
+
+mutation reject an exactly fitting two-byte threshold
+-   (decide (BoundedStringScan.widthBudget length copies 2 > quota) && xs.any (fun code => decide (code>255))) ||
++   (decide (BoundedStringScan.widthBudget length copies 2 >= quota) && xs.any (fun code => decide (code>255))) ||
+
+mutation require both width threshold failures
+-   (decide (BoundedStringScan.widthBudget length copies 2 > quota) && xs.any (fun code => decide (code>255))) ||
++   (decide (BoundedStringScan.widthBudget length copies 2 > quota) && xs.any (fun code => decide (code>255))) &&

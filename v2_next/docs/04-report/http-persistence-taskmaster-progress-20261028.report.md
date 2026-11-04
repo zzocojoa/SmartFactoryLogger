@@ -3710,9 +3710,91 @@ HTTP는 F01 고정 자료를 이용한 합성 응답이고 실제 장비·PLC/hi
 - SHA256: `a4dd40aac92e54b722839d391ec2f08ff847f98d25ca06bbd0fc62da56a24f5d`.
 - 재검사: JSON의 실제 native/static 명령, `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/FactDecodeCapacity.matrix <label>`의 모든11라벨, `<skill-dir>/scripts/lean-check.sh <repo>/lean`, 각 모델의 `<skill-dir>/scripts/mutate.py` 명령을 사용한다. 실제 root 명령·exit·전체 로그·hash는 JSON/참조 receipt에 있다.
 
+## 7.4 진행 — Unicode 사전 계측 루프의 CPU 비용
+
+기준 `5e0a0299`의 별도 계측에서2,097,152문자 Latin1 JSON 사전 계산은298~302ms, decoded 문자열 폭 계산은약72ms였다.
+이전 실제 coroutine 관찰의 준비289~650ms와 대응하며, 별도 cProfile은 `ord`2,097,152회와 Python 루프를 주요 비용으로 지목했다.
+profile 자체의 오버헤드가 포함된 시간을 원래 성능 수치로 쓰지는 않는다.
+
+인코딩이나 원본 복사 없이,65,536문자 이하 source 범위 안에서 서로 겹치지 않는 Unicode run의 offset 길이를 세도록 수정 중이다.
+병합 capture regex 후보는 균일 문자열은 빨랐지만 `xé` 교대 입력에서 느려져 보존·비채택했다.
+최종 후보는 다섯 별도 noncapturing run count로, 모든 Unicode1,114,112개 scalar의 크기·폭·surrogate·ASCII escape 증분이 원래 계산과 일치했다.
+실제 제품 helper도 같은 전수 대조를 통과했다. 별도19개 focused 시험에는 기존260벡터·새237개 동결 벡터·source range/no-group-copy와 오류 순서 검사가 포함된다.
+중간 후보833개 회귀는 통과했지만, 폭만으로 거절 가능한 큰 입력까지 전체 계산해210~247ms를 쓰는 퇴행을 별도로 확인했다.
+ASCII 선행 하한 이후, 거절할 수 있는 폭2/4 조건만 bounded search해 전체 profile 전에 거절하도록 보완했고3조건 RED→GREEN과 같은 오류 우선순위를 확인했다.
+이는 각 helper의 정확성과 선택한 비용 관찰이며, 최종 소스의 확대 회귀·추가 증명·최종 위상은 아직 검산 중이다.
+기존719개는 앞선 decode 공간 수정의 결과이며 새 Unicode 수정 전체의 통과 근거로 확대하지 않는다.
+
+
+## 7.4 완료 — Unicode 사전 계산 비용·잠금·수집 위상 최종 검산 (2026-11-04)
+
+앞선 진행 기록의 미완료 조건을 최종 소스 SHA256 `0ecfbd2352d5111f76065b68356357696e425b1f8a7d929ed7bb1e10778f0974`로 대조했다.
+모든 기존 시험 함수의 AST는 그대로이고 새 Unicode 경계 시험4개를 추가했다. 주기·한도·필드·출력 형식은 바꾸지 않았다.
+최종 관련11모듈 **834개·634.268초·0 skip·exit0**, Ruff2파일·Mypy14소스·diff 검사 exit0이다.
+14개 제품/시험 소스 hash는 회귀 전후와 최종 검산 때 같다. 기존833개 중간 후보 통과를 최종 결과로 쓰지 않는다.
+
+### 실제 비용과 소유권 경계
+
+2,097,152문자 Latin1 JSON 사전 계산은 별도3회에서81.3471~84.65ms, decoded 폭8.7652~9.7406ms, CSV61.1038~70.0785ms였다.
+이전298~302ms·약72ms·249~251ms와 같은 규모의 개별 관찰이며 모든 입력/호스트의 시간 보장은 아니다.
+원래 큰 폭 입력 거절2~18µs가 중간 후보210~247ms로 퇴행한 RED도 보존했다. 선택적 폭 하한 탐색 후 같은 거절은1.4~19.7µs였다.
+bounded native 검색은65,536문자 범위·원문 offset만 사용하며 source/group 사본을 만들지 않는 실제 시험을 통과했다.
+균일·교대 입력의 선택 Python traced peak2,517~6,094B와 token/등록부1·64·256건의 고유 선택 객체268·5,080·20,568B를 따로 기록했다.
+입력 사전 할당·기타 객체·allocator·전체 RSS는 이 숫자 밖이며 새 RSS/이력 상한은 없다. 7.3의74회 owner/인덱스 관찰도 별도 근거로 보존한다.
+
+### 최종 시간 관찰과 잠금
+
+합성 F01 HTTP와 실제 온도/이미지 coroutine·독립 CSV source thread·실제 시계/1초 data/trace flush의6조건을 검산했다.
+각 조건 모두 요청8·fact접수8·거절0·실제fact8·CSV8행·세 경로 정상 마감true·tick 재설정0·최종 예약0·남은 thread0이다.
+
+|주기·입력·이미지 위상|최대 요청 간격|최대 예정시각 지각|
+|---|---|---|
+|0.5초·작은 입력·늦은 위상|507.9769ms|16ms|
+|0.5초·작은 입력·이른 위상|513.1724ms|16ms|
+|0.5초·Latin1 2MiB·늦은 위상|523.7059ms|16ms|
+|0.5초·Latin1 2MiB·이른 위상|519.6647ms|16ms|
+|기본3초·작은 입력|3012.8929ms|16ms|
+|기본3초·Latin1 2MiB|3037.4974ms|31ms|
+
+완료 검산에서 초기 방법에 적힌 설정·게시 보호 동시 부하를 추가 확인했다.
+같은 설정값 게시와 실제 active-owner closeout guard를50ms마다 호출하며 잠금 안에 인위적 sleep은 넣지 않았다.
+0.5초 이른/늦은 위상과3초 큰 입력에서 각각61·63·385회 실제 guard가 모두false로 거절됐다.
+세 실행도 각각 요청/fact/CSV8건·정상 마감·예약/스레드0·tick 재설정0이며 최대 간격521.0298·523.1947·3017.3351ms였다.
+관찰한 설정 잠금 최대 대기0.4854ms·보유0.5504ms, 전환 잠금 최대 대기0.014ms·보유6.4126ms였다.
+CSV lifecycle/config 잠금은 자체 source thread에 있고 최대 보유30.3022ms였다. 이는 임의로 오래 잡힌 잠금의 시간 보장이 아니다.
+실제 닫힌 세대의 게시 원자성·설정 전환·준비 중 drain/취소는 최종834개에 포함한 기존 경계 시험으로 구분해 확인했다.
+
+CSV flush는 일부 중간 호출1~7회가false였고 그 기록을 보존한다. 데이터 쓰기 뒤 trace 증거 대기도false를 반환할 수 있으므로 이를 곧바로 쓰기 실패/성공으로 바꾸지 않았다.
+각 실행의 마지막 flushtrue·쓰기/processing/trace 실패0·최종 증거/예약 잔량0과 실제8행을 확인했다. 출력별 상세 상태의 독립 대조는 U04/U06 범위다.
+CSV는 기존 `now+1초` fixed-delay 방식이다. 절대1초 위상 고정을 새로 보장하지 않으며, 새 유입이 이미 대기한 deadline을 뒤로 미루지 않는 경계와 구분한다.
+trace는 첫 segment 생성+1초 및 기존min due를 유지한다. 관찰기의 `OBSERVATION_ONLY_NOT_TIMING_PASS` 원문과 이전4/4·3/5거절·625.4151ms·false close/FAIL은 바꾸지 않았다.
+최종9조건에서 관찰한 tick 누락/재설정0과 준비 비용 해소를 U05의 한정 완료 근거로 사용하며 새 운영 SLO·현장/장비 합격을 주장하지 않는다.
+
+### 형식 증명과 실제 구현 대조
+
+`UnicodeRunProfile`의7개 분리 Unicode분류·run/chunk 범위·UTF8/문자폭/ASCII escape·quota/오류 우선순위를 무제한 Nat 산술과 명시한 source partition 가정 아래 증명했다.
+동결은 구현 전 UTC03:39:18이며 정의/명제 형식을 다시 약화하거나 동결하지 않았다. 선택적 조기 폭 거절은 추가 동등성 정리로 확인했다.
+대상218선언·전체 Lean1,378선언 검사 exit0, 의도적 오류28/28검출과 주 담당자의 독립4/4표본 검사가 exit0이다.
+실제 Python은 동결216벡터+21recipe와 기존260벡터를 대조했다. Unicode1,114,112개 codepoint 전수 helper 대조와 조기 거절 수정 뒤 helper AST/원본 byte 결합도 확인했다.
+Nat-only `2^128+1` recipe는 실제 할당/실행한 입력으로 세지 않았다. CPython regex engine·GIL·identity·allocator/RSS·큐/I/O 전체·보편적 시간 성능의 증명은 아니다.
+새 공유 상태/큐 프로토콜은 없어 기존 소유권 모델을 유지하고 추가 TLC 대신 이번 산술/분할 증명과 실제 경계 회귀를 적용했다.
+pre-freeze 탐색·초기 proof-loop 오류·elan PATH누락 exit3은 NOT VERIFIED 기록으로 보존한다.
+
+- [최종834개·전체 로그 hash·모델·9조건·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-unicode-preflight-cost-r1/regression-wide-r2/verification.json)
+- SHA256: `6faaec9ce0a32ce3be5563f8e4dc3d45f929bbe677821b5d6f7072fdc080a847`.
+- [7.1–7.4 완료 조건별 검산표](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-unicode-preflight-cost-r1/u05-completion-audit-r1.json)
+- 재검사는 JSON의 native/static 명령 및 cached `<run> lean-check <repo>/lean`, 공식 mutate helper의 동일28개 연속9batch를 사용한다. 실제 명령/로그/범위는 해당 기록에 연결했다.
+
+## 8.1 착수 — 온도 생산 경계와 제외·거절 대조
+
+U05의7.4 완료 후 모든7.x done을 재조회했고, Task Master next_task가8을 선택했다. 8.1과 부모8만in-progress다.
+현재 코드에서 `_begin_spot_temperature_poll`의 생산 ID와 상세 접수 결과를 확인했다.
+비활성 fact 호출은 결과 없이 반환하며, 거절 결과는 callback 로그로 남는다. CSV의 `AdmissionRejectionLedger`와 같은 생산 시작/끝·정책 제외의 영속 범위는 아직 온도 경로에 연결되지 않았다.
+먼저 실제 poll의 첫·중간·마지막 제외/거절을 별도 입력 범위와 대조해 재현하고 기존 ledger/trace의 재사용 경계를 확정한다. 새 관측 ID를 만들어 실패를 숨기거나 저장된min/max로 기대 범위를 만들지 않는다.
+
 ## 현재 상태
 
-7.1·7.2·7.3 완료, **7.4 진행 중**이다. 접수 후 fact decode 공간 경쟁·오류 frame 정리를719개 회귀와 한정 모델로 보완·검산했다.
-다음은0.5초 큰 입력의4/4·3/5 접수/거절과625.4151ms 간격을 접수 전·인코딩·worker·CSV 단계별로 분리하고 원인을 수정하는 일이다.
-주기/한도 변경·필드 자르기로 통과시키지 않는다. 이전496개 CSV 선두 검증·객체 비용18회/9쌍·모든 이전FAIL과 시간 관찰은 그대로 보존한다.
-전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.
+**U05 완료, U04의8.1 진행 중**이다. 하위24개 완료·1개 진행·20개 대기이며 U04/U06/U08/U09의21개 하위 단계가 남는다. 별도A01은 집계 밖이다.
+이번 완료 검산은 개발 소스의 U05 범위다. 전체health·설치본·master/원격 반영·서버 배포는 완료되지 않았다.
+AGENTS·감사 원본·stash6개·기록된 개발 자료24개는 보존했고, Task Master는 승인된 상태/갱신 시각/완료 집계만 변경했다.
+24개 사후 inventory는 비격리 시험 사고 이전 바이트 보존 증거가 아니다. 기존FAIL/INCOMPLETE와 원시 관찰도 모두 보존한다.

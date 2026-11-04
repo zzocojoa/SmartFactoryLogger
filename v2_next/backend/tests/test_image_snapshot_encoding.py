@@ -93,6 +93,132 @@ class ImageSnapshotEncodingTests(unittest.TestCase):
 
 
 class StringPreflightScanTests(unittest.TestCase):
+    def test_width_budget_refuses_before_full_unicode_profile(self):
+        from backend.FacilityData import persistence_payload as payload_module
+
+        for value, factor in (("😀" + "x" * 65536, 4),
+                              ("한" + "x" * 65536, 2),
+                              ("\ud800" + "x" * 65536 + "😀", 4)):
+            with self.subTest(factor=factor, length=len(value)), patch.object(
+                    payload_module, "_unicode_string_profile",
+                    side_effect=AssertionError("full profile preceded a sufficient width refusal")):
+                with self.assertRaises(PayloadBudgetExceeded):
+                    prepare_json_payload(value, factor * (len(value) + 2))
+
+    def test_unicode_profile_and_rejection_order_match_frozen_lean_vectors(self):
+        from backend.FacilityData import persistence_payload as payload_module
+
+        fixture = json.loads(Path(__file__).with_name("unicode_run_profile_vectors.json").read_text(encoding="utf-8"))
+        self.assertEqual(fixture["model"], "UnicodeRunProfile")
+        self.assertEqual((len(fixture["vectors"]), len(fixture["recipes"])), (216, 21))
+        for index, case in enumerate(fixture["vectors"]):
+            value = "".join(map(chr, case["codepoints"]))
+            with self.subTest(vector=index):
+                self.assertEqual(list(payload_module._unicode_string_profile(value)), case["profile"])
+                self.assertEqual(decoded_string_bytes(value), len(value) * case["profile"][1])
+                try:
+                    prepared, size, characters, width = prepare_json_payload(
+                        value, case["quota"], text_copies=case["copies"], ensure_ascii=case["asciiFlag"])
+                except PayloadBudgetExceeded:
+                    status = "BUDGET"
+                except ValueError as error:
+                    self.assertIs(type(error), ValueError)
+                    status = "INVALID"
+                else:
+                    status = "OK"
+                    self.assertIs(prepared, value)
+                    self.assertEqual([size, characters, width], case["dimensions"])
+                self.assertEqual(status, case["status"])
+        for index, case in enumerate(fixture["recipes"]):
+            value = chr(case["codepoint"]) * case["count"]
+            with self.subTest(recipe=index):
+                self.assertEqual(list(payload_module._unicode_string_profile(value)), case["profile"])
+                self.assertEqual(decoded_string_bytes(value), len(value) * case["profile"][1])
+
+    def test_unicode_regex_scans_are_bounded_and_never_copy_matched_content(self):
+        from contextlib import ExitStack
+        from backend.FacilityData import persistence_payload as payload_module
+
+        value = self.Counted("x" * 65535 + "é한😀\x7f" + "x" * 65536)
+        ranges = []
+
+        class OffsetsOnly:
+            def __init__(self, match):
+                self.match = match
+
+            def start(self):
+                return self.match.start()
+
+            def end(self):
+                return self.match.end()
+
+            def group(self, *args):
+                raise AssertionError("preflight copied matched source content")
+
+            __getitem__ = group
+
+        class BoundedPattern:
+            def __init__(self, pattern):
+                self.pattern = pattern
+
+            def check(self, source, start, end):
+                self_case.assertIs(source, value)
+                self_case.assertIsNotNone(end, "native search omitted its bounded end")
+                self_case.assertLessEqual(end - start, 65536)
+                ranges.append((start, end))
+
+            def finditer(self, source, start=0, end=None):
+                self.check(source, start, end)
+                for match in self.pattern.finditer(source, start, end):
+                    yield OffsetsOnly(match)
+
+            def search(self, source, start=0, end=None):
+                self.check(source, start, end)
+                match = self.pattern.search(source, start, end)
+                return None if match is None else OffsetsOnly(match)
+
+        self_case = self
+        expected = json.dumps(value, ensure_ascii=False).encode("utf-8")
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(payload_module, "_UNICODE_RUN_PATTERNS", tuple(
+                BoundedPattern(pattern) for pattern in payload_module._UNICODE_RUN_PATTERNS)))
+            for name in ("_WIDE_TEXT", "_NONBMP_TEXT"):
+                stack.enter_context(patch.object(payload_module, name, BoundedPattern(getattr(payload_module, name))))
+            prepared, size, _, width = prepare_json_payload(value, 16 * 1024**2)
+            self.assertIs(prepared, value)
+            self.assertEqual((size, width), (len(expected), 4))
+            self.assertEqual(decoded_string_bytes(value), len(value) * 4)
+            self.assertEqual(csv_record_sizes([value]), (len(value) + 2, len(value.encode("utf-8")) + 2, 4))
+        self.assertTrue(ranges)
+        self.assertEqual({end for start, end in ranges}, {65536, 131072, len(value)})
+        self.assertTrue(value.spans)
+        self.assertLessEqual(max(value.spans), 65536)
+
+    def test_unicode_paths_do_not_run_python_codepoint_folds(self):
+        from backend.FacilityData import persistence_payload as payload_module
+
+        value = "é" * 65535 + "한😀\x7f"
+        text = json.dumps(value, ensure_ascii=False)
+        expected_bytes = len(text.encode("utf-8"))
+        for kind in ("json", "ascii_json", "csv", "decoded"):
+            with self.subTest(kind=kind), patch.object(
+                    payload_module, "ord", side_effect=AssertionError("per-codepoint Python fold"), create=True):
+                if kind == "json":
+                    prepared, size, characters, width = prepare_json_payload(value, 16 * 1024**2, text_copies=2)
+                    self.assertIs(prepared, value)
+                    self.assertEqual((size, characters, width), (expected_bytes, len(text), 4))
+                elif kind == "ascii_json":
+                    ascii_text = json.dumps(value, ensure_ascii=True)
+                    _, size, characters, width = prepare_json_payload(value, 16 * 1024**2, ensure_ascii=True)
+                    self.assertEqual((size, characters, width), (len(ascii_text), len(ascii_text), 1))
+                elif kind == "csv":
+                    output = io.StringIO(newline="")
+                    csv.writer(output).writerow([value])
+                    record = output.getvalue()
+                    self.assertEqual(csv_record_sizes([value]), (len(record), len(record.encode("utf-8")), 4))
+                else:
+                    self.assertEqual(decoded_string_bytes(value), len(value) * 4)
+
     class Counted(str):
         def __new__(cls, value):
             result = super().__new__(cls, value)

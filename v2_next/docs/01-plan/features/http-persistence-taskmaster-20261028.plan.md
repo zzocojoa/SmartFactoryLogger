@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-04 현재: **하위 단계 완료23개·진행1개·대기21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 온도fact의 접수 후 decode 공간 경쟁과 오류 frame 정리를 보완하고 관련7모듈719개 회귀·한정 모델·산술 증명을 검산했다. 새6조건 관찰에서 접수 후 decode 실패는0이지만0.5초 큰 입력의 접수 거절·지연·정상 마감 조건은 남는다. 이전496개 CSV 선두 검증·메모리18회/9쌍·모든 시간 관찰/FAIL을 보존한다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. [수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-04 현재: **하위 단계 완료24개·진행1개·대기20개**. U05의7.1–7.4 완료, **U04 8.1 진행 중**이다. 최종 관련11모듈834개·0skip·exit0, Unicode 산술 증명과 실제 시간/설정·게시 보호 관찰9조건으로 U05 완료 조건을 검산했다. 전체health·설치본·U04/U06/U08/U09·별도A01은 남는다. 이전FAIL/INCOMPLETE와 원시 관찰을 보존하며 [수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`
