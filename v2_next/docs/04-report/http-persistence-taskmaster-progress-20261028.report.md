@@ -3792,6 +3792,12 @@ U05의7.4 완료 후 모든7.x done을 재조회했고, Task Master next_task가
 비활성 fact 호출은 결과 없이 반환하며, 거절 결과는 callback 로그로 남는다. CSV의 `AdmissionRejectionLedger`와 같은 생산 시작/끝·정책 제외의 영속 범위는 아직 온도 경로에 연결되지 않았다.
 먼저 실제 poll의 첫·중간·마지막 제외/거절을 별도 입력 범위와 대조해 재현하고 기존 ledger/trace의 재사용 경계를 확정한다. 새 관측 ID를 만들어 실패를 숨기거나 저장된min/max로 기대 범위를 만들지 않는다.
 
+실제3회poll 재현에서 첫 관측1은fact비활성, 둘째2는접수, 마지막3은닫힌queue 거절로 처리했다. 최신 화면 관측은3까지 갱신됐다.
+저장된ID는2뿐이고 owner집계는접수1/거절1이며 생산수·정책제외 경계의 영속 근거는 없었다. 독립 입력범위1..3을 파일min/max2..2로 대신하면 이 부족을 놓친다.
+예상 요구사항RED exit1·source불변·남은thread0을 확인했다. 아직 제품 수정이나 U04 GREEN은 아니다.
+- [실제poll 경계 재현·명령·로그hash](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-temperature-producer-boundary-r1/baseline-check.json)
+- [8.1 재사용 경로·완료 조건·위험 평가](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.1-temperature-producer-boundary-r1/plan.md)
+
 ## 현재 상태
 
 **U05 완료, U04의8.1 진행 중**이다. 하위24개 완료·1개 진행·20개 대기이며 U04/U06/U08/U09의21개 하위 단계가 남는다. 별도A01은 집계 밖이다.
