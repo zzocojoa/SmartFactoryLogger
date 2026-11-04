@@ -4157,6 +4157,42 @@ trace 확정을 뜻하지 않는다. 성공 결과는 기존 fact 객체와32-by
 이 다음 고위험 순서/소유권 변경에는 source에 맞춘 작은 프로토콜 모델과 실제 재현이 필요하다. CSV 산술 증명을 온도 인계의 증명으로 재사용하지 않는다.
 8.3 전체·이미지 출력·독립 validator·전체health·설치본·master/원격 반영은 미완료이며 Task Master26/1/18과8.3in-progress를 유지했다.
 
+## 8.3 진행 — 정규 출력 내용 hash와 기존 CSV 작업 공간 대조 (2026-11-04)
+
+R04의 출력 내용 hash를 CSV 바이트 hash와 구분해 연결했다. `fact_output_payload_digest`는
+`{contract_version,columns,values}`의 정렬·compact UTF-8 JSON을 SHA256에 순서대로 입력한다.
+열 순서와 최종 문자열을 사용하며 전체 JSON 행을 추가로 만들지 않는다. 실제 CSV를 독립 파싱한 값과
+새 `FactWriteOutcome.output_payload_digest`, 같은 ID 재확인 결과가 일치했다. 기존 CSV digest·반환값·행 형식은 유지했다.
+새 hash는 실제 파일 쓰기 전 기존 CSV 예약 안에서 계산하며 별도 장기 등록부나 새 payload 예산은 추가하지 않았다.
+
+- 새 모듈 미구현 RED 1개·exit1, descriptor 필드 미구현 RED 1개·exit1을 보존했다.
+- 첫 새 hash 초안의4096문자 작업 창은 혼합 NUL/emoji 입력에서 추적 peak312,801바이트로 시험 상한262,144를 초과했다(3개 중1개 실패·exit1).
+  입력/상한을 유지한 채 **새 hash만2048문자 창**으로 바꿨다. 기존 이미지의4096문자 기본 창과 보수적인 workspace 공식은 유지했다.
+  이는 새 초안의 부족한 scratch 계산이며 기존 이미지 예산의 결함을 입증한 결과가 아니다.
+- 최종 **6모듈332개·0skip·135.004초·exit0**, F01 포함. Ruff5파일·Mypy3제품 파일도exit0이었다.
+  이후 추가한 모델 대조 시험을 포함한 hash모듈4개·0skip·0.198초·exit0을 확인했다.
+  두 명령의 고유 시험은333개이며 한 번에333개를 실행했다고 표현하지 않는다. 새 대조 함수만 제거하면332개 당시 시험 파일의 정확한 hash가 재현된다.
+- 중간 Mypy의 list/tuple annotation 오류도 원문을 보존했다. 공개 인자를 실제 열 목록에 맞는 `Sequence[str]`로 수정한 최종 결과는exit0이다.
+- 구현/시험/모델10파일을 **5bfa575b1df7f87eeff39c9763071a691c3eb3ca**에 커밋하고 실제 blob과 검증한 index/소스의 대응을 확인했다.
+
+|형식 검사 대상|속성·가정·범위|결과|
+|---|---|---|
+|`FactOutputDigestScratch`|Python 비음수 무제한 정수를 Lean Nat로 대응한다. 창0–2048·문자 폭1–4에서 보수적인 scratch 공식이262,144 이하이며 실제2048/4는204,828이다. 기존 CSV 예약의 임의 비음수 입력에서 이 최소 공간과 원래 행/헤더 버퍼를 포함함을 확인한다. 제외된4096/4는376,860으로 상한보다 큼도 명시한다. CPython 할당기·객체 헤더/RSS·JSON/SHA 내부·I/O·동시 소유권은 증명 범위 밖이다.|6개 명제 증명, 전체 Lean프로젝트1,523선언·미완성 증명/추가 공리 없음·exit0. 의도적 오류9/9검출·exit0. 모델 stdout의58개 고유 입력(32scratch+26CSV profile)에 대해 실제 Python72회 호출(32scratch+40행 recipe)이 일치했다. 유한 검색16,392scratch 입력 중 전제 충족8,196개와602CSV조건은 무제한 크기의 증명과 구분한다.|
+
+native 명령은 격리 환경에서 `backend/.venv/Scripts/python.exe -X utf8 -B -m unittest backend.tests.test_fact_output_content backend.tests.test_spot_observation_fact backend.tests.test_temperature_fact_queue backend.tests.test_image_snapshot_encoding backend.tests.test_image_shutdown_evidence backend.tests.test_temperature_production_integration -v`였다.
+추가 대조는 같은 격리 원칙으로 `backend.tests.test_fact_output_content -v`를 실행했다.
+형식 재검사는 `bash <skill-dir>/scripts/lean-check.sh <repo>/lean`(파일명 없이 전체),
+`python3 <skill-dir>/scripts/mutate.py <repo>/lean/Model/FactOutputDigestScratch.mutations`와 native hash모듈을 사용한다.
+이 산술 검사는 새 출력 식별과 임시 작업 공간의 위험을 다루며 다음 인계 프로토콜 검사를 대신하지 않는다.
+
+- [출력 hash 실제 커밋·회귀·추가 대조·형식 모델·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.3-required-output-state-r1/fact-output-content-regression-r1/verification-fact-output-content-commit-binding-r1.json)
+- SHA256 `60130213154051853ef0cbecf62ff483a6ac1ef499694c8aa89e87ddf6338d37`.
+
+다음은 원래 입력의 canonical source hash와 온도 데이터→원래 영속 trace 인계다.
+실제 생산 fixture에서 data성공/trace실패를 분리하는 RED는 `temperature_persistence_outcomes` 미구현으로1개 오류·exit1이며 보존했다.
+이미지 JPEG/fact 연결과 독립 validator·종료 전체 대조도 남는다. **8.3은in-progress, 전체26/1/18을 유지**하며 전체health·설치본·master/원격·서버 적용은 완료하지 않았다.
+사용자AGENTS·감사 원본·Task Master·stash6개·사후 inventory의24개 자료는 커밋에 포함하거나 변경하지 않았다.
+
 ## 현재 상태
 
 **U05 및 U04의8.1·8.2 완료, 8.3 진행 중**이다. 하위26개 완료·1개 진행·18개 대기이며 U04/U06/U08/U09의19개 하위 단계가 남는다. 별도A01은 집계 밖이다.
