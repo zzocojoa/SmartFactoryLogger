@@ -1,0 +1,35 @@
+spec MetadataCompatibilityRead.tla
+check INVARIANTS TypeOK BudgetSafe ReadSafety CleanupOrder RetainedOwned RetrySafe ScalarTruthful CloseTruthful NoEscape TerminalClean ReadExtent
+check PROPERTIES Progress
+reach Denied | full-budget
+reach TrueReturned | exact
+reach FalseReturned | mismatch
+reach Retained | close-before
+reach ClosedUncertain | close-after
+reach LaterBlocked | same-path-blocked
+reach LaterRecovered | later-open
+reach CaughtRoot | parse
+reach ReadAtFull | exact
+reach PeerPresent | peer
+run exact | Callers=1 Expected=1 Buffer=1 Capacity=19 Base=0 Peer=0 Mode="ok" FailAt=1 SamePath=TRUE Ordered=TRUE
+run full-budget | Callers=1 Expected=4194478 Buffer=8192 Capacity=67108864 Base=67108864 Peer=0 Mode="ok" FailAt=1 SamePath=TRUE Ordered=TRUE
+run shipped-exact | Callers=1 Expected=4194478 Buffer=8192 Capacity=67108864 Base=29350361 Peer=0 Mode="ok" FailAt=1 SamePath=TRUE Ordered=TRUE
+run shipped-over | Callers=1 Expected=4194478 Buffer=8192 Capacity=67108864 Base=29350362 Peer=0 Mode="ok" FailAt=1 SamePath=TRUE Ordered=TRUE
+run mismatch | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="mismatch" FailAt=1 SamePath=TRUE Ordered=TRUE
+run stat | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="stat" FailAt=1 SamePath=TRUE Ordered=TRUE
+run open | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="open" FailAt=1 SamePath=TRUE Ordered=TRUE
+run opened | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="opened" FailAt=1 SamePath=TRUE Ordered=TRUE
+run read | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="read" FailAt=1 SamePath=TRUE Ordered=TRUE
+run after-read | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="afterRead" FailAt=1 SamePath=TRUE Ordered=TRUE
+run close-before | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="closeBefore" FailAt=1 SamePath=TRUE Ordered=TRUE
+run close-after | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="closeAfter" FailAt=1 SamePath=TRUE Ordered=TRUE
+run path | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="path" FailAt=1 SamePath=TRUE Ordered=TRUE
+run parse | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="parse" FailAt=1 SamePath=TRUE Ordered=TRUE
+run schema-error | Callers=1 Expected=1 Buffer=1 Capacity=20 Base=0 Peer=1 Mode="schema" FailAt=1 SamePath=TRUE Ordered=TRUE
+run same-path-blocked | Callers=2 Expected=1 Buffer=1 Capacity=40 Base=0 Peer=2 Mode="closeBefore" FailAt=1 SamePath=TRUE Ordered=TRUE
+run same-path-after | Callers=2 Expected=1 Buffer=1 Capacity=40 Base=0 Peer=2 Mode="closeAfter" FailAt=1 SamePath=TRUE Ordered=TRUE
+run later-open | Callers=2 Expected=1 Buffer=1 Capacity=40 Base=0 Peer=2 Mode="open" FailAt=1 SamePath=TRUE Ordered=TRUE
+run later-parse | Callers=2 Expected=1 Buffer=1 Capacity=40 Base=0 Peer=2 Mode="parse" FailAt=1 SamePath=TRUE Ordered=TRUE
+run peer | Callers=2 Expected=1 Buffer=1 Capacity=40 Base=0 Peer=2 Mode="ok" FailAt=1 SamePath=FALSE Ordered=FALSE
+run different-retained | Callers=2 Expected=1 Buffer=1 Capacity=40 Base=0 Peer=2 Mode="closeBefore" FailAt=1 SamePath=FALSE Ordered=FALSE
+run zero-parse | Callers=1 Expected=0 Buffer=1 Capacity=10 Base=0 Peer=0 Mode="parse" FailAt=1 SamePath=TRUE Ordered=TRUE

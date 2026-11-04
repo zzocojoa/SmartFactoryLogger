@@ -1418,6 +1418,48 @@ class CSVLoggerService:
             return False
         return header[: len(V2_3_CSV_COLUMNS)] == V2_3_CSV_COLUMNS
 
+    def _v2_metadata_matches_current_schema(self, path: Path, contract: V2CsvContract) -> bool:
+        # Only scalar results may outlive this source workspace. In particular,
+        # JSONDecodeError.doc and chained frames must not escape with refunded
+        # credit; the original file remains the diagnostic source of truth.
+        with self._csv_sidecar_update_lock:
+            with self._runtime_lock:
+                if path in self._csv_metadata_read_failures:
+                    raise _CSVRecordUncertain("metadata_reader_cleanup_unconfirmed")
+            stamp = self._sidecar_file_stamp(path.lstat())
+            reservation = self._reserve_csv_output(9 * (stamp[2] + 1) + io.DEFAULT_BUFFER_SIZE)
+            reservation.__enter__()
+            payload = schema = None
+            failure_name: Optional[str] = None
+            matched = False
+            try:
+                try:
+                    payload, _, _ = self._read_csv_metadata_update_source(path, expected_stamp=stamp)
+                    if not isinstance(payload, dict):
+                        raise _CSVRecordUncertain("metadata_compatibility_invalid_object")
+                    schema = payload.get("schema_metadata", {})
+                    if not isinstance(schema, dict):
+                        raise _CSVRecordUncertain("metadata_compatibility_invalid_schema")
+                    matched = schema.get("schema_version") == contract.schema_version and (
+                        not contract.operational_fields_enabled
+                        or schema.get("temperature_operational_rule_version") == TEMPERATURE_OPERATIONAL_RULE_VERSION)
+                except Exception as exc:
+                    failure_name = type(exc).__name__
+                    _clear_completed_error_frames(exc)
+                finally:
+                    payload = schema = None
+            finally:
+                with self._runtime_lock:
+                    retained = self._csv_metadata_read_failures.get(path) is not None
+                    if retained:
+                        self._csv_metadata_read_reservations[path] = reservation
+                if not retained:
+                    reservation.__exit__(None, None, None)
+            # This raise is outside the old except scope: no implicit context
+            # can keep the original decoded document after its credit is gone.
+            if failure_name is not None:
+                raise _CSVRecordUncertain("metadata_compatibility_" + failure_name)
+            return matched
 
     def _v2_header_matches_current_schema(
         self,
@@ -1428,31 +1470,34 @@ class CSVLoggerService:
         try:
             with csv_path.open("r", newline="", encoding="utf-8-sig") as handle:
                 reader = csv.reader(handle)
-                header = next(reader, None)
-                first_row = next(reader, None)
+                header = first_row = None
+                try:
+                    header = next(reader, None)
+                    first_row = next(reader, None)
+                    header_matches = header == list(active_contract.columns)
+                    actual_count = len(header or [])
+                    has_first_row = bool(first_row)
+                    first_row_matches = not first_row or first_row[0] == active_contract.schema_version
+                finally:
+                    del reader
+                    header = first_row = None
+            del handle
             sidecar_path = csv_path.with_suffix(".metadata.json")
             if sidecar_path.exists():
-                metadata = json.loads(sidecar_path.read_text(encoding="utf-8-sig"))
-                if metadata.get("schema_metadata", {}).get("schema_version") != active_contract.schema_version:
+                if not self._v2_metadata_matches_current_schema(sidecar_path, active_contract):
                     return False
-                if active_contract.operational_fields_enabled and metadata.get("schema_metadata", {}).get(
-                    "temperature_operational_rule_version"
-                ) != TEMPERATURE_OPERATIONAL_RULE_VERSION:
-                    return False
-            elif first_row and active_contract.operational_fields_enabled:
+            elif has_first_row and active_contract.operational_fields_enabled:
                 # A populated file without a rule identity cannot be relabelled as v6.
                 return False
-            if first_row and first_row[0] != active_contract.schema_version:
+            if not first_row_matches:
                 return False
         except Exception as exc:
             self.logger.warning("Failed to read CSV v2 header for compatibility check: %s", exc)
             # An unreadable contract is not evidence of a schema mismatch.
             # Let the opener refuse this attempt instead of choosing a new file.
             raise
-        expected_columns = list(active_contract.columns)
-        if header != expected_columns:
-            expected_count = len(expected_columns)
-            actual_count = len(header or [])
+        if not header_matches:
+            expected_count = len(active_contract.columns)
             self.logger.error(
                 "CSV v2 header mismatch: expected_columns=%s actual_columns=%s path=%s",
                 expected_count,
@@ -2008,11 +2053,15 @@ class CSVLoggerService:
 
     def _read_csv_metadata_update_source(
         self, path: Path, recovery: _CSVSidecarRecovery | _CSVSidecarReceipt | None = None,
+        *, expected_stamp: tuple[int, int, int, int] | None = None,
     ) -> tuple[dict[str, Any], tuple[int, int, int, int], str]:
         handle = path.open("rb")
         try:
             stamp = self._sidecar_file_stamp(os.fstat(handle.fileno()))
-            read_limit = recovery.expected_bytes if isinstance(recovery, _CSVSidecarReceipt) else TRACE_SEGMENT_BYTE_LIMIT
+            if expected_stamp is not None and stamp != expected_stamp:
+                raise _CSVRecordUncertain("metadata_update_source_changed")
+            read_limit = (expected_stamp[2] if expected_stamp is not None else
+                          recovery.expected_bytes if isinstance(recovery, _CSVSidecarReceipt) else TRACE_SEGMENT_BYTE_LIMIT)
             raw = handle.read(read_limit + 1)
             if (len(raw) > read_limit or len(raw) != stamp[2]
                     or self._sidecar_file_stamp(os.fstat(handle.fileno())) != stamp):

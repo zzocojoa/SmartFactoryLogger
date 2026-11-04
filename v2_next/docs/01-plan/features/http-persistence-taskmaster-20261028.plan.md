@@ -2,7 +2,7 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-04 현재: **하위 단계 완료 23개·진행 1개·대기 21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. CSV 크기 계약 불일치를 보완한 728개 검사에 이어, 읽기 실패의 잘못된 CSV 전환을 차단하고 관련 3모듈 283개 회귀·유한 판정 모델을 검산했다. 등록 전 읽기 미예약은 실제 RED로 확인했으며 0.5초 큰 입력의 공유 예산 거절/후속 decode 실패도 남는다. 이전 18회/9쌍 메모리·6회/14회 시간 관찰·FAIL을 보존한다. 전체 U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도 A01도 남는다. 범위·명령·결과·한계는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-04 현재: **하위 단계 완료 23개·진행 1개·대기 21개**. 7.1·7.2·7.3 완료, **7.4 진행 중**이다. CSV 설명 파일의 읽기 예약·오류/닫기 소유권을 보완하고 관련3모듈289개 회귀·한정 모델·추가6사례를 검산했다. CSV header/첫 행의 기본 field limit과 미예약은 실제 저장 파일에서 재현돼 남는다. 0.5초 큰 온도fact의 공유 예산 거절/후속decode 실패와 최종 위상·마감도 남는다. 이전 검사·메모리18회/9쌍·시간6회/14회·FAIL은 보존한다. 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 범위·명령·결과·한계는 [현재 수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`

@@ -4054,6 +4054,26 @@ raise AssertionError('The actual retirement boundary was not reached')
                         if service.running:
                             service.stop(timeout_sec=5)
 
+    @contextmanager
+    def _registration_io_scope(self, service: CSVLoggerService):
+        # Faults for producer registration must not hit the new read-only
+        # compatibility check that precedes registration of the same file.
+        scope = threading.local()
+
+        def scoped(operation):
+            def invoke(*args, **kwargs):
+                previous = getattr(scope, "active", False)
+                scope.active = True
+                try:
+                    return operation(*args, **kwargs)
+                finally:
+                    scope.active = previous
+            return invoke
+
+        with patch.object(service, "_register_existing_csv_sidecar", scoped(service._register_existing_csv_sidecar)), \
+                patch.object(service, "_verify_existing_csv_sidecar_registration", scoped(service._verify_existing_csv_sidecar_registration)):
+            yield scope
+
     def test_reopened_sidecar_registration_recovers_after_budget_pressure(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             first = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
@@ -4075,7 +4095,8 @@ raise AssertionError('The actual retirement boundary was not reached')
 
             def lstat(path, *args, **kwargs):
                 result = original_lstat(path, *args, **kwargs)
-                if path == metadata and threading.get_ident() != caller and not reached.is_set():
+                if (path == metadata and threading.get_ident() != caller
+                        and getattr(registration, "active", False) and not reached.is_set()):
                     reached.set()
                     if not release.wait(5):
                         raise TimeoutError("Registration budget test did not release file inspection")
@@ -4085,6 +4106,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                 if path == metadata and mode == "rb":
                     if threading.get_ident() == caller:
                         raise AssertionError("State query performed metadata I/O")
+                    if not getattr(registration, "active", False):
+                        return original_open(path, mode, *args, **kwargs)
                     read.set()
                 return original_open(path, mode, *args, **kwargs)
 
@@ -4097,7 +4120,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                     time.sleep(.01)
                 self.fail(message)
 
-            with patch.object(Path, "lstat", lstat), patch.object(Path, "open", open_file):
+            with self._registration_io_scope(service) as registration, patch.object(Path, "lstat", lstat), patch.object(Path, "open", open_file):
                 service.start()
                 try:
                     self.assertEqual(service.enqueue_detailed(
@@ -4208,6 +4231,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                     if path == metadata and mode == "rb":
                         if threading.get_ident() == caller:
                             raise AssertionError("State query performed registration I/O")
+                        if not getattr(registration, "active", False):
+                            return original_open(path, mode, *args, **kwargs)
                         if fault == "replace_before_open":
                             change_source()
                         reader = Reader(original_open(path, mode, *args, **kwargs))
@@ -4219,7 +4244,7 @@ raise AssertionError('The actual retirement boundary was not reached')
 
                 service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
                 service.apply_config(csv_v2_sidecar_enabled=True)
-                with patch.object(Path, "open", open_file):
+                with self._registration_io_scope(service) as registration, patch.object(Path, "open", open_file):
                     service.start()
                     try:
                         self.assertEqual(service.enqueue_detailed(
@@ -4312,6 +4337,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                     if path == metadata and mode == "rb":
                         if threading.get_ident() == caller:
                             raise AssertionError("State query performed metadata registration I/O")
+                        if not getattr(registration, "active", False):
+                            return original_open(path, mode, *args, **kwargs)
                         reader = Reader(original_open(path, mode, *args, **kwargs))
                         readers.append(reader)
                         if len(readers) > 1:
@@ -4319,7 +4346,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                         return reader
                     return original_open(path, mode, *args, **kwargs)
 
-                with patch.object(Path, "open", open_file):
+                with self._registration_io_scope(service) as registration, patch.object(Path, "open", open_file):
                     service.start()
                     try:
                         self.assertEqual(service.enqueue_detailed(
@@ -4404,6 +4431,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                 if path == metadata and mode == "rb":
                     if threading.get_ident() == caller:
                         raise AssertionError("State query performed registration I/O")
+                    if not getattr(registration, "active", False):
+                        return original_open(path, mode, *args, **kwargs)
                     reached.set()
                     if blocked.is_set():
                         raise PermissionError("injected existing metadata initial read denial")
@@ -4419,7 +4448,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                     time.sleep(.01)
                 self.fail(message)
 
-            with patch.object(Path, "open", open_file):
+            with self._registration_io_scope(service) as registration, patch.object(Path, "open", open_file):
                 service.start()
                 try:
                     self.assertEqual(service.enqueue_detailed(
@@ -10595,6 +10624,294 @@ raise AssertionError('The actual retirement boundary was not reached')
             metadata_path = tmp_dir / "Factory_Integrated_Log_v2_20260309_072025.metadata.json"
             metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
             self.assertIsNone(metadata["schema_metadata"]["git_commit"])
+
+    def _seed_v2_compatibility_metadata(self, root: Path, model_info: str = "") -> tuple[CSVLoggerService, Path, Path]:
+        from backend.FacilityData.temperature_operational import TEMPERATURE_OPERATIONAL_RULE_VERSION
+
+        service = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+        service.apply_config(csv_v2_operational_fields_enabled=True, csv_v2_sidecar_enabled=True)
+        contract = service._get_active_v2_contract()
+        path = root / "Factory_Integrated_Log_v2_20260309_072025.csv"
+        with path.open("w", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(contract.columns)
+            writer.writerow([contract.schema_version] + [""] * (len(contract.columns) - 1))
+        metadata = path.with_suffix(".metadata.json")
+        metadata.write_text(json.dumps({"schema_metadata": {
+            "schema_version": contract.schema_version,
+            "temperature_operational_rule_version": TEMPERATURE_OPERATIONAL_RULE_VERSION,
+        }, "spot_configuration_snapshot": {"spot_model_info": model_info}}, ensure_ascii=False), encoding="utf-8")
+        return service, path, metadata
+
+    def test_compatibility_metadata_pressure_refuses_before_content_read(self) -> None:
+        from backend.FacilityData.repository import CSV_PENDING_PAYLOAD_BYTE_LIMIT, CSVOutputBudgetExceeded
+
+        with self.create_temp_dir() as root:
+            service, path, metadata = self._seed_v2_compatibility_metadata(root, "é" * (2 * 1024**2))
+            original = {file: file.read_bytes() for file in (path, metadata)}
+            metadata_opens = []
+            original_open = Path.open
+
+            def observed_open(file, mode="r", *args, **kwargs):
+                if file == metadata and "r" in mode:
+                    metadata_opens.append(mode)
+                return original_open(file, mode, *args, **kwargs)
+
+            with service._reserve_csv_output(CSV_PENDING_PAYLOAD_BYTE_LIMIT), patch.object(Path, "open", observed_open):
+                with self.assertRaises(CSVOutputBudgetExceeded):
+                    service._v2_header_matches_current_schema(path)
+            self.assertEqual(metadata_opens, [])
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertTrue(service._v2_header_matches_current_schema(path))
+            self.assertEqual({file: file.read_bytes() for file in original}, original)
+
+    def test_compatibility_metadata_extent_read_is_reserved_and_preserves_large_input(self) -> None:
+        with self.create_temp_dir() as root:
+            service, path, metadata = self._seed_v2_compatibility_metadata(root, "é" * (2 * 1024**2))
+            original = metadata.read_bytes()
+            expected_workspace = 9 * (len(original) + 1) + io.DEFAULT_BUFFER_SIZE
+            original_open = Path.open
+            reads = []
+
+            class Reader:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_args):
+                    self.handle.close()
+
+                def read(self, size=-1):
+                    reads.append((size, service.get_runtime_state()["pending_payload_bytes"]))
+                    return self.handle.read(size)
+
+            def observed_open(file, mode="r", *args, **kwargs):
+                handle = original_open(file, mode, *args, **kwargs)
+                return Reader(handle) if file == metadata and "r" in mode else handle
+
+            with patch.object(Path, "open", observed_open):
+                self.assertTrue(service._v2_header_matches_current_schema(path))
+            self.assertEqual(reads, [(len(original) + 1, expected_workspace)])
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(metadata.read_bytes(), original)
+            self.assertFalse(service._csv_metadata_read_failures)
+
+    def test_compatibility_metadata_pressure_keeps_admitted_row_until_retry(self) -> None:
+        from backend.FacilityData.repository import CSVOutputBudgetExceeded
+
+        with self.create_temp_dir() as root:
+            producer = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            producer.apply_config(csv_v2_sidecar_enabled=True)
+            producer.start()
+            try:
+                producer.enqueue(self.create_data("2026-03-09T07:20:25.000", 30.0))
+            finally:
+                self.assertTrue(producer.stop(timeout_sec=5))
+            path, = root.glob("Factory_Integrated_Log*.csv")
+            metadata = path.with_suffix(".metadata.json")
+            original_csv, original_metadata = path.read_bytes(), metadata.read_bytes()
+            service = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            reached, release, denied, retained = (threading.Event() for _ in range(4))
+            check = service._v2_metadata_matches_current_schema
+            flush = service._flush_v2_buffer
+
+            def gated_check(*args, **kwargs):
+                if not reached.is_set():
+                    reached.set()
+                    if not release.wait(5):
+                        raise TimeoutError("Compatibility pressure test did not release the actual reader")
+                try:
+                    return check(*args, **kwargs)
+                except CSVOutputBudgetExceeded:
+                    denied.set()
+                    raise
+
+            def observed_flush(writer, handle, rows):
+                result = flush(writer, handle, rows)
+                if writer is None and handle is None and not result:
+                    retained.set()
+                return result
+
+            with patch.object(service, "_v2_metadata_matches_current_schema", gated_check), \
+                    patch.object(service, "_flush_v2_buffer", observed_flush):
+                service.start()
+                try:
+                    receipt = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 40.0))
+                    self.assertEqual(receipt["status"], "ACCEPTED")
+                    self.assertTrue(reached.wait(4))
+                    initial = service.get_runtime_state()
+                    workspace = 9 * (len(original_metadata) + 1) + io.DEFAULT_BUFFER_SIZE
+                    # Keep the precheck denied even after the worker refunds
+                    # its decoded-row scratch. A snapshot-relative hold can
+                    # accidentally free this read while still blocking output.
+                    pressure_size = initial["pending_payload_byte_limit"] - workspace + 1
+                    self.assertGreater(pressure_size, 0)
+                    self.assertLessEqual(initial["pending_payload_bytes"] + pressure_size,
+                                         initial["pending_payload_byte_limit"])
+                    with service._reserve_csv_output(pressure_size):
+                        pressure = bytearray(pressure_size)
+                        try:
+                            release.set()
+                            self.assertTrue(denied.wait(4), "The actual precheck did not encounter shared pressure")
+                            self.assertTrue(retained.wait(4), "An unavailable writer did not retain its admitted row")
+                            busy = service.get_runtime_state()
+                            self.assertEqual(busy["pending_event_count"], 1)
+                            self.assertEqual(busy["processing_failure_count"], 0)
+                            self.assertEqual(path.read_bytes(), original_csv)
+                        finally:
+                            del pressure
+                    deadline = time.monotonic() + 5
+                    while service.get_runtime_state()["pending_event_count"]:
+                        self.assertLess(time.monotonic(), deadline, "The same row did not recover without new arrivals")
+                        time.sleep(.01)
+                    self.assertEqual(service.get_runtime_state()["processing_failure_count"], 0)
+                    self.assertEqual(metadata.read_bytes(), original_metadata)
+                    with path.open(encoding="utf-8-sig", newline="") as handle:
+                        rows = list(csv.DictReader(handle))
+                    self.assertEqual([float(row["MainPress"]) for row in rows], [30.0, 40.0])
+                    self.assertEqual(rows[1]["logger_service_instance_id"], receipt["producer_instance_id"])
+                    self.assertEqual(rows[1]["sample_seq"], "1")
+                    self.assertTrue(service.stop(timeout_sec=5))
+                    self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+                finally:
+                    release.set()
+                    if service.running:
+                        service.stop(timeout_sec=5)
+
+    def test_compatibility_metadata_uncertain_close_keeps_ownership_and_blocks_restart(self) -> None:
+        for after_close in (False, True):
+            with self.subTest(after_close=after_close), self.create_temp_dir() as root:
+                service, path, metadata = self._seed_v2_compatibility_metadata(root)
+                original = {file: file.read_bytes() for file in (path, metadata)}
+                original_open = Path.open
+                readers = []
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+                        self.close_calls = 0
+
+                    def __getattr__(self, name):
+                        return getattr(self.handle, name)
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *_args):
+                        self.close()
+
+                    def close(self):
+                        self.close_calls += 1
+                        if after_close:
+                            self.handle.close()
+                        raise OSError("injected compatibility reader close uncertainty")
+
+                def observed_open(file, mode="r", *args, **kwargs):
+                    handle = original_open(file, mode, *args, **kwargs)
+                    if file == metadata and "r" in mode:
+                        reader = Reader(handle)
+                        readers.append(reader)
+                        return reader
+                    return handle
+
+                try:
+                    with patch.object(Path, "open", observed_open):
+                        with self.assertRaises(OSError):
+                            service._v2_header_matches_current_schema(path)
+                        self.assertFalse(service.stop(), "Unconfirmed reader cleanup must prevent a clean stop")
+                        state = service.get_runtime_state()
+                        self.assertEqual(state["csv_metadata_read_unresolved_count"], 1)
+                        self.assertEqual(state["csv_metadata_read_unclosed_handle_count"], int(not after_close))
+                        self.assertEqual(state["csv_sidecar_write_failure_count"], 0)
+                        self.assertIs(service._csv_metadata_read_failures[metadata], None if after_close else readers[0])
+                        self.assertEqual(metadata in service._csv_metadata_read_reservations, not after_close)
+                        self.assertEqual(state["pending_payload_bytes"] > 0, not after_close)
+                        with self.assertRaises(OSError):
+                            service._v2_header_matches_current_schema(path)
+                        self.assertEqual(len(readers), 1)
+                        self.assertEqual(readers[0].close_calls, 1)
+                        with self.assertRaisesRegex(RuntimeError, "metadata reader cleanup"):
+                            service.start()
+                    self.assertEqual({file: file.read_bytes() for file in original}, original)
+                    self.assertFalse(service._csv_sidecar_generations)
+                    self.assertFalse(service._csv_sidecar_receipts)
+                finally:
+                    for reader in readers:
+                        reader.handle.close()
+
+    def test_compatibility_metadata_parse_error_drops_doc_before_credit_refund(self) -> None:
+        import gc
+        import weakref
+
+        with self.create_temp_dir() as root:
+            service, path, metadata = self._seed_v2_compatibility_metadata(root, "é" * (2 * 1024**2))
+            original = metadata.read_bytes()
+            reserve = service._reserve_csv_output
+            documents = []
+            refunds = []
+            parse_charges = []
+
+            class Document(str):
+                pass
+
+            def failed_parse(raw):
+                document = Document(raw.decode("utf-8-sig") if isinstance(raw, bytes) else raw)
+                documents.append(weakref.ref(document))
+                parse_charges.append(service.get_runtime_state()["pending_payload_bytes"])
+                raise json.JSONDecodeError("injected metadata decode failure", document, 0)
+
+            @contextmanager
+            def observed_reserve(size, **kwargs):
+                with reserve(size, **kwargs):
+                    try:
+                        yield
+                    finally:
+                        gc.collect()
+                        refunds.append(all(document() is None for document in documents))
+
+            with patch.object(json, "loads", failed_parse), patch.object(service, "_reserve_csv_output", observed_reserve):
+                with self.assertRaises((OSError, json.JSONDecodeError)) as failure:
+                    service._v2_header_matches_current_schema(path)
+            self.assertEqual(parse_charges, [9 * (len(original) + 1) + io.DEFAULT_BUFFER_SIZE])
+            self.assertEqual(refunds, [True], "The JSON error document escaped its source reservation")
+            self.assertIsNone(failure.exception.__context__)
+            self.assertIsNone(failure.exception.__cause__)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
+            self.assertEqual(metadata.read_bytes(), original)
+            self.assertTrue(service._v2_header_matches_current_schema(path))
+
+    def test_compatibility_metadata_replacement_before_read_preserves_foreign_bytes(self) -> None:
+        with self.create_temp_dir() as root:
+            service, path, metadata = self._seed_v2_compatibility_metadata(root)
+            original_csv = path.read_bytes()
+            original_metadata = metadata.read_bytes()
+            foreign = original_metadata + b"\n"
+            parked = root / "original.metadata.json"
+            original_open = Path.open
+            replaced = False
+
+            def replaced_open(file, mode="r", *args, **kwargs):
+                nonlocal replaced
+                if file == metadata and "r" in mode and not replaced:
+                    replaced = True
+                    metadata.replace(parked)
+                    metadata.write_bytes(foreign)
+                return original_open(file, mode, *args, **kwargs)
+
+            with patch.object(Path, "open", replaced_open):
+                with self.assertRaises(OSError):
+                    service._v2_header_matches_current_schema(path)
+            self.assertTrue(replaced)
+            self.assertEqual(path.read_bytes(), original_csv)
+            self.assertEqual(metadata.read_bytes(), foreign)
+            self.assertEqual(parked.read_bytes(), original_metadata)
+            self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
 
     def test_v2_metadata_read_uncertainty_does_not_select_schema_rollover(self) -> None:
         from backend.FacilityData.temperature_operational import TEMPERATURE_OPERATIONAL_RULE_VERSION

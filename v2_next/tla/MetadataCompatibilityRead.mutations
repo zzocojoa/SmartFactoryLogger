@@ -1,0 +1,78 @@
+# Candidate-only temporary mutations; baseline no-credit reader is stored externally.
+mutation bypass reserve and read without ownership
+detects ReadSafety
+only full-budget
+- /\ c'=[c EXCEPT ![i].pc=IF Fault(i)="stat" THEN "catch" ELSE "reserve",
++ /\ c'=[c EXCEPT ![i].pc=IF Fault(i)="stat" THEN "catch" ELSE "open",
+
+mutation corrupt runtime mutex owner
+detects TypeOK
+only exact
+- /\ runtimeLock'=i
++ /\ runtimeLock'=Callers+2
+
+mutation read whole capacity instead of admitted source extent
+detects ReadExtent
+only exact
+-                   ![i].request=Expected+1, ![i].error=(Fault(i)="read")]
++                   ![i].request=Capacity+1, ![i].error=(Fault(i)="read")]
+
+mutation release another peer charge
+detects BudgetSafe
+only peer
+- /\ charged'=charged-c[i].held
++ /\ charged'=charged-c[i].held-peerHeld
+
+mutation refund before roots and old except scope clear
+detects CleanupOrder
+only parse
+- /\ c'=[c EXCEPT ![i].pc="exitCatch", ![i].exceptActive=TRUE,
++ /\ c'=[c EXCEPT ![i].pc="decide", ![i].exceptActive=TRUE,
+
+mutation drop retained handle credit mapping
+detects RetainedOwned
+only close-before
+- /\ reservations'=[reservations EXCEPT ![PathOf(i)]=IF c[i].handle THEN i ELSE @]
++ /\ reservations'=[reservations EXCEPT ![PathOf(i)]=0]
+
+mutation retry despite retained uncertainty marker
+detects RetrySafe
+only same-path-blocked
+-        ![i].pc=IF failures[PathOf(i)]#0 THEN "returnBlocked" ELSE "stat",
++        ![i].pc="stat",
+
+mutation return scalar success after failed metadata parse
+detects ScalarTruthful
+only parse
+-        ![i].raw=FALSE, ![i].frames=FALSE, ![i].result="error"]
++        ![i].raw=FALSE, ![i].frames=FALSE, ![i].result="true"]
+
+mutation hide after-close uncertainty marker
+detects CloseTruthful
+only close-after
+- /\ failures'=[failures EXCEPT ![PathOf(i)]=i]
++ /\ failures'=[failures EXCEPT ![PathOf(i)]=IF c[i].handle THEN i ELSE 0]
+
+mutation escape original exception context to caller
+detects NoEscape
+only parse
+- /\ c'=[c EXCEPT ![i].pc="clear", ![i].exceptActive=FALSE, ![i].errorRoot=FALSE]
++ /\ c'=[c EXCEPT ![i].pc="clear"]
+
+mutation retain decoded payload in new canonical error frame
+detects NoEscape
+only schema-error
+- /\ c'=[c EXCEPT ![i].pc="decide", ![i].raw=FALSE, ![i].payload=FALSE,
++ /\ c'=[c EXCEPT ![i].pc="decide", ![i].raw=FALSE,
+
+mutation forget returning reader credit
+detects TerminalClean
+only exact
+- /\ c'=[c EXCEPT ![i].pc="return", ![i].held=0, ![i].owner="free",
++ /\ c'=[c EXCEPT ![i].pc="return", ![i].owner="free",
+
+mutation hang after root cleanup
+detects Progress
+only exact
+- /\ c'=[c EXCEPT ![i].pc="decide", ![i].raw=FALSE, ![i].payload=FALSE,
++ /\ c'=[c EXCEPT ![i].pc="clear", ![i].raw=FALSE, ![i].payload=FALSE,

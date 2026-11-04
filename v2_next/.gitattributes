@@ -21,6 +21,7 @@ lean/Model/FactAdmissionSourceBound.* -text whitespace=trailing-space,space-befo
 lean/Model/MetadataEvidenceReadBudget.lean -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/FactAdmissionPipeline.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/MetadataSizeContract.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
+tla/MetadataCompatibilityRead.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/CSVCompatibilityDecision.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/ImageDecodeHeadroom.* -text whitespace=trailing-space,space-before-tab,cr-at-eol
 tla/ImageAdmissionBinding.* -text whitespace=trailing-space,space-before-tab,cr-at-eol

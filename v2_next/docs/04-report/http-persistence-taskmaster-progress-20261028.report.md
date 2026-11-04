@@ -3531,10 +3531,66 @@ CSV 경로 선택과 보존은 고위험이어서 일반회귀에 더해 이 판
 - SHA256: `bc5d614716b508774e725892394fb3d62a3d85c8e2d8ff956ed0867252293b50`.
 - 재검사: JSON의native/static 명령과 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/CSVCompatibilityDecision.matrix`, `python3 <skill-dir>/scripts/mutate.py <repo>/tla/CSVCompatibilityDecision.mutations`를 사용한다. 실제명령/로그/exit/hash는JSON의root 재실행기록에있다.
 
+## 7.4 진행 — 설명 파일 읽기 예약·소유권 수정과289개 회귀 확인, CSV prefix 미완료 (2026-11-04)
+
+기준 `0f607fd2`의 미예약 읽기를 실제 회귀에 고정했다. 전체 공유 예산 점유에도 읽는 문제,
+`read(-1)`·예약0으로 읽는 문제, 닫기 전/후 오류를 정상 종료로 보고하는 문제,
+JSON 오류 문서가 예약 밖에 남는 경계, stat/open 사이 파일 교체를 채택하는 경계의 **5개 시험·6개 실패 조건**을 보존했다.
+실제 크기 `9*(bytes+1)+buffer` 예약, 열린 파일의 기대 stamp·길이 검사, bool 판정만 외부 반환,
+원래 오류 문맥/문자열 정리 후 예약 반환, 기존 미확정 handle/reservation map 재사용으로 보완했다.
+최종 관련3개 CSV 모듈 **289개·414.243초·0 skip·exit0**을 확인했다. 전후13개 소스와 전체 로그의 hash가 일치했다.
+Ruff 변경2파일도 exit0이며, 같은 제품 소스의 Mypy14소스 통과를 재사용했다. 실제 설정의14소스에는 이번에 바꾼 시험 파일이 포함되지 않는다.
+초기 reader 정리의 Mypy 타입 오류와 수정 전후 로그도 보존한다. CSV 목록/판독기/닫힌 handle 참조는 설명 파일을 읽기 전에 정리했다.
+
+### 실제 압력·등록 경계 검사의 구분
+
+첫 확대 검사는 **288개 중7조건 실패·exit1**이었다. 기존4개 등록 시험의 `rb`/`lstat` 오류 주입이 새 호환성 읽기를 먼저 건드렸다.
+실제 `_register_existing_csv_sidecar`/`_verify_existing_csv_sidecar_registration` 호출 범위에 주입하도록 한정했다.
+원래 모든 assert/fail/wait/sleep의 AST가 동일함을 대조했고, 원본·counter·owner·미해결 마감·대기 시간 조건은 바꾸지 않았다.
+이4개 시험은 집중 재검사18.534초·exit0이었으며 최종289개에도 포함된다. 첫 실패 로그는 그대로 보존한다.
+
+새 사전 읽기의 실제 worker 압력 시험도 추가했다. 고정 peer 점유 때문에 설명 파일을 읽지 못하는 동안 동일 접수 행이 대기하고,
+점유가 해제되면 새 유입 없이 같은 producer/sample ID로 원래 CSV에 저장된다. 처리 실패0·원래 설명 파일 보존·정상 종료를 확인했다.
+첫 초안은 최초 점유 snapshot을 차감한 peer 크기를 사용했다. 이후 decode 예약이 반환되며 읽기가 허용됐고 CSV 출력 예산 실패가 발생했다.
+이 결과를 보존하고, 사전 읽기만 계속 차단하는 `peer=capacity-workspace+1` 조건으로 재검사했다. 제품 코드는 이 두 실행 사이에 바꾸지 않았다.
+모든 예산 경쟁에서 접수 자료가 자동 복구된다는 뜻은 아니며, 기존 출력 예산 실패의 명시적 실패 계수도 유지한다.
+
+빈 파일·array/null 객체·schema 배열·누락/구형 schema의 **추가6개 실제 사례**도 검사했다.
+내용은 `extent+1`까지 기존 `9*(extent+1)+buffer` 예약 안에서 읽었고, 잘못된 구조는 원래 오류 문서 없이 거절했다.
+정상적으로 읽은 누락/구형 schema의 mismatch는 계속 False로 구분하며, 각 입력 바이트·최종 credit0을 확인했다.
+
+### 설명 파일 읽기 소유권의 한정 모델
+
+|대상|검사한 속성과 범위|결과|
+|---|---|---|
+|`MetadataCompatibilityRead`|한두 호출·update/runtime lock·선택적 유한 peer. stat→예약→열린 stamp/extent 확인→read/close/parse→원래 오류/문서와 payload 정리→환불 또는 미확정 map 보존. 같은 경로의 미확정 재읽기/clean 마감 차단.|TLC22/22구성·10/10도달 검사·1,624상태·exit0. 오류13/13검출·exit0. 빈 metadata 조건 포함.|
+
+이는 명시한 작은 상태와 호출 순서를 전수 탐색한 결과이며 실제 실행1,624회나 프로그램 전체의 증명이 아니다.
+JSON 파서 산술/RSS·모든 외부 traceback 별칭·임의 OOM·OS I/O 종료·전체 파일시스템은 범위 밖이다.
+정상 잠금 해제와 callback/map 할당 성공, helper 소유 별칭이 모델에 나열한 root로 설명된다는 가정을 둔다.
+원래 속성은 제품 수정 전 UTC00:58:10.761201에 동결했다. 후속 `ReadExtent`와 빈 파일 조건은 검사를 강화한 추가 항목이다.
+미예약 읽기의6상태 반례는 실제 RED와 대응하므로 **reproduced**다. 외부 baseline projection의 추가 lock/stat 단계가 구 코드에 있었다고 주장하지 않는다.
+첫 baseline의 잘못된 `Terminal(0)` 인덱스 실행은 **NOT VERIFIED**로 보존했다.
+첫 후보는 `escaped=FALSE`를 가정해 NoEscape가 약했다. 그 통과 기록은 최종 근거에서 제외하고,
+실제 `frame 정리→except/doc 삭제→finally payload 정리→환불→새 raise` 순서와 남은 root에서 escape를 계산하도록 바로잡았다.
+원래 속성은 완화하지 않았고, except 종료 또는 payload 정리를 생략한 두 변이가 NoEscape를 실제로 깨는 것도 확인했다.
+예약·닫기·영속 판정의 고위험 경계라 회귀와 모델을 함께 사용했다. Count/sentinel/TTL·이력/커서·온도fact 큐는 바꾸지 않았다.
+
+CSV header/첫 행의 예약은 별도 미완료다. 같은 후보에서 실제 접수·저장·정상 종료한 2개 CSV를 대조했다.
+1,050,722바이트 CSV의 첫 행은 기본 field limit131,072 때문에 다시 확인하지 못했고,
+작은 CSV는 전체64MiB credit 점유 중에도 호환성True를 반환했다. 입력hash 불변·종료 후 credit0이었다.
+이 두 결과는 다음 bounded prefix 작업의 원래 실패로 보존하며, 설명 파일 수정으로 숨기지 않는다.
+- [집중 검사 원본](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-metadata-compatibility-budget-r1/green-r3/receipt.json)
+- [남은 CSV prefix 재현](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-metadata-compatibility-budget-r1/csv-prefix-open-r1/result.json)
+- [289개 회귀·최종 소유권 모델·원래 실패·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/7.4-metadata-compatibility-budget-r1/regression-wide-r2/verification.json)
+- SHA256: `eef5dc462cf3a5e13263fca7a4863cf6f91bf4dbae1e84191e0194ec158b8509`.
+- 재검사: JSON의 native/static 명령과 `<skill-dir>/scripts/tlc-matrix.sh <repo>/tla/MetadataCompatibilityRead.matrix`, `python3 <skill-dir>/scripts/mutate.py <repo>/tla/MetadataCompatibilityRead.mutations`를 사용한다. 최종 root 명령·전체 로그·exit/hash는 JSON에 연결했다.
+
 ## 현재 상태
 
 7.1·7.2·7.3 완료, **7.4 진행 중**이다. 대기열·이미지 인코딩/전체decode의 선택한 메모리 비용은 새18회/9쌍으로 확인했다.
-큰 CSV 설명 파일의 생성/마감1MiB 계약 불일치는 보완·검증했다. 기존 파일 호환성 검사에서는 아직 CSV 첫 행과 설명 파일을 예약 없이 읽는다.
+큰 CSV 설명 파일의 생성/마감1MiB 계약 불일치와 호환성 설명 파일의 예약·오류/닫기 소유권을 보완·검증했다.
+CSV 첫 행의 미예약과 기본 field limit 문제는 별도로 남는다.
 읽기불확실성의잘못된schema전환은차단·검증했다. 공유 예산 거절·0.5초fact 후속decode 실패의 처리/마감도 남는다.
 이전14회와새6회 시간관찰·최대0.607초 간격과모든 이전실패/측정값을보존한다.
 전체U05/health/설치본 완료가 아니며 U04/U06/U08/U09·별도A01도 남는다. 하위23개 완료·1개 진행·21개 대기, 미완료22개이며 A01은 집계 밖이다.
