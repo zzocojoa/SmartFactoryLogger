@@ -2,12 +2,13 @@
 
 - 작성일: 2026-10-28
 - 등록 당시 상태: **계획 등록 완료 / 구현 작업 12개·하위 단계 45개 모두 pending**
-- 2026-11-04 현재: **하위 단계 완료25개·진행1개·대기19개**. U05의7.1–7.4와 **U04 8.1 완료, 8.2 진행 중**이다. U05는 관련11모듈834개·0skip·exit0, Unicode 산술 증명과 실제 시간/설정·게시 보호 관찰9조건으로 검산했다. U04는 아래8.1 범위만 완료했으며 전체health·설치본·U04/U06/U08/U09·별도A01은 남는다. 이전FAIL/INCOMPLETE와 원시 관찰을 보존하며 [수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
+- 2026-11-04 현재: **하위 단계 완료26개·진행1개·대기18개**. U05의7.1–7.4와 **U04 8.1·8.2 완료, 8.3 진행 중**이다. U05는 관련11모듈834개·0skip·exit0, Unicode 산술 증명과 실제 시간/설정·게시 보호 관찰9조건으로 검산했다. U04는 아래8.1·8.2 범위만 완료했으며 전체health·설치본·U04/U06/U08/U09·별도A01은 남는다. 이전FAIL/INCOMPLETE와 원시 관찰을 보존하며 [수행 기록](../../04-report/http-persistence-taskmaster-progress-20261028.report.md)과 [미완료 목록](../../04-report/http-persistence-integrity-remaining-20261028.report.md)을 따른다.
 - 등록 당시 기준 소스: `896727c2220f44b557a44917a8f633739144ec58`
 - 8.1 완료: 실제 온도 생산/선택 owner/callback/영속 trace/종료를 연결하고 관련9모듈534개·0skip·exit0, 보존한3회poll의 파일/ID 대조, TLC18/18구성·24/24도달·3,009,069상태와 의도적 오류17/17을 주 담당자가 독립 검산했다. 5개 비순서 callback 조건은 같은 속성/조건에서 계산 예산만300초로 늘려 끝까지 확인했고 원래120초 NOT VERIFIED는 보존했다. 8.2는 실제 취득/제외/재시도 코드 검토와 제어 재현 준비에 착수했다.
 - 8.2 진행: 실제 이미지 취득/접수/native preparation/종료를 연결하고 최종8모듈366개·0skip·exit0, 별도7회 취득의 원래UUID·정책/거절·CSV/JPEG/trace를 검산했다. 완료 Task 문맥이 종료 recorder를 보유하던 결함도 native RED→GREEN으로 수정했다. 최종 형식 모델의 독립 전체 검사와 소스/커밋 대조가 남아8.2는계속in-progress다. 원래 mixed5의120초/600초 NOT VERIFIED는 보존하며 기준을 낮추지 않는다.
 - 8.2 최종 형식 검사 갱신: 3,600초 예산 R2는 exit1로 종료됐고 Java 종료 원인은 미확정이다. 입력·모델·15속성은 그대로 두고 공식 `-lncheck final`로 최종 전체 검사를 유지하는 R3를 실행한다. 작은 동일 조건2,592상태/4도달 통과와 종료 결함 복사본의 temporal 위반 검출을 확인했다. R3 계산 예산7,200초와 원시 로그/실제 Java 종료 코드는 별도 보존하며, 끝나기 전8.2를 완료하지 않는다. 상세 근거는 수행 기록의 최신 항목을 따른다.
 - 8.2 마감 검산: R3 mixed5의35,880,782상태·최종 temporal 검사·Java/helper exit0을 확인했다. 같은 최종 모델의 원래15조건+추가2조건을 중복 없이 대조해17/17구성·17/17도달·18/18변이를 검산했으며 총40,824,550상태다. native366개·실제7회 취득 파일/ID·Ruff/Mypy·소스/index·보호 자료도 마감 검산했다. 현재 남은8.2 조건은 실제 커밋과의 결합이며 그 전에는Task Master를done으로 바꾸지 않는다. 한정 모델 결과이며 전체U04·최종health·설치본·운영 적용을 완료한 것은 아니다.
+- 8.2 완료: 실제 커밋86709cd7dd2fd7dc9a904eadb358427d43f79661의13개 blob을 사전 index/시험 소스와 대조했다. 사용자AGENTS/감사 원본/stash는 포함·변경하지 않았다. Task Master8.2를done,8.3을in-progress로 갱신했다. 8.3은 기존 CSV/이미지 복구 경로를 검토하고 필수 출력별 상태의 첫 부족한 행동을 재현하는 단계다.
 - Git 브랜치: `codex/production-release-risk-validation-20261010`
 - Task Master MCP/CLI: `0.43.1`; 프로젝트 루트: `C:/Users/user/Documents/GitHub/SmartFactoryLogger/v2_next`
 - Task Master 태그: `master` — 작업 목록의 이름이다. Git `master`에 병합했다는 뜻이 아니다.
