@@ -186,40 +186,47 @@ def _image_json_container_items(value: dict | list | tuple) -> Iterator[tuple[bo
         yield False, b']'
 
 
-def encode_image_snapshot_payload(value: Any) -> bytes:
-    """Encode a preflighted image snapshot as the existing compact/sorted JSON.
+def iter_canonical_json_payload(
+    value: Any, *, chunk_characters: int = _IMAGE_JSON_CHUNK_CHARACTERS,
+) -> Iterator[bytes]:
+    """Stream the existing compact/sorted JSON without an aggregate body.
 
     Strings are escaped and UTF-8 encoded in bounded pieces, including keys.
     Traversal uses explicit depth frames; it never builds an aggregate text
-    string or drops fields. The caller reserves the workspace above first.
+    string or drops fields. Callers own the corresponding encoding workspace.
+    Decoded immutable queue events have string keys; raw image inputs retain
+    the existing canonical encoder's scalar-key and mixed-key error behavior.
     """
-    def chunks() -> Iterator[bytes]:
-        frames: list[tuple[Iterator[tuple[bool, Any]], int | None]] = [(iter(((True, value),)), None)]
-        parents: set[int] = set()
-        while frames:
-            try:
-                is_value, item = next(frames[-1][0])
-            except StopIteration:
-                _, identity = frames.pop()
-                if identity is not None:
-                    parents.remove(identity)
-                continue
-            if not is_value:
-                yield item
-            elif isinstance(item, str):
-                yield from _image_json_string_chunks(item)
-            elif isinstance(item, (dict, list, tuple)):
-                identity = id(item)
-                if identity in parents:
-                    raise ValueError("Circular JSON payload")
-                parents.add(identity)
-                yield b'{' if isinstance(item, dict) else b'['
-                frames.append((_image_json_container_items(item), identity))
-            elif item is None or isinstance(item, (bool, int, float)):
-                yield json.dumps(item, allow_nan=False).encode('utf-8')
-            else:
-                raise TypeError("Unsupported JSON value")
-    return b''.join(chunks())
+    frames: list[tuple[Iterator[tuple[bool, Any]], int | None]] = [(iter(((True, value),)), None)]
+    parents: set[int] = set()
+    while frames:
+        try:
+            is_value, item = next(frames[-1][0])
+        except StopIteration:
+            _, identity = frames.pop()
+            if identity is not None:
+                parents.remove(identity)
+            continue
+        if not is_value:
+            yield item
+        elif isinstance(item, str):
+            yield from _image_json_string_chunks(item, chunk_characters=chunk_characters)
+        elif isinstance(item, (dict, list, tuple)):
+            identity = id(item)
+            if identity in parents:
+                raise ValueError("Circular JSON payload")
+            parents.add(identity)
+            yield b'{' if isinstance(item, dict) else b'['
+            frames.append((_image_json_container_items(item), identity))
+        elif item is None or isinstance(item, (bool, int, float)):
+            yield json.dumps(item, allow_nan=False).encode('utf-8')
+        else:
+            raise TypeError("Unsupported JSON value")
+
+
+def encode_image_snapshot_payload(value: Any) -> bytes:
+    """Join the existing image JSON stream inside its reserved workspace."""
+    return b''.join(iter_canonical_json_payload(value))
 
 
 def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
