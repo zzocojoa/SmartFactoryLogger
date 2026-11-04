@@ -4082,6 +4082,50 @@ R3가 출력한 fingerprint 충돌에 따른 누락 확률 추정은 calculated3
 출력별 현재 상태가 상호배타적이며, 일부 데이터 성공이나 증거 대기가 전체 성공으로 보이지 않는 실제 한 행동부터 재현한다.
 전체health·설치본·현장·master/원격 통합을 완료한 것은 아니다.
 
+## 8.3 진행 — CSV 출력별 현재 상태와 산술 대조 (2026-11-04)
+
+기존 실제 파일 시험에서 데이터가 기록됐지만 trace가 실패한 상태를 출력별로 조회할 수 없는 RED를 확인했다.
+시험1개·v1/v1+v2 하위조건2개에서 `current_state_contract` 누락 오류·exit1이며 원래 실패 로그를 보존했다.
+`persistence_outcomes.py`의 순수 분류/집계 함수와 CSV의 추가 조회 필드를 연결했다.
+원래 `sinks` 집계·coverage·`data_integrity_status=NOT_EVALUATED`는 유지한다.
+
+각 원래 필수 출력은 완료/데이터 기록·증거 대기/복구 대기/미확정/처리 대기/최종 실패 중 한 상태로 집계한다.
+기존 행 binding에 원래 sink 참조만 추가하며 최신 설정이나 새 writer의 성공을 빌리지 않는다.
+데이터 성공 뒤 증거 대기는 다시 데이터에 쓰지 않고, 최종 데이터 실패는 그 실패 증거가 대기해도 FAILED로 남는다.
+미확정 파일은 이전 데이터 성공보다 우선하며, 행이 아직 만들어지지 않은 큐 입력도 원래 설정 세대의 출력에 남는다.
+새 I/O·대기·복구 엔진·영구 이벤트 등록부는 추가하지 않았다.
+
+- CSV service/runtime 전체 **227개·0skip·410.214초·exit0**. 이후 추가한 큐/설정 전환 assertion과 새 산술 대조는 **2개·0skip·0.250초·exit0**이다.
+  두 실행은 기존 큐 시험1개가 겹치므로 고유228개이며 단일228개 실행이 아니다. 227개 실행 이후 제품 소스는 동일하고,
+  바뀐 기존 시험은 큐/세대 함수의 assertion뿐임을 이전 파일의 실제 SHA256 복원과 마지막2개 실행으로 대조했다.
+- 데이터/증거 재시도·v1성공/v2복구 대기·미확정 파일·최종 실패/실패 증거 대기·설정 전환의 실제 파일과 기존 보존 검사를 유지했다.
+- 최종 Ruff4파일, Mypy2제품 파일은 exit0이다. Task Master8.3은in-progress, 전체 집계26/1/18은 바꾸지 않았다.
+
+|모델|보장과 가정|실제 주 담당자 검사|
+|---|---|---|
+|`RequiredSinkCurrentStates`|불확실성이 확인된 데이터보다 우선하며, 유한한 원래 pending 출력마다 정확히 한 상태를 증가시킨다. Python 무제한 정수의 비음수 카운터를 Lean Nat로 대응한다. 원래 출력의 유일성·잠금·I/O·세대 소유권은 이 산술 증명의 결론이 아니다.|4개 명제 증명, 전체 Lean프로젝트1,490선언 검사·exit0. 의도적 오류11/11검출·exit0. 실제 모델 stdout의777벡터와 Python 일치. 제한 검색은 Bool8·단일 증가256·일반 fold4,095·helper34,125·길이10,001 반복4조건이며 무제한 크기의 증명과 구분한다.|
+
+재검사는 `<skill-dir>/scripts/lean-check.sh <repo>/lean`과 `<skill-dir>/scripts/mutate.py <repo>/lean/Model/RequiredSinkCurrentStates.mutations`를 사용한다.
+모델/동결 statements/실제 stdout을 보존했고 `.statements`를 다시 동결하지 않았다. native 대응은 `python -m unittest backend.tests.test_persistence_outcomes -v`다.
+
+추가 메타데이터 관찰은 합성 pending0/1/2/100/5,000건에서 실제 조회 함수를 실행했다.
+64비트 Python의 행 binding은 출력당8바이트 증가해 최대10,000출력에서80,000바이트 추가였다.
+최대 조건의 tracemalloc peak는857,328바이트, 측정 시간은39.885–54.055ms였다. 이는 추적기를 켠 Python 할당/시간 관찰이며
+RSS·전체 payload 상한·실제5,000건 접수 성능·운영 합격을 뜻하지 않는다. 조회 중 파일 I/O와 thread 시작은 없고 원래 binding은 유지됐다.
+
+- [CSV 범위·원시 로그·777벡터·형식 검사·최종 소스·보호 자료 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.3-required-output-state-r1/csv-regression-r1/verification-csv-state-r1.json)
+- SHA256 `9535fd473ed3e31fde26c64bd6140d545f920f38594800ba4e365d88db275e6f`.
+
+CSV 범위 구현·시험·모델9파일을 **98c1b3ef7e4025c1e5739d79352812b67e648433**에 커밋했다.
+실제 커밋 blob9개와 검증한 index/작업 소스·원래 검산을 대조해exit0을 확인했다.
+사용자AGENTS·감사 원본·Task Master·stash6개·기록된 개발 자료24개도 보존했다.
+- [CSV 범위 실제 커밋 결합 검산](C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/8.3-required-output-state-r1/csv-regression-r1/verification-csv-state-commit-binding-r1.json)
+- SHA256 `54361b59ebcc699140a36bc17e8290b9f25444f1ff69dcafd8b59cae7d2276a4`.
+
+**8.3 전체는 미완료다.** 다음은 온도 fact와 이미지 JPEG/fact의 원래 출력·증거 handover를 기존 owner/복구 경로에 연결하는 것이다.
+새 순서/소유권 전이가 필요하면 별도 한정 상태 모델과 실제 재현을 적용한다. CSV 산술 증명은 이를 대신하지 않는다.
+독립 validator·종료 전체 대조·전체health·설치본·master/원격 반영도 남아 있다.
+
 ## 현재 상태
 
 **U05 및 U04의8.1·8.2 완료, 8.3 진행 중**이다. 하위26개 완료·1개 진행·18개 대기이며 U04/U06/U08/U09의19개 하위 단계가 남는다. 별도A01은 집계 밖이다.
