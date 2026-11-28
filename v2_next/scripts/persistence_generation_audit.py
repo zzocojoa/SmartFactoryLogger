@@ -4,7 +4,7 @@ import csv
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from scripts.persistence_audit_inputs import parse_json_object, read_trace_segment, snapshot_file, trace_digest
+from scripts.persistence_audit_inputs import parse_json_object, read_trace_segment, snapshot_file, trace_digest, trace_integer
 
 
 def _observed_files(root: Path, files: Any, inputs: list[dict[str, Any]]) -> dict[Path, dict[str, Any]]:
@@ -44,7 +44,7 @@ def _closed_csv_storage(traces: list[Path], producer: str, pinned: dict[Path, di
                 raise FileNotFoundError("shutdown_csv_file_unobserved")
             if record.get("sink_id") == "csv_v2":
                 generation = record.get("config_generation")
-                if type(generation) is not int or generation <= 0:
+                if not trace_integer(generation, minimum=0):
                     raise ValueError("invalid_shutdown_csv_generation")
                 closed.setdefault(Path(name), set()).add(generation)
     return closed

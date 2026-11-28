@@ -2311,6 +2311,28 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
                         self.assertIn(issue, actual["issues"])
             self.assertEqual({path: path.read_bytes() for path in before}, before)
 
+    def test_generation_closeout_accepts_initial_csv_generation(self) -> None:
+        from scripts.persistence_audit_inputs import snapshot_file
+        from scripts.persistence_generation_audit import _closed_csv_storage
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / "current.csv"
+            csv_path.write_bytes(b"Time\n2026-11-28T00:00:00Z\n")
+            trace = root / "trace.jsonl"
+            header = {"schema_version": 1, "producer_instance_id": "csv", "writer_instance_id": "writer", "segment_id": 1}
+            for generation in (0, 1, -1, False, "0"):
+                with self.subTest(generation=generation):
+                    record = {"kind": "csv_file_end", "closed": True, "sink_id": "csv_v2",
+                              "file_path": str(csv_path), "config_generation": generation}
+                    trace.write_bytes((json.dumps(header) + "\n" + json.dumps(record) + "\n").encode("utf-8"))
+                    pinned = {path: snapshot_file(path) for path in (trace, csv_path)}
+                    if type(generation) is int and generation >= 0:
+                        self.assertEqual(_closed_csv_storage([trace], "csv", pinned), {csv_path: {generation}})
+                    else:
+                        with self.assertRaisesRegex(ValueError, "invalid_shutdown_csv_generation"):
+                            _closed_csv_storage([trace], "csv", pinned)
+
     def test_control_shutdown_spot_failure_still_runs_closeout_and_exits_with_failure(self) -> None:
         async def exercise() -> None:
             # A completed earlier shutdown must not erase this attempt's error.
