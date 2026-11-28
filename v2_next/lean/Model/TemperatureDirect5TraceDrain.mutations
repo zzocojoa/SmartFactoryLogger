@@ -1,0 +1,7 @@
+mutation allow a pending trace flush to keep every record
+-       else after.pendingTrace < before.pendingTrace)
++       else after.pendingTrace ≤ before.pendingTrace)
+
+mutation retain receipts that were already committed
+-       (if before.pendingTrace = 0 then after.pendingReceipts = 0
++       (if before.pendingTrace = 0 then after.pendingReceipts ≤ before.pendingReceipts

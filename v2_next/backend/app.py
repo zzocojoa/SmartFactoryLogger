@@ -357,17 +357,6 @@ def _url_host(url: str) -> str | None:
     return host.strip() or None
 
 
-def _url_path_with_query(url: str) -> str | None:
-    try:
-        parsed = urlsplit(url)
-    except ValueError:
-        return None
-    path = parsed.path or ""
-    if parsed.query:
-        return f"{path}?{parsed.query}"
-    return path or None
-
-
 def _spot_focus_diagnostics() -> dict[str, Any]:
     focus_url = str(config.SPOT_FOCUS_URL or "").strip()
     actuator_url = str(config.SPOT_ACTUATOR_URL or "").strip()
@@ -376,17 +365,81 @@ def _spot_focus_diagnostics() -> dict[str, Any]:
     focus_host = _url_host(focus_url)
     actuator_host = _url_host(actuator_url)
     return {
-        "focus_url": focus_url,
-        "focus_host": focus_host,
-        "focus_path": _url_path_with_query(focus_url),
-        "spot_ip": spot_ip,
-        "actuator_ip": actuator_ip,
-        "actuator_url": actuator_url,
-        "actuator_host": actuator_host,
         "focus_points_to_spot_ip": focus_host == spot_ip if focus_host and spot_ip else None,
         "focus_points_to_actuator_ip": focus_host == actuator_ip if focus_host and actuator_ip else None,
         "actuator_url_points_to_actuator_ip": actuator_host == actuator_ip if actuator_host and actuator_ip else None,
     }
+
+
+_SPOT_PUBLIC_DIAGNOSTIC_FIELDS = frozenset({
+    "image_status", "image_source", "failure_count", "last_error_at", "last_error_code", "last_success_at",
+    "image_request_policy_version", "image_refresh_interval_sec_effective",
+    "snapshot_image_refresh_interval_sec_effective", "live_image_refresh_interval_sec_effective",
+    "live_image_max_fps_effective", "image_cache_present", "image_cache_fresh", "live_image_cache_fresh",
+    "image_cache_age_ms", "image_refresh_in_flight", "image_accepting_requests", "image_preparation_pending",
+    "image_preparation_in_flight", "image_downstream_request_count", "image_snapshot_downstream_request_count",
+    "image_live_downstream_request_count", "image_upstream_request_count", "image_http_dispatch_count",
+    "image_storage_suppressed_task_count", "image_cache_hit_count", "image_singleflight_leader_count",
+    "image_upstream_dispatch", "image_upstream_suppressed", "suppression_reason", "retry_after_sec",
+    "image_coalesced_waiter_count", "image_refresh_success_count", "image_refresh_failure_count",
+    "image_cache_clock_anomaly_count", "image_last_upstream_started_at", "image_last_upstream_completed_at",
+    "image_url_configured", "diagnostics_refresh_interval_sec_effective", "diagnostics_refresh_in_flight",
+    "diagnostics_sweep_started_count", "diagnostics_upstream_request_count", "diagnostics_http_dispatch_count",
+    "diagnostic_dispatch_attempt_count", "image_dispatch_attempt_count", "pre_dispatch_suppressed_count",
+    "diagnostics_storage_suppressed_request_count", "diagnostics_storage_suppressed_poll_count",
+    "diagnostics_suppressed_poll_count", "diagnostics_inflight_suppressed_count", "diagnostics_last_started_at",
+    "diagnostics_last_completed_at", "temperature_url_configured", "temperature_cache_status",
+    "temperature_cache_age_sec", "temperature_last_success_at", "temperature_last_error_at",
+    "temperature_last_error_code", "temperature_last_upstream_status", "spot_poll_seq", "spot_observation_seq",
+    "spot_poll_status", "spot_raw_validity", "spot_source_freshness", "temperature_status_shadow",
+    "spot_temperature_effective_c", "spot_temperature_observed_c", "spot_value_age_ms", "spot_snapshot_age_ms",
+    "spot_poll_freshness_threshold_sec", "spot_cache_expiry_threshold_sec", "cache_fallback_allowed",
+    "internal_temperature", "internal_temperature_at", "internal_temperature_cache_status",
+    "internal_temperature_cache_age_sec", "internal_temperature_last_error_code",
+    "request_budget_policy_version", "request_budget_target_max_per_sec", "request_budget_image_max_per_sec",
+    "request_budget_temperature_max_per_sec", "request_budget_internal_temperature_max_per_sec",
+    "request_budget_diagnostics_max_per_sec", "request_budget_total_background_max_per_sec",
+    "request_budget_within_target", "source_port_transport_started_count", "source_port_transport_success_count",
+    "source_port_transport_failure_count", "source_port_bind_collision_count",
+    "source_port_bind_retry_exhaustion_count", "source_port_transport_pending_count",
+})
+
+_SPOT_PUBLIC_JOURNAL_FIELDS = frozenset({
+    "schema_version", "retention_policy", "event_count_total", "event_count_retained", "event_drop_count",
+    "failure_count_total", "failure_count_retained", "failure_drop_count", "pre_dispatch_suppressed_count",
+    "active_request_count", "accepting_persistence", "invalid_transition_count", "write_failure_count",
+    "persist_queue_drop_count", "routine_drop_count", "successful_terminal_drop_count", "failure_terminal_drop_count",
+    "pending_persist_count", "last_write_error_class", "last_write_success_at_utc", "last_write_duration_ms",
+    "rotation_count", "journal_instance_id", "recovered_event_count", "recovered_failure_count",
+    "recovered_incomplete_request_count", "recovered_incomplete_synthesized_count", "recovery_invalid_line_count",
+    "recovery_truncated_byte_count", "recovery_repaired_newline_count", "recovery_skipped_byte_count",
+    "state_counts", "outcome_counts", "recent_events", "failure_events",
+})
+
+
+def _spot_public_diagnostics() -> dict[str, Any]:
+    """Expose status without returning upstream addresses or response bodies."""
+    from backend.FacilityData.spot_diagnostics import DIAGNOSTICS_CAPTURE_STATUSES, parse_diagnostics_field_status
+
+    diagnostics = spot_control.get_spot_diagnostics()
+    public = {key: value for key, value in diagnostics.items()
+              if key in _SPOT_PUBLIC_DIAGNOSTIC_FIELDS
+              and (value is None or type(value) in (bool, int, float)
+                   or (isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", value)))}
+    journal = diagnostics.get("diagnostic_request_journal")
+    if isinstance(journal, dict) and "schema_version" in journal:
+        # The journal validates event fields at creation and recovery.
+        public["diagnostic_request_journal"] = {
+            key: value for key, value in journal.items() if key in _SPOT_PUBLIC_JOURNAL_FIELDS
+        }
+    sweep = diagnostics.get("latest_diagnostic_sweep")
+    if isinstance(sweep, dict):
+        capture = sweep.get("capture_status")
+        public["latest_diagnostic_sweep"] = {
+            "capture_status": capture if isinstance(capture, str) and capture in DIAGNOSTICS_CAPTURE_STATUSES else None,
+            "field_status": parse_diagnostics_field_status(sweep.get("field_status")),
+        }
+    return public
 
 
 def _spot_focus_response(result: dict[str, Any]) -> dict[str, Any]:
@@ -1986,6 +2039,7 @@ app.add_middleware(
         _SPOT_IMAGE_AGE_HEADER,
         _SPOT_IMAGE_PROFILE_HEADER,
         "X-Spot-Image-Upstream-Suppressed",
+        "X-Spot-Image-Upstream-Dispatch",
         "X-Spot-Image-Suppression-Reason",
         "Retry-After",
         _SPOT_INTERNAL_TEMPERATURE_HEADER,
@@ -3462,6 +3516,7 @@ def verify_compare(payload: VerificationCompareRequest):
 
 @app.get("/api/spot/config")
 def spot_config():
+    image_capture = spot_control.get_spot_image_capture_health(wait_for_manifest=False)
     return {
         "image_url": _SPOT_LIVE_IMAGE_PATH,
         "snapshot_image_url": _SPOT_IMAGE_PATH,
@@ -3475,15 +3530,15 @@ def spot_config():
         "crosshair_gap": config.SPOT_CROSSHAIR_GAP,
         "widget_width": config.SPOT_WIDGET_WIDTH,
         "widget_height": config.SPOT_WIDGET_HEIGHT,
-        "focus_url": config.SPOT_FOCUS_URL,
         "focus_step": config.SPOT_FOCUS_STEP,
         "actuator_step": config.SPOT_ACTUATOR_STEP,
         "focus_enabled": bool(config.SPOT_ACTUATOR_URL),
-        "actuator_ip": config.SPOT_ACTUATOR_IP,
-        "actuator_url": config.SPOT_ACTUATOR_URL,
         "focus_diagnostics": _spot_focus_diagnostics(),
-        "image": spot_control.get_spot_diagnostics(),
-        "image_capture": spot_control.get_spot_image_capture_health(wait_for_manifest=False),
+        "image": _spot_public_diagnostics(),
+        "image_capture": image_capture,
+        "storage_persistence": plc_service.get_storage_persistence_status(image_capture=image_capture),
+        "csv_settings_identity": logger_service.get_csv_settings_identity(),
+        "temperature_settings_identity": spot_control.get_spot_temperature_settings_identity(),
     }
 
 @app.post("/api/spot/focus")
@@ -3491,17 +3546,15 @@ async def spot_focus(steps: int = 0):
     try:
         return _spot_focus_response(await spot_control.move_focus_serialized(steps))
     except spot_control.SpotFocusControlError as exc:
-        if exc.upstream_status in {401, 403}:
-            raise HTTPException(status_code=exc.upstream_status, detail=str(exc)) from exc
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise _spot_control_error("focus", exc.upstream_status) from exc
     except RuntimeError as exc:
         if str(exc).strip() == _SPOT_FOCUS_CONFIG_ERROR:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail=_SPOT_FOCUS_CONFIG_ERROR) from exc
+        raise _spot_control_error("focus") from exc
     except ValueError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise _spot_control_error("focus") from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Unexpected SPOT focus error.") from exc
 
 
 @app.post("/api/spot/actuator")
@@ -3509,17 +3562,21 @@ async def spot_actuator(payload: SpotActuatorRequest):
     try:
         return await spot_control.move_actuator_serialized(payload.step)
     except spot_control.SpotActuatorControlError as exc:
-        if exc.upstream_status in {401, 403}:
-            raise HTTPException(status_code=exc.upstream_status, detail=str(exc)) from exc
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise _spot_control_error("actuator", exc.upstream_status) from exc
     except RuntimeError as exc:
         if str(exc).strip() == "SPOT_ACTUATOR_URL is not configured":
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail="SPOT_ACTUATOR_URL is not configured") from exc
+        raise _spot_control_error("actuator") from exc
     except ValueError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise _spot_control_error("actuator") from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail="Unexpected SPOT actuator error.") from exc
+
+
+def _spot_control_error(control: str, upstream_status: int | None = None) -> HTTPException:
+    suffix = f" (HTTP {upstream_status})" if type(upstream_status) is int else ""
+    return HTTPException(status_code=upstream_status if upstream_status in {401, 403} else 502,
+                         detail=f"SPOT {control} upstream response failed{suffix}.")
 
 
 def _is_spot_payload_rejection_headers(headers: dict[str, str] | None) -> bool:
@@ -3569,6 +3626,8 @@ async def spot_image(request: Request):
             headers[_SPOT_IMAGE_AGE_HEADER] = f"{float(meta['age_ms']):.1f}"
         if meta.get("image_upstream_suppressed") is not None:
             headers["X-Spot-Image-Upstream-Suppressed"] = "1" if meta["image_upstream_suppressed"] else "0"
+        if meta.get("image_upstream_dispatch") in ("dispatched", "coalesced", "not_dispatched"):
+            headers["X-Spot-Image-Upstream-Dispatch"] = meta["image_upstream_dispatch"]
         if meta.get("image_upstream_suppressed"):
             headers["X-Spot-Image-Suppression-Reason"] = "storage_pressure"
             headers["Retry-After"] = str(meta["retry_after_sec"])
@@ -3577,13 +3636,14 @@ async def spot_image(request: Request):
         return Response(content=data, media_type="image/jpeg", headers=headers)
     except spot_control.SpotStoragePressureError as exc:
         headers.update({"X-Spot-Image-Upstream-Suppressed": "1",
+                        "X-Spot-Image-Upstream-Dispatch": "not_dispatched",
                         "X-Spot-Image-Suppression-Reason": "storage_pressure",
                         "Retry-After": str(exc.retry_after_sec)})
         observability_service.record_spot_image_result(503, path=route_path)
         raise HTTPException(status_code=503, detail={"code": "storage_pressure",
                             "message": "Image acquisition is waiting for storage recovery."}, headers=headers) from exc
     except spot_control.SpotImageConfigError as exc:
-        diagnostics = spot_control.get_spot_diagnostics()
+        diagnostics = _spot_public_diagnostics()
         observability_service.record_spot_image_result(404, path=route_path)
         raise HTTPException(
             status_code=404,
@@ -3595,7 +3655,7 @@ async def spot_image(request: Request):
             headers=headers,
         ) from exc
     except spot_control.SpotImageFetchError as exc:
-        diagnostics = spot_control.get_spot_diagnostics()
+        diagnostics = _spot_public_diagnostics()
         request_elapsed_ms = round(exc.request_elapsed_ms, 1) if exc.request_elapsed_ms is not None else None
         observability_error_type = exc.transport_error_type or exc.code
         if exc.code in _SPOT_PAYLOAD_REJECTION_CODES:
@@ -3633,7 +3693,7 @@ async def spot_image(request: Request):
             headers=headers,
         ) from exc
     except Exception as exc:
-        diagnostics = spot_control.get_spot_diagnostics()
+        diagnostics = _spot_public_diagnostics()
         observability_service.record_error(
             "spot_image",
             "SPOT image unexpected failure",

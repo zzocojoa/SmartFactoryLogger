@@ -1,0 +1,11 @@
+mutation hide a receipt at the committed token boundary
+-   if s.tokens.token id = 0 then 0 else if s.tokens.token id ≤ s.tokens.committed then 1 else 2
++   if s.tokens.token id = 0 then 0 else if s.tokens.token id < s.tokens.committed then 1 else 2
+
+mutation fail to clear pending records after a healthy flush
+-   | .flush => Flush s
++   | .flush => s
+
+mutation discard the ACK effect as a frame
+-   | .ack => Acknowledge s
++   | .ack => s

@@ -1,0 +1,959 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureDirect5AdmissionFair",
+  "declarations": [
+    {
+      "name": "TemperatureDirect5AdmissionFair.AcceptEnabled",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → Bool → Bool → Bool → Bool → Prop",
+      "typeHash": "2024330119c673f22afec8b4fa40deef358f1577ce57e53527af68d7e341d21e",
+      "valueHash": "75f83f074ac2cee858ae217a52bda9325d2393ff1bbed45ba90aa2e14131c3a6"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.admission",
+      "kind": "constructor",
+      "type": "TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "0f4218a3c32b287250dbeef2a108d0da5d8241cf26abd6bf1540dc7e32f06a8e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.admission.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → (t : TemperatureDirect5AdmissionFair.Action) → t.ctorIdx = 1 → motive TemperatureDirect5AdmissionFair.Action.admission → motive t",
+      "typeHash": "742b4f5095811faef4236a93e080fe78b8088d3e8fd7bd82cd741fdf8cfc58a4",
+      "valueHash": "aec55bf375006d597554ec5154f0dc1f7c50ca6d8c65b27bc12a1c8e6cd55e1c"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.admission.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5AdmissionFair.Action.admission = 1",
+      "typeHash": "1be1cc8fcf187fb8bdc040857e753b40d562efa3d72ea275e15d76fc7f7a9b55",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.callback",
+      "kind": "constructor",
+      "type": "TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "0f4218a3c32b287250dbeef2a108d0da5d8241cf26abd6bf1540dc7e32f06a8e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.callback.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → (t : TemperatureDirect5AdmissionFair.Action) → t.ctorIdx = 2 → motive TemperatureDirect5AdmissionFair.Action.callback → motive t",
+      "typeHash": "fea187250aadd68bb7ed5fa68341fd9a19bc95e7e5229b560016679eac90cd41",
+      "valueHash": "2a9b49e1493d136772795fb0d22d5313cbe207bcf5ba452ccee990579158352f"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.callback.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5AdmissionFair.Action.callback = 1",
+      "typeHash": "4062fbc0f3f55784027d833e49253fa7fd0989f70be5c0afd0a3e4f7ff369035",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → (t : TemperatureDirect5AdmissionFair.Action) → motive TemperatureDirect5AdmissionFair.Action.producer → motive TemperatureDirect5AdmissionFair.Action.admission → motive TemperatureDirect5AdmissionFair.Action.callback → motive TemperatureDirect5AdmissionFair.Action.outside → motive t",
+      "typeHash": "7f3ad67e8182e8a1b3fa8a28b56664c30db800bcad5c74a5a674b6a6d45adaf8",
+      "valueHash": "db9e6f5cc1e0639c118498c963777af670fb7731b19744c69c78d33fd1feb590"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5AdmissionFair.Action) → ctorIdx = t.ctorIdx → TemperatureDirect5AdmissionFair.Action.ctorElimType ctorIdx → motive t",
+      "typeHash": "09f1c7070e1b6f5388a286b7c714b9b17804601bfcffe378eaf95a2fe52a5bf5",
+      "valueHash": "cd63aded54cb2d4197416c8f4f5c1890c1c420024b79b2eac2e9af71740d122c"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "dea87db09ecfe92ebcba41b54a89f4845bbd07cbcd830937c1d6f24cb16a7419",
+      "valueHash": "5ac24bd9dd95a2d0beff316575cc591e838f88c1a196be885e45166a5afca104"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Action → Nat",
+      "typeHash": "b8e8d8f72bf327d71963078723f3a5ab049c79f9c25d4dd7d2cae8da1aae0a26",
+      "valueHash": "b0acc99acd9a803d2f2beb0e19ae955eb8a071b399a9dfecef8c6fd22d254798"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5AdmissionFair.Action} → x = y → TemperatureDirect5AdmissionFair.Action.noConfusionType P x y",
+      "typeHash": "7e0ab2c5f099ed9a983111daa68a4fec14da806de29e3887a7f20d71d7549d26",
+      "valueHash": "3ac95ab17bdab8d48afd6da900ac19b702d3823b58f4feab5227e32c03e27d66"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5AdmissionFair.Action → TemperatureDirect5AdmissionFair.Action → Sort v✝",
+      "typeHash": "18629ac021a7c8ff0d958de902ea30f6d20cb6c159837774f4a31a978fc2bd1b",
+      "valueHash": "d54b11395c2abe56db1b71ccf7c95041dba9582d6f16ed523b2a8736b934cbe1"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "963a201c6cd4cdbe7cd4751b808fd095599bcfe82de50b54a826b71b775bd0bb",
+      "valueHash": "5a7666ad609d2c9ffd40eb77471bfc8292595154eb33b7b106e673e002aaa39b"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5AdmissionFair.Action), TemperatureDirect5AdmissionFair.Action.ofNat x.ctorIdx = x",
+      "typeHash": "f13ea9d36b613bc6b8d19d8a2bb26e3d353326bebd054d5874d6f4b9056c26e3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.outside",
+      "kind": "constructor",
+      "type": "TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "0f4218a3c32b287250dbeef2a108d0da5d8241cf26abd6bf1540dc7e32f06a8e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.outside.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → (t : TemperatureDirect5AdmissionFair.Action) → t.ctorIdx = 3 → motive TemperatureDirect5AdmissionFair.Action.outside → motive t",
+      "typeHash": "9f25d58543b6320b0094977f99492e83c617b2970f6d477086ef0d138b3054e7",
+      "valueHash": "370fea4050b0159a9669f640348cacf315504b4a229764d5346ee7dfcb573f2a"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.outside.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5AdmissionFair.Action.outside = 1",
+      "typeHash": "263834149ee5806af5a50d32b618445e085a46272b81cc696421c4e5d4331ff5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.producer",
+      "kind": "constructor",
+      "type": "TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "0f4218a3c32b287250dbeef2a108d0da5d8241cf26abd6bf1540dc7e32f06a8e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.producer.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → (t : TemperatureDirect5AdmissionFair.Action) → t.ctorIdx = 0 → motive TemperatureDirect5AdmissionFair.Action.producer → motive t",
+      "typeHash": "c2829562380aba39846e59f3c491c3fb2b6400a8c6384fd76b38fe1a2e7034c5",
+      "valueHash": "2a2ad98298565c7516c42c5877a0dc0bec0e557845d575c232278bf1bf2bbb68"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.producer.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5AdmissionFair.Action.producer = 1",
+      "typeHash": "964274c521743348fe50c0bdc59a146497c3444504cdbc5f0c7bafcc19f9494a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → motive TemperatureDirect5AdmissionFair.Action.producer → motive TemperatureDirect5AdmissionFair.Action.admission → motive TemperatureDirect5AdmissionFair.Action.callback → motive TemperatureDirect5AdmissionFair.Action.outside → (t : TemperatureDirect5AdmissionFair.Action) → motive t",
+      "typeHash": "06e40e22d23395ed13284fdab87c7ced42fee09d6242ca8e33d27832a1ac2be7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Action.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Action → Sort u} → (t : TemperatureDirect5AdmissionFair.Action) → motive TemperatureDirect5AdmissionFair.Action.producer → motive TemperatureDirect5AdmissionFair.Action.admission → motive TemperatureDirect5AdmissionFair.Action.callback → motive TemperatureDirect5AdmissionFair.Action.outside → motive t",
+      "typeHash": "7f3ad67e8182e8a1b3fa8a28b56664c30db800bcad5c74a5a674b6a6d45adaf8",
+      "valueHash": "db9e6f5cc1e0639c118498c963777af670fb7731b19744c69c78d33fd1feb590"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.InfinitelyOften",
+      "kind": "definition",
+      "type": "(Nat → Prop) → Prop",
+      "typeHash": "fb5f038feae8407035a742e491f1dfc6f07c952f1a195acbe8ae612f33ff42a2",
+      "valueHash": "02dab33bfe480ab2676d408df3820a391e45a7c8ae9118c83370116b03486adb"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.awaiting",
+      "kind": "constructor",
+      "type": "TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "2681cd10f70c2ea1cc2a6d0d92e6d450045355e0058767cb7c6a3f9f2535e937",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.awaiting.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → (t : TemperatureDirect5AdmissionFair.Phase) → t.ctorIdx = 1 → motive TemperatureDirect5AdmissionFair.Phase.awaiting → motive t",
+      "typeHash": "31471611c5f8fd733322dbf96a8b60e5e6471e148a6815b33ce94189cb083ac7",
+      "valueHash": "c5e29d687be357758c77fd417d7880ae29a2601529181d3faddfe3d8afeab9fb"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.awaiting.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5AdmissionFair.Phase.awaiting = 1",
+      "typeHash": "8ccb240756daca9e5296a4c08b18830651b57cb9bcf572d33c19453459455085",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → (t : TemperatureDirect5AdmissionFair.Phase) → motive TemperatureDirect5AdmissionFair.Phase.prepared → motive TemperatureDirect5AdmissionFair.Phase.awaiting → motive TemperatureDirect5AdmissionFair.Phase.resolved → motive t",
+      "typeHash": "7714ae203746dcc58dd59dd5b063ee60aef87618778c6abd5010c0b5e78eb0a3",
+      "valueHash": "9285ac69f7afa363882db500194316343e9ca21b677f35f0fb81db42a496dd74"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5AdmissionFair.Phase) → ctorIdx = t.ctorIdx → TemperatureDirect5AdmissionFair.Phase.ctorElimType ctorIdx → motive t",
+      "typeHash": "5dfcfe945556718a1ae1d5f8dd8fdfdf738f676510f5ea80142b5b1985855fdf",
+      "valueHash": "9df3969dd3118daae78935b30d64de12a8a7c797f6c3f60ee837540b65cd0852"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "b2ba57f74bdf120d282aee0ac5fb29e98aff1e194adddb2418389194c01a4713",
+      "valueHash": "9b37e7de9d7b3258dfb7b09d3fc8240082affd56223b29a7833aa1c56ccf6fbf"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → Nat",
+      "typeHash": "56a08d8d41a2161b8679131c5b71a6cc614693876f8d705f5457a75443773af0",
+      "valueHash": "18d08c9fedd178cded62a0070b2fcad3b0718aed0b66474a7308cdb5b86d76e8"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5AdmissionFair.Phase} → x = y → TemperatureDirect5AdmissionFair.Phase.noConfusionType P x y",
+      "typeHash": "0c4c8ceebefda51d538fe68f280d76bd8beb798e3d75942cf14755d83845df79",
+      "valueHash": "b15a78f08cdaccf470ee5d1c601e6fd6143c053c366ff61ec3b21f92336c9bf1"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5AdmissionFair.Phase → TemperatureDirect5AdmissionFair.Phase → Sort v✝",
+      "typeHash": "e48ddd5ff6a8268ccd2ce2b6cc95d39a2e6c09d11a48e85c91f57f6cd29c3eec",
+      "valueHash": "365311220e3878a5a204c792fdd454abc30c191f4ac06ebcdad250f9b4abdbdf"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "37c1ab8780f20992f26e2526829917a7bc0eab1d5d29131078aaed2144f8c161",
+      "valueHash": "4609c61e61b294516a09399359bbe34b335c6cc60a57a77d91b7cb9608c5e3d1"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5AdmissionFair.Phase), TemperatureDirect5AdmissionFair.Phase.ofNat x.ctorIdx = x",
+      "typeHash": "e57b7a34c3424eac18eff5613a2bf8f876ac8399bdd672262580c1c11398645e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.prepared",
+      "kind": "constructor",
+      "type": "TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "2681cd10f70c2ea1cc2a6d0d92e6d450045355e0058767cb7c6a3f9f2535e937",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.prepared.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → (t : TemperatureDirect5AdmissionFair.Phase) → t.ctorIdx = 0 → motive TemperatureDirect5AdmissionFair.Phase.prepared → motive t",
+      "typeHash": "491a06bba72f7bc0039e0656e8e08ee672a22e72e073290e93e3b67a745a10ab",
+      "valueHash": "ba09cd93e576ba31f262d945e77b9cc72e40a1168be4eac6fe2662c17d900e18"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.prepared.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5AdmissionFair.Phase.prepared = 1",
+      "typeHash": "5e241ef064828200374c057df424c6ed1f78ecff28c99cd713abd2a3831d5ce0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → motive TemperatureDirect5AdmissionFair.Phase.prepared → motive TemperatureDirect5AdmissionFair.Phase.awaiting → motive TemperatureDirect5AdmissionFair.Phase.resolved → (t : TemperatureDirect5AdmissionFair.Phase) → motive t",
+      "typeHash": "02771cb2fa47bdc00efe4163c34cc7791c5b8f966a38ce89d3b5b615a6dcaae7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → (t : TemperatureDirect5AdmissionFair.Phase) → motive TemperatureDirect5AdmissionFair.Phase.prepared → motive TemperatureDirect5AdmissionFair.Phase.awaiting → motive TemperatureDirect5AdmissionFair.Phase.resolved → motive t",
+      "typeHash": "7714ae203746dcc58dd59dd5b063ee60aef87618778c6abd5010c0b5e78eb0a3",
+      "valueHash": "9285ac69f7afa363882db500194316343e9ca21b677f35f0fb81db42a496dd74"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.resolved",
+      "kind": "constructor",
+      "type": "TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "2681cd10f70c2ea1cc2a6d0d92e6d450045355e0058767cb7c6a3f9f2535e937",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.resolved.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.Phase → Sort u} → (t : TemperatureDirect5AdmissionFair.Phase) → t.ctorIdx = 2 → motive TemperatureDirect5AdmissionFair.Phase.resolved → motive t",
+      "typeHash": "b65cdd665b676d779817393dec37ffabc5899aa102bbd7edd0a9cddc7922106a",
+      "valueHash": "e2e93420646754eb5ce863ee649233ba83006ac5f2c4e5319acab7bbe307dcb6"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Phase.resolved.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5AdmissionFair.Phase.resolved = 1",
+      "typeHash": "2a7b8e54606b4cd1ec5424bff0c39efff6d70772b9301c59e5b1337f569530d0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.ProducedPhase",
+      "kind": "definition",
+      "type": "Bool → TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "adeffa19d416aecf08f08c47e406b083249074f1d8fb7cf6f451269e65597183",
+      "valueHash": "e0e2047a0078c0b30813f94add295b0fd86a6e0bdb7430bda9d574d5dd080f95"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.ProducedPhase.eq_1",
+      "kind": "theorem",
+      "type": "∀ (room : Bool), TemperatureDirect5AdmissionFair.ProducedPhase room = if room = true then TemperatureDirect5AdmissionFair.Phase.prepared else TemperatureDirect5AdmissionFair.Phase.resolved",
+      "typeHash": "aa2a6266732b0ccd8a06f8dd640b9f083a8901a99232b3cef5750be14a966d3e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Rank",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → Nat",
+      "typeHash": "e4b5cc927af8788831797497e701183a44c503beb2bc3b6585fa85241ff78195",
+      "valueHash": "337503d2c1fafe29359b0a23eeaeabe33b7f1a9d8cd9e2e606beeb56b2077a47"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Rank.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5AdmissionFair.State), TemperatureDirect5AdmissionFair.Rank s = (List.map TemperatureDirect5AdmissionFair.phaseRank s.rows).sum + if s.frozen = true then 1 else 0",
+      "typeHash": "e397b44164ca53f579926d67d3c6fcfe19f616f25df114608e4372a6ba871b72",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.ReadyToAdmit",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → Bool → Prop",
+      "typeHash": "f69a2daf4763e29ecb2f36ac15adc144af48d79d6d355062000844e5ff425f62",
+      "valueHash": "5b8a87cb6436f150129b9f4250c57d2c9a5d76c1262296cbfa4b5a428e824d63"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.ReadyToFreeze",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5AdmissionFair.State → Bool → Prop",
+      "typeHash": "e2f43a64986fcdca2d832d59bc16fc5600a262fd0dbcc8ff354b143105c37d91",
+      "valueHash": "b2845f5518e38778a7c85cd94080ecd15468c872e331d46c85ee4fa82610cf77"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.ReadyToResolve",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → Prop",
+      "typeHash": "694b8fe0f73decc107953c1105c65efa2359cd2e9ac3df5d86bb06e087f1c3b1",
+      "valueHash": "afc26d7c2581abeb3b37318e002286045c4ca94c07ebc4a45f17610478a7c64e"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.RejectEnabled",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → Bool → Bool → Bool → Prop",
+      "typeHash": "a326cce5f49fb675076b551709e13c0c794732a0d4a6b182a20fa3654d518981",
+      "valueHash": "15aaa0426190e23083e97b9a9ea22ee40113397f24ef17fa0b8869ad97038414"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Settled",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → Prop",
+      "typeHash": "694b8fe0f73decc107953c1105c65efa2359cd2e9ac3df5d86bb06e087f1c3b1",
+      "valueHash": "de6d7e37f2ffa01d689683b3da1f9aed2df60b7c95412e7b08c99c88c19fe9a6"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.State → Sort u} → (t : TemperatureDirect5AdmissionFair.State) → ((rows : List TemperatureDirect5AdmissionFair.Phase) → (frozen : Bool) → motive { rows := rows, frozen := frozen }) → motive t",
+      "typeHash": "58ccf896d0db80dde01ed1771114654e8960026ac49108db1a4f0858a6fdb8bd",
+      "valueHash": "7e28b09c0a075a1507bef15097f4d58c3b1af130e2b34c5336951f2daf650cce"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → Nat",
+      "typeHash": "75e7599e7578dd3b7659572431ac282b1f24922c1a70781ab486a157eef1c910",
+      "valueHash": "a0ccc7b3d51dc83191e2e5cf47f4f15dc2dc84b7a36b2fc7c7003fd524f32340"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.frozen",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → Bool",
+      "typeHash": "feeb9d4741932ffb8258d081d128616cce700dd508b910a62f074e65995a7303",
+      "valueHash": "e50ed9fefcb3bb469ddd061f80d3ff0e17734ab17ae48a4e4dc9f6561b142ab7"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.mk",
+      "kind": "constructor",
+      "type": "List TemperatureDirect5AdmissionFair.Phase → Bool → TemperatureDirect5AdmissionFair.State",
+      "typeHash": "aaeb1b667f7db85b54ebf291595e295dddf1ed5ab04967308915c112c27a9e21",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {rows : List TemperatureDirect5AdmissionFair.Phase} {frozen : Bool} {rows_1 : List TemperatureDirect5AdmissionFair.Phase} {frozen_1 : Bool}, { rows := rows, frozen := frozen } = { rows := rows_1, frozen := frozen_1 } → rows = rows_1 ∧ frozen = frozen_1",
+      "typeHash": "28c0beea975080e47d2f25af75b5380fc0cfff9962f5670cd58d4979e57cb557",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (rows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool) (rows_1 : List TemperatureDirect5AdmissionFair.Phase) (frozen_1 : Bool), ({ rows := rows, frozen := frozen } = { rows := rows_1, frozen := frozen_1 }) = (rows = rows_1 ∧ frozen = frozen_1)",
+      "typeHash": "5de2b66b9ff3117e98b256e0150ebb7b80afa5d1b4bd6d23b347a3542147076f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {rows : List TemperatureDirect5AdmissionFair.Phase} → {frozen : Bool} → {rows' : List TemperatureDirect5AdmissionFair.Phase} → {frozen' : Bool} → { rows := rows, frozen := frozen } = { rows := rows', frozen := frozen' } → (rows = rows' → frozen = frozen' → P) → P",
+      "typeHash": "a02e4117de3aee453222f627331669e9201ea36c796651b4062300d975378854",
+      "valueHash": "7a7c85f5c2637842a87cda4f91450db8ab55c168ed77d8b6b35b7e34fead8225"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (rows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), sizeOf { rows := rows, frozen := frozen } = 1 + sizeOf rows + sizeOf frozen",
+      "typeHash": "9494a301e887b8eee72b54cf4019051ffdb4325a329a4e8d104c4f6524402cbf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureDirect5AdmissionFair.State} → t = t' → TemperatureDirect5AdmissionFair.State.noConfusionType P t t'",
+      "typeHash": "209b8602107462a2642e16707373821c41f609d03736e12e0c8f298080a3e2a0",
+      "valueHash": "59ef72acb013a4ca6b5b16f530b02999315e499ebc0112fda629d5fdb6307a68"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureDirect5AdmissionFair.State → TemperatureDirect5AdmissionFair.State → Sort u",
+      "typeHash": "5962ab2592dd36cc18d8f856d61cb4feafd51e1d1daab227a7220e5e8d30f922",
+      "valueHash": "0246775b72e29fb583380a1df0533414d8213287404593503cfc3b3c620b4472"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5AdmissionFair.State → Sort u} → ((rows : List TemperatureDirect5AdmissionFair.Phase) → (frozen : Bool) → motive { rows := rows, frozen := frozen }) → (t : TemperatureDirect5AdmissionFair.State) → motive t",
+      "typeHash": "37e6040d6777126b18a3c81c44d3c60cfa4ab861069ecc0afbc674b800f57f98",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5AdmissionFair.State → Sort u} → (t : TemperatureDirect5AdmissionFair.State) → ((rows : List TemperatureDirect5AdmissionFair.Phase) → (frozen : Bool) → motive { rows := rows, frozen := frozen }) → motive t",
+      "typeHash": "58ccf896d0db80dde01ed1771114654e8960026ac49108db1a4f0858a6fdb8bd",
+      "valueHash": "89e87315e64ce903108e38f44d4742d499e9aa107af38004f6409ccbec90f041"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.State.rows",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → List TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "de79aa8ef368d00b9b061011683ade242fc6572505cc77715ac41b13a7615a7c",
+      "valueHash": "18e239a386babd2af581777dba96e2a659c8ea5262a6c7826f95765db6b50bb8"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step",
+      "kind": "inductive",
+      "type": "Nat → TemperatureDirect5AdmissionFair.State → TemperatureDirect5AdmissionFair.State → TemperatureDirect5AdmissionFair.Action → Prop",
+      "typeHash": "5ef7e2e15c99769ccd4104424d6aba8ef26820a0630a0cd1fa213ff0f096fa4d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.admit",
+      "kind": "constructor",
+      "type": "∀ {limit : Nat} (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), TemperatureDirect5AdmissionFair.Step limit { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.prepared :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.admission",
+      "typeHash": "2bf00c7882b5558e0b78df23dfe2e836d9f553b0717d895737d3acce48ea3825",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.callClose",
+      "kind": "constructor",
+      "type": "∀ {limit : Nat} (s : TemperatureDirect5AdmissionFair.State), TemperatureDirect5AdmissionFair.Step limit s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.outside",
+      "typeHash": "79e9732f45478b73f168fb6a41bae53950404033a1ca4d8aeeb1f0fbbd840f55",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.casesOn",
+      "kind": "definition",
+      "type": "∀ {limit : Nat} {motive : (a a_1 : TemperatureDirect5AdmissionFair.State) → (a_2 : TemperatureDirect5AdmissionFair.Action) → TemperatureDirect5AdmissionFair.Step limit a a_1 a_2 → Prop} {a a_1 : TemperatureDirect5AdmissionFair.State} {a_2 : TemperatureDirect5AdmissionFair.Action} (t : TemperatureDirect5AdmissionFair.Step limit a a_1 a_2), (∀ (s : TemperatureDirect5AdmissionFair.State) (room : Bool) (openProducer : s.frozen = false) (roomForItem : s.rows.length < limit), motive s { rows := s.rows ++ [TemperatureDirect5AdmissionFair.ProducedPhase room], frozen := s.frozen } TemperatureDirect5AdmissionFair.Action.producer ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State) (openProducer : s.frozen = false) (full : s.rows.length = limit), motive s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.producer ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State), motive s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.outside ⋯) → (∀ (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), motive { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.prepared :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.admission ⋯) → (∀ (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), motive { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.callbackResult :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.callback ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State), motive s s TemperatureDirect5AdmissionFair.Action.outside ⋯) → motive a a_1 a_2 t",
+      "typeHash": "024072156918d4003af349ca7890b081184b254251f9115c967ff1456a058850",
+      "valueHash": "16e12383ec75b509c5185fc6fba793b3c5b9813365844549e15a661ca1783919"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.frame",
+      "kind": "constructor",
+      "type": "∀ {limit : Nat} (s : TemperatureDirect5AdmissionFair.State), TemperatureDirect5AdmissionFair.Step limit s s TemperatureDirect5AdmissionFair.Action.outside",
+      "typeHash": "254211ba5a3cc61c0f99dbc2a167be38640abaca6974493778acd4a6c1a54bc0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.freeze",
+      "kind": "constructor",
+      "type": "∀ {limit : Nat} (s : TemperatureDirect5AdmissionFair.State), s.frozen = false → s.rows.length = limit → TemperatureDirect5AdmissionFair.Step limit s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.producer",
+      "typeHash": "7e4b53d55dd5f81304bd961af833aeecd42e31ea41332b17e8683618b08845d5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.produce",
+      "kind": "constructor",
+      "type": "∀ {limit : Nat} (s : TemperatureDirect5AdmissionFair.State) (room : Bool), s.frozen = false → s.rows.length < limit → TemperatureDirect5AdmissionFair.Step limit s { rows := s.rows ++ [TemperatureDirect5AdmissionFair.ProducedPhase room], frozen := s.frozen } TemperatureDirect5AdmissionFair.Action.producer",
+      "typeHash": "39dc21a2aed2d898bb30e50a2ddc2c8e300d28d94637ff1ed675e92b2783e2cf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.rec",
+      "kind": "recursor",
+      "type": "∀ {limit : Nat} {motive : (a a_1 : TemperatureDirect5AdmissionFair.State) → (a_2 : TemperatureDirect5AdmissionFair.Action) → TemperatureDirect5AdmissionFair.Step limit a a_1 a_2 → Prop}, (∀ (s : TemperatureDirect5AdmissionFair.State) (room : Bool) (openProducer : s.frozen = false) (roomForItem : s.rows.length < limit), motive s { rows := s.rows ++ [TemperatureDirect5AdmissionFair.ProducedPhase room], frozen := s.frozen } TemperatureDirect5AdmissionFair.Action.producer ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State) (openProducer : s.frozen = false) (full : s.rows.length = limit), motive s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.producer ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State), motive s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.outside ⋯) → (∀ (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), motive { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.prepared :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.admission ⋯) → (∀ (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), motive { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.callbackResult :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.callback ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State), motive s s TemperatureDirect5AdmissionFair.Action.outside ⋯) → ∀ {a a_1 : TemperatureDirect5AdmissionFair.State} {a_2 : TemperatureDirect5AdmissionFair.Action} (t : TemperatureDirect5AdmissionFair.Step limit a a_1 a_2), motive a a_1 a_2 t",
+      "typeHash": "9a5698d9e6b3aa6fb532dd778be9fa600d7b487867995ea679391940dd1da88c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.recOn",
+      "kind": "definition",
+      "type": "∀ {limit : Nat} {motive : (a a_1 : TemperatureDirect5AdmissionFair.State) → (a_2 : TemperatureDirect5AdmissionFair.Action) → TemperatureDirect5AdmissionFair.Step limit a a_1 a_2 → Prop} {a a_1 : TemperatureDirect5AdmissionFair.State} {a_2 : TemperatureDirect5AdmissionFair.Action} (t : TemperatureDirect5AdmissionFair.Step limit a a_1 a_2), (∀ (s : TemperatureDirect5AdmissionFair.State) (room : Bool) (openProducer : s.frozen = false) (roomForItem : s.rows.length < limit), motive s { rows := s.rows ++ [TemperatureDirect5AdmissionFair.ProducedPhase room], frozen := s.frozen } TemperatureDirect5AdmissionFair.Action.producer ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State) (openProducer : s.frozen = false) (full : s.rows.length = limit), motive s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.producer ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State), motive s { rows := s.rows, frozen := true } TemperatureDirect5AdmissionFair.Action.outside ⋯) → (∀ (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), motive { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.prepared :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.admission ⋯) → (∀ (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), motive { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.callbackResult :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.callback ⋯) → (∀ (s : TemperatureDirect5AdmissionFair.State), motive s s TemperatureDirect5AdmissionFair.Action.outside ⋯) → motive a a_1 a_2 t",
+      "typeHash": "024072156918d4003af349ca7890b081184b254251f9115c967ff1456a058850",
+      "valueHash": "1ef5d4c41046fa404ae9289cd5aa8b1d96fa0567e38ccab1e55ab88c756d9de5"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.Step.resolve",
+      "kind": "constructor",
+      "type": "∀ {limit : Nat} (beforeRows afterRows : List TemperatureDirect5AdmissionFair.Phase) (frozen : Bool), TemperatureDirect5AdmissionFair.Step limit { rows := beforeRows ++ TemperatureDirect5AdmissionFair.Phase.awaiting :: afterRows, frozen := frozen } { rows := beforeRows ++ TemperatureDirect5AdmissionFair.callbackResult :: afterRows, frozen := frozen } TemperatureDirect5AdmissionFair.Action.callback",
+      "typeHash": "8cc8cf2a930f12942918829f82ac945f1eaf2b67659d84a6c49a97e61880ba8a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.WeakFair",
+      "kind": "definition",
+      "type": "(Nat → Prop) → (Nat → Prop) → Prop",
+      "typeHash": "c96736647a2dbe33cd37d773784b0a7ca24d8fa435bea4eed9ef6ef29e40b28b",
+      "valueHash": "9f8c2a1781104914a2a9ef3f111bba9089c7d7d5616d8684c4f96d1acd8c6936"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.adjacent_monotone_le",
+      "kind": "theorem",
+      "type": "∀ (score : Nat → Nat), (∀ (n : Nat), score n ≤ score (n + 1)) → ∀ (a b : Nat), a ≤ b → score a ≤ score b",
+      "typeHash": "0faede3f53c97fc1d7c03089a404f0959689280467c255b77b6662b50d2a53be",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.admissionVectors",
+      "kind": "definition",
+      "type": "List (TemperatureDirect5AdmissionFair.Phase × Bool × Bool × Bool × Bool × Bool × Bool)",
+      "typeHash": "e6391368c28b63abf044bba3e42bb5b543dabf81c28fb65f64eea0c583193eb3",
+      "valueHash": "da7c5abdcd7e64b9cec8b6525abb93d8f3d05acd9c960a2c25f56bb698f4f418"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.admission_guard_exact",
+      "kind": "theorem",
+      "type": "∀ (phase : TemperatureDirect5AdmissionFair.Phase) (terminal closed dead frozen : Bool), TemperatureDirect5AdmissionFair.AcceptEnabled phase terminal closed dead frozen ∨ TemperatureDirect5AdmissionFair.RejectEnabled phase terminal closed dead ↔ phase = TemperatureDirect5AdmissionFair.Phase.prepared ∧ terminal = false",
+      "typeHash": "6220062a947f8776e304de0d2056b6080765601b09608347335754358bece23e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.badEdges",
+      "kind": "definition",
+      "type": "Nat → Nat → List (TemperatureDirect5AdmissionFair.State × TemperatureDirect5AdmissionFair.Action × TemperatureDirect5AdmissionFair.State)",
+      "typeHash": "70300fe5056220dd1d8e90b59a541d5a9c1465e833d2d1ab0fbf48ed448ddde7",
+      "valueHash": "27dbfe25cf063f8f299d2d51596af6219a0dcb08911375615f5db917090e7f47"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.badEdges.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.Action × TemperatureDirect5AdmissionFair.State → Sort u_1) → (x : TemperatureDirect5AdmissionFair.Action × TemperatureDirect5AdmissionFair.State) → ((action : TemperatureDirect5AdmissionFair.Action) → (after : TemperatureDirect5AdmissionFair.State) → motive (action, after)) → motive x",
+      "typeHash": "03f387cc1d5ac7c4b3a8c31a2289fac178c5e1b75ba301e86bda388eea29b935",
+      "valueHash": "5d6f7bd841c83c5519d74e33248453cca654c4554ad01a5b09d554e08ba697b3"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.bounded_rank_stabilizes",
+      "kind": "theorem",
+      "type": "∀ (score : Nat → Nat) (bound : Nat), (∀ (n : Nat), score n ≤ score (n + 1)) → (∀ (n : Nat), score n ≤ bound) → ∃ k, ∀ (n : Nat), k ≤ n → score n = score k",
+      "typeHash": "b096cf0f39007d2b35d352f2bb55ca266ff1284282e5e881c29cb5ac3275f889",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.callbackResult",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "2681cd10f70c2ea1cc2a6d0d92e6d450045355e0058767cb7c6a3f9f2535e937",
+      "valueHash": "419aeae7f7544550ff024b8c2fe6d6aa9ec2d6e768e2d570c4e8225c8a7d57db"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.callbackResult.eq_1",
+      "kind": "theorem",
+      "type": "TemperatureDirect5AdmissionFair.callbackResult = TemperatureDirect5AdmissionFair.Phase.resolved",
+      "typeHash": "42c25d0b7cea8db3b607c3708cc30870ed1e414d6463ae2e8f3f6fb78355f1f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.fair_group_cannot_stay_enabled",
+      "kind": "theorem",
+      "type": "∀ (enabled occurs : Nat → Prop) (k : Nat), TemperatureDirect5AdmissionFair.WeakFair enabled occurs → (∀ (n : Nat), k ≤ n → ¬occurs n) → (∀ (n : Nat), k ≤ n → enabled n) → False",
+      "typeHash": "2b3f97ce7db6468f0e59aaddd00c23e164a30963dfa5482c0b3fedb3f8b5c403",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instBEqAction",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "fc4b526e5a47a9e6799bc8da0a187202a5f043d7971f264658fa2462ffc642cc",
+      "valueHash": "39628340cfef69be5150bd65144b59fd0d77386349e9e2e886dbb6c8f9d5a497"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instBEqAction.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Action → TemperatureDirect5AdmissionFair.Action → Bool",
+      "typeHash": "56361f1dac1cccc43cd58a2403f7511fb49352f7e21be933a84c1c82a77a6fdb",
+      "valueHash": "675dc9fb44b98883182de5cacd61c3d6e85b1a652a7db2c2ff3d62ff7e6e866f"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instBEqPhase",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "b84115c52b622690365f18434186e9fb773e754ccdb2a32d6279498ee6c2e158",
+      "valueHash": "61193397dd41259091773cec3cec411d09068c8c72d90ed217dbd353f9d5bb54"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instBEqPhase.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → TemperatureDirect5AdmissionFair.Phase → Bool",
+      "typeHash": "8b1e9e49b8dc3a792a4096f93eccf8c20b499fbe951b77bfe0ec6bed3778a141",
+      "valueHash": "923a9878d31a9c1380014544c48277d3c5b5fc392bc3ab659cc13be3cc3d5eec"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instBEqState",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5AdmissionFair.State",
+      "typeHash": "e438aec2cb1e31adc9585c06b9ee395138d79e2e6b1a7368bd7a1b87a6c507e3",
+      "valueHash": "a9c1b6f6ec2e17ecdb011a2f40ad12ea38526402f884fb0249f4587e2391e7a0"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instBEqState.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → TemperatureDirect5AdmissionFair.State → Bool",
+      "typeHash": "16092c983bade6a41abda97e5eb730a7c230a03f37625e8656428af1bdb11397",
+      "valueHash": "eeb0e665ca3568cac41c5f91ce1411d0de1612ba03969a972763d20624a30af6"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instBEqState.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.State → TemperatureDirect5AdmissionFair.State → Sort u_1) → (x x_1 : TemperatureDirect5AdmissionFair.State) → ((a : List TemperatureDirect5AdmissionFair.Phase) → (a_1 : Bool) → (b : List TemperatureDirect5AdmissionFair.Phase) → (b_1 : Bool) → motive { rows := a, frozen := a_1 } { rows := b, frozen := b_1 }) → ((x x_2 : TemperatureDirect5AdmissionFair.State) → motive x x_2) → motive x x_1",
+      "typeHash": "c96ce1653c921d572f74e05608b3537094b9c9b1cd321f8d60b3f51735793243",
+      "valueHash": "5d0cb929cc69193837a4682b41849bb98373063fbbbc7a066d4ee7eeb3649149"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instDecidableAcceptEnabled",
+      "kind": "definition",
+      "type": "(phase : TemperatureDirect5AdmissionFair.Phase) → (terminal closed dead frozen : Bool) → Decidable (TemperatureDirect5AdmissionFair.AcceptEnabled phase terminal closed dead frozen)",
+      "typeHash": "6cd80d398b31ce756d3b08c75cc2bb492738f1488f635fabd89d4b2cacd601a6",
+      "valueHash": "b5a7d9d343b03a2283556a49cad2eb7e9c996b1420186acd38eaaf5531c111d4"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instDecidableEqAction",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "a0aed461fefd790f39ce17db0b718ccd6e1fccb7865f0a98df5313341651f825",
+      "valueHash": "6de3738780f81d87e73ce04959a1d3a45aafbb9f8de875748e2e849452d73e8b"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instDecidableEqPhase",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "fb0dae1892eb36773b33ad2d93587aac4d4307f7be3af14469b3c9e6cb146b1f",
+      "valueHash": "dfbc2141d6e46140da2df5277496dff8dbb9a86d4fa84e7564197e3b4129b09d"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instDecidableEqState",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5AdmissionFair.State",
+      "typeHash": "62ec4e57d0c637d579ab7403315ff4a3e3c9f8db9181a6c1b0c0acee275d435f",
+      "valueHash": "9a3434b3fe3e76c9ee51a9b4f52fc96feb6bf4f8852f512d5e3813f666d13d30"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instDecidableEqState.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureDirect5AdmissionFair.State) → Decidable (x = x_1)",
+      "typeHash": "665710cc8c44f28f7dfe8ddb2411d74a43ed9b9a23e88027dc81bce9b9fa913e",
+      "valueHash": "e537bc00ab515e898bf3f81ca804b341f355299004fdedf85ecf722de5c56f4b"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instDecidableEqState.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.State → TemperatureDirect5AdmissionFair.State → Sort u_1) → (x x_1 : TemperatureDirect5AdmissionFair.State) → ((a : List TemperatureDirect5AdmissionFair.Phase) → (a_1 : Bool) → (b : List TemperatureDirect5AdmissionFair.Phase) → (b_1 : Bool) → motive { rows := a, frozen := a_1 } { rows := b, frozen := b_1 }) → motive x x_1",
+      "typeHash": "23919cea742a833235a6fc2cc292ee528e4ceb2897bcc0d33c095374c8803e32",
+      "valueHash": "ac208018a86cc79ef3bab4a6f2fa9f11683b2e67ffc88cca142c90c3902211e4"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instDecidableRejectEnabled",
+      "kind": "definition",
+      "type": "(phase : TemperatureDirect5AdmissionFair.Phase) → (terminal closed dead : Bool) → Decidable (TemperatureDirect5AdmissionFair.RejectEnabled phase terminal closed dead)",
+      "typeHash": "3b9edb89bffd1098184d7cafa8c85e6a3f053b6110f3223c626779fb52912cc1",
+      "valueHash": "f079e7b7d913809f8c1b6143047f908a79793e2a5a8df9a783440dafe82858d9"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instHashablePhase",
+      "kind": "definition",
+      "type": "Hashable TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "0a064540ac69d2d634c57b98088fafec574c135ce7b7539e77657acfe89a5571",
+      "valueHash": "13d82ec53039032c54e58c89031f20fbd318a4f5f66cf372209981912cc65281"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instHashablePhase.hash",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → UInt64",
+      "typeHash": "490535b49f7f2d890c8dbd005f2c1ddac0e6e473ddea3889f45911b8f41ede98",
+      "valueHash": "42b25fc63a35705e859bcaeb53cc7e099f09b492a308b29d9e6f91baee7ef4fa"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instHashableState",
+      "kind": "definition",
+      "type": "Hashable TemperatureDirect5AdmissionFair.State",
+      "typeHash": "12490a30de98ef4c7b4106422b6df0e09ef5112471eb0b9646c16decf956f68d",
+      "valueHash": "0028a77d056ce2e547a4fe940729f1cdbd7e7d8d006bc9c19ba6aa8babd266c6"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instHashableState.hash",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → UInt64",
+      "typeHash": "35b05a3a0e83128201a39a930aa427a160615a454b6c11c0b17553e7855f2504",
+      "valueHash": "23ca093df3881c6e814cc279966f5cc94f033c48094d7e73b8a5b854e9b4221c"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instHashableState.hash.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.State → Sort u_1) → (x : TemperatureDirect5AdmissionFair.State) → ((a : List TemperatureDirect5AdmissionFair.Phase) → (a_1 : Bool) → motive { rows := a, frozen := a_1 }) → motive x",
+      "typeHash": "572f1907ca81816d18985779e6c49d378a2738c5ea18d95e76d085169e44beeb",
+      "valueHash": "e1335fae95c66223d166005a99fc42f5b13442a47efd5c93f3b9dfea491a0abd"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprAction",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "6ec3ae1f35ad49888397700f4fb801bc90106228454d1d259efeea5c8d126acc",
+      "valueHash": "db24f65f2e7c9ba3c0c65f76aa5651222639b60a516d7131d0feffabecdf74d1"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprAction.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Action → Nat → Format",
+      "typeHash": "73b504bfed74b5daff44ad4f25a8d2a44110a5bf6f3b40eedc2a0132f80d783d",
+      "valueHash": "a6255e6e6f26b08189ae02750ea5442feb78ef96b2686721b0f4d5240d314f35"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprAction.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.Action → Sort u_1) → (x : TemperatureDirect5AdmissionFair.Action) → (Unit → motive TemperatureDirect5AdmissionFair.Action.producer) → (Unit → motive TemperatureDirect5AdmissionFair.Action.admission) → (Unit → motive TemperatureDirect5AdmissionFair.Action.callback) → (Unit → motive TemperatureDirect5AdmissionFair.Action.outside) → motive x",
+      "typeHash": "32c4f2bd51128fcbc2e0267d37b8027b7c3de6c7b65e63972a2c847b097e1dda",
+      "valueHash": "0db6cc8fdae446ecfc333b127a93dbddec138a35f9a29709e518afe3d09d932c"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprPhase",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5AdmissionFair.Phase",
+      "typeHash": "d696f4a8d0c2c035ef4b918cc9781e6b0171ff530ba99ef3c2455eae2e2e29fc",
+      "valueHash": "979488f068beec8f06a013ecb05ddd1ee87a6c4b435f972266961debe73e60cd"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprPhase.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → Nat → Format",
+      "typeHash": "795df7d3557243244462a0d262d3def190cab2372cd9706c44324382389796dc",
+      "valueHash": "d1af5fbb5d6868c4568f27c563d808878e62c481e4c2b0f99070f3220ee4d16d"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprPhase.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.Phase → Sort u_1) → (x : TemperatureDirect5AdmissionFair.Phase) → (Unit → motive TemperatureDirect5AdmissionFair.Phase.prepared) → (Unit → motive TemperatureDirect5AdmissionFair.Phase.awaiting) → (Unit → motive TemperatureDirect5AdmissionFair.Phase.resolved) → motive x",
+      "typeHash": "d7a7c0135fc855c7304959adc6424464a6ce752eca72c96d952bd5dba907042d",
+      "valueHash": "3d836989de2654444dcc7d700fb2b883b440b065d23397fc9da1bda016c16ab5"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprPhase.repr.match_1.eq_1",
+      "kind": "theorem",
+      "type": "∀ (motive : TemperatureDirect5AdmissionFair.Phase → Sort u_1) (h_1 : Unit → motive TemperatureDirect5AdmissionFair.Phase.prepared) (h_2 : Unit → motive TemperatureDirect5AdmissionFair.Phase.awaiting) (h_3 : Unit → motive TemperatureDirect5AdmissionFair.Phase.resolved), (match TemperatureDirect5AdmissionFair.Phase.prepared with | TemperatureDirect5AdmissionFair.Phase.prepared => h_1 () | TemperatureDirect5AdmissionFair.Phase.awaiting => h_2 () | TemperatureDirect5AdmissionFair.Phase.resolved => h_3 ()) = h_1 ()",
+      "typeHash": "af04761cbf2cc93219c954a234b39fb638d5423fe887b6821b469be9e767a7f5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprPhase.repr.match_1.eq_2",
+      "kind": "theorem",
+      "type": "∀ (motive : TemperatureDirect5AdmissionFair.Phase → Sort u_1) (h_1 : Unit → motive TemperatureDirect5AdmissionFair.Phase.prepared) (h_2 : Unit → motive TemperatureDirect5AdmissionFair.Phase.awaiting) (h_3 : Unit → motive TemperatureDirect5AdmissionFair.Phase.resolved), (match TemperatureDirect5AdmissionFair.Phase.awaiting with | TemperatureDirect5AdmissionFair.Phase.prepared => h_1 () | TemperatureDirect5AdmissionFair.Phase.awaiting => h_2 () | TemperatureDirect5AdmissionFair.Phase.resolved => h_3 ()) = h_2 ()",
+      "typeHash": "e042706effaa013d356c0a722a4cbb34594b1d08cb94c80f50dea8cb68c2e86e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprPhase.repr.match_1.eq_3",
+      "kind": "theorem",
+      "type": "∀ (motive : TemperatureDirect5AdmissionFair.Phase → Sort u_1) (h_1 : Unit → motive TemperatureDirect5AdmissionFair.Phase.prepared) (h_2 : Unit → motive TemperatureDirect5AdmissionFair.Phase.awaiting) (h_3 : Unit → motive TemperatureDirect5AdmissionFair.Phase.resolved), (match TemperatureDirect5AdmissionFair.Phase.resolved with | TemperatureDirect5AdmissionFair.Phase.prepared => h_1 () | TemperatureDirect5AdmissionFair.Phase.awaiting => h_2 () | TemperatureDirect5AdmissionFair.Phase.resolved => h_3 ()) = h_3 ()",
+      "typeHash": "eaa5aea6b61bce99a09eced29fad9dfcc7243512a6fe3f491953d15d8783baa6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprPhase.repr.match_1.splitter",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.Phase → Sort u_1) → (x : TemperatureDirect5AdmissionFair.Phase) → (Unit → motive TemperatureDirect5AdmissionFair.Phase.prepared) → (Unit → motive TemperatureDirect5AdmissionFair.Phase.awaiting) → (Unit → motive TemperatureDirect5AdmissionFair.Phase.resolved) → motive x",
+      "typeHash": "d7a7c0135fc855c7304959adc6424464a6ce752eca72c96d952bd5dba907042d",
+      "valueHash": "76092d38f12cc37a9ce860a7a420865676f2aba5f5bf20fc1314e0ace7c35787"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprState",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5AdmissionFair.State",
+      "typeHash": "1ebf59941037146e0cccbcb05f609309aa617d7789fb2c8d9056d57e5c003d1f",
+      "valueHash": "377720dcd812426d39028f175253f27811e0c4d406e8299c54e0e55e0b74aa68"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.instReprState.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.State → Nat → Format",
+      "typeHash": "e80c992315df3d8c4017dc9129df3391353bdac1f7239946550de9c6b65c56f6",
+      "valueHash": "7dce5b50c85282b788ce4f52ae94742692c00f4947dccdbb83197d3c85486c8d"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.phaseRank",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → Nat",
+      "typeHash": "eaba511fcaef332c4d961e53d87d0a19ec5eb98a9ee9fe463c23825d0c97c634",
+      "valueHash": "bf4a7e51fca82550e538c9a2af7d51966e182902f86887110c5a7661ef5f5761"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.phaseRank.eq_1",
+      "kind": "theorem",
+      "type": "TemperatureDirect5AdmissionFair.phaseRank TemperatureDirect5AdmissionFair.Phase.prepared = 1",
+      "typeHash": "49cfa06bc9bfebb29077ad5a5f2fa8a55aa9281d90c090400c7fb112b557ac77",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.phaseRank.eq_2",
+      "kind": "theorem",
+      "type": "TemperatureDirect5AdmissionFair.phaseRank TemperatureDirect5AdmissionFair.Phase.awaiting = 2",
+      "typeHash": "090f9fb5baed92810b2a692068c02a01a4db90f4d92d65dada849e9cb5b612d9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.phaseRank.eq_3",
+      "kind": "theorem",
+      "type": "TemperatureDirect5AdmissionFair.phaseRank TemperatureDirect5AdmissionFair.Phase.resolved = 3",
+      "typeHash": "04e26a0d526208740b09c3b9f0b09bdf2d090c97322e87b1f3158b2e79f7f2ac",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.rank_bounded",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5AdmissionFair.State} {limit : Nat}, s.rows.length ≤ limit → TemperatureDirect5AdmissionFair.Rank s ≤ 3 * limit + 1",
+      "typeHash": "bd61f532c33dafad49879229c138fbbe3cf9055ee1279e6a80339cf9296f5de8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.rank_edge_facts",
+      "kind": "theorem",
+      "type": "∀ {limit : Nat} {before after : TemperatureDirect5AdmissionFair.State} {action : TemperatureDirect5AdmissionFair.Action}, TemperatureDirect5AdmissionFair.Step limit before after action → TemperatureDirect5AdmissionFair.Rank before ≤ TemperatureDirect5AdmissionFair.Rank after ∧ (action ≠ TemperatureDirect5AdmissionFair.Action.outside → TemperatureDirect5AdmissionFair.Rank before < TemperatureDirect5AdmissionFair.Rank after) ∧ (TemperatureDirect5AdmissionFair.Rank before = TemperatureDirect5AdmissionFair.Rank after → before = after)",
+      "typeHash": "b980512668cbc42fd81119df4d7457fc737b25d7e3afe2b77454c2740383ef00",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.rank_monotone",
+      "kind": "theorem",
+      "type": "∀ {limit : Nat} {before after : TemperatureDirect5AdmissionFair.State} {action : TemperatureDirect5AdmissionFair.Action}, TemperatureDirect5AdmissionFair.Step limit before after action → TemperatureDirect5AdmissionFair.Rank before ≤ TemperatureDirect5AdmissionFair.Rank after",
+      "typeHash": "d4142b0dff79b2d04c086e377f5b37e046d0db1c2f42a82927644a74ee658a66",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.reachable",
+      "kind": "definition",
+      "type": "Nat → Nat → List TemperatureDirect5AdmissionFair.State",
+      "typeHash": "8367428220116917c815942a5263a3913bed2f7393406e5bad9524b0c97afd86",
+      "valueHash": "3a454ceb8b921690f2a39ae9f99689b9afec7939e0ef024821d6b4a728a97821"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.reachable.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (x : Nat) → (Unit → motive 0) → ((steps : Nat) → motive steps.succ) → motive x",
+      "typeHash": "638b2140ecb6a126951e3d8134c06028c5cf7d46676471240575778c0fa24b73",
+      "valueHash": "a00be5003ae3ac2a7341d7706633e269d8efdb6e941ec7ccb6c2c95f14a14ff6"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.replaceOne",
+      "kind": "definition",
+      "type": "TemperatureDirect5AdmissionFair.Phase → TemperatureDirect5AdmissionFair.Phase → List TemperatureDirect5AdmissionFair.Phase → List (List TemperatureDirect5AdmissionFair.Phase)",
+      "typeHash": "485787032fbcce60ed5f8babf9be16f76bd69c75fb4dd0e43a5d6fb4c8020520",
+      "valueHash": "900904cb41a35a3ebd709006e1ab713eba2d15a4341a77e6545bd99ad609ceed"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.replaceOne.match_1",
+      "kind": "definition",
+      "type": "(motive : List TemperatureDirect5AdmissionFair.Phase → Sort u_1) → (x : List TemperatureDirect5AdmissionFair.Phase) → (Unit → motive []) → ((phase : TemperatureDirect5AdmissionFair.Phase) → (tail : List TemperatureDirect5AdmissionFair.Phase) → motive (phase :: tail)) → motive x",
+      "typeHash": "16dbb9dbdc96b46cc7740c086c4f41a5ca08139cf6eceaef357a9a8dae6612f2",
+      "valueHash": "bdc9abc9c50112f036fdc73d13097bc58d428b330e661cb025ab49964ea3eb0b"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.rows_stay_within_bound",
+      "kind": "theorem",
+      "type": "∀ {limit : Nat} {before after : TemperatureDirect5AdmissionFair.State} {action : TemperatureDirect5AdmissionFair.Action}, TemperatureDirect5AdmissionFair.Step limit before after action → before.rows.length ≤ limit → after.rows.length ≤ limit",
+      "typeHash": "6ab659d987474443a3af385f8adc8fd244e84318407c5d7aed03eae959f57b65",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.same_rank_same_projection",
+      "kind": "theorem",
+      "type": "∀ {limit : Nat} {before after : TemperatureDirect5AdmissionFair.State} {action : TemperatureDirect5AdmissionFair.Action}, TemperatureDirect5AdmissionFair.Step limit before after action → TemperatureDirect5AdmissionFair.Rank before = TemperatureDirect5AdmissionFair.Rank after → before = after",
+      "typeHash": "5c2ff16c442ed549cf119ca7f51ef627fc4a6f3979cc05a5b94c76d3b52d5ddb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.scheduled_progress",
+      "kind": "theorem",
+      "type": "∀ {limit : Nat} {before after : TemperatureDirect5AdmissionFair.State} {action : TemperatureDirect5AdmissionFair.Action}, TemperatureDirect5AdmissionFair.Step limit before after action → action ≠ TemperatureDirect5AdmissionFair.Action.outside → TemperatureDirect5AdmissionFair.Rank before < TemperatureDirect5AdmissionFair.Rank after",
+      "typeHash": "aff2df2e1a3ed86c5400b0c84b1f7794d0e66ad8bb290b6c5fe4d1d77afed80e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.successors",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5AdmissionFair.State → List (TemperatureDirect5AdmissionFair.Action × TemperatureDirect5AdmissionFair.State)",
+      "typeHash": "70eba6ddb17990534a14785181cc548af87afed5a1aece01aed8bd33bb871bd6",
+      "valueHash": "31874d6a3a24f8e2f943edb6092b73535a89d69c5a89d4473574e8cc1149f5ca"
+    },
+    {
+      "name": "TemperatureDirect5AdmissionFair.trace_eventually_settles",
+      "kind": "theorem",
+      "type": "∀ (limit : Nat) (run : Nat → TemperatureDirect5AdmissionFair.State) (action : Nat → TemperatureDirect5AdmissionFair.Action) (terminal : Nat → Bool), run 0 = { rows := [], frozen := false } → (∀ (n : Nat), TemperatureDirect5AdmissionFair.Step limit (run n) (run (n + 1)) (action n)) → (∀ (n : Nat), terminal n = true → TemperatureDirect5AdmissionFair.Settled (run n)) → (TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToFreeze limit (run n) (terminal n)) fun n => action n = TemperatureDirect5AdmissionFair.Action.producer) → (TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToAdmit (run n) (terminal n)) fun n => action n = TemperatureDirect5AdmissionFair.Action.admission) → (TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToResolve (run n)) fun n => action n = TemperatureDirect5AdmissionFair.Action.callback) → ∃ n, ∀ (m : Nat), n ≤ m → TemperatureDirect5AdmissionFair.Settled (run m)",
+      "typeHash": "a4b31eff3b68732c8417affc897f3cad40216fbd8290a019eeca55163cbe0e46",
+      "valueHash": null
+    },
+    {
+      "name": "match_136",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5AdmissionFair.Phase × Bool × Bool × Bool × Bool × Bool × Bool → Sort u_1) → (x : TemperatureDirect5AdmissionFair.Phase × Bool × Bool × Bool × Bool × Bool × Bool) → ((phase : TemperatureDirect5AdmissionFair.Phase) → (terminal fst fst_1 fst_2 accept reject : Bool) → motive (phase, terminal, fst, fst_1, fst_2, accept, reject)) → motive x",
+      "typeHash": "c289b9b31c125d1a371aa5a4ed0c37ebd361a8d3cc0ed03c87edc7262c71eb36",
+      "valueHash": "bd9860968c1c89087a8cdbf9880268ffc54321b739d00258692ccdfc66f7380a"
+    }
+  ]
+}

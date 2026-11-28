@@ -1,0 +1,12 @@
+spec ImageGenerationCloseout.tla
+check INVARIANTS TypeOK AfterDrain CurrentEpoch LatestDestination CurrentFile
+check PROPERTIES DrainCompletes PublishReturns
+reach ClosedWithoutWrites | empty
+reach FreezeWithWork | one-write
+reach PublishRevisitedPath | revisit
+reach RejectEarlierEpoch | one-write
+reach RejectChangedFile | one-write
+run empty | PathCount=1 MaxWrites=0
+run one-write | PathCount=1 MaxWrites=1
+run two-path | PathCount=2 MaxWrites=2
+run revisit | PathCount=2 MaxWrites=3

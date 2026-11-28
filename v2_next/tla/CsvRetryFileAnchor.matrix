@@ -1,0 +1,17 @@
+# Single worker, two independently owned sinks, reversible write fault.
+spec CsvRetryFileAnchor.tla
+check INVARIANTS TypeOK NoFalseRecovery FailedOpenHasNoAnchor IdleSinkReleasesAnchor DrainsBeforeHandoff NewScopeGetsNewFile ShutdownClosesHandles
+check PROPERTIES EventuallyDecides
+reach V1Retry | original-v1
+reach V2Retry | both-owners
+reach ConfigHandoff | both-owners
+reach DayHandoff | both-owners
+reach ShutdownDrain | both-owners
+reach UnopenedFallback | asymmetric-open
+reach IdleSinkReleased | empty-v2
+reach ZeroRowStop | empty-stop
+run original-v1 | Sinks={1} OpenedInitially={1} Buffered={1} Routes={0}
+run both-owners | Sinks={1,2} OpenedInitially={1,2} Buffered={1,2} Routes={0,1,2,3}
+run asymmetric-open | Sinks={1,2} OpenedInitially={1} Buffered={1,2} Routes={0,3}
+run empty-v2 | Sinks={1,2} OpenedInitially={1,2} Buffered={1} Routes={0,1,2,3}
+run empty-stop | Sinks={1,2} OpenedInitially={1,2} Buffered={} Routes={3}

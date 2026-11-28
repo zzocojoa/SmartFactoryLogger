@@ -25,6 +25,9 @@ from uuid import uuid4
 
 from backend.FacilityData.metadata_publication import MetadataFile
 from backend.FacilityData.fact_output_content import fact_output_payload_digest
+from backend.FacilityData.persistence_identity import (
+    TEMPERATURE_PERSISTENCE_IDENTITY_ROW_KEY, temperature_persistence_identity, temperature_persistence_identity_digest,
+)
 from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, csv_parser_field_limit, encode_json_payload, prepare_json_payload
 from backend.FacilityData.persistence_payload import csv_record_sizes as _csv_record_sizes
 from backend.FacilityData.spot_low_signal import (
@@ -282,6 +285,8 @@ class SpotObservationFactWriter:
     existing_fact_hash_ms: float = 0.0
     existing_fact_index_ms: float = 0.0
     payload_reservation: Callable[[int, str], ContextManager[int | None]] | None = field(default=None, repr=False)
+    spool_output_recovery: Callable[[dict[str, Any]], Callable[[Mapping[str, str], bytes], None]] | None = field(
+        default=None, repr=False, init=False)
     defer_initial_read: InitVar[bool] = field(default=False, kw_only=True)
     _seen_keys: dict[str, bytes] = field(default_factory=dict)
     _seen_poll_sequences: set[int] = field(default_factory=set, init=False, repr=False)
@@ -393,6 +398,7 @@ class SpotObservationFactWriter:
     def write_fact_detailed(
         self, snapshot: Mapping[str, Any], *, defer_to_spool: bool = False,
         admission: tuple[float, str] | None = None,
+        output_context: Mapping[str, Any] | None = None,
     ) -> FactWriteOutcome:
         if _poll_identity(snapshot) is None and not _is_startup_pending_snapshot(snapshot):
             self.invalid_input_count += 1
@@ -410,7 +416,7 @@ class SpotObservationFactWriter:
                                         key, content_digest=digest, output_payload_digest=output_digest)
             if defer_to_spool:
                 # Keep the existing recovery schedule for new arrivals.
-                retained = self._spool_fact(fact, admission=admission)
+                retained = self._spool_fact(fact, admission=admission, output_context=output_context)
                 return self._spooled_write_outcome(key, retained)
             self.output_path.parent.mkdir(parents=True, exist_ok=True)
             self._flush_spool()
@@ -429,7 +435,7 @@ class SpotObservationFactWriter:
             raise
         except Exception:
             self.failure_count += 1
-            retained = self._spool_fact(fact, admission=admission)
+            retained = self._spool_fact(fact, admission=admission, output_context=output_context)
             return self._spooled_write_outcome(key, retained)
 
     def _spooled_write_outcome(self, key: str, retained: bool) -> FactWriteOutcome:
@@ -673,16 +679,27 @@ class SpotObservationFactWriter:
             if spool_path is None:
                 return
             with ExitStack() as recovered_payloads:
-                pending: list[tuple[dict[str, str], int]] = []
+                pending: list[tuple[dict[str, str], int, dict[str, Any] | None]] = []
                 fact = None
+                recovered = None
                 try:
                     end_offset = self._spool_read_offsets.get(spool_path, 0)
                     if end_offset != self._spool_file_stamps[spool_path][2]:
                         pending, end_offset = self._read_spool_batch(spool_path, recovered_payloads)
-                    for fact, row_end in pending:
+                    for fact, row_end, output_context in pending:
+                        recovered = None
+                        if output_context is not None and self.spool_output_recovery is not None:
+                            # Validate original scope BEFORE any data append.
+                            recovered = self.spool_output_recovery(output_context)
                         key = fact["spot_observation_key"]
-                        if key and not self._known_fact_matches(fact):
-                            self._append_fact(fact)
+                        output_digest = self._known_fact_payload_digest(fact) if key else None
+                        if key and output_digest is None:
+                            output_digest = self._append_fact(fact)
+                        if recovered is not None:
+                            if output_digest is None:
+                                raise RuntimeError('Recovered output has no confirmed content hash')
+                            recovered(fact, output_digest)
+                            recovered = None
                         self._spool_read_offsets[spool_path] = row_end
                         if self._spool_pending_count_cache is not None:
                             self._spool_pending_count_cache = max(0, self._spool_pending_count_cache - 1)
@@ -698,6 +715,7 @@ class SpotObservationFactWriter:
                     # Drop recovered strings before returning their reservations.
                     pending.clear()
                     fact = None
+                    recovered = None
 
     def _delete_recovered_spool(self, path: Path) -> None:
         expected = self._spool_file_stamps[path]
@@ -726,7 +744,7 @@ class SpotObservationFactWriter:
 
     def _read_spool_batch(
         self, spool_path: Path, recovered_payloads: ExitStack,
-    ) -> tuple[list[tuple[dict[str, str], int]], int]:
+    ) -> tuple[list[tuple[dict[str, str], int, dict[str, Any] | None]], int]:
         expected = self._spool_file_stamps.get(spool_path)
         if expected is None:
             expected = _spool_file_stamp(spool_path.stat())
@@ -735,7 +753,7 @@ class SpotObservationFactWriter:
         # The byte batch plus readline/strip copies and the file buffer. Freeze
         # the extent so an external append cannot exceed the reserved read size.
         with self._reserve_recovery_payload(2 * read_limit + io.DEFAULT_BUFFER_SIZE):
-            pending: list[tuple[dict[str, str], int]] = []
+            pending: list[tuple[dict[str, str], int, dict[str, Any] | None]] = []
             spool_lines: list[tuple[bytes, int]] = []
             line = b""
             raw = None
@@ -796,8 +814,11 @@ class SpotObservationFactWriter:
                                 # reserve that additional retained copy first.
                                 recovered_payloads.enter_context(
                                     self._reserve_recovery_payload(4 * len(line)))
+                            context = raw.get('_sfl_output_v1')
+                            if context is not None and not isinstance(context, dict):
+                                self._reject_invalid_spool(spool_path, 'invalid-output-context')
                             pending.append(({column: _text(raw.get(column))
-                                             for column in SPOT_OBSERVATION_FACT_COLUMNS}, row_end))
+                                             for column in SPOT_OBSERVATION_FACT_COLUMNS}, row_end, context))
                         finally:
                             raw = None
                 completed = True
@@ -831,7 +852,8 @@ class SpotObservationFactWriter:
             raise error from cause
         raise error
 
-    def _spool_fact(self, fact: Mapping[str, str], *, admission: tuple[float, str] | None = None) -> bool:
+    def _spool_fact(self, fact: Mapping[str, str], *, admission: tuple[float, str] | None = None,
+                    output_context: Mapping[str, Any] | None = None) -> bool:
         writing_path: Path | None = None
         try:
             with self._spool_state_lock:
@@ -842,6 +864,9 @@ class SpotObservationFactWriter:
                 timed = (admission is not None and finite_number(admission[0]) is not None
                          and 0 <= admission[0] <= time.monotonic() and admission[1] == clock_domain_id())
                 serialized: dict[str, Any] = dict(fact)
+                if output_context is not None:
+                    serialized['_sfl_output_v1'] = {**output_context,
+                        'state': self._spooled_write_outcome(fact['spot_observation_key'], True).state}
                 if timed:
                     assert admission is not None
                     serialized['_sfl_admission_v1'] = {'monotonic': admission[0], 'clock_domain': admission[1]}
@@ -2319,7 +2344,7 @@ def _build_evidence_provenance_json(
     snapshot_id = _text(snapshot.get("diagnostics_snapshot_id"))
     source_poll_seq = _positive_int_or_none(snapshot.get("diagnostics_source_poll_seq"))
     binding_status = _text(snapshot.get("diagnostics_binding_status")) or "missing"
-    provenance: dict[str, dict[str, Any]] = {}
+    provenance: dict[str, Any] = {}
     for code in evidence_codes:
         field_name = SPOT_DIAGNOSTIC_EVIDENCE_FIELDS.get(code)
         if not field_name:
@@ -2339,6 +2364,9 @@ def _build_evidence_provenance_json(
             "source_poll_seq": source_poll_seq,
             "binding_status": binding_status,
         }
+    settings = temperature_persistence_identity(snapshot)
+    if settings is not None:
+        provenance[TEMPERATURE_PERSISTENCE_IDENTITY_ROW_KEY] = temperature_persistence_identity_digest(settings)
     if not provenance:
         return ""
     return json.dumps(provenance, ensure_ascii=False, separators=(",", ":"), sort_keys=True)

@@ -1,0 +1,28 @@
+# Deliberate errors in temporary Lean copies. Bounds/theorems must reject them.
+mutation page division loses the second half of a page
+- def pageOf (loc : Nat) : Nat := loc / 512
++ def pageOf (loc : Nat) : Nat := loc / 1024
+
+mutation slot width aliases neighboring keys
+- def byteInPage (loc field : Nat) : Nat := loc % 512 * 16 + field * 8
++ def byteInPage (loc field : Nat) : Nat := loc % 512 * 8 + field * 8
+
+mutation element overlaps its key by four bytes
+- def byteInPage (loc field : Nat) : Nat := loc % 512 * 16 + field * 8
++ def byteInPage (loc field : Nat) : Nat := loc % 512 * 16 + field * 4
+
+mutation declared file omits half the slot bytes
+- def fileBytes (slots : Nat) : Nat := slots * 16
++ def fileBytes (slots : Nat) : Nat := slots * 8
+
+mutation missing encoder complement breaks sentinel and roundtrip
+- def encode (value : BitVec 64) : BitVec 64 := ~~~value
++ def encode (value : BitVec 64) : BitVec 64 := value
+
+mutation missing decoder complement breaks sentinel and roundtrip
+- def decode (value : BitVec 64) : BitVec 64 := ~~~value
++ def decode (value : BitVec 64) : BitVec 64 := value
+
+mutation allocate scratch before evicting the full cache
+-   ((if cached = 8192 then cached - 1 else cached) + 1) * 8192
++   (cached + 1) * 8192

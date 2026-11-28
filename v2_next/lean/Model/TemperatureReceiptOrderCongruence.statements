@@ -1,0 +1,210 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureReceiptOrderCongruence",
+  "declarations": [
+    {
+      "name": "TemperatureReceiptOrderCongruence.Ackable",
+      "kind": "definition",
+      "type": "{α : Type u} → [DecidableEq α] → List α → (α → Bool) → α → Bool",
+      "typeHash": "5cc15aafcc8f3ca3b46c1c32df7ac976cf181e626213549cbf6c7badb8fe4bde",
+      "valueHash": "17d52219b3acb4005bdcc49d2d30e36540b6ae04d7f40681bbe7e1e66db03edd"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.Classified",
+      "kind": "definition",
+      "type": "{α : Type u} → (α → Nat) → Nat → α → Bool",
+      "typeHash": "ef828f1959336acf79d0216d85a1daf92b80b8941108d350581b27100267790b",
+      "valueHash": "9643aa9a3abebb1984356ac3cfaf1d3ede6c79fcf35872354d148a5f958f5f9e"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.FlushSuccess",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → (α → Nat) → Option (List α × Nat)",
+      "typeHash": "abe7b2a9cf55a9062882f89436031105967d8dec0af419c9557ab3dfee033e31",
+      "valueHash": "063706761666797b26f1f2974d4aae32b91694145f5ac8c9459f9e4fa5973534"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.FlushSuccess.match_1",
+      "kind": "definition",
+      "type": "{α : Type u_1} → (motive : List α → Sort u_2) → (pending : List α) → (Unit → motive []) → ((head : α) → (tail : List α) → motive (head :: tail)) → motive pending",
+      "typeHash": "482af6324c1dfb232d5cf8e6d943ee9ec76d44bda78d51960d8e4890b11a1cde",
+      "valueHash": "44eb062cc3b950dcf731ddcb74689c41a24c78018902afa3d43a9d706ae0bba6"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.PrefixPartition",
+      "kind": "definition",
+      "type": "{α : Type u} → (α → Bool) → List α → Prop",
+      "typeHash": "6f3e4fa1654836241a736c627c980e0e0b25787ff7f74c889ee7b0457c7a6aba",
+      "valueHash": "f35f67f9f85f75d389f0f1c9d04e25a315a5db77e5541de3e91c5753ebdc8255"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ReceiptActualAckBatch",
+      "kind": "definition",
+      "type": "{α : Type u} → [DecidableEq α] → List α → (α → Bool) → List α",
+      "typeHash": "6e61ae83369df643055db1c9df1a33d6ecd5ba34ad74a789b5f20565899cf000",
+      "valueHash": "96f78064be6b56b0ec8a0f0cdc9631e4dbab6170edd5d867b8cdf05e3d3147cb"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ReceiptChecked",
+      "kind": "definition",
+      "type": "{α : Type u} → [DecidableEq α] → Bool → List α → List α → Bool",
+      "typeHash": "9ab9dd0d68a1d6b6647e125f69b0c90ad1fc858ae6501be76d6a251ac1a27059",
+      "valueHash": "0d22c51036a10ed05681d66c3b99f68eec1680498b63fadbe0b7fa1694b59f38"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ReceiptExpectedAppend",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → α → List α",
+      "typeHash": "af7ff06605533c13c6ee346b296cfb357b29ce2e69c36f1cfaccf53d72ead75d",
+      "valueHash": "9dda728280513ed56d9bbd4ce82199821e33141cc78feb693c8ace8b3e6e16e3"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ReceiptPendingAfter",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → List α → List α",
+      "typeHash": "76a6003b4f8c21ae733b284fba0b4c44bae1aa10549c8d6cd8904cdfe3d64d77",
+      "valueHash": "84a405d4836f3a1280cd88924e3b36000bc5139f96f7975f30a7d7baf1f917a1"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.RetainedAfterAck",
+      "kind": "definition",
+      "type": "{α : Type u} → [DecidableEq α] → List α → (α → Bool) → List α",
+      "typeHash": "03a7d3bedf66c3ec947b88095459426b9f95868934e2b78da39ce37f18035fca",
+      "valueHash": "a563162608b18602edc3c2f424f9087939410997d620d702128efd27c11d02dd"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ackCaseOK",
+      "kind": "definition",
+      "type": "List Nat → Nat → Bool",
+      "typeHash": "2f86e9ea48b3bf3ef1f0660e1fc75d5e8c9d585246524033d873ad99fe81141d",
+      "valueHash": "46e0030a17223f287f859045f766c0aa3278cb98259b0e3a93314eeb581fd18f"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ackCases",
+      "kind": "definition",
+      "type": "List (List Nat × Nat)",
+      "typeHash": "f7994a1734b5fb7e5e5bebbe5dd6fba5e1fd04ee05ea914a457e1c4777c00741",
+      "valueHash": "e1b35434f92cf07f42d7d5314c2214fa2ff99fb00bef31a798b4388912337e56"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ackVector",
+      "kind": "definition",
+      "type": "String → List Nat → List Nat → List Nat → Bool → String",
+      "typeHash": "9aafc6e47cd65fc11949f522dddc77b8048d15aaea70f441ee375ddfd281439f",
+      "valueHash": "ad4bd98931641bbb830b77f203ffad7548c3fa74f4c3ce5f185b9e6eedf73cbe"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.ack_prefix_congruence",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (fifo expected : List α) (classified : α → Bool), expected = fifo → fifo.Nodup → TemperatureReceiptOrderCongruence.PrefixPartition classified fifo → have batch := TemperatureReceiptOrderCongruence.ReceiptActualAckBatch fifo classified; have retained := TemperatureReceiptOrderCongruence.RetainedAfterAck fifo classified; batch = List.take batch.length expected ∧ TemperatureReceiptOrderCongruence.ReceiptChecked true expected batch = true ∧ TemperatureReceiptOrderCongruence.ReceiptPendingAfter expected batch = retained ∧ retained.Nodup ∧ ∀ (cap : α), cap ∈ retained ↔ cap ∈ fifo ∧ classified cap = false",
+      "typeHash": "69ee5808f680a577b632bb532de3826a0c01d35ca0450c6eb84f0f577f2a5820",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.appendCaseOK",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → Bool",
+      "typeHash": "6911306d32bb23883b66ae7e75bce0ceb26aa41834e2b07a2f951b3535764920",
+      "valueHash": "2489e54e35350ccbe4d6c4f343b550966efb4d5a904f6025802bd95b6d3b383e"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.appendCases",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat)",
+      "typeHash": "e6e5b48e406eff49ff48ce52e6939fa5ad73fbd5ac410349921919a99540e786",
+      "valueHash": "c9c9425f3ac26caff3ba754f2ed530b1c146067ee52b609f7cb7be379ae578a5"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.appendCases.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat × Nat → Sort u_1) → (x : List Nat × Nat) → ((fifo : List Nat) → (count : Nat) → motive (fifo, count)) → motive x",
+      "typeHash": "b6c314dfc29622c9b0d3f1a8789f32b90e08414329d9f97938a9f784c968d256",
+      "valueHash": "a7f61ab76782a5897671ab375d0dd7582ab66d6274e1c6ed66f32457d17724fb"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.append_preserves_prefix",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (fifo expected : List α) (before after : α → Bool) (new : α), expected = fifo → fifo.Nodup → TemperatureReceiptOrderCongruence.PrefixPartition before fifo → ¬new ∈ fifo → after new = false → (∀ (cap : α), cap ∈ fifo → after cap = before cap) → TemperatureReceiptOrderCongruence.ReceiptExpectedAppend expected new = fifo ++ [new] ∧ (fifo ++ [new]).Nodup ∧ TemperatureReceiptOrderCongruence.PrefixPartition after (fifo ++ [new]) ∧ ∀ (cap : α), cap ∈ TemperatureReceiptOrderCongruence.RetainedAfterAck (fifo ++ [new]) after ↔ cap ∈ fifo ∧ before cap = false ∨ cap = new",
+      "typeHash": "a10fe4cff4da95f1232bfaa0626857c2f43d993d17cdf516bc999e83b1e26519",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.checked_matches_oracle",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (sticky : Bool) (expected batch : List α), TemperatureReceiptOrderCongruence.ReceiptChecked sticky expected batch = ReceiptHistoryProjection.checked sticky expected batch",
+      "typeHash": "3e15ae9dc784ecb8f00cd4cd318555e26547097b0f7f8776d7871f0c02c317bf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.classifyPrefix",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → Bool",
+      "typeHash": "ad8d7445b4852bda1afdc4ecd4a0e100d88eeb5a0678bfa60c2763ca89f683db",
+      "valueHash": "ca2047aa86b02e507c8512bf84f491f79811c59c6d76c57da676ef17169c3499"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.flushVector",
+      "kind": "definition",
+      "type": "String → List Nat → Option Nat → String",
+      "typeHash": "eec94fc0513f46450bae87c603939473fb04c7529d11ba2f0627ab71f956a3e2",
+      "valueHash": "48fd62749d087d7223dfefcf8ce54d5a0ef99504d670986aab6a605a37a5d589"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.flush_covers_uncommitted_fifo",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (fifo pending : List α) (token : α → Nat) (oldCommitted shared : Nat), (∀ (cap : α), cap ∈ pending → token cap = shared) → oldCommitted < shared → (∀ (cap : α), cap ∈ fifo → oldCommitted < token cap → cap ∈ pending) → ∀ (cap : α), cap ∈ fifo → TemperatureReceiptOrderCongruence.Classified token shared cap = true",
+      "typeHash": "8a8fb16cde556f783c9b073191c0db5be1ec0c7252990618cdd07fc3cf716ce9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.flush_homogeneous",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (pending : List α) (token : α → Nat) (oldCommitted shared : Nat), pending ≠ [] → (∀ (cap : α), cap ∈ pending → token cap = shared) → oldCommitted < shared → TemperatureReceiptOrderCongruence.FlushSuccess pending token = some ([], shared) ∧ 0 < shared ∧ ∀ (cap : α), cap ∈ pending → TemperatureReceiptOrderCongruence.Classified token oldCommitted cap = false ∧ TemperatureReceiptOrderCongruence.Classified token shared cap = true",
+      "typeHash": "9dfe95b89bac0ab545b2c8e189e5e96e992eaaa81e62ebba0fa48127e857b332",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.flush_ignores_order",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} {pending reordered : List α} (token : α → Nat) (oldCommitted shared : Nat), pending.Perm reordered → pending ≠ [] → (∀ (cap : α), cap ∈ pending → token cap = shared) → oldCommitted < shared → TemperatureReceiptOrderCongruence.FlushSuccess pending token = TemperatureReceiptOrderCongruence.FlushSuccess reordered token",
+      "typeHash": "baa7774cdeb573aa75a9939bc38ef1d4bf2ee76d5c8da1dd4433a6e3385b6efc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.pending_matches_drop",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (expected batch : List α), TemperatureReceiptOrderCongruence.ReceiptPendingAfter expected batch = ReceiptHistoryProjection.pendingAfter expected batch",
+      "typeHash": "8bd980b627d4219e477927617b1d6e2c3a2f4556cc809b4f521b6252764b0295",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.samples",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "e035804417d8492719566a9f27dc23bf64d9f972cd8c0c6e6d99cae572d48196"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.words",
+      "kind": "definition",
+      "type": "List Nat → Nat → List (List Nat)",
+      "typeHash": "f1dd36cb9b2b3e7ae15e7a674c7b27e504478ce54c57ddc911cba606f1f850d6",
+      "valueHash": "aa6c9f0846626a5002abf0ef884002308951026b5620602a09310edf10b8be17"
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.words.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (x : Nat) → (Unit → motive 0) → ((n : Nat) → motive n.succ) → motive x",
+      "typeHash": "1d258a7c7b63ab803e0e1191d5f9e634a6b08e715d114af63fa0798dd91e2bf0",
+      "valueHash": "d9944179a06c997279d0b0e4017231a4e0b4c78b8392f45a0e230349fa722554"
+    },
+    {
+      "name": "match_64",
+      "kind": "definition",
+      "type": "(motive : List Nat × Nat × Nat → Sort u_1) → (x : List Nat × Nat × Nat) → ((fifo : List Nat) → (count cap : Nat) → motive (fifo, count, cap)) → motive x",
+      "typeHash": "096465aa9b044a144be2309582af10e58b9f25011967eedb7f51acdc6a246eb7",
+      "valueHash": "3038c909d75fdb45053f1298dcee9940265ed8f8555ec02d5d684f718f997425"
+    }
+  ]
+}

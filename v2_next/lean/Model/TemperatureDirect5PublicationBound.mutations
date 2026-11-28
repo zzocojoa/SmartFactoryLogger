@@ -1,0 +1,7 @@
+mutation publish the same data cap twice
+-   | .data cap => if cap ∈ s.published then none else some { s with published := cap :: s.published }
++   | .data cap => some { s with published := cap :: s.published }
+
+mutation append a second stop record after its token is set
+-   | .stop => if s.stopToken = 0 ∧ token > 0 then some { s with stopToken := token } else none
++   | .stop => if token > 0 then some { s with stopToken := token } else none

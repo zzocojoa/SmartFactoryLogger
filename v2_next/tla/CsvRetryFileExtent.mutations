@@ -1,0 +1,48 @@
+mutation the retried row still points to the closed first handle
+detects EvidenceInsideExtent
+only field-sized
+- /\ location' = [location EXCEPT !.extent = 2]
++ /\ UNCHANGED location
+
+mutation a readback moves previously written bytes to the reopened handle
+detects EvidenceInsideExtent
+only field-sized
+- ReadExisting == /\ pc = "readback" /\ CanUseReadback /\ ExactReadback
+-                 /\ pc' = "publish"
+-                 /\ UNCHANGED <<mode, file, location, bounds, evidence>>
++ ReadExisting == /\ pc = "readback" /\ CanUseReadback /\ ExactReadback
++                 /\ pc' = "publish"
++                 /\ location' = [location EXCEPT !.extent = 2]
++                 /\ UNCHANGED <<mode, file, bounds, evidence>>
+
+mutation readback of the original bytes repeats the write
+detects NoDuplicateAppend
+only field-sized
+- ReadExisting == /\ pc = "readback" /\ CanUseReadback /\ ExactReadback
+-                 /\ pc' = "publish"
++ ReadExisting == /\ pc = "readback" /\ CanUseReadback /\ ExactReadback
++                 /\ pc' = "append-retry"
+
+mutation evidence drops the original serialized payload digest
+detects FrozenReceipt
+only field-sized
+- !.extent = location.extent]
++ !.extent = location.extent, !.digest = "changed"]
+
+mutation changed file identity can proceed with a write
+detects NoUncertainEvidence
+only uncertain
+- CanUseReadback == /\ file.identity = "original" /\ mode # 6
++ CanUseReadback == mode # 6
+
+mutation a reopened handle carries an invalid extent identifier
+detects TypeOK
+only field-sized
+- /\ location' = [location EXCEPT !.extent = 2]
++ /\ location' = [location EXCEPT !.extent = 3]
+
+mutation the worker never retries after readback proves the row absent
+detects Terminates
+only field-sized
+- /\ pc' = "append-retry"
++ /\ pc' = "readback"

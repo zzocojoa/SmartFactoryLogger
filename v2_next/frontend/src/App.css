@@ -272,6 +272,14 @@ body {
 }
 
 /* Header */
+.dashboard-header {
+  flex: 0 0 auto;
+  position: sticky;
+  top: 0;
+  z-index: 5000;
+  isolation: isolate;
+}
+
 .app-header {
   height: var(--header-height);
   box-sizing: border-box;
@@ -282,10 +290,22 @@ body {
   padding: 0 20px;
   border-bottom: 1px solid var(--border-main);
   justify-content: space-between;
-  position: sticky; /* Keep header visible */
-  top: 0;
-  z-index: 5000; /* 대시보드 패널보다 위에 유지 */
-  isolation: isolate;
+}
+
+.storage-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 5px clamp(10px, 2vw, 20px);
+  border-bottom: 1px solid var(--state-warn);
+  background: var(--bg-card-muted);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+}
+
+.storage-notice.error {
+  border-bottom-color: var(--state-danger);
 }
 
 .app-header h1 {

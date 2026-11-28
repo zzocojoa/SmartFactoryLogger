@@ -1,0 +1,73 @@
+mutation advance the retry index beyond the qualified read limit
+detects TypeOK
+only enabled-limit3
+-        /\ c' = [c EXCEPT !.attempt = @ + 1, !.pc = "clock-after-sleep"]
++        /\ c' = [c EXCEPT !.attempt = @ + ReadLimit, !.pc = "clock-after-sleep"]
+
+mutation leave automatic GC enabled during acquisition
+detects AcquisitionGCOff
+only enabled-limit1
+-     /\ c' = [c EXCEPT !.gc = IF c.pending THEN FALSE ELSE c.gc, !.pc = "setup"]
++     /\ c' = [c EXCEPT !.gc = c.gc, !.pc = "setup"]
+
+mutation claim restoration responsibility for an initially disabled GC
+detects DisabledPriorPreserved
+only disabled-limit1
+-              pending |-> InitialEnabled, enables |-> <<>>, attempt |-> 1,
++              pending |-> TRUE, enables |-> <<>>, attempt |-> 1,
+
+mutation defer the inner restore until after persistence
+detects PersistenceAfterRestore
+only enabled-limit1
+- InnerRestoreNeeded == c.pending
++ InnerRestoreNeeded == FALSE
+
+mutation enable GC without owning restoration
+detects OwnedRestoration
+only disabled-limit1
+- InnerRestoreNeeded == c.pending
++ InnerRestoreNeeded == TRUE
+
+mutation remove the outer finally fallback restoration
+detects CleanupOnExit
+only enabled-limit1
+- OuterRestoreNeeded == c.pending
++ OuterRestoreNeeded == FALSE
+
+mutation suppress a persistence or restoration error and return the sample
+detects NoSuccessAfterError
+only enabled-limit1
+-           /\ c' = [c EXCEPT !.returned = (c.faults = {}), !.pc = "done"]
++           /\ c' = [c EXCEPT !.returned = TRUE, !.pc = "done"]
+
+mutation swallow the first restore error after the outer retry repairs GC
+detects NoSuccessAfterError
+only enabled-first-restore
+-           /\ c' = [c EXCEPT !.returned = (c.faults = {}), !.pc = "done"]
++           /\ c' = [c EXCEPT !.returned = (c.faults = {} \/ c.faults = {"restore"}), !.pc = "done"]
+
+mutation swallow the persistence error after a selected sample
+detects NoSuccessAfterError
+only enabled-limit1
+-           /\ c' = [c EXCEPT !.returned = (c.faults = {}), !.pc = "done"]
++           /\ c' = [c EXCEPT !.returned = (c.faults \ {"persist"} = {}), !.pc = "done"]
+
+mutation bypass successful persistence after restoring GC
+detects ReturnAfterSave
+only enabled-limit1
+-                        !.innerTried = TRUE, !.gc = TRUE, !.pending = FALSE,
+-                        !.pc = "persist"]
++                        !.innerTried = TRUE, !.gc = TRUE, !.pending = FALSE,
++                        !.pc = "outer-restore"]
+
+mutation clear restore responsibility before a failed enable primitive
+detects CleanupOnExit
+only enabled-first-restore
+-                        !.innerTried = TRUE, !.faults = @ \cup {"restore"},
++                        !.innerTried = TRUE, !.pending = FALSE, !.faults = @ \cup {"restore"},
+
+mutation omit retry loop progress and allow endless requery
+detects Progress
+only enabled-limit3
+-        /\ c' = [c EXCEPT !.attempt = @ + 1, !.pc = "clock-after-sleep"]
++        /\ c' = [c EXCEPT !.attempt = @, !.pc = "clock-after-sleep"]

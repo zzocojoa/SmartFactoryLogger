@@ -1,0 +1,217 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.ReceiptHistoryProjection",
+  "declarations": [
+    {
+      "name": "ReceiptHistoryProjection.ackCases",
+      "kind": "definition",
+      "type": "List (List Nat × List Nat × List Nat)",
+      "typeHash": "08f96ee27a5a9f5aa5acedefaaef7852d735f9a988f7d8b007383399bf31946e",
+      "valueHash": "c774a9da6e8fe167635cfda76c7e8bade3867465fb88ba41b44be94a283a57ae"
+    },
+    {
+      "name": "ReceiptHistoryProjection.ack_invariant_equivalence",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (p a q j f : List α), ReceiptHistoryProjection.represented p a q → (ReceiptHistoryProjection.oldSafe p (a ++ j) f ↔ ReceiptHistoryProjection.projectedSafe (ReceiptHistoryProjection.checked true q j) (ReceiptHistoryProjection.pendingAfter q j) f)",
+      "typeHash": "cca1aad6a129cbc6ff094b07ad4d8dd66a7a71c519a4d7edebf30f1bb22a461a",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.ack_preserves",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (p a q j : List α), ReceiptHistoryProjection.represented p a q → ReceiptHistoryProjection.prefixOK q j → ReceiptHistoryProjection.represented p (a ++ j) (ReceiptHistoryProjection.pendingAfter q j)",
+      "typeHash": "a6f84348616f46a2d9f83383830947f93d8b42067c9b9a340a0172f96acb6930",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.badAckCases",
+      "kind": "definition",
+      "type": "List (List Nat × List Nat × List Nat)",
+      "typeHash": "08f96ee27a5a9f5aa5acedefaaef7852d735f9a988f7d8b007383399bf31946e",
+      "valueHash": "290a48b9a5bd941ddead2f2044ba8c802df968f343ff898af10a3693d05ffe28"
+    },
+    {
+      "name": "ReceiptHistoryProjection.badAckCases.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat × List Nat × List Nat → Sort u_1) → (x : List Nat × List Nat × List Nat) → ((q j f : List Nat) → motive (q, j, f)) → motive x",
+      "typeHash": "c8141f5349b9eb487ef1de253e01f6375f8b686323bf130adbb370f12e0b2556",
+      "valueHash": "2995fbb3f852c65b2c656fdeaac6358b23275d3603f942d2d78c2890d638ee45"
+    },
+    {
+      "name": "ReceiptHistoryProjection.badPublishCases",
+      "kind": "definition",
+      "type": "List (List Nat × List Nat × Nat)",
+      "typeHash": "bada67b5ad2b8bf2666c6532f73b1f959b226d52a7f946650e90bafa3b0a47da",
+      "valueHash": "66ce4d25f216ae14a218e9ae2f4d63e3c20e9c2fd1a12b37a118595ab7387417"
+    },
+    {
+      "name": "ReceiptHistoryProjection.badPublishCases.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat × List Nat × Nat → Sort u_1) → (x : List Nat × List Nat × Nat) → ((q f : List Nat) → (c : Nat) → motive (q, f, c)) → motive x",
+      "typeHash": "351affadfbc1baad3b92266c6cf9e4e29e430526a0737924cc9ff301bdff1458",
+      "valueHash": "823dc5cbb5cb9fbc7832263c90ab94d44e4742d29abc71f4ea7161355fcdbd1c"
+    },
+    {
+      "name": "ReceiptHistoryProjection.checked",
+      "kind": "definition",
+      "type": "{α : Type u} → [DecidableEq α] → Bool → List α → List α → Bool",
+      "typeHash": "512c48e89f3c916997b363a0f2d431a2efa512995109a7cf7febb4b76adfb558",
+      "valueHash": "dceb3f92b71b3598f0ccb634feaf3f0b2a685d457a548d64d790a56e3a79e8e1"
+    },
+    {
+      "name": "ReceiptHistoryProjection.initial_projection",
+      "kind": "theorem",
+      "type": "∀ {α : Type u}, ReceiptHistoryProjection.represented [] [] [] ∧ ReceiptHistoryProjection.projectedSafe true [] []",
+      "typeHash": "90e6fc82e6d5038ab7ca7976377a59d31931d42d855da309074f58d65ad381e4",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.instDecidableOldSafeOfDecidableEq",
+      "kind": "definition",
+      "type": "{α : Type u} → (p a f : List α) → [DecidableEq α] → Decidable (ReceiptHistoryProjection.oldSafe p a f)",
+      "typeHash": "7be450bd51723fb42e3a14ed398766544ae7ae3aa782ec0a61fd16874e0f0695",
+      "valueHash": "dd7712b7fcef5fc02b3445d419e19e8f48c703456ef2ddcd1fdc166893a4a04e"
+    },
+    {
+      "name": "ReceiptHistoryProjection.instDecidablePrefixOKOfDecidableEq",
+      "kind": "definition",
+      "type": "{α : Type u} → (q j : List α) → [DecidableEq α] → Decidable (ReceiptHistoryProjection.prefixOK q j)",
+      "typeHash": "ed34f9ab3a0a9a1a42b66e2e07a082c21941078c966cfda65fe6aca3c72f80b8",
+      "valueHash": "439bcc72f7b76738598cf6d37762802d1652f8c554e34aa394bcfe1dad5e3484"
+    },
+    {
+      "name": "ReceiptHistoryProjection.instDecidableProjectedSafeOfDecidableEq",
+      "kind": "definition",
+      "type": "{α : Type u} → (b : Bool) → (q f : List α) → [DecidableEq α] → Decidable (ReceiptHistoryProjection.projectedSafe b q f)",
+      "typeHash": "f413ad3d6416c34b7b9054f9ad75edfa45b79b192a78311211995a9b6737a986",
+      "valueHash": "8effe9e44dcb63efa85455cbf6be6da893492d1eca29a23525389ee6993ba1ef"
+    },
+    {
+      "name": "ReceiptHistoryProjection.instDecidableRepresentedOfDecidableEq",
+      "kind": "definition",
+      "type": "{α : Type u} → (p a q : List α) → [DecidableEq α] → Decidable (ReceiptHistoryProjection.represented p a q)",
+      "typeHash": "b0d7446acb27e896260ef2dc7e033148e2d3489b12dfdc8d76c68be0ae28cf76",
+      "valueHash": "27cf4cc01f44ba90a5f5d73aa52d047f3260383412d96b8ec9c70d6d04c28b26"
+    },
+    {
+      "name": "ReceiptHistoryProjection.invariant_equivalence",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (p a q f : List α), ReceiptHistoryProjection.represented p a q → (ReceiptHistoryProjection.oldSafe p a f ↔ ReceiptHistoryProjection.projectedSafe true q f)",
+      "typeHash": "ca1a0bdef85d5e282b5d90d1ecd0c1957ba54ec4b0d95380ee87755bfbe13884",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.listsUpTo",
+      "kind": "definition",
+      "type": "Nat → List (List Nat)",
+      "typeHash": "7ecd095ec384b58226be2e214cf8b48912fb2b7a254c38f0acc5d62084f5a5d1",
+      "valueHash": "5c47f1f931ba11a650cf8c932a3a6ecf0186b816a5c860bc91df9c1889ffaeeb"
+    },
+    {
+      "name": "ReceiptHistoryProjection.listsUpTo.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (x : Nat) → (Unit → motive 0) → ((n : Nat) → motive n.succ) → motive x",
+      "typeHash": "95e6a59ecc414b6c99dbb916e117782843b8144b46d4510734d3fb8742868ca8",
+      "valueHash": "c06194d57110e0c7049fdd0095ea0ce7680f76615e3d357bd69c02da4bb86513"
+    },
+    {
+      "name": "ReceiptHistoryProjection.oldSafe",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → List α → List α → Prop",
+      "typeHash": "c7436c9832106c7aae514f8cba1df77ce64c1713dd79c0c6a4b90cd456ab9547",
+      "valueHash": "78da21cbb6dd35c6f17b1ff2bd9c3f243873676e15a33cd1368b2016a11e419e"
+    },
+    {
+      "name": "ReceiptHistoryProjection.overlong_refused",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (q j : List α), q.length < j.length → ReceiptHistoryProjection.checked true q j = false",
+      "typeHash": "e8559222b216256d78a01d36d1ca9c4cb70ceb6aa85e129311fb72531127746b",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.pendingAfter",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → List α → List α",
+      "typeHash": "cae5c48e9ff9f14d0c8000a148988f959eff6828a68629f478c3cbe2b535d8be",
+      "valueHash": "47be2ecf2d9a81c933f6d1d13264f24edb4c75d7f6db6214fa38335ce8590b50"
+    },
+    {
+      "name": "ReceiptHistoryProjection.prefixOK",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → List α → Prop",
+      "typeHash": "a77c12307246ca87db5e5f31ed0e5c88cb4064af1dc9ca47ca9de9c53d4fcddb",
+      "valueHash": "4daa9feacdf686b956f3e83d143d00c66101e42877543df19722651cd9ff1571"
+    },
+    {
+      "name": "ReceiptHistoryProjection.projectedSafe",
+      "kind": "definition",
+      "type": "{α : Type u} → Bool → List α → List α → Prop",
+      "typeHash": "87cb3b3922706b78e7a4d44d3569408d56138be3181748f85bbbac0aee6cee65",
+      "valueHash": "0857adc52e065e072904bf3b14ecc2c3201545cbe2d5ad11d4807f878822f76f"
+    },
+    {
+      "name": "ReceiptHistoryProjection.publishCases",
+      "kind": "definition",
+      "type": "List (List Nat × List Nat × Nat)",
+      "typeHash": "bada67b5ad2b8bf2666c6532f73b1f959b226d52a7f946650e90bafa3b0a47da",
+      "valueHash": "6e8214db26f30ce136c9e3780159a4e678c888002e55aa04cfc7cda01ded88fa"
+    },
+    {
+      "name": "ReceiptHistoryProjection.publishExpected",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → List α → α → List α",
+      "typeHash": "f1336fa9138f2b98518d52cbf64ef51331d2474260f03e5be06f9f96e8f3f53c",
+      "valueHash": "0455815a674a8e523035bc51bcb9d78e6923b750183eab5ac77f042d70d8ab50"
+    },
+    {
+      "name": "ReceiptHistoryProjection.publish_preserves",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (p a q actualF : List α) (c : α), ReceiptHistoryProjection.represented p a q → ReceiptHistoryProjection.represented (p ++ [c]) a (ReceiptHistoryProjection.publishExpected q actualF c)",
+      "typeHash": "7e518281f3ff14bdd7a1672e3574678b2bfae38583b1c7488b381652570c01a7",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.represented",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → List α → List α → Prop",
+      "typeHash": "2ee5841f75f9ce6e8273d225eb0ead6a62fe2fe35a226091ed3ad830b812fb25",
+      "valueHash": "78e90474080bde5d4dd79b1143ad5def60d17bd357cff5ba93192eea6ab73be0"
+    },
+    {
+      "name": "ReceiptHistoryProjection.samples",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "910bc6475828bfc31d594ef7cbb6279681120b1bfdc296c63d9efbf490bb8c26"
+    },
+    {
+      "name": "ReceiptHistoryProjection.split_ack_iff",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (q j f : List α), q = j ++ f ↔ ReceiptHistoryProjection.prefixOK q j ∧ ReceiptHistoryProjection.pendingAfter q j = f",
+      "typeHash": "56ec0456800460fd1109b196ccab9b6727e4854f9b498ff02971fb3b0f0fb353",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.sticky_refusal",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (b : Bool) (q j : List α), b = false → ReceiptHistoryProjection.checked b q j = false",
+      "typeHash": "740b194a02fb2a419a7537f73ad976dc451945edf485b6cd221c7cb33ddd805e",
+      "valueHash": null
+    },
+    {
+      "name": "ReceiptHistoryProjection.vector",
+      "kind": "definition",
+      "type": "Nat → String → List Nat → List Nat → List Nat → List Nat → Bool → Nat → String",
+      "typeHash": "fd95382f7733fc50a182826cf30da39b576584d1f507dab7a5e7d87854e64cac",
+      "valueHash": "dfd5608d8613800afe7061d44c9bb45ef561d779d559b0f349e798af09d32482"
+    },
+    {
+      "name": "ReceiptHistoryProjection.wrong_order_refused",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (q j : List α), j ≠ List.take j.length q → ReceiptHistoryProjection.checked true q j = false",
+      "typeHash": "273d43a86b79aee16fd9d4b162c79ce24601478e923e1be0cb9a6f0df493f17f",
+      "valueHash": null
+    }
+  ]
+}

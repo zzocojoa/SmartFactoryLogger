@@ -13,6 +13,7 @@ import tempfile
 from typing import Any, BinaryIO, Sequence
 
 from backend.FacilityData.persistence_payload import csv_parser_field_limit
+from backend.FacilityData.persistence_identity import CSV_PERSISTENCE_IDENTITY_VERSION, is_csv_persistence_identity
 from backend.FacilityData.persistence_trace import TRACE_SEGMENT_BYTE_LIMIT, TRACE_SEGMENT_RECORD_LIMIT
 
 # The r4 CSV pending-payload contract is 64 MiB; the trace's 1 MiB limit
@@ -33,10 +34,12 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+_ADMISSION_TOTAL_FIELDS = ("produced_count", "accounted_count", "unaccounted_count", "accepted_count",
+                          "excluded_count", "rejected_count", "after_producer_seq", "last_producer_seq")
+
+
 def _admission_total_issues(summary: dict[str, Any]) -> set[str]:
-    fields = ("produced_count", "accounted_count", "unaccounted_count", "accepted_count",
-              "excluded_count", "rejected_count", "after_producer_seq", "last_producer_seq")
-    if any(type(summary.get(field)) is not int or summary[field] < 0 for field in fields):
+    if any(type(summary.get(field)) is not int or summary[field] < 0 for field in _ADMISSION_TOTAL_FIELDS):
         return {"invalid_admission_totals"}
     issues: set[str] = set()
     if (summary["accepted_count"] + summary["excluded_count"] + summary["rejected_count"]
@@ -718,6 +721,88 @@ def _csv_metadata_contract_issues(database: sqlite3.Connection, roots: Sequence[
     return issues
 
 
+def _csv_settings_identity_result(
+    database: sqlite3.Connection, producer: str | None, *, evidence_incomplete: bool,
+) -> dict[str, Any]:
+    """Check the latest activation against its own producer's manifest."""
+    issues: set[str] = set()
+    latest = None
+    missing = False
+    for generation, body in database.execute(
+        "SELECT generation, body FROM csv_configurations ORDER BY length(effective), effective"
+    ):
+        record = json.loads(body)
+        identity = record.get("csv_settings_identity")
+        if identity is None or (isinstance(identity, dict) and identity.get("contract_version")
+                                not in (None, CSV_PERSISTENCE_IDENTITY_VERSION)):
+            missing = True
+            latest = None
+            continue
+        if not is_csv_persistence_identity(identity):
+            issues.add("invalid_csv_settings_identity")
+            continue
+        settings = identity["settings"]
+        if (identity["producer_instance_id"] != producer or str(identity["config_generation"]) != generation
+                or settings["required_sinks"] != record["required_sinks"]
+                or settings["v2_schema_version"] != record.get("csv_v2_schema_version")
+                or settings["v2_column_sha256"] != record.get("csv_v2_column_hash")):
+            issues.add("csv_settings_identity_activation_mismatch")
+        latest = identity
+    matched_latest = False
+    for (body,) in database.execute("SELECT body FROM csv_metadata"):
+        metadata = json.loads(body)
+        identity = metadata.get("csv_settings_identity")
+        if identity is None:
+            continue
+        if isinstance(identity, dict) and identity.get("contract_version") not in (None, CSV_PERSISTENCE_IDENTITY_VERSION):
+            continue
+        if not is_csv_persistence_identity(identity):
+            issues.add("invalid_csv_metadata_settings_identity")
+            continue
+        schema = metadata.get("schema_metadata")
+        if not isinstance(schema, dict) or schema.get("logger_service_instance_id") is None:
+            missing = True
+            continue
+        if (schema["logger_service_instance_id"] != identity["producer_instance_id"]
+                or schema.get("active_schema_version") != identity["settings"]["v2_schema_version"]
+                or schema.get("active_column_hash") != identity["settings"]["v2_column_sha256"]):
+            issues.add("csv_settings_identity_manifest_mismatch")
+            continue
+        if identity["producer_instance_id"] != producer:
+            continue  # A reused file may still have its original producer's metadata.
+        activation = database.execute(
+            "SELECT body FROM csv_configurations WHERE generation=? LIMIT 2", (str(identity["config_generation"]),)
+        ).fetchall()
+        if not activation:
+            missing = True
+            continue
+        observed = json.loads(activation[0][0]).get("csv_settings_identity")
+        if len(activation) != 1:
+            issues.add("csv_settings_identity_manifest_mismatch")
+        elif observed is None or (isinstance(observed, dict) and observed.get("contract_version")
+                                  not in (None, CSV_PERSISTENCE_IDENTITY_VERSION)):
+            missing = True
+        elif observed != identity:
+            issues.add("csv_settings_identity_manifest_mismatch")
+        elif identity == latest:
+            matched_latest = True
+    if issues:
+        status = "FAIL"
+        latest = None
+    elif latest is None or latest["build_git_commit"] is None:
+        status = "NOT_EVALUATED"
+    elif "csv_v2" not in latest["settings"]["required_sinks"] or not latest["settings"]["sidecar_enabled"]:
+        status = "NOT_EVALUATED"
+    elif missing or evidence_incomplete:
+        status = "INCOMPLETE"
+    elif not matched_latest:
+        status = "INCOMPLETE"
+        issues.add("missing_latest_csv_settings_manifest")
+    else:
+        status = "VERIFIED"
+    return {"status": status, "latest": latest, "issues": sorted(issues)}
+
+
 def _validate_csv_trace(paths: Sequence[Path], database: sqlite3.Connection, data_roots: Sequence[Path]) -> dict[str, Any]:
     """Read bounded segments without treating their presence as full data proof."""
     issues: set[str] = set()
@@ -896,17 +981,29 @@ def _validate_csv_trace(paths: Sequence[Path], database: sqlite3.Connection, dat
     if terminal_summary is not None and type(terminal_summary.get("rejected_count")) is int and terminal_summary["rejected_count"]:
         csv_integrity_issues.add("csv_admissions_rejected")
     csv_integrity_status = "NOT_EVALUATED"
-    if paths and csv_integrity_issues:
+    if csv_integrity_issues - {"unsupported_trace_schema", "missing_trace"} or (records and unsupported):
         csv_integrity_status = "INCOMPLETE"
     elif (paths and data_roots and checked_rows and checked_files and closeout_evaluated and summaries == 1):
         csv_integrity_status = "VERIFIED"
+    # These totals describe the single reported interval. Omitted per-ID
+    # ranges do not invalidate its independently reconciled aggregate.
+    totals = None
+    if summaries == 1 and terminal_summary is not None and not _admission_total_issues(terminal_summary) - {
+        "reported_admission_detail_loss", "unaccounted_producer_ids",
+    }:
+        totals = {key: terminal_summary[key] for key in _ADMISSION_TOTAL_FIELDS}
+    csv_settings_identity = _csv_settings_identity_result(
+        database, identities.get("producer"),
+        evidence_incomplete=bool(csv_integrity_issues or not checked_metadata),
+    )
     return {"contract_version": "CSV_PERSISTENCE_VALIDATION_V1",
             "coverage": "CSV_ADMISSION_AND_REQUIRED_SINK_EVIDENCE",
             "csv_integrity_scope": "CSV_CURRENT_PRODUCER_OWNED_RANGES",
             "csv_integrity_status": csv_integrity_status, "csv_integrity_issues": sorted(csv_integrity_issues),
             "status": "INCOMPLETE" if incomplete else "NOT_EVALUATED",
             "issues": sorted(issues), "segment_count": len(paths), "record_count": records,
-            "admission_summary_count": summaries, "data_integrity_status": "NOT_EVALUATED",
+            "admission_summary_count": summaries, "admission_totals": totals, "data_integrity_status": "NOT_EVALUATED",
+            "csv_settings_identity": csv_settings_identity,
             "runtime_closeout_status": ("INCOMPLETE" if closeout_issues else "VERIFIED"
                                         if closeout_evaluated and summaries == 1 else "NOT_EVALUATED"),
             "checked_csv_rows": checked_rows,
@@ -962,7 +1059,8 @@ def validate_csv_persistence_trace(paths: Sequence[Path], *, data_roots: Sequenc
                 "csv_integrity_scope": "CSV_CURRENT_PRODUCER_OWNED_RANGES", "csv_integrity_status": "INCOMPLETE",
                 "csv_integrity_issues": ["validator_workspace_unavailable"],
                 "status": "INCOMPLETE", "issues": ["validator_workspace_unavailable"],
-                "segment_count": len(paths), "record_count": 0, "admission_summary_count": 0,
+                "segment_count": len(paths), "record_count": 0, "admission_summary_count": 0, "admission_totals": None,
+                "csv_settings_identity": {"status": "INCOMPLETE", "latest": None, "issues": ["validator_workspace_unavailable"]},
                 "data_integrity_status": "NOT_EVALUATED", "checked_csv_rows": 0, "row_bytes_status": "NOT_EVALUATED",
                 "output_content_status": "NOT_EVALUATED", "destination_status": "NOT_EVALUATED",
                 "configuration_status": "NOT_EVALUATED", "checked_csv_files": 0,

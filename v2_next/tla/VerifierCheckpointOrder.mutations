@@ -1,0 +1,93 @@
+# Each target is checked alone in a temporary model. The same exact original
+# early-resume order is listed for three independent guarantees, so success
+# of one check cannot conceal a weak second check. None is an accepted failure
+# of the candidate matrix. Runtime and checker results are still NOT VERIFIED.
+
+mutation pointer extent advances twice for one record
+detects TypeOK
+only workers=1 live=true prefix=1
+- /\ ptrPos' = ptrPos + 1
++ /\ ptrPos' = ptrPos + 2
+
+mutation release the writer monitor before pointer and node IO
+detects GraphWriterOwnership
+only workers=1 live=true prefix=1
+- /\ graphOwner' = w
++ /\ graphOwner' = 0
+
+mutation original early resume violates all-begin-before-resume order
+detects ResumeAfterAllBegins
+only workers=1 live=true prefix=1
+- Schedule == <<"queue.begin", "trace.begin", "fp.begin", "intern.begin">>
+-             \o (IF CheckLiveness THEN <<"live.begin">> ELSE <<>>)
+-             \o <<"resume", "queue.commit", "trace.commit", "fp.commit",
+-                  "intern.commit">>
+-             \o (IF CheckLiveness THEN <<"live.commit">> ELSE <<>>)
++ Schedule == <<"queue.begin", "trace.begin", "fp.begin", "resume", "intern.begin">>
++             \o (IF CheckLiveness THEN <<"live.begin">> ELSE <<>>)
++             \o <<"queue.commit", "trace.commit", "fp.commit", "intern.commit">>
++             \o (IF CheckLiveness THEN <<"live.commit">> ELSE <<>>)
+
+mutation original early resume overlaps the live snapshot and writer
+detects LiveSnapshotExcludesWrite
+only workers=1 live=true prefix=1
+- Schedule == <<"queue.begin", "trace.begin", "fp.begin", "intern.begin">>
+-             \o (IF CheckLiveness THEN <<"live.begin">> ELSE <<>>)
+-             \o <<"resume", "queue.commit", "trace.commit", "fp.commit",
+-                  "intern.commit">>
+-             \o (IF CheckLiveness THEN <<"live.commit">> ELSE <<>>)
++ Schedule == <<"queue.begin", "trace.begin", "fp.begin", "resume", "intern.begin">>
++             \o (IF CheckLiveness THEN <<"live.begin">> ELSE <<>>)
++             \o <<"queue.commit", "trace.commit", "fp.commit", "intern.commit">>
++             \o (IF CheckLiveness THEN <<"live.commit">> ELSE <<>>)
+
+mutation original early resume snapshots a full pointer and partial node
+detects NoPartialNodeSnapshot
+only workers=1 live=true prefix=1
+- Schedule == <<"queue.begin", "trace.begin", "fp.begin", "intern.begin">>
+-             \o (IF CheckLiveness THEN <<"live.begin">> ELSE <<>>)
+-             \o <<"resume", "queue.commit", "trace.commit", "fp.commit",
+-                  "intern.commit">>
+-             \o (IF CheckLiveness THEN <<"live.commit">> ELSE <<>>)
++ Schedule == <<"queue.begin", "trace.begin", "fp.begin", "resume", "intern.begin">>
++             \o (IF CheckLiveness THEN <<"live.begin">> ELSE <<>>)
++             \o <<"queue.commit", "trace.commit", "fp.commit", "intern.commit">>
++             \o (IF CheckLiveness THEN <<"live.commit">> ELSE <<>>)
+
+mutation call resumeAll twice at the resume point
+detects ResumeExactlyOnce
+only workers=1 live=false prefix=1
+- /\ resumeCount' = resumeCount + 1
++ /\ resumeCount' = resumeCount + 2
+
+mutation omit the liveness graph commit
+detects CheckpointCommitComplete
+only workers=1 live=true prefix=1
+- /\ committed' = committed \cup {p[2]}
++ /\ committed' = IF p[2] = "live" THEN committed ELSE committed \cup {p[2]}
+
+mutation checkpoint coordinator stalls in a successful commit
+detects CheckpointEventuallyCompletes
+only workers=1 live=false prefix=1
+- CommitSimple(p) ==
+-     /\ Phase = p[1]
+-     /\ committed' = committed \cup {p[2]}
+-     /\ cpc' = cpc + 1
++ CommitSimple(p) ==
++     /\ Phase = p[1]
++     /\ committed' = committed \cup {p[2]}
++     /\ cpc' = IF p[2] = "intern" THEN cpc ELSE cpc + 1
+
+mutation resumeAll clears suspension but loses its broadcast
+detects WorkersEventuallyResume
+only workers=1 live=true prefix=1
+- /\ wpc' = [w \in Workers |-> IF wpc[w] = "parked" THEN "woken" ELSE wpc[w]]
++ /\ UNCHANGED wpc
+
+mutation no resumed worker can start a graph append
+detects reach:PartialNodeWhileCommitPending
+only workers=1 live=true prefix=1
+- Claim(w) ==
+-     /\ wpc[w] = "ready"
++ Claim(w) ==
++     /\ FALSE

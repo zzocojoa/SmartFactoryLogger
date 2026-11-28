@@ -1,0 +1,89 @@
+mutation invalid control state
+detects TypeOK
+only one-zero
+- !.pc = "scan", !.published = TRUE, !.newArena = Arena
++ !.pc = "invalid", !.published = TRUE, !.newArena = Arena
+
+mutation change Arena while publishing
+detects SameArena
+only one-zero
+- !.newArena = Arena]
++ !.newArena = Arena + 1]
+
+mutation increment logical count during rehash
+detects CountPreserved
+only one-zero
+- !.pc = "advance", !.elems[Destination] = s.offset,
++ !.pc = "advance", !.count = @ + 1, !.elems[Destination] = s.offset,
+
+mutation treat offset zero as empty
+detects PrefixConservation
+only one-zero
+- ELSE IF source[s.i] = Empty
++ ELSE IF source[s.i] = Empty \/ source[s.i] = 0
+
+mutation copy one offset into two slots
+detects NoDuplicateOffsets
+only one-zero
+- !.elems[Destination] = s.offset,
++ !.elems[Destination] = s.offset, !.elems[(Destination + 1) % Capacity] = s.offset,
+
+mutation store the wrong directory key
+detects DirectoryKeys
+only two-collide
+- !.keys[Destination] = s.key]
++ !.keys[Destination] = 0]
+
+mutation skip the first empty destination
+detects FirstEmptyOrder
+only one-zero
+- Destination == s.probe
++ Destination == (s.probe + 1) % Capacity
+
+mutation omit the live body write
+detects FlushBeforeBinding
+only one-zero
+- !.body[s.offset] = IF s.offset \in live THEN 1 ELSE @]
++ !.body[s.offset] = @]
+
+mutation reconstruct or rewrite cold bodies
+detects WriteBound
+only one-zero
+- !.writes[s.offset] = @ + IF s.offset \in live THEN 1 ELSE 0,
++ !.writes[s.offset] = @ + 1,
+
+mutation forget linear probe wrap
+detects ProbeBound
+only three-wrap
+- !.probe = (@ + 1) % Capacity, !.steps = @ + 1]
++ !.probe = @ + 1, !.steps = @ + 1]
+
+mutation retire before copying
+detects NoPrematureRetire
+only one-zero
+- !.pc = "scan", !.published = TRUE, !.newArena = Arena]
++ !.pc = "scan", !.published = TRUE, !.newArena = Arena, !.retired = TRUE]
+
+mutation report normal return on IO failure
+detects NoFalseReturn
+only three-failure
+- s' = [s EXCEPT !.failed = TRUE]
++ s' = [s EXCEPT !.failed = TRUE, !.pc = "done"]
+
+mutation pretend publication waits until after copy
+detects PublishedBeforeCopy
+only one-zero
+- !.published = TRUE, !.newArena = Arena]
++ !.published = FALSE, !.newArena = Arena]
+
+mutation return early with no records copied
+detects LookupComplete
+only one-zero
+- !.pc = "scan", !.published = TRUE, !.newArena = Arena]
++ !.pc = "done", !.published = TRUE, !.newArena = Arena]
+
+mutation spin at an empty target instead of committing
+detects Terminates
+only one-zero
+- THEN s' = [s EXCEPT !.pc = "key"]
++ THEN UNCHANGED s

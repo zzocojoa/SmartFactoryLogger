@@ -1,0 +1,602 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.StackFactoryBudget",
+  "declarations": [
+    {
+      "name": "StackFactoryBudget.DiskPath",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.casesOn",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → (t : StackFactoryBudget.DiskPath) → motive StackFactoryBudget.DiskPath.explicitBuffer → motive StackFactoryBudget.DiskPath.defaultBuffer → motive StackFactoryBudget.DiskPath.oomFallback → motive t",
+      "typeHash": "550cbc3dfd65003d6083e5180e8916ef464ab53b4321c614bfd531a6db840414",
+      "valueHash": "966ca3c07e2795bb76f635ce9d5ebe53ad98c494c60fddd28e5d6495b3bd9494"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.ctorElim",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → (ctorIdx : Nat) → (t : StackFactoryBudget.DiskPath) → ctorIdx = t.ctorIdx → StackFactoryBudget.DiskPath.ctorElimType ctorIdx → motive t",
+      "typeHash": "06a71625a0b4055d527283e3e1529fbfa2dadf1a420c4f98dfe4b18428f8828f",
+      "valueHash": "9568ed2ecd62f4d8f7e84000d809a1dd02f7f3712ecd97de82955f95331a749a"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "9bfada2c6e32289fb04672f83f28f47033114df315835bb965df175e932156cc",
+      "valueHash": "11c874f033d7ccbae07c300ffb6fdd2b79993d54621527329207aae2c270b2ac"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.ctorIdx",
+      "kind": "definition",
+      "type": "StackFactoryBudget.DiskPath → Nat",
+      "typeHash": "72a8f915ba026caef5be8a6297d5061eb3d28a3aba6603e6335bdbbddafac11c",
+      "valueHash": "1e00fd71a8a95860afe8fac9e4fe255a6c9725bbc57c11bd1676450e4c19237d"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.defaultBuffer",
+      "kind": "constructor",
+      "type": "StackFactoryBudget.DiskPath",
+      "typeHash": "c3e8ede250dd79611aeb8d61327972627c3fa84294fee86992c84b9e4f3207cb",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.defaultBuffer.elim",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → (t : StackFactoryBudget.DiskPath) → t.ctorIdx = 1 → motive StackFactoryBudget.DiskPath.defaultBuffer → motive t",
+      "typeHash": "6abb193036857f869f4bd26ba27a66940c845a6908cce418349542428e9b5f51",
+      "valueHash": "79b58e2cb498dd1acab7e55e690e35c691c09a3cb702714a3a49e69694a32263"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.defaultBuffer.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf StackFactoryBudget.DiskPath.defaultBuffer = 1",
+      "typeHash": "c4906197e5e11289eedb028706aaa9190d9fef977c4dc5fb7e08707c77cdc314",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.explicitBuffer",
+      "kind": "constructor",
+      "type": "StackFactoryBudget.DiskPath",
+      "typeHash": "c3e8ede250dd79611aeb8d61327972627c3fa84294fee86992c84b9e4f3207cb",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.explicitBuffer.elim",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → (t : StackFactoryBudget.DiskPath) → t.ctorIdx = 0 → motive StackFactoryBudget.DiskPath.explicitBuffer → motive t",
+      "typeHash": "f54670f23990cd57d6bf72fbf208d77136bbd2ac8f713acbb5cbaf369b276442",
+      "valueHash": "c9cf7e082d119a0d6394c326f4ffc90dc017a9bd178523df2a49118f7aacda9e"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.explicitBuffer.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf StackFactoryBudget.DiskPath.explicitBuffer = 1",
+      "typeHash": "eebf8ec2d825933ab5bca15e406eecd6d3c41b8476be274ad2d5715c2816f10c",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : StackFactoryBudget.DiskPath} → x = y → StackFactoryBudget.DiskPath.noConfusionType P x y",
+      "typeHash": "5998cc7a8f2a633ae36be363fa9ebfd9569e1d27f54a300b63cd7817642877f5",
+      "valueHash": "8a9688b8a7497c7bf35da07ffd2ebaaf13075f92d4db962a51abbd138a426a94"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → StackFactoryBudget.DiskPath → StackFactoryBudget.DiskPath → Sort v✝",
+      "typeHash": "afc558dd40cac5d5e05e4bdc2736b110ad04479be09b98c5595127bf30d516e2",
+      "valueHash": "ea9c3a1581b71ab9f5eb3139f98f8f30f52136c2d6c0909a4cd077fb73dc9e91"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.ofNat",
+      "kind": "definition",
+      "type": "Nat → StackFactoryBudget.DiskPath",
+      "typeHash": "f8549c0a9ba986e0d8eecd2bbc8aaf870671d7a968f334347c4f9c765b67bee9",
+      "valueHash": "57521194788595d667e998f7a1e45bc063cbb764bb30dd61ed1d6bbbc9687fd2"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : StackFactoryBudget.DiskPath), StackFactoryBudget.DiskPath.ofNat x.ctorIdx = x",
+      "typeHash": "8c9d5e1dd2d2dc3390484ae9364af7266c591bed98667fd9e4694f0cef4e89f7",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.oomFallback",
+      "kind": "constructor",
+      "type": "StackFactoryBudget.DiskPath",
+      "typeHash": "c3e8ede250dd79611aeb8d61327972627c3fa84294fee86992c84b9e4f3207cb",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.oomFallback.elim",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → (t : StackFactoryBudget.DiskPath) → t.ctorIdx = 2 → motive StackFactoryBudget.DiskPath.oomFallback → motive t",
+      "typeHash": "d99c7f23856203533c3a8572b7c6951d5cece7f8058645491a848fff9ba265dc",
+      "valueHash": "879684d6ba21c7c43156a2a8401b746f868384b978776689610a7b944b1a047b"
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.oomFallback.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf StackFactoryBudget.DiskPath.oomFallback = 1",
+      "typeHash": "53b5530260458bf339130e90af00c6441b879a751d6e06268485a4842c14ecb9",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.rec",
+      "kind": "recursor",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → motive StackFactoryBudget.DiskPath.explicitBuffer → motive StackFactoryBudget.DiskPath.defaultBuffer → motive StackFactoryBudget.DiskPath.oomFallback → (t : StackFactoryBudget.DiskPath) → motive t",
+      "typeHash": "d633a56b5980f4ee5a2d97ebd640e44471b052f2e2d2838426463c455ef9bd89",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.DiskPath.recOn",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.DiskPath → Sort u} → (t : StackFactoryBudget.DiskPath) → motive StackFactoryBudget.DiskPath.explicitBuffer → motive StackFactoryBudget.DiskPath.defaultBuffer → motive StackFactoryBudget.DiskPath.oomFallback → motive t",
+      "typeHash": "550cbc3dfd65003d6083e5180e8916ef464ab53b4321c614bfd531a6db840414",
+      "valueHash": "966ca3c07e2795bb76f635ce9d5ebe53ad98c494c60fddd28e5d6495b3bd9494"
+    },
+    {
+      "name": "StackFactoryBudget.Invariant",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → Prop",
+      "typeHash": "4dbd7b548ac72741dfac6169d821b329e954ed767a554e27a1988c25fd5a5307",
+      "valueHash": "270b686bc733277fafced0972676749380d7e5cf3df8cddb70c1e365a688d377"
+    },
+    {
+      "name": "StackFactoryBudget.Request",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.Request.casesOn",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.Request → Sort u} → (t : StackFactoryBudget.Request) → ((converted : Nat) → (path : StackFactoryBudget.DiskPath) → motive { converted := converted, path := path }) → motive t",
+      "typeHash": "964f084bd8a8d02cb5b4ac790053c7361c0671f5f6e9669107dfd19c7cb8ea22",
+      "valueHash": "13a0f82047a5c83568617556b6a098792266b605509ce1f09b5e81629d8e10ff"
+    },
+    {
+      "name": "StackFactoryBudget.Request.converted",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → Nat",
+      "typeHash": "72ce68f7d79d28599f43ff3829e2ff18d111cbebf848a8fa257e26c7a8195b69",
+      "valueHash": "27cdf9edb9f61dc4a37415b232bdc197cf7992d8384195a904c06f6b26c27915"
+    },
+    {
+      "name": "StackFactoryBudget.Request.ctorIdx",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → Nat",
+      "typeHash": "c88db1a0a09365d3f1849ae696e92244687edd0dd3a7da388a15d912200077e7",
+      "valueHash": "59d65a2812326c0c166ef35635f539231871a6e9bd343e13510eed89febcbfe6"
+    },
+    {
+      "name": "StackFactoryBudget.Request.mk",
+      "kind": "constructor",
+      "type": "Nat → StackFactoryBudget.DiskPath → StackFactoryBudget.Request",
+      "typeHash": "7771d18a9dbbdb902abd7fa0668774b6934b1250ff6579b12ff5c6d627e7c702",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.Request.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {converted : Nat} {path : StackFactoryBudget.DiskPath} {converted_1 : Nat} {path_1 : StackFactoryBudget.DiskPath}, { converted := converted, path := path } = { converted := converted_1, path := path_1 } → converted = converted_1 ∧ path = path_1",
+      "typeHash": "eddcafa448d4d3d91185e8208dd5a172776909748b8c24c91d19ed53c274ab0c",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.Request.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (converted : Nat) (path : StackFactoryBudget.DiskPath) (converted_1 : Nat) (path_1 : StackFactoryBudget.DiskPath), ({ converted := converted, path := path } = { converted := converted_1, path := path_1 }) = (converted = converted_1 ∧ path = path_1)",
+      "typeHash": "3a758eddbfea867700b4cbbb1c493139ea8412817395532a0b76f3aa341c914a",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.Request.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {converted : Nat} → {path : StackFactoryBudget.DiskPath} → {converted' : Nat} → {path' : StackFactoryBudget.DiskPath} → { converted := converted, path := path } = { converted := converted', path := path' } → (converted = converted' → path = path' → P) → P",
+      "typeHash": "74b5e292a5943e4dc5aaa1ab36be9dbce9cee33e23f07b567b528e9ea34be5ce",
+      "valueHash": "34343152c8a5a35da1dbd7432988003d0fecaaafcc3ebba80cbe66a48e2c50c1"
+    },
+    {
+      "name": "StackFactoryBudget.Request.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (converted : Nat) (path : StackFactoryBudget.DiskPath), sizeOf { converted := converted, path := path } = 1 + sizeOf converted + sizeOf path",
+      "typeHash": "18e2f0218377ff6667c3cca9940bf5b265f4a7f741c7e5a91d361baebb8c08ef",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.Request.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : StackFactoryBudget.Request} → t = t' → StackFactoryBudget.Request.noConfusionType P t t'",
+      "typeHash": "91f31c461b27ba00232cd156d0a412a8d5e6e15e839c679ec33baacb850b08e1",
+      "valueHash": "d47d6d845f546fb401b44db4f78c5fe703bed1e348a0cf5638a434b69ebd4e91"
+    },
+    {
+      "name": "StackFactoryBudget.Request.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → StackFactoryBudget.Request → StackFactoryBudget.Request → Sort u",
+      "typeHash": "63749f9c3e59a224ffb2a501e430474516d60af4d6a16daff03b068ee2429d05",
+      "valueHash": "b04a87a3292c4e851e21e12b7dc4ead86234787c6340bab5edc582d61d305777"
+    },
+    {
+      "name": "StackFactoryBudget.Request.path",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → StackFactoryBudget.DiskPath",
+      "typeHash": "4c34aa89d692d8f407a6967cf97d25296ac874e592afc6c848111986b9b5c5fd",
+      "valueHash": "91c6f6057bf75a16ba6f307be2677a4e3c4db438eccd33fdb87f895a57c52d55"
+    },
+    {
+      "name": "StackFactoryBudget.Request.rec",
+      "kind": "recursor",
+      "type": "{motive : StackFactoryBudget.Request → Sort u} → ((converted : Nat) → (path : StackFactoryBudget.DiskPath) → motive { converted := converted, path := path }) → (t : StackFactoryBudget.Request) → motive t",
+      "typeHash": "6e2a908b8d85449d56b4353d810dfa81f0840b584cab18908cdefec9e06a18b0",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.Request.recOn",
+      "kind": "definition",
+      "type": "{motive : StackFactoryBudget.Request → Sort u} → (t : StackFactoryBudget.Request) → ((converted : Nat) → (path : StackFactoryBudget.DiskPath) → motive { converted := converted, path := path }) → motive t",
+      "typeHash": "964f084bd8a8d02cb5b4ac790053c7361c0671f5f6e9669107dfd19c7cb8ea22",
+      "valueHash": "c9a772d28a145a4547704c13d8f6ac4d7834784bc40c51a3e2444ed77ab67f9c"
+    },
+    {
+      "name": "StackFactoryBudget.TotalInvariant",
+      "kind": "definition",
+      "type": "List (StackFactoryBudget.Request × StackFactoryBudget.Request) → Prop",
+      "typeHash": "5fceb6e4a4823f6114af4dd71dda1ffc60f554a72d8a5b935f2b288ede8d51eb",
+      "valueHash": "ac22b3f532a945bcad6a35741a9caeccc323aadd7635264579a1ed7630e74d95"
+    },
+    {
+      "name": "StackFactoryBudget.aggregate_exact_source",
+      "kind": "theorem",
+      "type": "∀ (qs : List (StackFactoryBudget.Request × StackFactoryBudget.Request)), StackFactoryBudget.totalPayload qs = StackFactoryBudget.sourceTotal qs",
+      "typeHash": "862d971579a6ae0dceda6b55c424a6dafc60e2c1c735336b64d9269427dbab85",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.aggregate_length_bound",
+      "kind": "theorem",
+      "type": "∀ (qs : List (StackFactoryBudget.Request × StackFactoryBudget.Request)), StackFactoryBudget.totalPayload qs ≤ qs.length * 67108864",
+      "typeHash": "7f25aa1313cbf8b3f5b6bf8154e4852c2efbc5be64048091c2296603d7d90a04",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.at_most_two_checkers",
+      "kind": "theorem",
+      "type": "∀ (qs : List (StackFactoryBudget.Request × StackFactoryBudget.Request)), qs.length ≤ 2 → StackFactoryBudget.totalPayload qs ≤ 134217728",
+      "typeHash": "f72dade8e4371015a3932510807154ea0535e8dfec0a439cf38f0bc3b92119e0",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.badInputs",
+      "kind": "definition",
+      "type": "List StackFactoryBudget.Request",
+      "typeHash": "01c7cdb8a922c8a942cdf885e9f420d61640a78fa6f36528855a90f0a16b5884",
+      "valueHash": "7bcc49a3b68e8d19396134d0ac5ba3a86629fee9dac9316b7ecb11fffac5e75f"
+    },
+    {
+      "name": "StackFactoryBudget.badTotals",
+      "kind": "definition",
+      "type": "List (List (StackFactoryBudget.Request × StackFactoryBudget.Request))",
+      "typeHash": "b0cc4b7cbfc93609836bb5929bfdf4fa61f4ca9f11b3d6232a70d8ecd785d03d",
+      "valueHash": "8bd28373a3f641bdc5dfec4989ad98dd81efde38565dbf4b3ea0bae2a19380ec"
+    },
+    {
+      "name": "StackFactoryBudget.boundedCheckers",
+      "kind": "definition",
+      "type": "List (List (StackFactoryBudget.Request × StackFactoryBudget.Request))",
+      "typeHash": "b0cc4b7cbfc93609836bb5929bfdf4fa61f4ca9f11b3d6232a70d8ecd785d03d",
+      "valueHash": "047f3727e3813c3dfea0eea8686f90967a50b3bff6ff90c8a088dfffe7a0488f"
+    },
+    {
+      "name": "StackFactoryBudget.boundedInputs",
+      "kind": "definition",
+      "type": "List StackFactoryBudget.Request",
+      "typeHash": "01c7cdb8a922c8a942cdf885e9f420d61640a78fa6f36528855a90f0a16b5884",
+      "valueHash": "caadb48cc41a4cdd713179d2e52e87427878c2956d542b88a4d5d4711cada1ff"
+    },
+    {
+      "name": "StackFactoryBudget.bytesPerInt",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "75891539226d64424f3d3a72145c08f4b9f5421c0066618dc49477a2453ed6ab"
+    },
+    {
+      "name": "StackFactoryBudget.capacity_matches_source",
+      "kind": "theorem",
+      "type": "∀ (q : StackFactoryBudget.Request), StackFactoryBudget.getStack q = StackFactoryBudget.sourceCapacity q.path",
+      "typeHash": "25430aae19b8bccca7e60cb9a33c8e34a56781162ff423563700ce722fed23c1",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.checkerPayload",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → StackFactoryBudget.Request → Nat",
+      "typeHash": "20763e0aff388f8cfc0edc86608e84a5f857572b24bf15c0b184d8b32ab3c80a",
+      "valueHash": "0f27fa0553f4736eb31237fdd86aa477a621c604c9c845da7f771e9672fe3950"
+    },
+    {
+      "name": "StackFactoryBudget.checker_payload_bound",
+      "kind": "theorem",
+      "type": "∀ (dfs component : StackFactoryBudget.Request), StackFactoryBudget.checkerPayload dfs component ≤ 67108864",
+      "typeHash": "ba1326577c01c18e1db32bde79d77ce62f059894bc1b2b5ea1c1c82d4e76aff8",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.constructorCapacity",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "4f85c1f836277ffaa732cae84d86940f1790edc27f92a2bc89ea54818c8ee802",
+      "valueHash": "bcfb679253d0f0741e0b9f437be646b62e580fb7e10cc31629cb0aaa34805870"
+    },
+    {
+      "name": "StackFactoryBudget.constructorMaximum",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "20e63ed03db6f52484202b41503ddf3acbe71ecf0544cc36b563f9b1c4b8bc81"
+    },
+    {
+      "name": "StackFactoryBudget.convertedInputs",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "904e42aa9c3894453eb59b019d6b691d961c7c2a7454cce246260df0733fa3c1"
+    },
+    {
+      "name": "StackFactoryBudget.defaultBufferInts",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "cd709f2709872ade819e0ff8e784fa3b0b6895da0876f1c86a19b6b2a3199627"
+    },
+    {
+      "name": "StackFactoryBudget.default_capacity_exact",
+      "kind": "theorem",
+      "type": "∀ (converted : Nat), StackFactoryBudget.getStack { converted := converted, path := StackFactoryBudget.DiskPath.defaultBuffer } = 8388608",
+      "typeHash": "45dac2ef432fc69895b336de4f7808072b9ad3623e76ab9f338a3b701fe206c2",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.differentialInputs",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "144677f0dd9f2a460cdbb69925c64855a039a9b57f5c8df19959ce5bcabac14f"
+    },
+    {
+      "name": "StackFactoryBudget.explicit_capacity_exact",
+      "kind": "theorem",
+      "type": "∀ (converted : Nat), StackFactoryBudget.getStack { converted := converted, path := StackFactoryBudget.DiskPath.explicitBuffer } = 8388608",
+      "typeHash": "f463f5b87cf53be349932af55f6941b35cc261279b3aff34610d62bec2bb581c",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.fallbackBufferInts",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "83d62dabcb1a6304a2ad11ce58e4f43f08e49971d0b047f1fb8dc3e3a1ed82e5"
+    },
+    {
+      "name": "StackFactoryBudget.fallback_capacity_exact",
+      "kind": "theorem",
+      "type": "∀ (converted : Nat), StackFactoryBudget.getStack { converted := converted, path := StackFactoryBudget.DiskPath.oomFallback } = 4194304",
+      "typeHash": "8b38e5221850059669996c3c738c7b64d4dcf6dac17f092d363fca3391cb74c4",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.getStack",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → Nat",
+      "typeHash": "40b2503d0e936bbbe9dde314944bbd245c5040508bb1b3cf9cfa7dfba0a4f132",
+      "valueHash": "88dc8a57b983db20f3dc7f45a52be63535888e3e4e5dd823bd2642439597f53f"
+    },
+    {
+      "name": "StackFactoryBudget.instDecidableEqDiskPath",
+      "kind": "definition",
+      "type": "DecidableEq StackFactoryBudget.DiskPath",
+      "typeHash": "0188f74b19b835f18254b866d54edab50e3d2309b707456cc4b0e7ce6cf0cff0",
+      "valueHash": "14790f51a6e0ff9704752580bc34100f33047b25cec13f5a1049f99bc09b64ed"
+    },
+    {
+      "name": "StackFactoryBudget.instDecidableEqRequest",
+      "kind": "definition",
+      "type": "DecidableEq StackFactoryBudget.Request",
+      "typeHash": "39eb692de318a8df9818e0bad6870fa31521b848c808285a3b9ac3169420d0d9",
+      "valueHash": "697e4dc4c4b6833fe7eaf0ca0aa53cf772f9a73fa728f44451ff7590bd8d1e5c"
+    },
+    {
+      "name": "StackFactoryBudget.instDecidableEqRequest.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : StackFactoryBudget.Request) → Decidable (x = x_1)",
+      "typeHash": "1d1d90ee73ded06e2f52b5a1f90b55f8a0a2df4923a2fa26628d3b3b152b923e",
+      "valueHash": "94f3417c47faf071f0707f72545b8287dd32fbc34110bb1e3edbac7cb531a6ce"
+    },
+    {
+      "name": "StackFactoryBudget.instDecidableEqRequest.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : StackFactoryBudget.Request → StackFactoryBudget.Request → Sort u_1) → (x x_1 : StackFactoryBudget.Request) → ((a : Nat) → (a_1 : StackFactoryBudget.DiskPath) → (b : Nat) → (b_1 : StackFactoryBudget.DiskPath) → motive { converted := a, path := a_1 } { converted := b, path := b_1 }) → motive x x_1",
+      "typeHash": "3b936d4f7702a2c123765341c4dc53f8ed267226cd5b7be8b75d8307cc624592",
+      "valueHash": "b848b008c7293a86366baa74bd733512c8e7f17dd4b1c898d591a616bb123eb9"
+    },
+    {
+      "name": "StackFactoryBudget.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(q : StackFactoryBudget.Request) → Decidable (StackFactoryBudget.Invariant q)",
+      "typeHash": "7ff1b635b5dc7f064bb22b433c74e108340597ba140c4c62949631bbb2658500",
+      "valueHash": "cff6b9f7d6b95d1ec25dfeb10486975db3277763465c61f18869db3b33a677a5"
+    },
+    {
+      "name": "StackFactoryBudget.instDecidableTotalInvariant",
+      "kind": "definition",
+      "type": "(qs : List (StackFactoryBudget.Request × StackFactoryBudget.Request)) → Decidable (StackFactoryBudget.TotalInvariant qs)",
+      "typeHash": "fcca0e5ff50ad3bddfb33099553aa6383145951dba751cecbab759bdc83a8cf4",
+      "valueHash": "eee75fd46cf7e3c12178156cbc8df210e5938420e411e1a7b21bf969542b82ee"
+    },
+    {
+      "name": "StackFactoryBudget.instReprDiskPath",
+      "kind": "definition",
+      "type": "Repr StackFactoryBudget.DiskPath",
+      "typeHash": "f5407f15f80caf9ee0998113dff5033f6798f0f9d7830b89e9ab9eefa2d4d9c0",
+      "valueHash": "1a770ac6eb89ade4d8007588d29361f44f6d4e9ee40747f840332bfaf9bf66e0"
+    },
+    {
+      "name": "StackFactoryBudget.instReprDiskPath.repr",
+      "kind": "definition",
+      "type": "StackFactoryBudget.DiskPath → Nat → Format",
+      "typeHash": "ee7f62e8332b92c5ef1b9f87e2b657addda7872d0337368aba1bf1a264348a7f",
+      "valueHash": "ada267051dad3ce6848b9b86de119964cf5255495e9cdcb42435af2545b9916c"
+    },
+    {
+      "name": "StackFactoryBudget.instReprDiskPath.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : StackFactoryBudget.DiskPath → Sort u_1) → (x : StackFactoryBudget.DiskPath) → (Unit → motive StackFactoryBudget.DiskPath.explicitBuffer) → (Unit → motive StackFactoryBudget.DiskPath.defaultBuffer) → (Unit → motive StackFactoryBudget.DiskPath.oomFallback) → motive x",
+      "typeHash": "28dc1a6c3cc91c20c2d3850b5609a69eff0a4c120ab1b557ec398c48ad6cee45",
+      "valueHash": "2b8033a926c2062750cc1bc36e1cb16f38a9a17186dc4adbd325d8ae88ae7194"
+    },
+    {
+      "name": "StackFactoryBudget.instReprRequest",
+      "kind": "definition",
+      "type": "Repr StackFactoryBudget.Request",
+      "typeHash": "cb39db9a80d4d517851390b4fc8e286016be3e106d9eb176db7587754d402929",
+      "valueHash": "50da42062bb814f18cd21f33f0effd901b594274408f9c5f45e6c78ec6f55df3"
+    },
+    {
+      "name": "StackFactoryBudget.instReprRequest.repr",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → Nat → Format",
+      "typeHash": "9acf04dddeadf7c33b52c24d1d5d8fabd3c2d6eaa1449fefc10d7a76df518041",
+      "valueHash": "cd4710f32628311ebc3df3cfaa37f848203ef6b784ccc947bf0fd50f70c8f4c8"
+    },
+    {
+      "name": "StackFactoryBudget.invariant_all",
+      "kind": "theorem",
+      "type": "∀ (q : StackFactoryBudget.Request), q.converted ≤ StackFactoryBudget.javaIntMax → StackFactoryBudget.Invariant q",
+      "typeHash": "245115d08022fe1d475d82a5960fa8162951621ab4991ac9aa8bf7071dc78000",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.javaIShl32",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "f2d8e3d1cdc7abf09b1ae8465a64b23af8514a0933feb28a6f851a4ddbe3f4af",
+      "valueHash": "be05c5127abfc613324a9f023d2cdb56dc9d25998d225af082fca2a4bf5e4907"
+    },
+    {
+      "name": "StackFactoryBudget.javaIntMax",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "3950885e1fbd69ee3ab916fe9aaaedcacd73722dcfb3d4e6df6dc6e8861ea3fc"
+    },
+    {
+      "name": "StackFactoryBudget.java_shift_zero",
+      "kind": "theorem",
+      "type": "∀ (value : Nat), value < StackFactoryBudget.wordModulus → StackFactoryBudget.javaIShl32 value 0 = value",
+      "typeHash": "f512c368803904ad69e6463fcd2d5c2075f8dfb43ccb3f7dd7be85698703b509",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.paths",
+      "kind": "definition",
+      "type": "List StackFactoryBudget.DiskPath",
+      "typeHash": "19e99d9967769c2487f0bcfbd0f0eb674442f24dc10477e413f23831aff87af0",
+      "valueHash": "e800a1b0aefe82398d0fd6a5bb2c43d2de8b344405d76ea1137ef5b62a649d45"
+    },
+    {
+      "name": "StackFactoryBudget.payload",
+      "kind": "definition",
+      "type": "StackFactoryBudget.Request → Nat",
+      "typeHash": "40b2503d0e936bbbe9dde314944bbd245c5040508bb1b3cf9cfa7dfba0a4f132",
+      "valueHash": "bf6dc8f94c590ed52ad7ef67d7d202d1f497852c281cbd2ce703d8d2b5a1acea"
+    },
+    {
+      "name": "StackFactoryBudget.payload_matches_source",
+      "kind": "theorem",
+      "type": "∀ (q : StackFactoryBudget.Request), StackFactoryBudget.payload q = 4 * StackFactoryBudget.sourceCapacity q.path",
+      "typeHash": "2bbe38b76a94dcfd9063a57966eab7bc2d031d284bcac0e134fa0b18886b6636",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.reachableInputs",
+      "kind": "definition",
+      "type": "List StackFactoryBudget.Request",
+      "typeHash": "01c7cdb8a922c8a942cdf885e9f420d61640a78fa6f36528855a90f0a16b5884",
+      "valueHash": "1b16ad24237d879644444f3167eaa7f53713647ae716bb7e56aa9f8708d8919a"
+    },
+    {
+      "name": "StackFactoryBudget.selectedShift",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9be76984fb4359b3a8e62c9800dca0219151a375ca1600ea1bedd44117e17a2f",
+      "valueHash": "568379707ae0f85f5116d8631d6957651a32549f2e94d1a6f910b24162c70530"
+    },
+    {
+      "name": "StackFactoryBudget.selected_shift_zero",
+      "kind": "theorem",
+      "type": "∀ (converted : Nat), StackFactoryBudget.selectedShift converted = 0",
+      "typeHash": "4a0a6097102f4c886e7b5f3dd7d23e7a520775634abf715c295524d5f10af21f",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.shiftCeiling",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "dadfea65c434ccf9ad3c9ba96fc1a0ff63e0c4ea22aef8674e8eaa4ef87ac0d2"
+    },
+    {
+      "name": "StackFactoryBudget.sourceCapacity",
+      "kind": "definition",
+      "type": "StackFactoryBudget.DiskPath → Nat",
+      "typeHash": "4f899bd20abacfa2d35814ee4f29f244d408ce1fbe211200e862f0f6623211bf",
+      "valueHash": "a9ad18c73a745ed2b25feb1ec0d3a5e8423ab751174f47030a33e33cf111945c"
+    },
+    {
+      "name": "StackFactoryBudget.sourceTotal",
+      "kind": "definition",
+      "type": "List (StackFactoryBudget.Request × StackFactoryBudget.Request) → Nat",
+      "typeHash": "09a70b91d488f80a4ba18782eefdc47bb9ba0c3523cbe503e01adfe0d45eadaa",
+      "valueHash": "fd428483a7d15b5dfe3cdf463e0ff95aeb5cba1b23e5d14102e9385015454e79"
+    },
+    {
+      "name": "StackFactoryBudget.totalPayload",
+      "kind": "definition",
+      "type": "List (StackFactoryBudget.Request × StackFactoryBudget.Request) → Nat",
+      "typeHash": "09a70b91d488f80a4ba18782eefdc47bb9ba0c3523cbe503e01adfe0d45eadaa",
+      "valueHash": "ac4c3c029dd10474589ce464b2b851232d35caba39039a07632c795a77018a90"
+    },
+    {
+      "name": "StackFactoryBudget.totalPayload.match_1",
+      "kind": "definition",
+      "type": "(motive : List (StackFactoryBudget.Request × StackFactoryBudget.Request) → Sort u_1) → (x : List (StackFactoryBudget.Request × StackFactoryBudget.Request)) → (Unit → motive []) → ((dfs component : StackFactoryBudget.Request) → (rest : List (StackFactoryBudget.Request × StackFactoryBudget.Request)) → motive ((dfs, component) :: rest)) → motive x",
+      "typeHash": "a1d781315537369d79125e90572ef4cd43c872cd07491ba3fd5299b89b6f71ad",
+      "valueHash": "07a153345b982b21d2d1365d74e34ae73539998054b406f35b7b9a7bbbaf6cbb"
+    },
+    {
+      "name": "StackFactoryBudget.two_explicit_checkers_exact",
+      "kind": "theorem",
+      "type": "∀ (a b c d : Nat), StackFactoryBudget.totalPayload [({ converted := a, path := StackFactoryBudget.DiskPath.explicitBuffer }, { converted := b, path := StackFactoryBudget.DiskPath.explicitBuffer }), ({ converted := c, path := StackFactoryBudget.DiskPath.explicitBuffer }, { converted := d, path := StackFactoryBudget.DiskPath.explicitBuffer })] = 134217728",
+      "typeHash": "54300e1af5a3f74ce3f2615871913fc81391eadacaf61c4c0b71770d084cdc64",
+      "valueHash": null
+    },
+    {
+      "name": "StackFactoryBudget.wordModulus",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "358747233c538b90da7531d57e0be4e1a2a0464dc5cb5345a65635410cd15456"
+    }
+  ]
+}

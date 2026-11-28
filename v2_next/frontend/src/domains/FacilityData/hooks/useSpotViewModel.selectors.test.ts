@@ -10,7 +10,7 @@ describe('SPOT image response selectors', () => {
     const resolve = (values: Record<string, string>) =>
       resolveSpotImageResponseMetadata(new Headers(values), 1_700_000_005_000, 25);
     expect(resolve({})).toMatchObject({
-      image_upstream_suppressed: null, suppression_reason: null, retry_after_sec: null,
+      image_upstream_dispatch: null, image_upstream_suppressed: null, suppression_reason: null, retry_after_sec: null,
     });
     expect(resolve({
       'X-Spot-Image-Upstream-Suppressed': 'garbage',
@@ -26,9 +26,11 @@ describe('SPOT image response selectors', () => {
     }
     expect(resolve({
       'X-Spot-Image-Upstream-Suppressed': '1',
+      'X-Spot-Image-Upstream-Dispatch': 'not_dispatched',
       'X-Spot-Image-Suppression-Reason': 'storage_pressure',
       'Retry-After': '3',
-    })).toMatchObject({ image_upstream_suppressed: true, suppression_reason: 'storage_pressure', retry_after_sec: 3 });
+    })).toMatchObject({ image_upstream_dispatch: 'not_dispatched', image_upstream_suppressed: true,
+      suppression_reason: 'storage_pressure', retry_after_sec: 3 });
     expect(resolve({
       'X-Spot-Image-Upstream-Suppressed': '0',
       'X-Spot-Image-Suppression-Reason': 'storage_pressure',
@@ -54,6 +56,7 @@ describe('SPOT image response selectors', () => {
     const metadata = resolveSpotImageResponseMetadata(headers, 1_700_000_005_000, 25);
 
     expect(metadata).toEqual({
+      image_upstream_dispatch: null,
       image_upstream_suppressed: null,
       suppression_reason: null,
       retry_after_sec: null,

@@ -1,0 +1,13 @@
+mutation omit the last eligible receipt from the acknowledged set
+-     acked := s.receipts.acked ++ batch
++     acked := s.receipts.acked ++ batch.dropLast
+
+mutation acknowledge selected receipts in reverse FIFO order
+-   let batch := ReceiptActualAckBatch s.receipts.fifo klass
+-   { s with receipts := {
++   let batch := (ReceiptActualAckBatch s.receipts.fifo klass).reverse
++   { s with receipts := {
+
+mutation start the next segment with a skipped token
+- def AppendToken (s : Tokens) : Nat := if NewSegment s then s.next else s.tail
++ def AppendToken (s : Tokens) : Nat := if NewSegment s then s.next + 1 else s.tail

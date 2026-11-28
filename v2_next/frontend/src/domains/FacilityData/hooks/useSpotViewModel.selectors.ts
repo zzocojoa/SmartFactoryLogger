@@ -1,4 +1,5 @@
 import type { SpotImageResponseMetadata } from '../api/spotService.types';
+import { resolveSpotImageStorageDecision } from '../api/spotService.mapper';
 import { normalizeSpotImageCapturedAt } from '../utils/spotImageMetadataNormalization.pure';
 
 export type SpotImageDiagnostics = {
@@ -27,18 +28,13 @@ const parseFiniteNumber = (rawValue: string | null): number | null => {
 };
 
 const resolveStorageMetadata = (headers: Headers): Pick<SpotImageResponseMetadata,
-  'image_upstream_suppressed' | 'suppression_reason' | 'retry_after_sec'> => {
+  'image_upstream_dispatch' | 'image_upstream_suppressed' | 'suppression_reason' | 'retry_after_sec'> => {
   const flag = headers.get('X-Spot-Image-Upstream-Suppressed');
   const suppressed = flag === '1' ? true : flag === '0' ? false : null;
-  const reason = suppressed === true && headers.get('X-Spot-Image-Suppression-Reason') === 'storage_pressure'
-    ? 'storage_pressure' : null;
-  const rawRetry = reason ? headers.get('Retry-After') : null;
+  const rawRetry = headers.get('Retry-After');
   const retry = rawRetry !== null && /^\d+$/.test(rawRetry) ? Number(rawRetry) : null;
-  return {
-    image_upstream_suppressed: suppressed,
-    suppression_reason: reason,
-    retry_after_sec: retry !== null && Number.isSafeInteger(retry) && retry > 0 ? retry : null,
-  };
+  return resolveSpotImageStorageDecision(headers.get('X-Spot-Image-Upstream-Dispatch'), suppressed,
+    headers.get('X-Spot-Image-Suppression-Reason'), retry);
 };
 
 export const resolveSpotImageResponseMetadata = (

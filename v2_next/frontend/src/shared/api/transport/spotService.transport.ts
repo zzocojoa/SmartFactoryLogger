@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import { normalizeSpotConfig } from '../../../domains/FacilityData/api/spotService.mapper';
 import type {
   SpotActuatorPayload,
   SpotConfigResponse,
@@ -112,7 +113,7 @@ const buildSpotActuatorError = (step: number, error: unknown): Error => {
 
 export const fetchSpotConfig = async (): Promise<SpotConfigResponse> => {
   const response = await apiClient.get<SpotConfigResponse>('/api/spot/config');
-  return response.data;
+  return normalizeSpotConfig(response.data);
 };
 
 export const postSpotControl = async (params: SpotControlPayload) => {

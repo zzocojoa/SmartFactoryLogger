@@ -20,12 +20,13 @@ import threading
 import time
 import tracemalloc
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PIL import Image
 from backend import app
 from backend.FacilityData.drivers import spot_api as spot
 from backend.FacilityData import shutdown_evidence as evidence
+from backend.FacilityData import spot_image_fact
 from backend.FacilityData.repository import CSVLoggerService
 from backend.FacilityData.schemas import FactoryData
 from backend.FacilityData.persistence_pressure import StoragePressureController
@@ -721,7 +722,9 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
                     break
                 time.sleep(.01)
             self.assertEqual(pending['unfinished_tasks'], 1, 'failed capture must remain owned for recovery')
-            self.assertEqual(pending['pending_payload_bytes'], len(jpeg))
+            self.assertEqual(pending['pending_capture_payload_bytes'], len(jpeg))
+            self.assertEqual(pending['pending_payload_bytes'],
+                             pending['pending_capture_payload_bytes'] + pending['pending_workspace_payload_bytes'])
             self.assertEqual(pending['pending_recovery'], 1)
             self.assertEqual(pending['retry_error_count'], 1)
             self.assertEqual(pending['failure_count'], 0)
@@ -821,7 +824,10 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
             self.assertEqual(final['historical_retry_errors'], 8)
             self.assertEqual(final['pending_recovery'], 1)
             self.assertEqual(final['unfinished_tasks'], 1)
-            self.assertEqual(final['pending_payload_bytes'], before['pending_payload_bytes'])
+            self.assertEqual(final['pending_capture_payload_bytes'], before['pending_capture_payload_bytes'])
+            self.assertEqual(final['pending_workspace_payload_bytes'], 0)
+            self.assertEqual(final['pending_payload_bytes'],
+                             before['pending_payload_bytes'] - before['pending_workspace_payload_bytes'])
             self.assertEqual(final['failure_count'], 0)
             self.assertEqual(final.get('oldest_pending_monotonic'), before['oldest_pending_monotonic'])
 
@@ -1373,12 +1379,74 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
             self.assertEqual(final['pending_payload_bytes'], room)
         self.assertEqual(spot.get_spot_image_capture_shutdown_status()['pending_payload_bytes'], 0)
 
+    def test_short_jpeg_write_keeps_original_capture_owned_until_complete_retry(self):
+        buffer = io.BytesIO()
+        Image.new('RGB', (2, 2), (10, 20, 30)).save(buffer, format='JPEG')
+        jpeg = buffer.getvalue()
+        capture_id = 'spotimg_20261104T000000000000Z_' + ('a' * 32)
+        short, entered = [True], threading.Event()
+        attempts = []
+
+        def short_write(path, data):
+            if path.suffix == '.tmp' and path.is_relative_to(self.root / 'images'):
+                attempts.append(path)
+                if short[0]:
+                    count = self.write_bytes(path, data[:-1])
+                    entered.set()
+                    return count
+            return self.write_bytes(path, data)
+
+        with patch.object(Path, 'write_bytes', short_write):
+            try:
+                self.assertTrue(spot._maybe_enqueue_spot_image_capture(
+                    image_bytes=jpeg, captured_at=1793750400.,
+                    image_url='http://synthetic.invalid/image.jpg', source='test',
+                    image_age_ms=0., capture_id=capture_id).accepted)
+                self.assertTrue(entered.wait(3))
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline:
+                    pending = spot.get_spot_image_capture_shutdown_status()
+                    if pending['retry_error_count'] or pending['written_count']:
+                        break
+                    time.sleep(.01)
+                self.assertEqual((pending['written_count'], pending['failure_count'], pending['pending_recovery']),
+                                 (0, 0, 1), 'short JPEG was reported as a saved capture')
+                event = spot._spot_image_capture_recovery
+                self.assertEqual((event.capture_id, event.image_bytes), (capture_id, jpeg))
+                self.assertGreater(pending['pending_payload_bytes'], 0)
+                self.assertEqual(list((self.root / 'images').rglob('*.jpg')), [])
+                self.assertEqual(attempts[0].read_bytes(), jpeg[:-1])
+                fact_path = self.root / 'spot_image_fact.csv'
+                if fact_path.exists():
+                    with fact_path.open(encoding='utf-8-sig', newline='') as handle:
+                        self.assertEqual(list(csv.DictReader(handle)), [])
+            finally:
+                short[0] = False
+            self.assertTrue(spot.flush_spot_image_capture_queue(4))
+        final = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual((final['enqueued_count'], final['written_count'], final['pending_recovery'],
+                          final['retry_error_count'], final['recovered_count'], final['pending_payload_bytes']),
+                         (1, 1, 0, 1, 1, 0))
+        self.assertEqual(attempts[0], attempts[1])
+        images = list((self.root / 'images').rglob('*.jpg'))
+        self.assertEqual(len(images), 1)
+        self.assertEqual(images[0].read_bytes(), jpeg)
+        with (self.root / 'spot_image_fact.csv').open(encoding='utf-8-sig', newline='') as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['spot_image_capture_id'], capture_id)
+        self.assertEqual(rows[0]['spot_image_sha256'], hashlib.sha256(jpeg).hexdigest())
+        self.assertEqual(rows[0]['spot_image_size_bytes'], str(len(jpeg)))
+
     def test_image_decode_capacity_survives_retry_until_original_capture_finishes(self):
         self.stack.enter_context(patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION', True))
         snapshot = {'spot_service_instance_id': 'decode-retry', 'spot_poll_seq': 1,
                     'diagnostic_text': 'x' * (64 * 1024)}
         demand = 2 * len(json.dumps(snapshot, ensure_ascii=False))
         attempts = []
+        probe_entered = threading.Event()
+        release_probe = threading.Event()
+        probe_directory = spot_image_fact._probe_storage_directory
 
         def fail_once(path, data):
             if path.is_relative_to(self.root / 'images'):
@@ -1387,23 +1455,36 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
                     raise PermissionError(13, 'temporary decode-capacity write failure')
             return self.write_bytes(path, data)
 
-        with patch.object(Path, 'write_bytes', fail_once), patch.object(spot, '_spot_temperature_snapshot', snapshot):
+        def hold_recovery_probe(destination):
+            if spot._spot_image_capture_recovery is not None and not probe_entered.is_set():
+                probe_entered.set()
+                if not release_probe.wait(5):
+                    raise RuntimeError('test did not release the recovery probe')
+            return probe_directory(destination)
+
+        with patch.object(Path, 'write_bytes', fail_once), patch.object(spot, '_spot_temperature_snapshot', snapshot), \
+                patch.object(spot_image_fact, '_probe_storage_directory', hold_recovery_probe):
             self.assertTrue(self.enqueue().accepted)
-            deadline = time.monotonic() + 3
-            while time.monotonic() < deadline:
+            try:
+                self.assertTrue(probe_entered.wait(3), 'retained capture did not start a destination probe')
                 pending = spot.get_spot_image_capture_shutdown_status()
-                if pending['retry_error_count']:
-                    break
-                time.sleep(.01)
-            self.assertEqual(pending['pending_recovery'], 1)
-            self.assertEqual(pending['pending_decode_capacity_bytes'], demand)
-            token = id(spot._spot_image_capture_recovery)
-            self.assertEqual(spot._spot_image_decode_reservations, {token: demand})
-            self.assertEqual(pending['pending_payload_bytes'], pending['pending_capture_payload_bytes'] + demand)
+                self.assertEqual(pending['pending_recovery'], 1)
+                self.assertEqual(pending['pending_decode_capacity_bytes'], demand)
+                token = id(spot._spot_image_capture_recovery)
+                self.assertEqual(spot._spot_image_decode_reservations, {token: demand})
+                # The original decode capacity and the probe's independent
+                # directory workspace must both be charged until their owners finish.
+                self.assertEqual(pending['pending_workspace_payload_bytes'], demand + 128)
+                self.assertEqual(pending['pending_payload_bytes'],
+                                 pending['pending_capture_payload_bytes'] + demand + 128)
+            finally:
+                release_probe.set()
             self.assertTrue(spot.flush_spot_image_capture_queue(4))
+            self.assertTrue(spot.stop_spot_image_capture_writer(3))
         final = spot.get_spot_image_capture_shutdown_status()
         self.assertEqual((final['written_count'], final['failure_count'], final['retry_error_count'],
-                          final['pending_payload_bytes'], final['pending_decode_capacity_bytes']), (1, 0, 1, 0, 0))
+                          final['pending_payload_bytes'], final['pending_decode_capacity_bytes'],
+                          final['pending_workspace_payload_bytes']), (1, 0, 1, 0, 0, 0))
         self.assertEqual(attempts[0], attempts[1])
         self.assertEqual(spot._spot_image_decode_reservations, {})
 
@@ -1943,6 +2024,64 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
         path = self.root / 'appdata' / 'shutdown_evidence' / f"{state['attempt_id']}.final.json"
         return evidence.read_receipt(path)
 
+    def test_final_manifests_cover_retired_and_revisited_image_destinations(self):
+        prior = self.root / 'prior'
+        current = self.root / 'current'
+        for destination in (prior, prior, current, prior):
+            spot.config.LOG_PATH = str(destination)
+            self.assertEqual(self.enqueue().status, 'ACCEPTED')
+            self.assertTrue(spot.flush_spot_image_capture_queue(3))
+        spot.config.LOG_PATH = str(current)
+        self.assertTrue(spot.stop_spot_image_capture_for_shutdown(3))
+        shutdown_id = spot.get_spot_image_capture_shutdown_status()['shutdown_id']
+        logger = CSVLoggerService(require_runtime_manifest_state=True)
+        self.assertTrue(logger._write_spot_image_fact_final_manifest_safely(current))
+        for destination, count in ((prior, 3), (current, 1)):
+            fact = destination / 'spot_image_fact.csv'
+            final = destination / 'spot_image_fact_manifest.final.json'
+            manifest = json.loads(final.read_text(encoding='utf-8'))
+            self.assertEqual(manifest['image_shutdown_id'], shutdown_id)
+            self.assertEqual(manifest['fact_path'], str(fact))
+            self.assertEqual(manifest['row_count'], count)
+            self.assertEqual(manifest['sha256'], hashlib.sha256(fact.read_bytes()).hexdigest())
+
+        final = prior / 'spot_image_fact_manifest.final.json'
+        original = final.read_bytes()
+        fact = prior / 'spot_image_fact.csv'
+        with fact.open('ab') as stream:
+            stream.write(b'external append\n')
+        self.assertFalse(logger._write_spot_image_fact_final_manifest_safely(current))
+        self.assertEqual(final.read_bytes(), original)
+        self.assertFalse(list(prior.glob('spot_image_fact_manifest.final.json.*.tmp')))
+
+    def test_staged_image_manifest_cannot_replace_final_after_new_start(self):
+        self.assertEqual(self.enqueue().status, 'ACCEPTED')
+        self.assertTrue(spot.flush_spot_image_capture_queue(3))
+        self.assertTrue(spot.stop_spot_image_capture_for_shutdown(3))
+        final = self.root / 'spot_image_fact_manifest.final.json'
+        prior_bytes = b'{"previous_generation": true}\n'
+        final.write_bytes(prior_bytes)
+        write_text = Path.write_text
+        staged = []
+
+        def restart_before_publish(path, content, *args, **kwargs):
+            written = write_text(path, content, *args, **kwargs)
+            if path.name.startswith(final.name + '.'):
+                staged.append(path)
+                with spot._spot_image_capture_lock:
+                    # The new service opens admission and clears the old shutdown.
+                    spot._SPOT_IMAGE_CAPTURE_STOP.clear()
+                    spot._SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.clear()
+                    spot._spot_image_shutdown_baseline = None
+            return written
+
+        logger = CSVLoggerService(require_runtime_manifest_state=True)
+        with patch.object(Path, 'write_text', restart_before_publish):
+            self.assertFalse(logger._write_spot_image_fact_final_manifest_safely(self.root))
+        self.assertEqual(len(staged), 1)
+        self.assertFalse(staged[0].exists())
+        self.assertEqual(final.read_bytes(), prior_bytes)
+
     def test_control_real_image_csv_shutdown_preserves_history_and_old_manifest(self):
         self.history()
         self.enqueue()
@@ -2447,6 +2586,10 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
         self.releases.append(release)
         original_fsync = os.fsync
         peers = []
+        # Exercise the revision within the log deadline independently of the
+        # scheduler. Other tests exercise real slow and failed log writes.
+        app_clock = Mock(wraps=time)
+        app_clock.monotonic.return_value = time.monotonic()
         def fsync(fd):
             if threading.current_thread().name == 'shutdown-evidence-begin-lifespan':
                 entered.set()
@@ -2462,9 +2605,10 @@ class ImageShutdownEvidenceTests(unittest.TestCase):
                 self.assertTrue(await asyncio.to_thread(entered.wait, 3))
             finally:
                 log_release.set()
-                await task
+                await asyncio.wait_for(task, timeout=3)
         try:
-            with patch.object(evidence.os, 'fsync', fsync), patch.object(app.os, '_exit') as exit_process:
+            with patch.object(app, 'time', app_clock), patch.object(evidence.os, 'fsync', fsync), \
+                    patch.object(app.os, '_exit') as exit_process:
                 self.loop.run_until_complete(run())
             exit_process.assert_called_once_with(2)
             self.assertEqual(len(peers), 1)

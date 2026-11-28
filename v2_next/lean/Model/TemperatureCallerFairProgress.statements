@@ -1,0 +1,336 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureCallerFairProgress",
+  "declarations": [
+    {
+      "name": "TemperatureCallerFairProgress.CallClose",
+      "kind": "definition",
+      "type": "TemperatureCallerFairProgress.Caller → TemperatureCallerFairProgress.Caller → Prop",
+      "typeHash": "4b39214004ab79bb6d7ca8166e0761b6674c10e567c3170a3b05b58c72789262",
+      "valueHash": "494a0eeeade3dc4b09734f8c4ededa3207021c2998cc36e0e049eeee3ad83710"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → (t : TemperatureCallerFairProgress.Caller) → motive TemperatureCallerFairProgress.Caller.idle → motive TemperatureCallerFairProgress.Caller.waiting → motive TemperatureCallerFairProgress.Caller.returned → motive t",
+      "typeHash": "d7ff39aa6f61e6fa4b7907bebc3b0e848429e30cd58fd21b2eaa593a34d99717",
+      "valueHash": "c8d23ae226f2d2de78a5b8bb2147a3120aa23abc7a569e94654720b6926f1e9b"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → (ctorIdx : Nat) → (t : TemperatureCallerFairProgress.Caller) → ctorIdx = t.ctorIdx → TemperatureCallerFairProgress.Caller.ctorElimType ctorIdx → motive t",
+      "typeHash": "72be710a2115bbc22c4eb285571a092ea73c76b0726f67decf273b1d8ef2dd37",
+      "valueHash": "e9d20a73eb1556facd07e472454eebb05de3fe0e0a68694b99100e26ccb08ed7"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "e320dbad16811ad4574a54f18e49422bb0fa20ca36fb740f0f1ab6debcde1f93",
+      "valueHash": "6e41bdb74b2ab026c253fdd448c8b5e07289a854a3a8391d1983a49a74f61aac"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureCallerFairProgress.Caller → Nat",
+      "typeHash": "c6ca7bcc07ea744cc055fbbd0804960d5d1b4a63a5efe38eaa93bfd1ae9210fa",
+      "valueHash": "e66501035b3c7ea25f02989d06ebd066906b59c1158872bdcf8e4feef0427f3d"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.idle",
+      "kind": "constructor",
+      "type": "TemperatureCallerFairProgress.Caller",
+      "typeHash": "63768c189d5b831ba0c314efa4ab3a1159b3c7fbce460d8ea7e3a8b306f4a805",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.idle.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → (t : TemperatureCallerFairProgress.Caller) → t.ctorIdx = 0 → motive TemperatureCallerFairProgress.Caller.idle → motive t",
+      "typeHash": "0e09624a406ec6a5dc1c9da7ebe38519a42fa8fa25dc1293fb36156ba6fb654f",
+      "valueHash": "a8ffecf18fb79789d4a06d187b2d6ee13897eb557f449c15a15e41f74397a5c5"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.idle.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureCallerFairProgress.Caller.idle = 1",
+      "typeHash": "f3f13518e932b06b8edcd9f29685ac61dd4887347cf5d0daf24d2339f574998b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureCallerFairProgress.Caller} → x = y → TemperatureCallerFairProgress.Caller.noConfusionType P x y",
+      "typeHash": "3a2c4c86e487ed4dd895794f17463682a11ca3eba3f8dbc0690704d9675f1a8f",
+      "valueHash": "c2b9989bcca7c9eef94b8884b0b7207388033adb0d0f8372a21326aa3a0fa074"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureCallerFairProgress.Caller → TemperatureCallerFairProgress.Caller → Sort v✝",
+      "typeHash": "6e09d08132ed531c59feb0fab327ac63b1bca87241b2dfdf075a32ee059207c0",
+      "valueHash": "4a0964cdf186437990430040586e2375b63d35c8d96c82ffb4ffd90baded69da"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureCallerFairProgress.Caller",
+      "typeHash": "cf59b0fd90e9d137dbc4f7c045a76ad225d10afeda4459a48518ba9b36ce8174",
+      "valueHash": "318e67fa0f8796dc1c2b9054da6340cad8a0d6032cce399abb88a30959023262"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureCallerFairProgress.Caller), TemperatureCallerFairProgress.Caller.ofNat x.ctorIdx = x",
+      "typeHash": "ea4ff415745938b80ecd1d21856315e925514343674ed395499c179fac3dddf7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → motive TemperatureCallerFairProgress.Caller.idle → motive TemperatureCallerFairProgress.Caller.waiting → motive TemperatureCallerFairProgress.Caller.returned → (t : TemperatureCallerFairProgress.Caller) → motive t",
+      "typeHash": "b91ab367cbba3f0bbb4ab9212e5fcf962130d2f9dcfe4f6af5c8152fff226196",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → (t : TemperatureCallerFairProgress.Caller) → motive TemperatureCallerFairProgress.Caller.idle → motive TemperatureCallerFairProgress.Caller.waiting → motive TemperatureCallerFairProgress.Caller.returned → motive t",
+      "typeHash": "d7ff39aa6f61e6fa4b7907bebc3b0e848429e30cd58fd21b2eaa593a34d99717",
+      "valueHash": "c8d23ae226f2d2de78a5b8bb2147a3120aa23abc7a569e94654720b6926f1e9b"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.returned",
+      "kind": "constructor",
+      "type": "TemperatureCallerFairProgress.Caller",
+      "typeHash": "63768c189d5b831ba0c314efa4ab3a1159b3c7fbce460d8ea7e3a8b306f4a805",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.returned.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → (t : TemperatureCallerFairProgress.Caller) → t.ctorIdx = 2 → motive TemperatureCallerFairProgress.Caller.returned → motive t",
+      "typeHash": "d5077f2b97db75fe0a04064dac7cf17996fc7f33983a39d6281cd6ec94efa8b8",
+      "valueHash": "85416236b7b505e1841db128019151b3b000b499f81c6e433322afb5e0a3c528"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.returned.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureCallerFairProgress.Caller.returned = 1",
+      "typeHash": "6bc1ed87b64760f05535e7225f47e610a18adf47dcaee876e5a0d398bb8631d7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.waiting",
+      "kind": "constructor",
+      "type": "TemperatureCallerFairProgress.Caller",
+      "typeHash": "63768c189d5b831ba0c314efa4ab3a1159b3c7fbce460d8ea7e3a8b306f4a805",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.waiting.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCallerFairProgress.Caller → Sort u} → (t : TemperatureCallerFairProgress.Caller) → t.ctorIdx = 1 → motive TemperatureCallerFairProgress.Caller.waiting → motive t",
+      "typeHash": "3e6f3c00f07b58c17d95026d411f72ac8b2155ddbe0aad360d1fc1788e518d66",
+      "valueHash": "d380713364cc06b8c3df70be3f39686df24fb78b1d227da2ce2708d2614c63d6"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.Caller.waiting.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureCallerFairProgress.Caller.waiting = 1",
+      "typeHash": "66c0b0e4f152fdbba772e71ee10dacda1c404e586e4bd9185f54267131b1b0ee",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.CallerReturn",
+      "kind": "definition",
+      "type": "TemperatureCallerFairProgress.Caller → TemperatureCallerFairProgress.Caller → Prop",
+      "typeHash": "4b39214004ab79bb6d7ca8166e0761b6674c10e567c3170a3b05b58c72789262",
+      "valueHash": "0488af7ee46b09337b2e08305db755f16472ed3ed25c5379192c4246e0d58a72"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.CallerReturns",
+      "kind": "definition",
+      "type": "(Nat → TemperatureCallerFairProgress.Caller) → Prop",
+      "typeHash": "8421caac9d29fb6b3ccc1dbe5d7a979b02749c086f056d98b4bedcac6fa7c304",
+      "valueHash": "152f084cc9a39d9de1b6c0521ae5c566fd2dbc9f59a28b7839415b0e1a51724f"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.FullNext",
+      "kind": "definition",
+      "type": "{Other : Type} → (Other → Other → Prop) → (TemperatureCallerFairProgress.State Other → TemperatureCallerFairProgress.State Other → Prop) → TemperatureCallerFairProgress.State Other → TemperatureCallerFairProgress.State Other → Prop",
+      "typeHash": "bf3506e02480dc8d92406c3dc0929bb75a3354dad518cc98665d462e76b7b239",
+      "valueHash": "4d9894510918d3916342fbedab91db85028951148fa544409fa3613db7e7d07f"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.FullReturn",
+      "kind": "definition",
+      "type": "{Other : Type} → TemperatureCallerFairProgress.State Other → TemperatureCallerFairProgress.State Other → Prop",
+      "typeHash": "bae7d5f5fad58ab035e413c17b29b80b3ebd10a6fced06b91cd39bd80eeba6cf",
+      "valueHash": "6142c46c5ea9d48062af85201ef9fcf001f1cbf7b589f105d51b07227a37cbb3"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.InfinitelyOften",
+      "kind": "definition",
+      "type": "(Nat → Prop) → Prop",
+      "typeHash": "9e6e297db458d9b629222ccea7060324366a642dc1bd02ca199a95130fa097d6",
+      "valueHash": "51b91f17ff061239c9809c75e55db72156972dc7a1852b8e5a2e08eb34602528"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.ProjectedNext",
+      "kind": "definition",
+      "type": "TemperatureCallerFairProgress.Caller → TemperatureCallerFairProgress.Caller → Prop",
+      "typeHash": "4b39214004ab79bb6d7ca8166e0761b6674c10e567c3170a3b05b58c72789262",
+      "valueHash": "4dbf7438c2de9345ffeff2d03489ecc10636f3ffd95bbf942704e5bc22660489"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.ReturnEnabled",
+      "kind": "definition",
+      "type": "TemperatureCallerFairProgress.Caller → Prop",
+      "typeHash": "e324adc32b9031d45985fd3ad79551afcdf1cf1be53f402453d0d04201e4bfa3",
+      "valueHash": "e57325eeda309d90f9b66cf6a99573b6ccdfc66731318aa2a05e90c91c353f1e"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.State",
+      "kind": "definition",
+      "type": "Type → Type",
+      "typeHash": "b991baac312f37023cf448b9069b15d7483fcc192a7f4cfe492ed9d4d2f3ab9d",
+      "valueHash": "3a9d058887c35d74e11794a7ac455d47ed8eb549d6525e8efde390353c01cacf"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.WeakFair",
+      "kind": "definition",
+      "type": "(Nat → Prop) → (Nat → Prop) → Prop",
+      "typeHash": "c96736647a2dbe33cd37d773784b0a7ca24d8fa435bea4eed9ef6ef29e40b28b",
+      "valueHash": "a505d9ffdfe5f9318f12502f4de661660dbbb21a6eb1b49488246dc3207c29e5"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.advance",
+      "kind": "definition",
+      "type": "List TemperatureCallerFairProgress.Caller → List TemperatureCallerFairProgress.Caller",
+      "typeHash": "da8766c36c04ed6bbd5ca0beb997470492505c2f1081875e17886971cb3ef54d",
+      "valueHash": "72a41b6b01417669d18b0cd0543f4975acbfb843dded859750d398baffa7c09b"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.callerValues",
+      "kind": "definition",
+      "type": "List TemperatureCallerFairProgress.Caller",
+      "typeHash": "fefe1e1afa420f5207292a476c3c4c590730e7fec4e5d0491c15e3ce6d28507a",
+      "valueHash": "87c49ee0ebc1dc96e06eb8ff59b1e5aad41ccf2f937d8756e31149d390e78d06"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.enabled_exact",
+      "kind": "theorem",
+      "type": "∀ {Other : Type} (before : TemperatureCallerFairProgress.State Other), (∃ after, TemperatureCallerFairProgress.FullReturn before after) ↔ TemperatureCallerFairProgress.ReturnEnabled before.snd",
+      "typeHash": "6467312c3753affdba6c33555b73955b82882b37a6ad573fd4974542f2184e98",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.fair_full_caller_returns",
+      "kind": "theorem",
+      "type": "∀ {Other : Type} (run : Nat → TemperatureCallerFairProgress.State Other) (closeOther : Other → Other → Prop) (other : TemperatureCallerFairProgress.State Other → TemperatureCallerFairProgress.State Other → Prop), (∀ (n : Nat), TemperatureCallerFairProgress.FullNext closeOther other (run n) (run (n + 1))) → (TemperatureCallerFairProgress.WeakFair (fun n => ∃ after, TemperatureCallerFairProgress.FullReturn (run n) after) fun n => TemperatureCallerFairProgress.FullReturn (run n) (run (n + 1))) → TemperatureCallerFairProgress.CallerReturns fun n => (run n).snd",
+      "typeHash": "434dd6617128ee897a5dd00edb335d84ecd6536e9059da43978095be701a3e65",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.fair_projected_caller_returns",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureCallerFairProgress.Caller), (∀ (n : Nat), TemperatureCallerFairProgress.ProjectedNext (run n) (run (n + 1))) → (TemperatureCallerFairProgress.WeakFair (fun n => TemperatureCallerFairProgress.ReturnEnabled (run n)) fun n => TemperatureCallerFairProgress.CallerReturn (run n) (run (n + 1))) → TemperatureCallerFairProgress.CallerReturns run",
+      "typeHash": "b7e21e2b7c97cd5d8abf5a1bb771c6c50e8a458f60e0f9aff282203e7d5d41ff",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.full_next_projects",
+      "kind": "theorem",
+      "type": "∀ {Other : Type} {closeOther : Other → Other → Prop} {other : TemperatureCallerFairProgress.State Other → TemperatureCallerFairProgress.State Other → Prop} {before after : TemperatureCallerFairProgress.State Other}, TemperatureCallerFairProgress.FullNext closeOther other before after → TemperatureCallerFairProgress.ProjectedNext before.snd after.snd",
+      "typeHash": "9a36e7374fe4dfd3bdec4425a6f0087ab8a24f42b0aac3199646358728447a84",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCallerFairProgress.instDecidableCallerReturn",
+      "kind": "definition",
+      "type": "(before after : TemperatureCallerFairProgress.Caller) → Decidable (TemperatureCallerFairProgress.CallerReturn before after)",
+      "typeHash": "e8b8b3e0c3b5783d8ffa1ee301aec4093487ad1b427ea0f816fbc12a593b1ff8",
+      "valueHash": "aca76e07e6cbb62b5e5c70277febdc5fb8573fbcd43f0a73f43578872ac225e6"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.instDecidableEqCaller",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureCallerFairProgress.Caller",
+      "typeHash": "29b0d43e1f6d0ed7c25e9cba35416261223b1fa977b8fa8400631b0ba8dcd1b6",
+      "valueHash": "d0bbb6daf82d4f2cf6ae8bca7ff83c5422ae9fc8a6623283c338e6ea040fe663"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.instDecidableProjectedNext",
+      "kind": "definition",
+      "type": "(before after : TemperatureCallerFairProgress.Caller) → Decidable (TemperatureCallerFairProgress.ProjectedNext before after)",
+      "typeHash": "d50bf235706beb1a5be66d4b413564bd52a667067027f68a37d6842d6c2fc88f",
+      "valueHash": "f53811205dbaf2405be67477ce6cf8266f0eafb9e011c162c1422a68d2a5605d"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.instDecidableReturnEnabled",
+      "kind": "definition",
+      "type": "(before : TemperatureCallerFairProgress.Caller) → Decidable (TemperatureCallerFairProgress.ReturnEnabled before)",
+      "typeHash": "3723c6785cff6eff53c9cb247e58ae81a3da683eb73c2a57c785e6e29dfd48d6",
+      "valueHash": "e5b6b71dd94515ed33e545013d3442b9d4d28d607ef7682d2a89ce50a6453648"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.instReprCaller",
+      "kind": "definition",
+      "type": "Repr TemperatureCallerFairProgress.Caller",
+      "typeHash": "b00e8af39552b66202d28bf0503142031315d6b3d6271b8f93d939d5b69f51c1",
+      "valueHash": "8a28dfe8c8749406ec1b54bf3ff52a23ac3ca4c964021d85bb8129701ed141d1"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.instReprCaller.repr",
+      "kind": "definition",
+      "type": "TemperatureCallerFairProgress.Caller → Nat → Format",
+      "typeHash": "36db343107c35a451997f840d93aea37588117ba4eefd0e4c856d390b38bbb22",
+      "valueHash": "bd8d0846e69f564df1ac4a55988c0e34401d6c89aa807cdacf7c0bc59cbb3ac7"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.instReprCaller.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureCallerFairProgress.Caller → Sort u_1) → (x : TemperatureCallerFairProgress.Caller) → (Unit → motive TemperatureCallerFairProgress.Caller.idle) → (Unit → motive TemperatureCallerFairProgress.Caller.waiting) → (Unit → motive TemperatureCallerFairProgress.Caller.returned) → motive x",
+      "typeHash": "a265d346b9df1f1b1ad01f7026e20f39837342def839725a59c4ed99a4fd35a0",
+      "valueHash": "eaded8f560e4c9014c3bd1209fe4d2b1e758d8bbfd00d6a14602a4138b1886a4"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.statePairs",
+      "kind": "definition",
+      "type": "List (TemperatureCallerFairProgress.Caller × TemperatureCallerFairProgress.Caller)",
+      "typeHash": "a0225b763f3f32841071b2b68d4d703a16eae5a1f2f9bd5d58091459e506ac6f",
+      "valueHash": "a707298714ec44a7ce15afd586b14b1939146b1d75d5fa5e30cb56a66b783c1e"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.transitionVectors",
+      "kind": "definition",
+      "type": "List (TemperatureCallerFairProgress.Caller × TemperatureCallerFairProgress.Caller × Bool × Bool)",
+      "typeHash": "821b99f8ef39bbceedc673c4ac49cdea1cd2f21af8ba558072caeafe7ec2abd7",
+      "valueHash": "a2def089f5208ab5e91860b314e1105a6fa5c42bb6d2705d0725b84f8cda8053"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.transitionVectors.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureCallerFairProgress.Caller × TemperatureCallerFairProgress.Caller → Sort u_1) → (x : TemperatureCallerFairProgress.Caller × TemperatureCallerFairProgress.Caller) → ((before after : TemperatureCallerFairProgress.Caller) → motive (before, after)) → motive x",
+      "typeHash": "f164a1a3f0b18dd7d5bb4fc1e3f93eb35d7cee79487294cc8ea9e237a58f5d8c",
+      "valueHash": "cb6ebfafcfb5a944d000aed174cbba25ba5914167883e8d0498625e91578292c"
+    },
+    {
+      "name": "TemperatureCallerFairProgress.waiting_step",
+      "kind": "theorem",
+      "type": "∀ {after : TemperatureCallerFairProgress.Caller}, TemperatureCallerFairProgress.ProjectedNext TemperatureCallerFairProgress.Caller.waiting after → after ≠ TemperatureCallerFairProgress.Caller.returned → after = TemperatureCallerFairProgress.Caller.waiting",
+      "typeHash": "a9a9d68522fc1ddbb50b265cf8f5308c5b30efb1e5636d7eae754979866be839",
+      "valueHash": null
+    }
+  ]
+}

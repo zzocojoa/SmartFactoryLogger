@@ -1,0 +1,37 @@
+mutation due-time tie continually selects the old generation
+detects EachDestinationRechecked
+only old-and-new
+- RankKey(d) == probes[d].rank
++ RankKey(d) == IF probes[d].zeroDue THEN 0 ELSE 1
+
+mutation selection does not check whether a deadline is due
+detects DueBeforeProbe
+only one-cooling-down
+- Select == /\ pc = "select" /\ Eligible # {}
+-           /\ owner' = CHOOSE d \in Eligible : \A e \in Eligible : FirstInOrder(d, e)
++ Select == /\ pc = "select"
++           /\ owner' = CHOOSE d \in Keys : \A e \in Keys : FirstInOrder(d, e)
+
+mutation clock advances a positive waiting window too far
+detects TypeOK
+only old-and-new
+- !.wait = IF @ > 0 THEN @ - 1 ELSE 0
++ !.wait = IF @ > 0 THEN @ - 2 ELSE 0
+
+mutation owner selection remains held after publication
+detects SerialOwner
+only old-and-new
+- /\ owner' = 0 /\ pc' = "advance"
++ /\ UNCHANGED owner /\ pc' = "advance"
+
+mutation reopening bypasses a storage probe backoff
+detects BackoffSurvivesReopen
+only old-probe-fails
+- IF ReopenOld /\ probes[Old].status # "blocked"
++ IF ReopenOld
+
+mutation successful probes erase pending old data failure in the API
+detects WriteFailureStillBlocked
+only old-and-new
+- Reported(d) == IF d = Old /\ ReopenOld THEN "blocked" ELSE probes[d].status
++ Reported(d) == probes[d].status

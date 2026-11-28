@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 from typing import Any
 
+from backend.FacilityData.image_output_evidence import ImageOutputIntent, ImageOutputPublisher
+from backend.FacilityData.persistence_identity import image_persistence_identity_digest
 from backend.FacilityData.temperature_production import ProductionAdmissionLedger, ProductionAdmissionTicket
 from backend.FacilityData.temperature_production_trace import TemperatureProductionRecorder
 
@@ -24,7 +26,7 @@ class ImageAdmissionBinding:
 
 class ImageAcquisitionPlan:
     """Opaque scalar-only capability; ordinary copies keep its one-shot identity."""
-    __slots__ = ('_owner', '_ticket', '_capture_id', '_identity_retained', '_binding')
+    __slots__ = ('_owner', '_ticket', '_capture_id', '_identity_retained', '_binding', '_output_intent')
 
     def __init__(self, owner: object, ticket: ProductionAdmissionTicket,
                  capture_id: str, identity_retained: bool) -> None:
@@ -33,6 +35,7 @@ class ImageAcquisitionPlan:
         self._capture_id = capture_id
         self._identity_retained = identity_retained
         self._binding: ImageAdmissionBinding | None = None
+        self._output_intent: ImageOutputIntent | None = None
 
     @property
     def capture_id(self) -> str:
@@ -41,6 +44,10 @@ class ImageAcquisitionPlan:
     @property
     def identity_retained(self) -> bool:
         return self._identity_retained
+
+    @property
+    def output_intent(self) -> ImageOutputIntent | None:
+        return self._output_intent
 
     def __copy__(self) -> ImageAcquisitionPlan:
         return self
@@ -57,9 +64,14 @@ class ImageProductionRecorder(TemperatureProductionRecorder):
     writer ID is invented or borrowed from a newer global worker here.
     """
     _stream_name = 'image'
+    _required_sink_count = 2
 
-    def __init__(self, root: Path, producer_id: str, *, after_sequence: int = 0):
+    def __init__(self, root: Path, producer_id: str, *, after_sequence: int = 0, track_outputs: bool = False):
         super().__init__(root, producer_id, after_sequence=after_sequence)
+        self._image_outputs = (ImageOutputPublisher(self._trace, self._append_lock, self._wake, self.scope_id)
+                               if track_outputs else None)
+        self._required_outputs = self._image_outputs
+        self._output_evidence_complete = False if track_outputs else None
         self._image_owner = object()
         self._identity_detail_missing_count = 0
 
@@ -98,12 +110,17 @@ class ImageProductionRecorder(TemperatureProductionRecorder):
             raise ValueError('Only an unresolved original acquisition may change')
 
     def bind(self, plan: ImageAcquisitionPlan, config_generation: int,
-             destinations: tuple[tuple[str, str], ...]) -> tuple[str, str] | None:
+             destinations: tuple[tuple[str, str], ...], *,
+             settings_identity: dict[str, Any] | None = None) -> tuple[str, str] | None:
         ProductionAdmissionLedger._validate_counter(config_generation)
         if (config_generation == 0 or len(destinations) != 2
                 or {item[0] for item in destinations} != {'image_fact', 'image_jpeg'}
                 or any(not isinstance(key, str) or not key for _, key in destinations)):
             raise ValueError('An assigned generation and both original destinations are required')
+        if settings_identity is not None and (image_persistence_identity_digest(settings_identity) is None
+                or settings_identity['capture_id'] != plan.capture_id
+                or settings_identity['config_generation'] != config_generation):
+            raise ValueError('Image settings do not belong to the original acquisition')
         binding = ImageAdmissionBinding(config_generation, tuple((sink, key) for sink, key in destinations))
         with self._state_lock:
             self._validate_plan_locked(plan)
@@ -122,10 +139,14 @@ class ImageProductionRecorder(TemperatureProductionRecorder):
                     'producer_seq': plan._ticket.sequence, 'capture_id': plan.capture_id,
                     'config_generation': binding.config_generation,
                     'destinations': binding.destinations, 'required_sinks': ['image_fact', 'image_jpeg'],
+                    **({'image_settings_identity': settings_identity} if settings_identity is not None else {}),
                 })
                 if token is None:
                     return 'REJECTED_LIMIT', 'image_binding_trace_capacity'
             plan._binding = binding
+            if self._image_outputs is not None:
+                plan._output_intent = self._image_outputs.intent(
+                    plan.capture_id, binding.config_generation, binding.destinations)
         self._wake.set()
         return None
 

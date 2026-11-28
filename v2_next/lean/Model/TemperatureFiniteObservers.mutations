@@ -1,0 +1,15 @@
+mutation count a refusal that never set its latch
+- def marks (before after : Bool) : Bool := !before && after
++ def marks (before after : Bool) : Bool := !before
+
+mutation allow the same omission to start with an already consumed latch
+- def marks (before after : Bool) : Bool := !before && after
++ def marks (before after : Bool) : Bool := after
+
+mutation assign the foreign attempt to the shared refusal latch
+-   else if marks before.2.2 after.2.2 then some .foreign else none
++   else if marks before.2.2 after.2.2 then some .refuse else none
+
+mutation lose the second group label of the retained shared progress step
+-     fun _ before after => marks before after = true⟩
++     fun group before after => (!group && marks before after) = true⟩

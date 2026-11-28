@@ -1,0 +1,15 @@
+mutation accept the original generation as a foreign binding override
+-     { original with generation := sources + 1 }, { original with path := sources + 1 },
++     { original with generation := owner item sources }, { original with path := sources + 1 },
+
+mutation set the foreign marker one past the TypeOK bound
+- def foreignMarker (items : Nat) : Nat := 2 * items + 1
++ def foreignMarker (items : Nat) : Nat := 2 * items + 2
+
+mutation remove one owner label when a refused worker is in recovery handover
+- def refusalGuard (pc : FilePc) : Bool := decide (pc = .handover ∨ pc = .recoveryHandover)
++ def refusalGuard (pc : FilePc) : Bool := decide (pc = .handover)
+
+mutation replay a native close as retirement from an idle owner
+-   | .closeNativeSource => decide (before = .nativeClose ∧ after = .closed)
++   | .closeNativeSource => decide (before = .idle ∧ after = .closed)

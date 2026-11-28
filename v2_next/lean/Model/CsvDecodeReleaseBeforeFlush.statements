@@ -1,0 +1,280 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.CsvDecodeReleaseBeforeFlush",
+  "declarations": [
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.Exact",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Prop",
+      "typeHash": "0da568f807ca96b9c9b5564414ce6ecb7707ff5b2db7046188ef2853a5987751",
+      "valueHash": "5b54f3db6b567fd07e4cb0d8a35622c6f86c277b9f0bce93c49c7d4c1c0883b9"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : CsvDecodeReleaseBeforeFlush.State → Sort u} → (t : CsvDecodeReleaseBeforeFlush.State) → ((source other v1Only v2Only shared temporary processing : Nat) → motive { source := source, other := other, v1Only := v1Only, v2Only := v2Only, shared := shared, temporary := temporary, processing := processing }) → motive t",
+      "typeHash": "d79110602b8d311b9b5690f2049353dd7dfa0d06f90cbe184cf5b6212079bb5d",
+      "valueHash": "9bca098e5e1cf49173f0306348d6beda59b6f88dce01f825626229573b598b5a"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.ctorIdx",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "8553e2264b5317e176af04d430b49428744fde655a5deb5689494f9373142049",
+      "valueHash": "7bd8f3d9193bb58f670a377d3bd974e85e6e8f3d93ad0f68f158efe8931033ca"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Nat → CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "0341445db2953b5fe61c57a95a01801649753edaf77478b92e3c8f7d242c7dad",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {source other v1Only v2Only shared temporary processing source_1 other_1 v1Only_1 v2Only_1 shared_1 temporary_1 processing_1 : Nat}, { source := source, other := other, v1Only := v1Only, v2Only := v2Only, shared := shared, temporary := temporary, processing := processing } = { source := source_1, other := other_1, v1Only := v1Only_1, v2Only := v2Only_1, shared := shared_1, temporary := temporary_1, processing := processing_1 } → source = source_1 ∧ other = other_1 ∧ v1Only = v1Only_1 ∧ v2Only = v2Only_1 ∧ shared = shared_1 ∧ temporary = temporary_1 ∧ processing = processing_1",
+      "typeHash": "5f4663dc8d766e5a40a5cbab32a25d71397b3705170cb95c673e8ae0fac7037e",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (source other v1Only v2Only shared temporary processing source_1 other_1 v1Only_1 v2Only_1 shared_1 temporary_1 processing_1 : Nat), ({ source := source, other := other, v1Only := v1Only, v2Only := v2Only, shared := shared, temporary := temporary, processing := processing } = { source := source_1, other := other_1, v1Only := v1Only_1, v2Only := v2Only_1, shared := shared_1, temporary := temporary_1, processing := processing_1 }) = (source = source_1 ∧ other = other_1 ∧ v1Only = v1Only_1 ∧ v2Only = v2Only_1 ∧ shared = shared_1 ∧ temporary = temporary_1 ∧ processing = processing_1)",
+      "typeHash": "9f6564ad8349d5f003edff6998d50c59ce0f9903cfb82e61ae785e27f6e3d273",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {source other v1Only v2Only shared temporary processing source' other' v1Only' v2Only' shared' temporary' processing' : Nat} → { source := source, other := other, v1Only := v1Only, v2Only := v2Only, shared := shared, temporary := temporary, processing := processing } = { source := source', other := other', v1Only := v1Only', v2Only := v2Only', shared := shared', temporary := temporary', processing := processing' } → (source = source' → other = other' → v1Only = v1Only' → v2Only = v2Only' → shared = shared' → temporary = temporary' → processing = processing' → P) → P",
+      "typeHash": "5b2318ef6ffc3d77a72d029976c804e4869f9bbefcca9064839be886c33e2509",
+      "valueHash": "8dc5d0736c8523e93de74679459f8ea93d778da6fd6f89b426e39b4b876a14af"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (source other v1Only v2Only shared temporary processing : Nat), sizeOf { source := source, other := other, v1Only := v1Only, v2Only := v2Only, shared := shared, temporary := temporary, processing := processing } = 1 + sizeOf source + sizeOf other + sizeOf v1Only + sizeOf v2Only + sizeOf shared + sizeOf temporary + sizeOf processing",
+      "typeHash": "bc92a62ed20e250fb9f5f16fb5a35fe070f63fdd3706be48962a58f246d888ae",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : CsvDecodeReleaseBeforeFlush.State} → t = t' → CsvDecodeReleaseBeforeFlush.State.noConfusionType P t t'",
+      "typeHash": "e9a5cd72910ce51a2e2ccfa6a916a835f28c80395bac02b092feeabce7acd35f",
+      "valueHash": "f69844d2b20b6e91a8f6b72ad802ec20ac9eeb4a3f34e60a59eeec6666a5c1e8"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → CsvDecodeReleaseBeforeFlush.State → CsvDecodeReleaseBeforeFlush.State → Sort u",
+      "typeHash": "a3596693057a32b0f1d75148a13186841f9cbfe89d8e271d7b4f9021dc34edeb",
+      "valueHash": "77b164fe1c3fd58e8daabdaa01bcfa9ebbe7ca8dd7f424a499d3416eb8295c3e"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.other",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "e4de368d99c46824ac371facf146751272c65d3846a0ee3a5c7523761ed87908",
+      "valueHash": "5a35567047284910ad6ff20663a79f0c8fe7ac8e6043008a058255f9fcedec34"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.processing",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "e4de368d99c46824ac371facf146751272c65d3846a0ee3a5c7523761ed87908",
+      "valueHash": "ca863f69fbce73263960ed9a8c8bdd1b1ea713b59d20affd6f865f9d0d455a8e"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.rec",
+      "kind": "recursor",
+      "type": "{motive : CsvDecodeReleaseBeforeFlush.State → Sort u} → ((source other v1Only v2Only shared temporary processing : Nat) → motive { source := source, other := other, v1Only := v1Only, v2Only := v2Only, shared := shared, temporary := temporary, processing := processing }) → (t : CsvDecodeReleaseBeforeFlush.State) → motive t",
+      "typeHash": "8d329ca335c175e51dfb91dc581bbc9c7918915dea3c6d61ebf41f97ec36e4d5",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.recOn",
+      "kind": "definition",
+      "type": "{motive : CsvDecodeReleaseBeforeFlush.State → Sort u} → (t : CsvDecodeReleaseBeforeFlush.State) → ((source other v1Only v2Only shared temporary processing : Nat) → motive { source := source, other := other, v1Only := v1Only, v2Only := v2Only, shared := shared, temporary := temporary, processing := processing }) → motive t",
+      "typeHash": "d79110602b8d311b9b5690f2049353dd7dfa0d06f90cbe184cf5b6212079bb5d",
+      "valueHash": "dc4a7f6ff1f4a6a7782a987f16271a4d608d7906bc62ae03766c6b1e214792e3"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.shared",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "e4de368d99c46824ac371facf146751272c65d3846a0ee3a5c7523761ed87908",
+      "valueHash": "d878b09bc7511df065dbd73e26c0b05cb2b41bcfca62f21b408f8a5860f1dc58"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.source",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "e4de368d99c46824ac371facf146751272c65d3846a0ee3a5c7523761ed87908",
+      "valueHash": "d0b1cd708fb4329f83fd80978d602cd0a985ffa5c32ee8c1198c11634f0c020e"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.temporary",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "e4de368d99c46824ac371facf146751272c65d3846a0ee3a5c7523761ed87908",
+      "valueHash": "b4d570a117c8d005f3ff683ae03a336a1533caf071796e1f582313b73198a9c8"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.v1Only",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "e4de368d99c46824ac371facf146751272c65d3846a0ee3a5c7523761ed87908",
+      "valueHash": "80dc5fd65369fd769b66a61542755db8311f8ada333fcff2b9406e83b25b1b5d"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.State.v2Only",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "e4de368d99c46824ac371facf146751272c65d3846a0ee3a5c7523761ed87908",
+      "valueHash": "94be05a4be518d79dc964dbcdf53cf49a8d75e65e4cad6fb88088cca5934415f"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.badStates",
+      "kind": "definition",
+      "type": "Nat → List CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "6db36035dfcf94d7d6bf24440132779690ef384cf2ac74a77f33e3436a9b1c4a",
+      "valueHash": "17a187bf31d95f381ddf6a6addd1fd8a995298052275f3720bd9f2b38cea06f7"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.badStates.match_1",
+      "kind": "definition",
+      "type": "(motive : Option CsvDecodeReleaseBeforeFlush.State → Sort u_1) → (x : Option CsvDecodeReleaseBeforeFlush.State) → ((peak : CsvDecodeReleaseBeforeFlush.State) → motive (some peak)) → (Unit → motive none) → motive x",
+      "typeHash": "f926b7743d9535d73c7778adf44a54eefda42e943aa475e259509e2b56aad8cb",
+      "valueHash": "f0fce80853d303e183b2a579f2b5c4b5e050a201554bd4334a04957356b1e020"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.boundRows",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "5958627d8e434d7161a4b7d9b75d473e4695a4d213e5bc49957c76ef299d27e4",
+      "valueHash": "2c591e18a4132174d4ad3d09dedbc907a1ffa9d58a62e0d391618ed46e18301c"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.charged",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "5958627d8e434d7161a4b7d9b75d473e4695a4d213e5bc49957c76ef299d27e4",
+      "valueHash": "91471cf5762c4b9f2fd06efd1f9e2c2ffe827cbf64c13db291b0e2563ebdac63"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.finish_exact",
+      "kind": "theorem",
+      "type": "∀ (s : CsvDecodeReleaseBeforeFlush.State), CsvDecodeReleaseBeforeFlush.Exact s → CsvDecodeReleaseBeforeFlush.charged (CsvDecodeReleaseBeforeFlush._finish_csv_decode s) = CsvDecodeReleaseBeforeFlush.liveBytes (CsvDecodeReleaseBeforeFlush._finish_csv_decode s) ∧ CsvDecodeReleaseBeforeFlush.charged (CsvDecodeReleaseBeforeFlush._finish_csv_decode s) + s.temporary = CsvDecodeReleaseBeforeFlush.charged s ∧ (CsvDecodeReleaseBeforeFlush._finish_csv_decode s).source = s.source",
+      "typeHash": "e9fc275f4f65b39dbc21e842fe112b9c3f3d99f2772955923fe4366e8fcf2ba9",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.flush",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat → Nat → Nat → Nat → Option CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "1b249b007f6c50d601eb01650a189953d2ad516f5abbcac646d89c9e46505b7c",
+      "valueHash": "06ddd214ee7f0022eead9030138384c141e07e78c51ccc8e56dfe6c3353f9196"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.flush_exact",
+      "kind": "theorem",
+      "type": "∀ (s : CsvDecodeReleaseBeforeFlush.State) (quota writer receipt digest : Nat), CsvDecodeReleaseBeforeFlush.Exact s → CsvDecodeReleaseBeforeFlush.charged s - s.temporary + writer + receipt + digest ≤ quota → ∃ peak, CsvDecodeReleaseBeforeFlush.flush (CsvDecodeReleaseBeforeFlush._finish_csv_decode s) quota writer receipt digest = some peak ∧ CsvDecodeReleaseBeforeFlush.charged peak = CsvDecodeReleaseBeforeFlush.liveBytes peak ∧ CsvDecodeReleaseBeforeFlush.charged peak ≤ quota",
+      "typeHash": "b97ea773caf3de004a1ef7e1d688ac425bc9a1bd9022efbb4bce5dd3187eceb1",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.initial",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "82c1688086f160a914a4f4c32a42d829909d99f6c84c4ff6c42dbef39b21f568",
+      "valueHash": "737bcd47627ff1beedb2c4cff0ba9139d8e4b9dd1a30864a37aa311367bd1f13"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.instDecidableEqState",
+      "kind": "definition",
+      "type": "DecidableEq CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "1077c2b9360fab9e31261d34994918be019b50ac6f57b94ef58569ebc56c79c6",
+      "valueHash": "6a9f96111578377a783fa1e0326979f297e83570ce21d1b55975ac42e78edab9"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.instDecidableEqState.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : CsvDecodeReleaseBeforeFlush.State) → Decidable (x = x_1)",
+      "typeHash": "82a65df502f31f5dfdcd5a04ef31af790ee224578eab9418f50d5c127d704587",
+      "valueHash": "b4dc1c272e4dc1bf16fd3de971e2703d1c6ae13bd6472e39148172fe4307205e"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.instDecidableEqState.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : CsvDecodeReleaseBeforeFlush.State → CsvDecodeReleaseBeforeFlush.State → Sort u_1) → (x x_1 : CsvDecodeReleaseBeforeFlush.State) → ((a a_1 a_2 a_3 a_4 a_5 a_6 b b_1 b_2 b_3 b_4 b_5 b_6 : Nat) → motive { source := a, other := a_1, v1Only := a_2, v2Only := a_3, shared := a_4, temporary := a_5, processing := a_6 } { source := b, other := b_1, v1Only := b_2, v2Only := b_3, shared := b_4, temporary := b_5, processing := b_6 }) → motive x x_1",
+      "typeHash": "97b9d45f079bc341d119e86854fa1a9ee85f78f0bb94107bd0c72d98ae8c1787",
+      "valueHash": "a0484f11c6c7469ca5bb6c7423cddf7e6aeb1c026a6aa3fa507cbb318b5238ed"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.instDecidableExact",
+      "kind": "definition",
+      "type": "(s : CsvDecodeReleaseBeforeFlush.State) → Decidable (CsvDecodeReleaseBeforeFlush.Exact s)",
+      "typeHash": "750cd7967f3d957eb8bee6ac757d227f445e92a3d342da3bf6a265e9014005d7",
+      "valueHash": "51b9643a19cc55ab2a97a508c0c850b2007f7c12714e7a5a3aba75ae3f3fe250"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.instReprState",
+      "kind": "definition",
+      "type": "Repr CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "834668bd2e14489a9ac6b0d3d9413d1cc665b48c3cb2d4c780e6235fcf3bf46b",
+      "valueHash": "dd7b63aa1b5e862be1a53cc4ac2ba451bd66e9d345577e03ebb24655cd43aec7"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.instReprState.repr",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat → Format",
+      "typeHash": "0c447fdb952fb8167df07b056569998a198fbd887f989334ee1aba4bc826df3a",
+      "valueHash": "2c1b78e19e7adc8f7403a0d15a1be04d4b0b3539f7716913b2385dd5f71b0182"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.liveBytes",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State → Nat",
+      "typeHash": "5958627d8e434d7161a4b7d9b75d473e4695a4d213e5bc49957c76ef299d27e4",
+      "valueHash": "236a6306d9efe3100cd628cd2465f1db1e54a2fa03e1137470e72d5181cdb016"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.measured",
+      "kind": "definition",
+      "type": "CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "ec402e4b968e02eb8abf169442acf6a8f321e03836169aae46b27a64b8ecbbb8",
+      "valueHash": "dc728428b0c66bd7695fa42c2cca1b789fd372cf552922c8d0ba8b529982793c"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.reserve_exact",
+      "kind": "theorem",
+      "type": "∀ (s t : CsvDecodeReleaseBeforeFlush.State) (quota size : Nat), CsvDecodeReleaseBeforeFlush.Exact s → CsvDecodeReleaseBeforeFlush._reserve_csv_output s quota size = some t → CsvDecodeReleaseBeforeFlush.Exact t ∧ CsvDecodeReleaseBeforeFlush.charged t = CsvDecodeReleaseBeforeFlush.charged s + size ∧ CsvDecodeReleaseBeforeFlush.charged t ≤ quota",
+      "typeHash": "dd1a154cc5886a4521b9d4894e1c330ae31c2b1030fefeb29bafb916969b0f1d",
+      "valueHash": null
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.small",
+      "kind": "definition",
+      "type": "Nat → List CsvDecodeReleaseBeforeFlush.State",
+      "typeHash": "6db36035dfcf94d7d6bf24440132779690ef384cf2ac74a77f33e3436a9b1c4a",
+      "valueHash": "918cca3b6532bac771c5d0e5a0e7317f955570373267f61e7a63e97976694a02"
+    },
+    {
+      "name": "CsvDecodeReleaseBeforeFlush.vectors",
+      "kind": "definition",
+      "type": "List (CsvDecodeReleaseBeforeFlush.State × Nat × Nat × Nat × Nat)",
+      "typeHash": "c058671e25b173fadd4647c32df01d00674bab306d6ba67b638ca4499d329d1e",
+      "valueHash": "cb7310fa84bdbaa4e8fa2d5670eeab4575c7b934fded80ed44aa38d3ac79823f"
+    }
+  ]
+}

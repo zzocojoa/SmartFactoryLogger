@@ -1,0 +1,74 @@
+# Every checked invariant/property has a plausible implementation error.
+# Mutation copies never modify the source candidate or the retained model.
+
+mutation advance read position beyond the buffer capacity
+detects TypeOK
+only single
+- !.position[b] = @ + 1, !.loaded = @ + 1]
++ !.position[b] = @ + Block + 1, !.loaded = @ + 1]
+
+mutation release Shared before the replacement read
+detects MonitorHeld
+only single
+- !.loaded = 0, !.pc = "read"]
++ !.loaded = 0, !.pc = "read", !.locked = FALSE]
+
+mutation publish a buffer without handing ownership to the cached page
+detects OneBufferOwner
+only single
+- !.owner[s.pending] = CacheOwner(s.request), !.lru = Touched(s.request),
++ !.owner[s.pending] = -1, !.lru = Touched(s.request),
+
+mutation allocate a replacement before evicting the full cache
+detects CapacityBound
+only capacity=1
+- ELSE IF full THEN "victim" ELSE "allocate",
++ ELSE "allocate",
+
+mutation allocate a new payload instead of transferring the victim buffer
+detects DirectTransfer
+only capacity=1
+- AcquireBuffer(old) == IF old = 0 THEN FreshBuffer(0) ELSE old
++ AcquireBuffer(old) == IF old = 0 THEN FreshBuffer(0) ELSE FreshBuffer(old)
+
+mutation discard a dirty victim without its complete write
+detects DurableBeforeRebind
+only capacity=1
+- !.pc = IF s.dirty[key] THEN "flushReset" ELSE "detach"]
++ !.pc = "detach"]
+
+mutation publish a partly loaded replacement
+detects PublishedPrefix
+only capacity=1
+- /\ s.pc = "read" /\ s.loaded = Length(s.request)
++ /\ s.pc = "read" /\ s.loaded <= Length(s.request)
+
+mutation omit clear so a reused buffer retains its old position
+detects ReadWindow
+only capacity=1
+- IN s' = [s EXCEPT !.position[b] = 0, !.limit[b] = Length(s.request),
++ IN s' = [s EXCEPT !.position[b] = @, !.limit[b] = Length(s.request),
+
+mutation return the wrong cell from a full page
+detects DeliveryCorrect
+only capacity=1
+- ReadResult == s.memory[s.active][s.cell]
++ ReadResult == s.memory[s.active][1]
+
+mutation convert an IO failure into normal completion
+detects NoSuccessAfterFailure
+only failures
+- !.failureReturns = Len(s.returned), !.pc = "fatal"]
++ !.failureReturns = Len(s.returned), !.pc = "done"]
+
+mutation retain cache references after flushAndClear
+detects EmptyAfterCleanup
+only single
+- s' = [s EXCEPT !.cache = EmptyCache, !.lru = <<>>,
++ s' = [s EXCEPT !.cache = @, !.lru = @,
+
+mutation spin instead of progressing a complete replacement read
+detects Terminates
+only single
+- /\ s.pc = "read" /\ s.loaded = Length(s.request)
++ /\ s.pc = "read" /\ s.loaded > Length(s.request)

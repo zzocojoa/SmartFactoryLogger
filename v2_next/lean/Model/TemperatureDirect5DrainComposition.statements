@@ -1,0 +1,553 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureDirect5DrainComposition",
+  "declarations": [
+    {
+      "name": "TemperatureDirect5DrainComposition.Admission",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "00aca31b64d4dd1f7ed0c6f9631c34cc7e4ce291ac9c31045d55884a02de2d37"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.AllClosed",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → Prop",
+      "typeHash": "555b8135b5725a31e877330376e317ae66e56554422b72abd12ce7c119c478c2",
+      "valueHash": "5912a41ef2120380a0b50213c5bf7d062880834bc3aaa177e561ce15031ee196"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.BeforeControl",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → Prop",
+      "typeHash": "555b8135b5725a31e877330376e317ae66e56554422b72abd12ce7c119c478c2",
+      "valueHash": "3c5121d1232dd8cdc1452b8442c572496d288543cb0aa412384f3be06b0092e0"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.ControlEntry",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → Prop",
+      "typeHash": "555b8135b5725a31e877330376e317ae66e56554422b72abd12ce7c119c478c2",
+      "valueHash": "1f3f97bb085f744ce7ff42970dc647cbb897cfeca6bbebe3fff14089063d2955"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.ControlState",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "9d86b46621edadd84d358c7359d100141569949ea9b34d2f34e3e4ecfd99d16b"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.FileState",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "915dc49ac38e189ffc4db932608188148a0a0bbdb98978a677b1740c96318c5e"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Ledger",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "8eada0ae9971db40b1ed8de6fecd27d0e8c3083ac848ce460eb9d03ed7f97f66"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Publication",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "5c3b991becd1fa01072cee564fa11d59f09e130ff9d9f25033ea2234408190b5"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge",
+      "kind": "inductive",
+      "type": "TemperatureDirect5DrainComposition.Trace → Prop",
+      "typeHash": "942cc84642c3dc669628d85b0fd911cb7c0e807c5d78af657bd24c82ddcb9499",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.admissionFair",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToAdmit (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.admission",
+      "typeHash": "9babfc1f8c30aeec78b7c5de89e742a32dc442db796bdf8abb0f915272c2a554",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.admissionInit",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → x.admission 0 = { rows := [], frozen := false }",
+      "typeHash": "bdb2979d6fe8b623c30f8afae29a975a9505f21b26a0cbba37e075a15c0770d8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.admissionStep",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), TemperatureDirect5AdmissionFair.Step 5 (x.admission n) (x.admission (n + 1)) (x.admissionAction n)",
+      "typeHash": "5aeca22e624d3f237580a590fa9f231c1b4eae95b02fdce8a1397045717f9685",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.beforeEnabled",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → x.publisherEnabled n",
+      "typeHash": "2ee08038be97b9d0cd0ec2681a374a85d6b738064415d1c26f80e4209cbc2f1c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.beforeStep",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x (n + 1) → x.append n = none → (x.publisherMoved n → TemperatureDirect5TraceDrain.PublisherStep (x.ordinary n) (x.ordinary (n + 1))) ∧ (¬x.publisherMoved n → x.ordinary (n + 1) = x.ordinary n)",
+      "typeHash": "301732c0adeb061527741af58d6ad50eb8f7a10f86a3a0f455dafb3e2f9e66ae",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.callbackFair",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToResolve (x.admission n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.callback",
+      "typeHash": "33bd67a51c5ac48853813438c8bd50d8eb022314c0796b5452d2da3bf67c052b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.casesOn",
+      "kind": "definition",
+      "type": "{x : TemperatureDirect5DrainComposition.Trace} → {motive : TemperatureDirect5DrainComposition.SourceBridge x → Sort u} → (t : TemperatureDirect5DrainComposition.SourceBridge x) → ((admissionInit : x.admission 0 = { rows := [], frozen := false }) → (admissionStep : ∀ (n : Nat), TemperatureDirect5AdmissionFair.Step 5 (x.admission n) (x.admission (n + 1)) (x.admissionAction n)) → (terminalSettled : ∀ (n : Nat), x.terminal n = true → TemperatureDirect5AdmissionFair.Settled (x.admission n)) → (producerFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToFreeze 5 (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.producer) → (admissionFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToAdmit (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.admission) → (callbackFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToResolve (x.admission n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.callback) → (ledgerInit : x.ledger 0 = TemperatureDirect5PublicationBound.Init 10) → (ledgerStep : ∀ (n : Nat), TemperatureDirect5PublicationBound.Step 10 (x.ledger n) (x.ledger (n + 1)) (x.append n)) → (onlyOriginal : ∀ (n : Nat) (cap : Fin 10), x.append n = some (TemperatureDirect5PublicationBound.Entry.data cap) → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5) → (fileFair : ∀ (i : Fin 3), TemperatureDirect5AdmissionFair.WeakFair (x.fileEnabled i) fun n => x.fileMoved i n = true) → (fileStep : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → if x.fileMoved i n = true then x.file i (n + 1) ∈ TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) else TemperatureDirect5FileOwnerFair.External (x.file i n) (x.file i (n + 1))) → (fileEnabledSound : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) ≠ [] → x.fileEnabled i n) → (roomWhenDrained : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5TraceDrain.Drained (x.ordinary n) → (x.file i n).phase = TemperatureDirect5FileOwnerFair.Phase.handover → x.fileRoom i n = true) → (publisherFair : TemperatureDirect5AdmissionFair.WeakFair x.publisherEnabled x.publisherMoved) → (beforeEnabled : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → x.publisherEnabled n) → (beforeStep : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x (n + 1) → x.append n = none → (x.publisherMoved n → TemperatureDirect5TraceDrain.PublisherStep (x.ordinary n) (x.ordinary (n + 1))) ∧ (¬x.publisherMoved n → x.ordinary (n + 1) = x.ordinary n)) → (terminalStep : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5DrainComposition.terminalGuard (x.admission n) (fun i => x.file i n) (x.ordinary n) = true → x.publisherMoved n → TemperatureDirect5DrainComposition.ControlEntry x (n + 1)) → (controlStep : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.publisherMoved n → x.control (n + 1) ∈ TemperatureDirect5PublisherFair.publisherNext (x.control n)) ∧ (¬x.publisherMoved n → x.control (n + 1) = x.control n)) → (controlEnabledSound : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → TemperatureDirect5PublisherFair.publisherNext (x.control n) ≠ [] → x.publisherEnabled n) → (terminalObservation : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.control n).phase = TemperatureDirect5PublisherFair.Phase.closed → x.terminal n = true) → motive ⋯) → motive t",
+      "typeHash": "3d3434a0607b2e97d1df9cb30392a44b786616a2bffffa4829d5c90a6886b00d",
+      "valueHash": "96d85cc1e4710087d5bb5eb46306f79545e81580ca9106aceb04fbb85b76806c"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.controlEnabledSound",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → TemperatureDirect5PublisherFair.publisherNext (x.control n) ≠ [] → x.publisherEnabled n",
+      "typeHash": "88ca525bb1ae5fdfdf5afd61e19d0353d2981845bc424397ad72a8becb6c424d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.controlStep",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.publisherMoved n → x.control (n + 1) ∈ TemperatureDirect5PublisherFair.publisherNext (x.control n)) ∧ (¬x.publisherMoved n → x.control (n + 1) = x.control n)",
+      "typeHash": "04f496dc6b6bbd7cbca62daaaf0452de73a74ae297cc909d0fa9d6e3ca3c0993",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.fileEnabledSound",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) ≠ [] → x.fileEnabled i n",
+      "typeHash": "c3688460c3a6f6406f6f861627032debaa34b11b6422e4371dd05d52c9520b7d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.fileFair",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (i : Fin 3), TemperatureDirect5AdmissionFair.WeakFair (x.fileEnabled i) fun n => x.fileMoved i n = true",
+      "typeHash": "bed3453b8b8714bbcb763d84526f3da6ec32c7cbd1f2581d83483be793f2c471",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.fileStep",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → if x.fileMoved i n = true then x.file i (n + 1) ∈ TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) else TemperatureDirect5FileOwnerFair.External (x.file i n) (x.file i (n + 1))",
+      "typeHash": "d324c92d8179aa954d8ee1dab8acb3272af441bc7bbecdeab67cdf312362d4a5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.ledgerInit",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → x.ledger 0 = TemperatureDirect5PublicationBound.Init 10",
+      "typeHash": "d923b5ff2cc89364021448f328113eb4886b60bff3ad30e5c1256acf7dab4120",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.ledgerStep",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), TemperatureDirect5PublicationBound.Step 10 (x.ledger n) (x.ledger (n + 1)) (x.append n)",
+      "typeHash": "36f384f894709490afbe522a078c63f980bc52fbf37fcfd63eae83b2cc2aca6f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.mk",
+      "kind": "constructor",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, x.admission 0 = { rows := [], frozen := false } → (∀ (n : Nat), TemperatureDirect5AdmissionFair.Step 5 (x.admission n) (x.admission (n + 1)) (x.admissionAction n)) → (∀ (n : Nat), x.terminal n = true → TemperatureDirect5AdmissionFair.Settled (x.admission n)) → (TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToFreeze 5 (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.producer) → (TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToAdmit (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.admission) → (TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToResolve (x.admission n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.callback) → x.ledger 0 = TemperatureDirect5PublicationBound.Init 10 → (∀ (n : Nat), TemperatureDirect5PublicationBound.Step 10 (x.ledger n) (x.ledger (n + 1)) (x.append n)) → (∀ (n : Nat) (cap : Fin 10), x.append n = some (TemperatureDirect5PublicationBound.Entry.data cap) → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5) → (∀ (i : Fin 3), TemperatureDirect5AdmissionFair.WeakFair (x.fileEnabled i) fun n => x.fileMoved i n = true) → (∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → if x.fileMoved i n = true then x.file i (n + 1) ∈ TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) else TemperatureDirect5FileOwnerFair.External (x.file i n) (x.file i (n + 1))) → (∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) ≠ [] → x.fileEnabled i n) → (∀ (i : Fin 3) (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5TraceDrain.Drained (x.ordinary n) → (x.file i n).phase = TemperatureDirect5FileOwnerFair.Phase.handover → x.fileRoom i n = true) → TemperatureDirect5AdmissionFair.WeakFair x.publisherEnabled x.publisherMoved → (∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → x.publisherEnabled n) → (∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x (n + 1) → x.append n = none → (x.publisherMoved n → TemperatureDirect5TraceDrain.PublisherStep (x.ordinary n) (x.ordinary (n + 1))) ∧ (¬x.publisherMoved n → x.ordinary (n + 1) = x.ordinary n)) → (∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5DrainComposition.terminalGuard (x.admission n) (fun i => x.file i n) (x.ordinary n) = true → x.publisherMoved n → TemperatureDirect5DrainComposition.ControlEntry x (n + 1)) → (∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.publisherMoved n → x.control (n + 1) ∈ TemperatureDirect5PublisherFair.publisherNext (x.control n)) ∧ (¬x.publisherMoved n → x.control (n + 1) = x.control n)) → (∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → TemperatureDirect5PublisherFair.publisherNext (x.control n) ≠ [] → x.publisherEnabled n) → (∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.control n).phase = TemperatureDirect5PublisherFair.Phase.closed → x.terminal n = true) → TemperatureDirect5DrainComposition.SourceBridge x",
+      "typeHash": "8cf98621248e800c8c45f34df607db84f679f0a0a25285fa14a6afc7dbf6a4ed",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.onlyOriginal",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat) (cap : Fin 10), x.append n = some (TemperatureDirect5PublicationBound.Entry.data cap) → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5",
+      "typeHash": "56145d5c6cc5e38b5520a17a47a54cb898e400ba73c18b7add70552985bce032",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.producerFair",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToFreeze 5 (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.producer",
+      "typeHash": "25af867f56e2af24eae00e749ac7b6e0a373848ddfd11b72fedba168a2e122cd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.publisherFair",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → TemperatureDirect5AdmissionFair.WeakFair x.publisherEnabled x.publisherMoved",
+      "typeHash": "c07e7d7dcb9e86d30fb385b352aff8846dba1cff72b1496ae0df208fb815eb4e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.rec",
+      "kind": "recursor",
+      "type": "{x : TemperatureDirect5DrainComposition.Trace} → {motive : TemperatureDirect5DrainComposition.SourceBridge x → Sort u} → ((admissionInit : x.admission 0 = { rows := [], frozen := false }) → (admissionStep : ∀ (n : Nat), TemperatureDirect5AdmissionFair.Step 5 (x.admission n) (x.admission (n + 1)) (x.admissionAction n)) → (terminalSettled : ∀ (n : Nat), x.terminal n = true → TemperatureDirect5AdmissionFair.Settled (x.admission n)) → (producerFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToFreeze 5 (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.producer) → (admissionFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToAdmit (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.admission) → (callbackFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToResolve (x.admission n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.callback) → (ledgerInit : x.ledger 0 = TemperatureDirect5PublicationBound.Init 10) → (ledgerStep : ∀ (n : Nat), TemperatureDirect5PublicationBound.Step 10 (x.ledger n) (x.ledger (n + 1)) (x.append n)) → (onlyOriginal : ∀ (n : Nat) (cap : Fin 10), x.append n = some (TemperatureDirect5PublicationBound.Entry.data cap) → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5) → (fileFair : ∀ (i : Fin 3), TemperatureDirect5AdmissionFair.WeakFair (x.fileEnabled i) fun n => x.fileMoved i n = true) → (fileStep : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → if x.fileMoved i n = true then x.file i (n + 1) ∈ TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) else TemperatureDirect5FileOwnerFair.External (x.file i n) (x.file i (n + 1))) → (fileEnabledSound : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) ≠ [] → x.fileEnabled i n) → (roomWhenDrained : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5TraceDrain.Drained (x.ordinary n) → (x.file i n).phase = TemperatureDirect5FileOwnerFair.Phase.handover → x.fileRoom i n = true) → (publisherFair : TemperatureDirect5AdmissionFair.WeakFair x.publisherEnabled x.publisherMoved) → (beforeEnabled : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → x.publisherEnabled n) → (beforeStep : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x (n + 1) → x.append n = none → (x.publisherMoved n → TemperatureDirect5TraceDrain.PublisherStep (x.ordinary n) (x.ordinary (n + 1))) ∧ (¬x.publisherMoved n → x.ordinary (n + 1) = x.ordinary n)) → (terminalStep : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5DrainComposition.terminalGuard (x.admission n) (fun i => x.file i n) (x.ordinary n) = true → x.publisherMoved n → TemperatureDirect5DrainComposition.ControlEntry x (n + 1)) → (controlStep : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.publisherMoved n → x.control (n + 1) ∈ TemperatureDirect5PublisherFair.publisherNext (x.control n)) ∧ (¬x.publisherMoved n → x.control (n + 1) = x.control n)) → (controlEnabledSound : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → TemperatureDirect5PublisherFair.publisherNext (x.control n) ≠ [] → x.publisherEnabled n) → (terminalObservation : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.control n).phase = TemperatureDirect5PublisherFair.Phase.closed → x.terminal n = true) → motive ⋯) → (t : TemperatureDirect5DrainComposition.SourceBridge x) → motive t",
+      "typeHash": "22b97b4a473d592819097aa2d9d13951573c1081a4d528727d43470241ca460c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.recOn",
+      "kind": "definition",
+      "type": "{x : TemperatureDirect5DrainComposition.Trace} → {motive : TemperatureDirect5DrainComposition.SourceBridge x → Sort u} → (t : TemperatureDirect5DrainComposition.SourceBridge x) → ((admissionInit : x.admission 0 = { rows := [], frozen := false }) → (admissionStep : ∀ (n : Nat), TemperatureDirect5AdmissionFair.Step 5 (x.admission n) (x.admission (n + 1)) (x.admissionAction n)) → (terminalSettled : ∀ (n : Nat), x.terminal n = true → TemperatureDirect5AdmissionFair.Settled (x.admission n)) → (producerFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToFreeze 5 (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.producer) → (admissionFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToAdmit (x.admission n) (x.terminal n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.admission) → (callbackFair : TemperatureDirect5AdmissionFair.WeakFair (fun n => TemperatureDirect5AdmissionFair.ReadyToResolve (x.admission n)) fun n => x.admissionAction n = TemperatureDirect5AdmissionFair.Action.callback) → (ledgerInit : x.ledger 0 = TemperatureDirect5PublicationBound.Init 10) → (ledgerStep : ∀ (n : Nat), TemperatureDirect5PublicationBound.Step 10 (x.ledger n) (x.ledger (n + 1)) (x.append n)) → (onlyOriginal : ∀ (n : Nat) (cap : Fin 10), x.append n = some (TemperatureDirect5PublicationBound.Entry.data cap) → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5) → (fileFair : ∀ (i : Fin 3), TemperatureDirect5AdmissionFair.WeakFair (x.fileEnabled i) fun n => x.fileMoved i n = true) → (fileStep : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → if x.fileMoved i n = true then x.file i (n + 1) ∈ TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) else TemperatureDirect5FileOwnerFair.External (x.file i n) (x.file i (n + 1))) → (fileEnabledSound : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5FileOwnerFair.fileNext (x.fileRoom i n) (x.file i n) ≠ [] → x.fileEnabled i n) → (roomWhenDrained : ∀ (i : Fin 3) (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5TraceDrain.Drained (x.ordinary n) → (x.file i n).phase = TemperatureDirect5FileOwnerFair.Phase.handover → x.fileRoom i n = true) → (publisherFair : TemperatureDirect5AdmissionFair.WeakFair x.publisherEnabled x.publisherMoved) → (beforeEnabled : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → x.publisherEnabled n) → (beforeStep : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x (n + 1) → x.append n = none → (x.publisherMoved n → TemperatureDirect5TraceDrain.PublisherStep (x.ordinary n) (x.ordinary (n + 1))) ∧ (¬x.publisherMoved n → x.ordinary (n + 1) = x.ordinary n)) → (terminalStep : ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5DrainComposition.terminalGuard (x.admission n) (fun i => x.file i n) (x.ordinary n) = true → x.publisherMoved n → TemperatureDirect5DrainComposition.ControlEntry x (n + 1)) → (controlStep : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.publisherMoved n → x.control (n + 1) ∈ TemperatureDirect5PublisherFair.publisherNext (x.control n)) ∧ (¬x.publisherMoved n → x.control (n + 1) = x.control n)) → (controlEnabledSound : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → TemperatureDirect5PublisherFair.publisherNext (x.control n) ≠ [] → x.publisherEnabled n) → (terminalObservation : ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.control n).phase = TemperatureDirect5PublisherFair.Phase.closed → x.terminal n = true) → motive ⋯) → motive t",
+      "typeHash": "3d3434a0607b2e97d1df9cb30392a44b786616a2bffffa4829d5c90a6886b00d",
+      "valueHash": "6e4327c8ecf2c212ff3e53ffdd17c31c0484940969c3c667929e788443acc820"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.roomWhenDrained",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (i : Fin 3) (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5AdmissionFair.Settled (x.admission n) → TemperatureDirect5TraceDrain.Drained (x.ordinary n) → (x.file i n).phase = TemperatureDirect5FileOwnerFair.Phase.handover → x.fileRoom i n = true",
+      "typeHash": "ac1a0c10a474ca01423160a4a384518b58061d971b393a758c8440e43a325b8a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.terminalObservation",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), (∃ k, k ≤ n ∧ TemperatureDirect5DrainComposition.ControlEntry x k) → (x.control n).phase = TemperatureDirect5PublisherFair.Phase.closed → x.terminal n = true",
+      "typeHash": "e8a1d5583e563df40a7398b426f758223e629cbc25604c4d2b3be2c4dcebb2bd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.terminalSettled",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), x.terminal n = true → TemperatureDirect5AdmissionFair.Settled (x.admission n)",
+      "typeHash": "25cf49db5a7c335deae5bf6cdf6de52a48388a3d2d644bcd97c38b6fc65575d5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.SourceBridge.terminalStep",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n → TemperatureDirect5DrainComposition.terminalGuard (x.admission n) (fun i => x.file i n) (x.ordinary n) = true → x.publisherMoved n → TemperatureDirect5DrainComposition.ControlEntry x (n + 1)",
+      "typeHash": "95fbc969415de38558a65613a5a32d8b87902f7065a22fab0bfe6520b45e4322",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.admission",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → TemperatureDirect5DrainComposition.Admission",
+      "typeHash": "8bba5155c68d7fd9b8fc98a785ca836ceeb1b8e389d213abe653f73be3c3f417",
+      "valueHash": "2aac04cc2a72e9f82213f7f7c72600469205a70890f8825cfb697450f3e1adba"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.admissionAction",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → TemperatureDirect5AdmissionFair.Action",
+      "typeHash": "10dcc19171d3b76da42c5c7e0d6a405e71792dc93e860fcffdf3661704327945",
+      "valueHash": "0675def3cd776a191a57b8e75f00e0de0181429c8686b0636366696b4b8b5d3e"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.append",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → Option TemperatureDirect5DrainComposition.Publication",
+      "typeHash": "40a513bc7a48b8dd193ae2b216e672aa7e184231316da7fda8862ec2fd9028cb",
+      "valueHash": "b9d16a5412bc2e18155cb6bc754ee494da0bdd840c28d9d5ec099fa41cc51c2d"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5DrainComposition.Trace → Sort u} → (t : TemperatureDirect5DrainComposition.Trace) → ((admission : Nat → TemperatureDirect5DrainComposition.Admission) → (admissionAction : Nat → TemperatureDirect5AdmissionFair.Action) → (ledger : Nat → TemperatureDirect5DrainComposition.Ledger) → (append : Nat → Option TemperatureDirect5DrainComposition.Publication) → (file : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState) → (fileRoom fileMoved : Fin 3 → Nat → Bool) → (fileEnabled : Fin 3 → Nat → Prop) → (ordinary : Nat → TemperatureDirect5DrainComposition.TraceState) → (control : Nat → TemperatureDirect5DrainComposition.ControlState) → (publisherMoved publisherEnabled : Nat → Prop) → (terminal : Nat → Bool) → motive { admission := admission, admissionAction := admissionAction, ledger := ledger, append := append, file := file, fileRoom := fileRoom, fileMoved := fileMoved, fileEnabled := fileEnabled, ordinary := ordinary, control := control, publisherMoved := publisherMoved, publisherEnabled := publisherEnabled, terminal := terminal }) → motive t",
+      "typeHash": "b37e09b951f17fd25519fef35e59c3c00b46024a27d275820a132910071c0dd2",
+      "valueHash": "fea82e1eae1ae5eb87d5b2e6707a1afc4a1e0a46330f2496f745acabb8caea0a"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.control",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → TemperatureDirect5DrainComposition.ControlState",
+      "typeHash": "200cfac0b6eea1b6d0ef8e194b31eaf0638b9cbeb61316ace331c4c07b3e4096",
+      "valueHash": "d10bd71fdc01f06fc603543d367315834cf9f5cf18bc7bcc8ae834483d1741d8"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat",
+      "typeHash": "4b6b911d530b41911881db4c6e85630286d05070a5dec398dbcd9cf13db8ca32",
+      "valueHash": "8a87b34fe1344b821bf9e3cfd7b097ebdfc961e3bb2c6ff98ebd86e4bc1ecbf9"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.file",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState",
+      "typeHash": "13bb7be5f837f7342bf7bcb2940bdfcd527086839ec57ca0e4d2680b770b71ca",
+      "valueHash": "3fb956741b4d9cb7cb1bcc8147e7ff5e20f3f41523501bd50b0bff5c564bf0a0"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.fileEnabled",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Fin 3 → Nat → Prop",
+      "typeHash": "0b9326ddb496d1c7f5e9f3ce07117e903d78e56a4d5034b6da4936b046c57ace",
+      "valueHash": "bdedfca0f7272825afba24011c621c447c9f7e8cb40460ef1de43b2ad82ecd40"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.fileMoved",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Fin 3 → Nat → Bool",
+      "typeHash": "8eafa55bb73b51f3d49a35d0622674e417e098c22ab4e6ec3d1d5c02040484b2",
+      "valueHash": "e176016a23129e49ac0368ff732f6990f3c70d00259a94268f8cc4cc0332d002"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.fileRoom",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Fin 3 → Nat → Bool",
+      "typeHash": "8eafa55bb73b51f3d49a35d0622674e417e098c22ab4e6ec3d1d5c02040484b2",
+      "valueHash": "2826b5b88b7e88bbd68a3187890845fbcd346d9fcc6f80804091cb34c73ef4e5"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.ledger",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → TemperatureDirect5DrainComposition.Ledger",
+      "typeHash": "ab169a550a51160ee6582416f73db012d79b10ace2facda5fb609d3583454e2e",
+      "valueHash": "750848dd127be16e76f6b19c1f01698e39cc8f31e574757e410469d2d0ef62c4"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.mk",
+      "kind": "constructor",
+      "type": "(Nat → TemperatureDirect5DrainComposition.Admission) → (Nat → TemperatureDirect5AdmissionFair.Action) → (Nat → TemperatureDirect5DrainComposition.Ledger) → (Nat → Option TemperatureDirect5DrainComposition.Publication) → (Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState) → (Fin 3 → Nat → Bool) → (Fin 3 → Nat → Bool) → (Fin 3 → Nat → Prop) → (Nat → TemperatureDirect5DrainComposition.TraceState) → (Nat → TemperatureDirect5DrainComposition.ControlState) → (Nat → Prop) → (Nat → Prop) → (Nat → Bool) → TemperatureDirect5DrainComposition.Trace",
+      "typeHash": "f285aaed4597b1ab36dabb07de38e7867486d48274d7fd0fede841871f261320",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {admission : Nat → TemperatureDirect5DrainComposition.Admission} {admissionAction : Nat → TemperatureDirect5AdmissionFair.Action} {ledger : Nat → TemperatureDirect5DrainComposition.Ledger} {append : Nat → Option TemperatureDirect5DrainComposition.Publication} {file : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState} {fileRoom fileMoved : Fin 3 → Nat → Bool} {fileEnabled : Fin 3 → Nat → Prop} {ordinary : Nat → TemperatureDirect5DrainComposition.TraceState} {control : Nat → TemperatureDirect5DrainComposition.ControlState} {publisherMoved publisherEnabled : Nat → Prop} {terminal : Nat → Bool} {admission_1 : Nat → TemperatureDirect5DrainComposition.Admission} {admissionAction_1 : Nat → TemperatureDirect5AdmissionFair.Action} {ledger_1 : Nat → TemperatureDirect5DrainComposition.Ledger} {append_1 : Nat → Option TemperatureDirect5DrainComposition.Publication} {file_1 : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState} {fileRoom_1 fileMoved_1 : Fin 3 → Nat → Bool} {fileEnabled_1 : Fin 3 → Nat → Prop} {ordinary_1 : Nat → TemperatureDirect5DrainComposition.TraceState} {control_1 : Nat → TemperatureDirect5DrainComposition.ControlState} {publisherMoved_1 publisherEnabled_1 : Nat → Prop} {terminal_1 : Nat → Bool}, { admission := admission, admissionAction := admissionAction, ledger := ledger, append := append, file := file, fileRoom := fileRoom, fileMoved := fileMoved, fileEnabled := fileEnabled, ordinary := ordinary, control := control, publisherMoved := publisherMoved, publisherEnabled := publisherEnabled, terminal := terminal } = { admission := admission_1, admissionAction := admissionAction_1, ledger := ledger_1, append := append_1, file := file_1, fileRoom := fileRoom_1, fileMoved := fileMoved_1, fileEnabled := fileEnabled_1, ordinary := ordinary_1, control := control_1, publisherMoved := publisherMoved_1, publisherEnabled := publisherEnabled_1, terminal := terminal_1 } → admission = admission_1 ∧ admissionAction = admissionAction_1 ∧ ledger = ledger_1 ∧ append = append_1 ∧ file = file_1 ∧ fileRoom = fileRoom_1 ∧ fileMoved = fileMoved_1 ∧ fileEnabled = fileEnabled_1 ∧ ordinary = ordinary_1 ∧ control = control_1 ∧ publisherMoved = publisherMoved_1 ∧ publisherEnabled = publisherEnabled_1 ∧ terminal = terminal_1",
+      "typeHash": "f6e45bcb34f00e59099b0c9fb37d752edce7dda9625d018e6620fa2164ee96b5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (admission : Nat → TemperatureDirect5DrainComposition.Admission) (admissionAction : Nat → TemperatureDirect5AdmissionFair.Action) (ledger : Nat → TemperatureDirect5DrainComposition.Ledger) (append : Nat → Option TemperatureDirect5DrainComposition.Publication) (file : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState) (fileRoom fileMoved : Fin 3 → Nat → Bool) (fileEnabled : Fin 3 → Nat → Prop) (ordinary : Nat → TemperatureDirect5DrainComposition.TraceState) (control : Nat → TemperatureDirect5DrainComposition.ControlState) (publisherMoved publisherEnabled : Nat → Prop) (terminal : Nat → Bool) (admission_1 : Nat → TemperatureDirect5DrainComposition.Admission) (admissionAction_1 : Nat → TemperatureDirect5AdmissionFair.Action) (ledger_1 : Nat → TemperatureDirect5DrainComposition.Ledger) (append_1 : Nat → Option TemperatureDirect5DrainComposition.Publication) (file_1 : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState) (fileRoom_1 fileMoved_1 : Fin 3 → Nat → Bool) (fileEnabled_1 : Fin 3 → Nat → Prop) (ordinary_1 : Nat → TemperatureDirect5DrainComposition.TraceState) (control_1 : Nat → TemperatureDirect5DrainComposition.ControlState) (publisherMoved_1 publisherEnabled_1 : Nat → Prop) (terminal_1 : Nat → Bool), ({ admission := admission, admissionAction := admissionAction, ledger := ledger, append := append, file := file, fileRoom := fileRoom, fileMoved := fileMoved, fileEnabled := fileEnabled, ordinary := ordinary, control := control, publisherMoved := publisherMoved, publisherEnabled := publisherEnabled, terminal := terminal } = { admission := admission_1, admissionAction := admissionAction_1, ledger := ledger_1, append := append_1, file := file_1, fileRoom := fileRoom_1, fileMoved := fileMoved_1, fileEnabled := fileEnabled_1, ordinary := ordinary_1, control := control_1, publisherMoved := publisherMoved_1, publisherEnabled := publisherEnabled_1, terminal := terminal_1 }) = (admission = admission_1 ∧ admissionAction = admissionAction_1 ∧ ledger = ledger_1 ∧ append = append_1 ∧ file = file_1 ∧ fileRoom = fileRoom_1 ∧ fileMoved = fileMoved_1 ∧ fileEnabled = fileEnabled_1 ∧ ordinary = ordinary_1 ∧ control = control_1 ∧ publisherMoved = publisherMoved_1 ∧ publisherEnabled = publisherEnabled_1 ∧ terminal = terminal_1)",
+      "typeHash": "8c329f3a5857117eb14a965ec4c919d7ab6fd40c744fe47789854f9e1f51f36e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {admission : Nat → TemperatureDirect5DrainComposition.Admission} → {admissionAction : Nat → TemperatureDirect5AdmissionFair.Action} → {ledger : Nat → TemperatureDirect5DrainComposition.Ledger} → {append : Nat → Option TemperatureDirect5DrainComposition.Publication} → {file : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState} → {fileRoom fileMoved : Fin 3 → Nat → Bool} → {fileEnabled : Fin 3 → Nat → Prop} → {ordinary : Nat → TemperatureDirect5DrainComposition.TraceState} → {control : Nat → TemperatureDirect5DrainComposition.ControlState} → {publisherMoved publisherEnabled : Nat → Prop} → {terminal : Nat → Bool} → {admission' : Nat → TemperatureDirect5DrainComposition.Admission} → {admissionAction' : Nat → TemperatureDirect5AdmissionFair.Action} → {ledger' : Nat → TemperatureDirect5DrainComposition.Ledger} → {append' : Nat → Option TemperatureDirect5DrainComposition.Publication} → {file' : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState} → {fileRoom' fileMoved' : Fin 3 → Nat → Bool} → {fileEnabled' : Fin 3 → Nat → Prop} → {ordinary' : Nat → TemperatureDirect5DrainComposition.TraceState} → {control' : Nat → TemperatureDirect5DrainComposition.ControlState} → {publisherMoved' publisherEnabled' : Nat → Prop} → {terminal' : Nat → Bool} → { admission := admission, admissionAction := admissionAction, ledger := ledger, append := append, file := file, fileRoom := fileRoom, fileMoved := fileMoved, fileEnabled := fileEnabled, ordinary := ordinary, control := control, publisherMoved := publisherMoved, publisherEnabled := publisherEnabled, terminal := terminal } = { admission := admission', admissionAction := admissionAction', ledger := ledger', append := append', file := file', fileRoom := fileRoom', fileMoved := fileMoved', fileEnabled := fileEnabled', ordinary := ordinary', control := control', publisherMoved := publisherMoved', publisherEnabled := publisherEnabled', terminal := terminal' } → (admission = admission' → admissionAction = admissionAction' → ledger = ledger' → append = append' → file = file' → fileRoom = fileRoom' → fileMoved = fileMoved' → fileEnabled = fileEnabled' → ordinary = ordinary' → control = control' → publisherMoved = publisherMoved' → publisherEnabled = publisherEnabled' → terminal = terminal' → P) → P",
+      "typeHash": "aed0d767247dd41d0347c08e96511aa3cab0ad1d6b786286e2628f7480bd7060",
+      "valueHash": "c7efc942e5fdae8411ee96d7ee61619c099b22b16b76375c53f8ca8403a34145"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (admission : Nat → TemperatureDirect5DrainComposition.Admission) (admissionAction : Nat → TemperatureDirect5AdmissionFair.Action) (ledger : Nat → TemperatureDirect5DrainComposition.Ledger) (append : Nat → Option TemperatureDirect5DrainComposition.Publication) (file : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState) (fileRoom fileMoved : Fin 3 → Nat → Bool) (fileEnabled : Fin 3 → Nat → Prop) (ordinary : Nat → TemperatureDirect5DrainComposition.TraceState) (control : Nat → TemperatureDirect5DrainComposition.ControlState) (publisherMoved publisherEnabled : Nat → Prop) (terminal : Nat → Bool), sizeOf { admission := admission, admissionAction := admissionAction, ledger := ledger, append := append, file := file, fileRoom := fileRoom, fileMoved := fileMoved, fileEnabled := fileEnabled, ordinary := ordinary, control := control, publisherMoved := publisherMoved, publisherEnabled := publisherEnabled, terminal := terminal } = 1",
+      "typeHash": "c5286abea692c94b6a0c2c7576d44fb4ddd3865fc215272943cfd5acb6fc4bbc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureDirect5DrainComposition.Trace} → t = t' → TemperatureDirect5DrainComposition.Trace.noConfusionType P t t'",
+      "typeHash": "849f7510dda34736e2492e19ff3c6820beeb6ae169a8a20d0eef664ffd2afd6f",
+      "valueHash": "efa60ad074f981882365db909b699077b79eacadd69f640111dae13e9ae2d5d4"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureDirect5DrainComposition.Trace → TemperatureDirect5DrainComposition.Trace → Sort u",
+      "typeHash": "6fd892368bcd1eacb17075fafd50f8dcc96035f021a6b7bf914f0257b0539094",
+      "valueHash": "21efe3e06388649ef1da78468b6829e7f196d5327f2ccd8249a6e8887aadbf9d"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.ordinary",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → TemperatureDirect5DrainComposition.TraceState",
+      "typeHash": "b3acffba519af5bccab8f13c160b2f3e72f3ea60b78bbe87f79ef2c9dcf0ef39",
+      "valueHash": "cecdde9677bf4d05aee75e674373151e923fe76f94d4dcecb69b1c8a5aea6e1f"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.publisherEnabled",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → Prop",
+      "typeHash": "92d6c9087e5b3feb210aa569cfac8c61aa4661f00b5e550ed5a94b8d3f0ac51b",
+      "valueHash": "67f553ba7011645b1537942144aa548de9e323ac5ed48c0967c2358bfe0afd5b"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.publisherMoved",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → Prop",
+      "typeHash": "92d6c9087e5b3feb210aa569cfac8c61aa4661f00b5e550ed5a94b8d3f0ac51b",
+      "valueHash": "6349089b94d869a0c3890c4c898899d17e49c3c1c514839a778c80a113f2c2c2"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5DrainComposition.Trace → Sort u} → ((admission : Nat → TemperatureDirect5DrainComposition.Admission) → (admissionAction : Nat → TemperatureDirect5AdmissionFair.Action) → (ledger : Nat → TemperatureDirect5DrainComposition.Ledger) → (append : Nat → Option TemperatureDirect5DrainComposition.Publication) → (file : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState) → (fileRoom fileMoved : Fin 3 → Nat → Bool) → (fileEnabled : Fin 3 → Nat → Prop) → (ordinary : Nat → TemperatureDirect5DrainComposition.TraceState) → (control : Nat → TemperatureDirect5DrainComposition.ControlState) → (publisherMoved publisherEnabled : Nat → Prop) → (terminal : Nat → Bool) → motive { admission := admission, admissionAction := admissionAction, ledger := ledger, append := append, file := file, fileRoom := fileRoom, fileMoved := fileMoved, fileEnabled := fileEnabled, ordinary := ordinary, control := control, publisherMoved := publisherMoved, publisherEnabled := publisherEnabled, terminal := terminal }) → (t : TemperatureDirect5DrainComposition.Trace) → motive t",
+      "typeHash": "5e045462654a313f0938896b8fc3a7cf222939cf73f91d85cf42d9de87120520",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5DrainComposition.Trace → Sort u} → (t : TemperatureDirect5DrainComposition.Trace) → ((admission : Nat → TemperatureDirect5DrainComposition.Admission) → (admissionAction : Nat → TemperatureDirect5AdmissionFair.Action) → (ledger : Nat → TemperatureDirect5DrainComposition.Ledger) → (append : Nat → Option TemperatureDirect5DrainComposition.Publication) → (file : Fin 3 → Nat → TemperatureDirect5DrainComposition.FileState) → (fileRoom fileMoved : Fin 3 → Nat → Bool) → (fileEnabled : Fin 3 → Nat → Prop) → (ordinary : Nat → TemperatureDirect5DrainComposition.TraceState) → (control : Nat → TemperatureDirect5DrainComposition.ControlState) → (publisherMoved publisherEnabled : Nat → Prop) → (terminal : Nat → Bool) → motive { admission := admission, admissionAction := admissionAction, ledger := ledger, append := append, file := file, fileRoom := fileRoom, fileMoved := fileMoved, fileEnabled := fileEnabled, ordinary := ordinary, control := control, publisherMoved := publisherMoved, publisherEnabled := publisherEnabled, terminal := terminal }) → motive t",
+      "typeHash": "b37e09b951f17fd25519fef35e59c3c00b46024a27d275820a132910071c0dd2",
+      "valueHash": "e1304f18527920a80ab9fb08a47b0e8ee2e4ec104a2fe8a909a845934f97a8ee"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.Trace.terminal",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Trace → Nat → Bool",
+      "typeHash": "745598afbce8af6e47eccfcec18bfed7a13eeb3e95ef4a65e8406e9cb0bff679",
+      "valueHash": "8f1dfe0ea49d1475279111a8a8815ef9e75e3e692d217e4e4f91838fd2edfcf5"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.TraceState",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "d1561327f914a92fceabce95fd9a5b650fad2b41f4b056118ed60145ac6e4345"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.all_owners_close",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace} {k : Nat}, (∀ (i : Fin 3), ∃ cutoff, k ≤ cutoff ∧ ∀ (n : Nat), cutoff ≤ n → (x.file i n).phase = TemperatureDirect5FileOwnerFair.Phase.closed) → ∃ cutoff, k ≤ cutoff ∧ ∀ (n : Nat), cutoff ≤ n → TemperatureDirect5DrainComposition.AllClosed x n",
+      "typeHash": "a37656082712877312309a063a0ad903423b0363a7eadad3fcccd31b1a7ffe89",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.drained_before_entry",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → (∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n) → ∀ {k : Nat}, (∀ (n : Nat), k ≤ n → x.append n = none) → ∃ cutoff, k ≤ cutoff ∧ ∀ (n : Nat), cutoff ≤ n → TemperatureDirect5TraceDrain.Drained (x.ordinary n)",
+      "typeHash": "6a1d53e9b6850253505d9d7068b244c4f6ce1573de7de766544cd5e96ff867f3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.drained_preserved",
+      "kind": "theorem",
+      "type": "∀ {a b : TemperatureDirect5DrainComposition.TraceState}, TemperatureDirect5TraceDrain.PublisherStep a b → TemperatureDirect5TraceDrain.Drained a → TemperatureDirect5TraceDrain.Drained b",
+      "typeHash": "fcdcdcb37f3f2c7f33ab5f0c4fa9eac1f90bc03de53002dd12f0a243238bade2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.drains_after_grouped_fairness",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∃ n, x.terminal n = true ∧ (x.control n).stop = TemperatureDirect5PublisherFair.RecordState.durable ∧ (x.control n).summary = TemperatureDirect5PublisherFair.RecordState.durable",
+      "typeHash": "bf4dfc65b8612b9e0f352b3e846af9b206f4e8d12cb8bdd6ff659d709a0cd885",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.file_closed_preserved",
+      "kind": "theorem",
+      "type": "∀ {a b : TemperatureDirect5DrainComposition.FileState} {room moved : Bool}, a.phase = TemperatureDirect5FileOwnerFair.Phase.closed → (if moved = true then b ∈ TemperatureDirect5FileOwnerFair.fileNext room a else TemperatureDirect5FileOwnerFair.External a b) → b.phase = TemperatureDirect5FileOwnerFair.Phase.closed",
+      "typeHash": "fa7481102a4ab040de4087ed35f6aa19c1c77a97ef3adee118d5b866a8a9be93",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.guardFixture",
+      "kind": "definition",
+      "type": "Bool → Bool → Bool → Bool → Bool → Bool",
+      "typeHash": "67e8f1b80d9d6f11d9748ca1f00982b6ee13b5dbfd484cc7f89cf49751baf969",
+      "valueHash": "4e3d27ac95e0dfdde9d8da0afd09208f543ca0a3ad16959454c2d54c1681f728"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.guardVectors",
+      "kind": "definition",
+      "type": "List (Bool × Bool × Bool × Bool × Bool × Bool)",
+      "typeHash": "ad4cd50ecd4101641c56aa472f339ace3fb2d7810a5ee282a4fa23eeca38f558",
+      "valueHash": "8285feb9e0d7856a863d944bbe42345e283cfc5bfb31446b114f24dadf3c13fe"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.healthy_budget",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (n : Nat), (x.ledger n).published.length ≤ 5 ∧ TemperatureDirect5PublicationBound.Rank (x.ledger n) ≤ 7 ∧ TemperatureDirect5PublicationBound.Rank (x.ledger n) < 1000 ∧ (x.ledger n).published.length < 2000",
+      "typeHash": "0754a611a86159673fb7e8311453d5d3e5970562c0b283e6533adea5f96a485d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.infinitely_often_suffix",
+      "kind": "theorem",
+      "type": "∀ {p : Nat → Prop} (k : Nat), TemperatureDirect5AdmissionFair.InfinitelyOften p → TemperatureDirect5AdmissionFair.InfinitelyOften (TemperatureDirect5DrainComposition.suffix p k)",
+      "typeHash": "105b309ca7459bc20ed69e5efdbc34ec4a6f693952bed4cdf37bdca1b02fd64a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.no_infinite_drops",
+      "kind": "theorem",
+      "type": "∀ (r : Nat → Nat), (∀ (n : Nat), r (n + 1) ≤ r n) → (TemperatureDirect5AdmissionFair.InfinitelyOften fun n => r (n + 1) < r n) → False",
+      "typeHash": "ca97318eedb77e355f203b8d5d4f5d39d18ab42c03a792b993e9630519f26607",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.owner_closes",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∀ (i : Fin 3), (∀ (n : Nat), TemperatureDirect5DrainComposition.BeforeControl x n) → ∀ {k : Nat}, (∀ (n : Nat), k ≤ n → TemperatureDirect5AdmissionFair.Settled (x.admission n)) → (∀ (n : Nat), k ≤ n → TemperatureDirect5TraceDrain.Drained (x.ordinary n)) → ∃ cutoff, k ≤ cutoff ∧ ∀ (n : Nat), cutoff ≤ n → (x.file i n).phase = TemperatureDirect5FileOwnerFair.Phase.closed",
+      "typeHash": "ce6334477e109c17b3ed9ab08053ef6d4bdfba454ac2640487ce3721f9458279",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.phaseRemaining",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.Phase → Nat",
+      "typeHash": "bc45106428e6583e1265ae514c9866a754ed77266f2a851433a2296180109c95",
+      "valueHash": "5444e3e2fbd4144c860e1c55757227bd4f88e304b4c6f3afd03e44ee22117c40"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.phaseRemaining.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5TraceDrain.Phase → Sort u_1) → (x : TemperatureDirect5TraceDrain.Phase) → (Unit → motive TemperatureDirect5TraceDrain.Phase.waiting) → (Unit → motive TemperatureDirect5TraceDrain.Phase.acknowledge) → (Unit → motive TemperatureDirect5TraceDrain.Phase.flush) → (Unit → motive TemperatureDirect5TraceDrain.Phase.terminalCheck) → motive x",
+      "typeHash": "0cb33aea2efce0f5b0f895bc336b4896f724ca9418152413d9831cdcfef2b383",
+      "valueHash": "ea9638e011ea229de500d27713a92904130d6b01a94ca738eaa5b47506c342ef"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.phase_decreases",
+      "kind": "theorem",
+      "type": "∀ {a b : TemperatureDirect5DrainComposition.TraceState}, TemperatureDirect5TraceDrain.PublisherStep a b → a.phase ≠ TemperatureDirect5TraceDrain.Phase.terminalCheck → TemperatureDirect5DrainComposition.phaseRemaining b.phase < TemperatureDirect5DrainComposition.phaseRemaining a.phase",
+      "typeHash": "1d343e9b87e5c28c6252043c55edf84f65b8d19b7175f459e9cea88682bd850b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.reaches_control_entry",
+      "kind": "theorem",
+      "type": "∀ {x : TemperatureDirect5DrainComposition.Trace}, TemperatureDirect5DrainComposition.SourceBridge x → ∃ n, TemperatureDirect5DrainComposition.ControlEntry x n",
+      "typeHash": "f4dbb12d8a0cb0fe04338bb634550d913524cdbaabd4eeab75e104e23ec77e4d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.suffix",
+      "kind": "definition",
+      "type": "{α : Type} → (Nat → α) → Nat → Nat → α",
+      "typeHash": "38591747cf87a134ea36c2ba6bb08c742fbdcf7aeb58716638dda077d6fed963",
+      "valueHash": "ecb83556b966087c40dd89f40c57ef6a057c87b07fb5b8c2f6022cf505d4f584"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.terminalGuard",
+      "kind": "definition",
+      "type": "TemperatureDirect5DrainComposition.Admission → (Fin 3 → TemperatureDirect5DrainComposition.FileState) → TemperatureDirect5DrainComposition.TraceState → Bool",
+      "typeHash": "5a6759865990d08976225b556a65e341111c2948d528ad0411313da0e3c91e4e",
+      "valueHash": "13b910a577d8de93a7017bdc466eafeda164212c9b18e7528bb4553d330dcfe4"
+    },
+    {
+      "name": "TemperatureDirect5DrainComposition.terminal_guard_reflects",
+      "kind": "theorem",
+      "type": "∀ (a : TemperatureDirect5DrainComposition.Admission) (owners : Fin 3 → TemperatureDirect5DrainComposition.FileState) (ordinary : TemperatureDirect5DrainComposition.TraceState), TemperatureDirect5DrainComposition.terminalGuard a owners ordinary = true ↔ TemperatureDirect5AdmissionFair.Settled a ∧ (∀ (i : Fin 3), (owners i).phase = TemperatureDirect5FileOwnerFair.Phase.closed) ∧ TemperatureDirect5TraceDrain.Drained ordinary ∧ ordinary.phase = TemperatureDirect5TraceDrain.Phase.terminalCheck",
+      "typeHash": "5910139e7010af46db50c972f88b8012113bcd1e416c0c0cde31d0b72bf7da5f",
+      "valueHash": null
+    },
+    {
+      "name": "match_82",
+      "kind": "definition",
+      "type": "(motive : Bool × Bool × Bool × Bool × Bool × Bool → Sort u_1) → (x : Bool × Bool × Bool × Bool × Bool × Bool) → ((fst fst_1 fst_2 fst_3 fst_4 enabled : Bool) → motive (fst, fst_1, fst_2, fst_3, fst_4, enabled)) → motive x",
+      "typeHash": "4349798629111aaac298671e6dc7f011a7f0217844bdb7403bc685e88fb785d5",
+      "valueHash": "24249b242dd8712ebefe7ec138ec6834c6e7282236023dc4f6a674f2ecef6162"
+    }
+  ]
+}

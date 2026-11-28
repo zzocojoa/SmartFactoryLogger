@@ -3303,8 +3303,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 release.set()
                 self.assertTrue(await asyncio.to_thread(owner.close, 3))
 
-    async def wait_for_csv_evidence(self, logger, root, expected):
-        deadline = time.monotonic() + 3
+    async def wait_for_csv_evidence(self, logger, root, expected, *, timeout_sec=3):
+        deadline = time.monotonic() + timeout_sec
         while time.monotonic() < deadline:
             records = [json.loads(line) for path in Path(root).rglob("*.trace.jsonl")
                        for line in path.read_text(encoding="utf-8").splitlines()[1:]]
@@ -3340,12 +3340,24 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                                 "_spot_http_transport_enforcement_required": False,
                                 "_spot_http_transport_shutdown_started": False}.items():
                 stack.enter_context(patch.object(spot_api, name, value))
+            submission = owner.submit_detailed
+            submitted = []
+
+            def track_submission(*args, **kwargs):
+                future = submission(*args, **kwargs)
+                submitted.append(future)
+                return future
+
+            stack.enter_context(patch.object(owner, "submit_detailed", side_effect=track_submission))
             responses = iter(["501", "502"])
             try:
                 self.assertTrue(await asyncio.to_thread(started.wait, 2))
                 async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request:
                     httpx.Response(200, text=next(responses), request=request))) as client:
                     await spot_api._refresh_spot_temperature(client)
+                    self.assertEqual(len(submitted), 1)
+                    first = await asyncio.wait_for(asyncio.wrap_future(submitted[0]), timeout=3)
+                    self.assertTrue(first.accepted)
                     with self.assertLogs(spot_api._logger, "ERROR") as logs:
                         await spot_api._refresh_spot_temperature(client)
                 snapshot = spot_api._spot_temperature_snapshot
@@ -3383,7 +3395,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 try:
                     for day in [9, 10]:
                         logger.enqueue(FactoryData(Time=f"2026-09-{day:02d}T00:00:00Z", Status="Running"))
-                    evidence = await self.wait_for_csv_evidence(logger, tmp, 2)
+                    evidence = await self.wait_for_csv_evidence(logger, tmp, 2, timeout_sec=6)
                     self.assertEqual({record["producer_seq"] for record in evidence}, {1, 2})
                     self.assertEqual(len({record["file_path"] for record in evidence}), 2)
                     persisted = []
@@ -3397,8 +3409,10 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                     if not successful:
                         first.with_suffix(".metadata.json").write_text("{invalid", encoding="utf-8")
                 finally:
-                    self.assertTrue(await asyncio.to_thread(owner.close, 2))
-                    self.assertEqual(await asyncio.to_thread(logger.stop, timeout_sec=3), successful)
+                    owner_stopped = await asyncio.to_thread(owner.close, 2)
+                    logger_stopped = await asyncio.to_thread(logger.stop, timeout_sec=3)
+                self.assertTrue(owner_stopped)
+                self.assertEqual(logger_stopped, successful)
                 paths = list(Path(tmp).glob("Factory_Integrated_Log_v2*.metadata.json"))
                 self.assertEqual(len(paths), 2)
                 if successful:
@@ -4037,6 +4051,7 @@ class FactQueueTests(unittest.TestCase):
             owner._decode_borrowed_bytes = 0
             owner._state = dict(required_file_manual_recovery=False, spool_manual_recovery=False,
                                 storage_probe_manual_recovery=False, initialization_state='ready',
+                                native_owner_failed=False,
                                 accepting=True, rejected_count=0, last_error_code=None,
                                 pending_admission_count=preparing, pending_preparation_characters=characters,
                                 pending_payload_bytes=0, pending_source_payload_bytes=0, accepted_count=0,

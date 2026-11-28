@@ -15,7 +15,7 @@ import time
 import traceback
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, BinaryIO, Callable, ContextManager, Optional, Iterable, Iterator, Literal, Protocol, TextIO, Tuple
+from typing import Any, BinaryIO, Callable, ContextManager, Optional, Iterable, Iterator, Literal, Mapping, Protocol, TextIO, Tuple, cast
 from uuid import uuid4
 from pydantic import ValidationError
 
@@ -32,7 +32,7 @@ from backend.FacilityData.metadata_publication import MetadataFile
 from backend.FacilityData.persistence_payload import (
     PayloadBudgetExceeded, csv_parser_field_limit, csv_record_sizes, decoded_string_bytes, encode_json_payload, prepare_json_payload,
 )
-from backend.FacilityData.persistence_pressure import StoragePressureSample
+from backend.FacilityData.persistence_pressure import StoragePressureSample, storage_output_counts
 from backend.FacilityData.persistence_outcomes import (
     CURRENT_STATE_CONTRACT, PendingOutputState, build_sink_state_counts, pending_output_state,
 )
@@ -78,9 +78,13 @@ from backend.FacilityData.spot_observation_fact import (
     _SummaryRecordReader,
 )
 from backend.FacilityData.spot_config_provenance import build_spot_configuration_snapshot
+from backend.FacilityData.persistence_identity import (
+    CSV_PERSISTENCE_IDENTITY_WORKSPACE, IMAGE_PERSISTENCE_IDENTITY_WORKSPACE, build_csv_persistence_identity,
+)
 from backend.FacilityData.spot_image_fact import (
     SPOT_IMAGE_FACT_FILENAME,
     SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME,
+    SpotImageManifestSnapshot,
     _probe_storage_directory,
     build_spot_image_fact_manifest,
 )
@@ -1107,6 +1111,23 @@ class CSVLoggerService:
         with self._config_lock:
             return self._capture_write_config_locked()
 
+    def get_csv_settings_identity(self) -> dict[str, Any]:
+        return self._csv_settings_identity(self._write_settings())
+
+    def _csv_settings_identity(self, settings: CSVWriteConfig) -> dict[str, Any]:
+        from backend.FacilityData.drivers import spot_api
+
+        return build_csv_persistence_identity(
+            producer=self.logger_service_instance_id, generation=settings.generation,
+            build_commit=spot_api._SPOT_RUNTIME_GIT_COMMIT, auto_save=settings.auto_save,
+            required_sinks=settings.required_sinks, sidecar_enabled=settings.sidecar_enabled,
+            v1_header=settings.v1_header, v2_schema_version=settings.v2_contract.schema_version,
+            v2_column_sha256=settings.v2_contract.column_hash,
+            v2_operational_fields_enabled=settings.v2_contract.operational_fields_enabled,
+            v2_temperature_hardening_enabled=settings.v2_contract.temperature_hardening_enabled,
+            flush_interval_ms=round(CSV_FLUSH_INTERVAL_SECONDS * 1000),
+        )
+
     def _estimate_factory_data_bytes(self, data: FactoryData) -> int:
         try:
             return max(0, len(data.model_dump_json()) * 2)
@@ -1716,16 +1737,40 @@ class CSVLoggerService:
             raw_capture_path = ""
             capture_root = runtime_stats = health = mode = None
 
-    def write_spot_image_fact_final_manifest(self, log_path: Optional[Path] = None) -> Path:
-        target_dir = Path(log_path) if log_path is not None else self._get_log_dir()
+    def write_spot_image_fact_final_manifest(
+        self, log_path: Optional[Path] = None, *,
+        snapshot: SpotImageManifestSnapshot | None = None, shutdown_id: str | None = None,
+        health: Mapping[str, Any] | None = None,
+    ) -> Path:
+        target_dir = (snapshot.fact_path.parent if snapshot is not None
+                      else Path(log_path) if log_path is not None else self._get_log_dir())
         self._ensure_dir(target_dir)
         resources = ExitStack()
         manifest = prepared = None
         content = ""
         try:
-            manifest = self._spot_image_fact_manifest(target_dir, content_resources=resources)
+            if snapshot is None:
+                manifest = self._spot_image_fact_manifest(target_dir, content_resources=resources)
+            else:
+                from backend.FacilityData.drivers import spot_api
+
+                if shutdown_id is None or snapshot.sha256 is None or snapshot.identity is None:
+                    raise RuntimeError("SPOT image fact final manifest is unconfirmed")
+                resources.enter_context(self._reserve_csv_output(
+                    _image_manifest_content_capacity(target_dir, str(snapshot.capture_root)) + 4 * len(shutdown_id)))
+                manifest = build_spot_image_fact_manifest(
+                    log_path=target_dir, capture_root=snapshot.capture_root, enabled=True, mode=snapshot.mode,
+                    health=health, runtime_stats={"fact_manifest_state_ready": True,
+                                                "fact_row_count": snapshot.row_count,
+                                                "fact_sha256": snapshot.sha256},
+                )
+                manifest["image_shutdown_id"] = shutdown_id
+                if snapshot.settings_identity is not None:
+                    resources.enter_context(self._reserve_csv_output(IMAGE_PERSISTENCE_IDENTITY_WORKSPACE))
+                    manifest["image_settings_identity"] = snapshot.settings_identity.public_fields()
             final_path = target_dir / SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME
-            temp_path = final_path.with_name(f"{final_path.name}.tmp")
+            suffix = f".{uuid4().hex}.tmp" if snapshot is not None else ".tmp"
+            temp_path = final_path.with_name(final_path.name + suffix)
             try:
                 prepared, _, characters, width = prepare_json_payload(
                     manifest, CSV_PENDING_PAYLOAD_BYTE_LIMIT, indent=2, allow_nan=True)
@@ -1737,13 +1782,19 @@ class CSVLoggerService:
                 try:
                     content = json.dumps(prepared, ensure_ascii=False, indent=2, sort_keys=True)
                     temp_path.write_text(content, encoding="utf-8")
-                    temp_path.replace(final_path)
+                    if snapshot is None:
+                        temp_path.replace(final_path)
+                    else:
+                        # The snapshot branch requires a shutdown ID before opening the staging file.
+                        spot_api.publish_spot_image_manifest(cast(str, shutdown_id), snapshot, temp_path, final_path)
                 except Exception as exc:
                     _clear_completed_error_frames(exc)
                     raise
                 finally:
                     content = ""
                     prepared = None
+                    if snapshot is not None:
+                        temp_path.unlink(missing_ok=True)
             return final_path
         except Exception as exc:
             _clear_completed_error_frames(exc)
@@ -1757,7 +1808,21 @@ class CSVLoggerService:
         log_path: Optional[Path] = None,
     ) -> bool:
         try:
-            self.write_spot_image_fact_final_manifest(log_path)
+            from backend.FacilityData.drivers import spot_api
+
+            shutdown_id, snapshots = spot_api.get_spot_image_manifest_snapshots()
+            if not snapshots:
+                self.write_spot_image_fact_final_manifest(log_path)
+                return True
+            active_dir = (Path(log_path) if log_path is not None else self._get_log_dir()).absolute()
+            current_published = False
+            for snapshot in snapshots:
+                current = snapshot.fact_path.parent == active_dir
+                health = spot_api.get_spot_image_capture_health(wait_for_manifest=False) if current else None
+                self.write_spot_image_fact_final_manifest(snapshot=snapshot, shutdown_id=shutdown_id, health=health)
+                current_published = current_published or current
+            if not current_published:
+                self.write_spot_image_fact_final_manifest(log_path)
         except Exception as exc:
             self.logger.warning("Failed to write SPOT image fact final manifest: %s", exc)
             return False
@@ -1884,7 +1949,8 @@ class CSVLoggerService:
                 payload, metadata_stamp, metadata_hash = self._read_csv_metadata_for_update(
                     csv_path, _CSVSidecarUpdateRequest("refresh", closeout_reason), resources=resources)
             except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
-                self.logger.warning("Failed to read CSV v2 sidecar for observation fact refresh: %s", exc)
+                # A retained LogRecord must not hold the decoded source after its reservation ends.
+                self.logger.warning("Failed to read CSV v2 sidecar for observation fact refresh: %s", str(exc))
                 return None
             spot_api_module: Any | None = None
             try:
@@ -2048,7 +2114,7 @@ class CSVLoggerService:
             except (OSError, RuntimeError, json.JSONDecodeError, UnicodeError) as exc:
                 self.logger.warning(
                     "Failed to read CSV v2 sidecar for observation fact suppression: %s",
-                    exc,
+                    str(exc),
                 )
                 return None
             payload.pop("spot_observation_fact_manifest", None)
@@ -2490,7 +2556,9 @@ class CSVLoggerService:
             # ISO datetime: date/time26 + signed timezone offset16 at most.
             # Hold newly created timestamp contents through caller cleanup.
             provenance_resources.enter_context(self._reserve_csv_output(42))
+            provenance_resources.enter_context(self._reserve_csv_output(CSV_PERSISTENCE_IDENTITY_WORKSPACE))
             payload = {
+                "csv_settings_identity": self._csv_settings_identity(settings),
                 "schema_metadata": {
                     "schema_version": active_contract.schema_version,
                     "active_schema_version": active_contract.schema_version,
@@ -4199,6 +4267,10 @@ class CSVLoggerService:
                         raise _CSVRecordUncertain("csv_row_content_conflict")
                     if self._csv_record_exists(location, handle):
                         return len(text)
+                    # A proven absent row belongs to the handle that appends it.
+                    # Readback of existing bytes retains their original owner.
+                    extent = self._csv_file_extents.get(id(handle))
+                    location.file_extent_id = extent["file_extent_id"] if extent is not None else None
             written = handle.write(text)
             if written != len(text):
                 raise _CSVRecordUncertain("csv_short_write")
@@ -4400,6 +4472,38 @@ class CSVLoggerService:
                 self._mark_write_completed()
                 self._report_csv_data(new_rows, "csv_v2")
         return self._reconcile_csv_evidence(rows, buffer, "csv_v2")
+
+    def _flush_final_csv_batch(
+        self,
+        flush: Callable[[Optional[_CSVWriter], Optional[TextIO], Iterable[Tuple[list, datetime]]], bool],
+        writer: Optional[_CSVWriter],
+        handle: Optional[TextIO],
+        buffer: list[Tuple[list, datetime]],
+    ) -> bool:
+        failures_before = self._csv_write_failure_count
+        try:
+            return flush(writer, handle, buffer)
+        except OSError as exc:
+            if (isinstance(exc, _CSVRecordUncertain) or self._csv_needs_manual_recovery()
+                    or handle is None or handle.closed or self._csv_write_failure_count != failures_before + 1
+                    or self._last_csv_write_failure_reason != "csv_write_or_readback_failed"):
+                raise
+            extent = self._csv_file_extents.get(id(handle))
+            if extent is None:
+                raise
+            current = Path(extent["file_path"]).lstat()
+            opened = os.fstat(handle.fileno())
+            identity = (extent["file_device"], extent["file_id"])
+            if (not stat.S_ISREG(current.st_mode) or (current.st_dev, current.st_ino) != identity
+                    or (opened.st_dev, opened.st_ino) != identity):
+                raise
+            self.logger.warning("CSV final batch retry after row I/O failure: %s", exc)
+            # Empty any buffered writes before the original row receipts decide
+            # which rows are intact, absent or uncertain. Never reopen a path.
+            handle.flush()
+            if flush(writer, handle, buffer):
+                self.logger.info("CSV final batch retained its data and evidence after one retry.")
+            raise  # The observed failure must still block clean shutdown.
 
     def _prepare_v2_rows_persisted(
         self,
@@ -4689,6 +4793,7 @@ class CSVLoggerService:
             "admitted_log_dir": str(settings.log_dir),
             "csv_v2_schema_version": settings.v2_contract.schema_version if settings.v2_enabled else None,
             "csv_v2_column_hash": settings.v2_contract.column_hash if settings.v2_enabled else None,
+            "csv_settings_identity": self._csv_settings_identity(settings),
         })
         self._trace_boundary_failed |= token is None
         self._trace_config_generation = settings.generation
@@ -5051,7 +5156,10 @@ class CSVLoggerService:
             self._csv_storage_probes = {key: self._csv_storage_probes.get(key)
                                        or self._new_csv_probe_state(*key, directory)
                                        for key, directory in targets.items()}
-            due = [(state["next_probe_monotonic"], key) for key, state in self._csv_storage_probes.items()
+            # Reopening an old file can make its check due again immediately.
+            # Among eligible destinations, check the least recently seen first.
+            due = [(state["last_probe_monotonic"] if state["last_probe_monotonic"] is not None else -1.0, key)
+                   for key, state in self._csv_storage_probes.items()
                    if now >= state["next_probe_monotonic"]]
             if not due:
                 return
@@ -5167,6 +5275,10 @@ class CSVLoggerService:
                 oldest_pending_monotonic=oldest, stage_due_monotonic=due,
                 clock_domain=stage.get("clock_domain", destination["clock_domain"]), writer_alive=alive,
                 manual_recovery_required=destination["manual_recovery_required"],
+                probe_status=destination["probe_status"], probe_checked_monotonic=destination["last_probe_monotonic"],
+                last_probe_success_monotonic=destination["last_probe_success_monotonic"],
+                last_error_code=destination["file_check_error"] or destination["probe_error"],
+                output_counts=storage_output_counts(state["csv_persistence_outcomes"], key[1], scope="runtime_sink"),
             ))
         trace = self._persistence_trace
         for metadata in state["csv_sidecar_pending"]:
@@ -5179,10 +5291,20 @@ class CSVLoggerService:
                 pending_bytes=metadata.get("recovery_payload_bytes", 0), byte_limit=CSV_PENDING_PAYLOAD_BYTE_LIMIT,
                 budget_pending_bytes=state["pending_payload_bytes"],
                 manual_recovery_required=metadata["manual_recovery_required"],
+                last_error_code=metadata.get("last_error"),
             ))
         if trace is not None:
             samples.append(trace.storage_pressure_sample(enabled=bool(state["csv_required_sinks"]), writer_alive=alive))
         return tuple(samples)
+
+    def get_storage_failure_counts(self) -> dict[str, int | None]:
+        trace = self._persistence_trace
+        trace_failures = trace.snapshot()["failure_count"] if trace is not None else None
+        with self._runtime_lock:
+            return {"write_failure_count": self._csv_write_failure_count,
+                    "processing_failure_count": self._processing_failure_count,
+                    "metadata_failure_count": self._csv_sidecar_write_failure_count,
+                    "trace_failure_count": trace_failures}
 
     def get_runtime_state(self) -> dict[str, Any]:
         with self._config_lock:
@@ -5320,11 +5442,32 @@ class CSVLoggerService:
         v2_writer = None
         current_config_version = -1
         current_file_date: Optional[date] = None
+        v1_file_timestamp: str | None = None
+        v2_file_timestamp: str | None = None
         deferred_item: Optional[CSVEventEnvelope] = None
         settings = self._write_settings()
         self._writer_context.settings = settings
         auto_save, csv_v1_enabled, csv_v2_enabled = settings.auto_save, settings.v1_enabled, settings.v2_enabled
         self._begin_persistence_trace(settings)
+
+        # A failed batch may start later than the row that named the open
+        # file. Keep each sink's established name while its rows are pending.
+        def open_v1(timestamp: datetime, *, drain: bool = False) -> Tuple[Optional[TextIO], Optional[_CSVWriter]]:
+            nonlocal v1_file_timestamp
+            suffix = v1_file_timestamp or self._filename_timestamp(timestamp)
+            opener = self._open_v1_log_file_for_drain if drain else self._open_log_file
+            handle, csv_writer = opener(suffix, prefix=file_prefix)
+            if handle is not None:
+                v1_file_timestamp = suffix
+            return handle, csv_writer
+
+        def open_v2(timestamp: datetime) -> Tuple[Optional[TextIO], Optional[_CSVWriter]]:
+            nonlocal v2_file_timestamp
+            suffix = v2_file_timestamp or self._filename_timestamp(timestamp)
+            handle, csv_writer = self._open_v2_log_file(suffix, prefix=v2_file_prefix)
+            if handle is not None:
+                v2_file_timestamp = suffix
+            return handle, csv_writer
 
         while True:
             decoded_sequence: Optional[int] = None
@@ -5364,10 +5507,7 @@ class CSVLoggerService:
                     switch_ready = True
                     if buffer:
                         if auto_save and (f_handle is None or writer is None):
-                            f_handle, writer = self._open_v1_log_file_for_drain(
-                                self._filename_timestamp(buffer[0][1]),
-                                prefix=file_prefix,
-                            )
+                            f_handle, writer = open_v1(buffer[0][1], drain=True)
                         if auto_save and self._flush_buffer(writer, f_handle, buffer):
                             buffer.clear()
                             self._buffer_size = 0
@@ -5376,10 +5516,7 @@ class CSVLoggerService:
                             self.logger.warning("CSV v1 buffer retained during config change.")
                     if v2_buffer:
                         if auto_save and csv_v2_enabled and (v2_handle is None or v2_writer is None):
-                            v2_handle, v2_writer = self._open_v2_log_file(
-                                self._filename_timestamp(v2_buffer[0][1]),
-                                prefix=v2_file_prefix,
-                            )
+                            v2_handle, v2_writer = open_v2(v2_buffer[0][1])
                         if csv_v2_enabled and self._flush_v2_buffer(v2_writer, v2_handle, v2_buffer):
                             v2_buffer.clear()
                         else:
@@ -5406,6 +5543,7 @@ class CSVLoggerService:
                             break
                         continue
                     current_file_date = None
+                    v1_file_timestamp = v2_file_timestamp = None
                     settings = envelope.write_config
                     self._writer_context.settings = settings
                     current_config_version = settings.generation
@@ -5440,10 +5578,7 @@ class CSVLoggerService:
                         rollover_ready = True
                         if buffer:
                             if f_handle is None or writer is None:
-                                f_handle, writer = self._open_v1_log_file_for_drain(
-                                    self._filename_timestamp(buffer[0][1]),
-                                    prefix=file_prefix,
-                                )
+                                f_handle, writer = open_v1(buffer[0][1], drain=True)
                             if self._flush_buffer(writer, f_handle, buffer):
                                 buffer.clear()
                                 self._buffer_size = 0
@@ -5454,10 +5589,7 @@ class CSVLoggerService:
                                 )
                         if v2_buffer:
                             if csv_v2_enabled and (v2_handle is None or v2_writer is None):
-                                v2_handle, v2_writer = self._open_v2_log_file(
-                                    self._filename_timestamp(v2_buffer[0][1]),
-                                    prefix=v2_file_prefix,
-                                )
+                                v2_handle, v2_writer = open_v2(v2_buffer[0][1])
                             if csv_v2_enabled and self._flush_v2_buffer(v2_writer, v2_handle, v2_buffer):
                                 v2_buffer.clear()
                             else:
@@ -5486,6 +5618,7 @@ class CSVLoggerService:
                                 item_file_date.isoformat(),
                             )
                             current_file_date = None
+                            v1_file_timestamp = v2_file_timestamp = None
                         else:
                             if not self.running:
                                 deferred_item = envelope
@@ -5509,15 +5642,9 @@ class CSVLoggerService:
                         )
 
                     if csv_v1_enabled and (f_handle is None or writer is None):
-                        f_handle, writer = self._open_log_file(
-                            self._filename_timestamp(timestamp),
-                            prefix=file_prefix,
-                        )
+                        f_handle, writer = open_v1(timestamp)
                     if csv_v2_enabled and (v2_handle is None or v2_writer is None):
-                        v2_handle, v2_writer = self._open_v2_log_file(
-                            self._filename_timestamp(timestamp),
-                            prefix=v2_file_prefix,
-                        )
+                        v2_handle, v2_writer = open_v2(timestamp)
                     if current_file_date is None:
                         current_file_date = item_file_date
 
@@ -5529,14 +5656,20 @@ class CSVLoggerService:
                         v2_buffer.append((v2_row, timestamp))
                     self._buffer_size = len(buffer)
 
+                    # The buffers now own the row values. Release the decoded
+                    # input and formatting-only strings before a same-iteration
+                    # flush competes for their memory reservation.
+                    item = row = v2_row = None
+                    self._finish_csv_decode(decoded_sequence)
+                    decoded_sequence = None
+
                 now = time.monotonic()
                 with self._runtime_lock:
                     next_flush = self._csv_next_flush_monotonic
                 pending_rows = len(buffer) + len(v2_buffer)
                 if pending_rows and (pending_rows >= batch_size or (next_flush is not None and now >= next_flush)):
                     if buffer and auto_save and (not f_handle or not writer):
-                        ts = self._filename_timestamp(buffer[0][1])
-                        f_handle, writer = self._open_v1_log_file_for_drain(ts, prefix=file_prefix)
+                        f_handle, writer = open_v1(buffer[0][1], drain=True)
 
                     if buffer and auto_save and self._flush_buffer(writer, f_handle, buffer):
                         buffer.clear()
@@ -5548,8 +5681,7 @@ class CSVLoggerService:
                         self.logger.warning("CSV v1 buffer retained because v1 writer is unavailable.")
                     if v2_buffer:
                         if auto_save and csv_v2_enabled and (not v2_handle or not v2_writer):
-                            ts = self._filename_timestamp(v2_buffer[0][1])
-                            v2_handle, v2_writer = self._open_v2_log_file(ts, prefix=v2_file_prefix)
+                            v2_handle, v2_writer = open_v2(v2_buffer[0][1])
                         if auto_save and csv_v2_enabled and self._flush_v2_buffer(v2_writer, v2_handle, v2_buffer):
                             v2_buffer.clear()
                         elif auto_save and csv_v2_enabled:
@@ -5589,6 +5721,10 @@ class CSVLoggerService:
                 )
                 f_handle, writer = None, None
                 v2_handle, v2_writer = None, None
+                if not buffer:
+                    v1_file_timestamp = None
+                if not v2_buffer:
+                    v2_file_timestamp = None
                 self._buffer_size = len(buffer)
                 if buffer:
                     current_file_date = self._log_file_date(buffer[0][1])
@@ -5606,11 +5742,8 @@ class CSVLoggerService:
         if buffer:
             try:
                 if auto_save and (f_handle is None or writer is None):
-                    f_handle, writer = self._open_v1_log_file_for_drain(
-                        self._filename_timestamp(buffer[0][1]),
-                        prefix=file_prefix,
-                    )
-                if self._flush_buffer(writer, f_handle, buffer):
+                    f_handle, writer = open_v1(buffer[0][1], drain=True)
+                if self._flush_final_csv_batch(self._flush_buffer, writer, f_handle, buffer):
                     buffer.clear()
                 else:
                     shutdown_flush_succeeded = False
@@ -5621,11 +5754,8 @@ class CSVLoggerService:
         if v2_buffer:
             try:
                 if csv_v2_enabled and (v2_handle is None or v2_writer is None):
-                    v2_handle, v2_writer = self._open_v2_log_file(
-                        self._filename_timestamp(v2_buffer[0][1]),
-                        prefix=v2_file_prefix,
-                    )
-                if self._flush_v2_buffer(v2_writer, v2_handle, v2_buffer):
+                    v2_handle, v2_writer = open_v2(v2_buffer[0][1])
+                if self._flush_final_csv_batch(self._flush_v2_buffer, v2_writer, v2_handle, v2_buffer):
                     v2_buffer.clear()
                 else:
                     shutdown_flush_succeeded = False

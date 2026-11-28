@@ -21,6 +21,44 @@ main{margin-left:218px;max-width:1830px;padding:31px 36px 24px}.eyebrow{font-siz
 h1,h2,h3,.task-name{word-break:keep-all;overflow-wrap:anywhere}
 .evidence-details{border-top:1px solid var(--line);margin:13px 0;padding-top:12px;font-size:11px}.evidence-details summary{cursor:pointer;color:var(--green);font-weight:600}.evidence-details h4{font-size:11px;margin:13px 0 5px}.evidence-details ul{padding-left:17px;margin:6px 0;color:var(--muted);overflow-wrap:anywhere}.evidence-details li+li{margin-top:7px}.evidence-details .receipt{font:10px/1.8 var(--mono);overflow-wrap:anywhere}
 .worktree-note{border-left:3px solid var(--line);padding:8px 13px;margin:-10px 0 22px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}.worktree-note.changed{border-color:#c69b52;color:#76501e}
+.work-note>div{min-width:0;overflow-wrap:anywhere}
+.runtime-row td:first-child{width:auto;padding:0 16px 12px;background:#f0f6ed;border-top:0}
+.runtime-details{background:#fff;border:1px solid #cddfd0;border-radius:9px;overflow:hidden}
+.table-wrap:has(.runtime-details[open]){max-height:none}
+.runtime-details summary{list-style:none;padding:12px 13px;cursor:pointer}
+.runtime-details summary::-webkit-details-marker{display:none}
+.runtime-details summary:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.runtime-labels,.runtime-times{display:flex;flex-wrap:wrap;gap:5px 11px;align-items:center}
+.runtime-labels strong{font-size:12px}
+.runtime-toggle{margin-left:auto;color:var(--green);font-weight:600;font-size:11px}
+.runtime-toggle:after{content:' ▾'}
+.runtime-details[open] .runtime-toggle:after{content:' ▴'}
+.runtime-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:9px 0}
+.runtime-count{font-size:11px;color:var(--muted);min-width:0}
+.runtime-count b{display:block;font-size:19px;line-height:1.3;letter-spacing:-.035em;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.runtime-restore-progress{display:block;width:100%;height:10px;margin:8px 0;accent-color:var(--green)}
+.runtime-times{color:var(--muted);font-size:10px}
+.runtime-body{padding:0 13px 13px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.runtime-body h4{font-size:11px;margin:12px 0 5px;color:var(--ink)}
+.runtime-body p{margin:4px 0;color:var(--muted);font-size:11px}
+.runtime-stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;list-style:none;padding:0;margin:9px 0}
+.runtime-stages li{min-width:0;padding:6px;border-radius:5px;background:#f4f7f3;font-size:10px;line-height:1.5}
+.runtime-stages li[data-state="current"]{background:var(--mint);color:var(--green);font-weight:600}
+.runtime-stages li[data-state="failed"]{background:var(--amber-bg);color:#70451b}
+.runtime-stages small{display:block;color:var(--muted)}
+.runtime-legend{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:10px;color:var(--muted);margin-bottom:3px}
+.runtime-legend i{display:inline-block;width:8px;height:8px;margin-right:3px;border-radius:2px}
+.runtime-plot{height:39px;display:flex;gap:2px;align-items:stretch;border-bottom:1px solid var(--line)}
+.runtime-plot>span{flex:1;min-width:0;display:flex;align-items:end;justify-content:center;gap:1px}
+.runtime-plot i{width:42%;max-width:11px;border-radius:2px 2px 0 0;display:block}
+.runtime-plot i.wait{width:60%;max-width:16px}
+.runtime-plot .processed,.runtime-legend .processed{background:#287957}
+.runtime-plot .found,.runtime-legend .found{background:#a36c2f}
+.runtime-plot .wait,.runtime-legend .wait{background:#66849b}
+.runtime-axis{display:flex;justify-content:space-between;gap:7px;font-size:10px;color:var(--muted);margin-top:3px}
+.runtime-action{padding:7px 9px;background:#f4f7f3;border-radius:5px;margin-top:10px;font-size:11px}
+.runtime-action.warning{background:var(--amber-bg);color:#70451b}
+@media(max-width:620px){.runtime-row td:first-child{padding:0 8px 9px}.runtime-stages{grid-template-columns:repeat(2,minmax(0,1fr))}.runtime-count b{font-size:16px}}
 </style>
 </head>
 <body>
@@ -30,9 +68,9 @@ h1,h2,h3,.task-name{word-break:keep-all;overflow-wrap:anywhere}
 <div class="notice" id="error" role="alert" hidden></div><div class="loading" id="loading">Task Master 작업 목록을 읽고 있습니다…</div>
 <div id="content" hidden>
 <section class="stats" aria-label="전체 하위 작업 요약" id="stats"></section>
-<div class="section-heading"><h2>남은 실행 단계</h2><span class="small-label">계획에 따른 실행 순서 →</span></div>
+<div class="section-heading"><h2>실행 단계별 진행 상황</h2><span class="small-label">계획에 따른 실행 순서 →</span></div>
 <section class="flow" aria-label="단계 선택" id="phases"></section>
-<section class="work-note" aria-label="최근 개발 기록"><div class="work-note-label">LATEST ACTIVITY<br><span class="mono" id="activity-date"></span></div><div><p id="activity"></p><p id="next"></p><a href="/document/progress" target="_blank" rel="noopener">수행 기록 원문 ↗</a></div></section>
+<section class="work-note" aria-label="최근 개발 기록"><div class="work-note-label">LATEST ACTIVITY<br><span class="mono" id="activity-date"></span></div><div><p id="activity"></p><p id="model-progress" aria-label="최근 탐색 로그" hidden></p><p id="next"></p><a href="/document/progress" target="_blank" rel="noopener">수행 기록 원문 ↗</a></div></section>
 <p class="worktree-note" id="worktree" aria-label="현재 소스 상태"></p>
 <div class="workspace"><div><section class="panel"><div class="panel-header"><div class="section-heading" style="margin:0"><h2 id="list-title">하위 작업</h2><span class="small-label" id="list-count"></span></div><p>작업을 선택하면 완료 조건과 선행 작업을 확인할 수 있습니다.</p></div><div class="filter-row"><div class="search"><label for="search" class="small-label" hidden>작업 검색</label><input id="search" aria-label="작업 번호, 제목, 내용 검색" placeholder="작업 번호, 제목, 내용 검색" type="search"></div><select id="status" aria-label="상태 필터"><option value="all">전체 상태</option><option value="in-progress">진행 중</option><option value="pending">대기</option><option value="done">완료</option><option value="other">그 외</option></select></div><div class="table-wrap"><table><thead><tr><th scope="col">ID</th><th scope="col">작업 내용</th><th scope="col">상태</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty" hidden>해당 조건에 맞는 작업이 없습니다.</div></div><div class="table-foot">집계는 하위 작업 수 기준입니다. 결함 수·코드 완성도·성능 점수와는 다릅니다.</div></section><section class="issue" id="separate" hidden></section></div><div><aside class="panel detail" id="detail" aria-label="선택한 작업 상세"></aside><section class="panel evidence" id="evidence" aria-label="최근 검증 결과"></section></div></div>
 <footer class="page-footer"><span id="checked">마지막 확인 —</span><span id="source" class="source-hash"></span><span><a href="/document/plan" target="_blank" rel="noopener">실행계획</a> · <a href="/document/remaining" target="_blank" rel="noopener">미완료 목록</a> · <a href="/document/requirements" target="_blank" rel="noopener">요구사항</a></span></footer>
@@ -54,17 +92,19 @@ function renderStats(){const c=data.counts,pct=c.total?Math.round(c.done/c.total
  $('stats').innerHTML=`<div class="stat accent"><div class="stat-title">전체 하위 작업 완료</div><div class="stat-number">${c.done}<small>/ ${c.total}</small></div><div class="progress-line"><i style="width:${pct}%"></i></div><div class="stat-foot">${pct}% · 작업 수 기준</div></div><div class="stat"><div class="stat-title">진행 중</div><div class="stat-number">${c['in-progress']}<small>개</small></div><div class="stat-foot">${h(data.current.map(t=>t.id).join(', ')||'진행 중인 작업 없음')}</div></div><div class="stat"><div class="stat-title">대기 중</div><div class="stat-number">${c.pending}<small>개</small></div><div class="stat-foot">선행 단계 검증 후 진행${c.other?` · 그 외 ${c.other}개`:''}</div></div><div class="stat"><div class="stat-title">남은 실행 단계</div><div class="stat-number">${data.phases.filter(p=>p.status!=='done').length}<small>개 U</small></div><div class="stat-foot">현재 단계 포함 ${c.total-c.done}개 하위 작업</div></div>`;
 }
 function renderRows(){const q=$('search').value.trim().toLocaleLowerCase(),status=$('status').value;
+ if($('runtime-details'))runtimeOpen=$('runtime-details').open;
  const rows=allRows().filter(t=>(phase==='all'||(phase==='done'?t.status==='done':t.phase===phase))&&(status==='all'||(status==='other'?!['done','in-progress','pending'].includes(t.status):t.status===status))&&(!q||[t.id,t.title,t.description,t.details,t.parent.title].join(' ').toLocaleLowerCase().includes(q)));
  $('list-title').textContent=phase==='all'?'전체 하위 작업':phase==='done'?'완료한 하위 작업':`${phase} · 하위 작업`;
  $('list-count').textContent=`${rows.length}개 표시`;
- $('rows').innerHTML=rows.map(t=>`<tr class="task-row ${selected===t.id?'selected':''}"><td><span class="task-id">${h(t.id)}</span></td><td><button class="task-name" data-task="${h(t.id)}" aria-pressed="${selected===t.id}">${h(t.title)}</button><span class="task-parent">${h(t.parent.title)}</span>${t.dependencies.length?`<span class="dependency">선행 ${h(t.dependencies.join(' · '))}</span>`:''}</td><td>${badge(t.status)}</td></tr>`).join('');$('empty').hidden=rows.length>0;
+ $('rows').innerHTML=rows.map(t=>`<tr class="task-row ${selected===t.id?'selected':''}"><td><span class="task-id">${h(t.id)}</span></td><td><button class="task-name" data-task="${h(t.id)}" aria-pressed="${selected===t.id}">${h(t.title)}</button><span class="task-parent">${h(t.parent.title)}</span>${t.dependencies.length?`<span class="dependency">선행 ${h(t.dependencies.join(' · '))}</span>`:''}</td><td>${badge(t.status)}</td></tr>`+(t.id===data.modelTaskId?runtimeRow():'')).join('');$('empty').hidden=rows.length>0;
+ renderRuntime();
 }
 function renderDetail(){let t=allRows().find(t=>t.id===selected);if(!t){$('detail').innerHTML='<h2>작업을 선택해 주세요</h2><p class="intro">왼쪽 목록에서 작업 번호나 제목을 선택하면 상세 내용이 표시됩니다.</p>';return;}
  const details=t.details||'',condition=details.match(/검증·완료 조건:\s*([^\n]+)/)?.[1], source=details.match(/코드\/근거:\s*([^\n]+)/)?.[1];
  $('detail').innerHTML=`<div class="detail-top"><span class="mono small-label">TASK ${h(t.id)} / ${h(t.phase)}</span>${badge(t.status)}</div><h2>${h(t.title)}</h2><p class="intro">${h(t.description||'설명 미기록')}</p><div class="detail-section"><h3>완료 조건</h3><p>${h(condition||details||t.parent.testStrategy||'완료 조건 미기록')}</p></div>${source?`<div class="detail-section"><h3>코드·근거</h3><p class="dim">${h(source)}</p></div>`:''}<div class="detail-section"><h3>선행 작업</h3><div class="dependency-list">${t.dependencies.length?t.dependencies.map(id=>{const d=allRows().find(s=>s.id===id);return `<button class="dep-button" data-task="${h(id)}">${h(id)} · ${h(d?labels[d.status]:'상태 미확인')}</button>`;}).join(''):'<span class="small-label">직접 연결된 하위 선행 작업 없음</span>'}</div>${t.parent.dependencies.length?`<p class="dim" style="margin-top:10px">상위 작업 선행: ${t.parent.dependencies.map(id=>{const p=data.tasks.find(s=>s.id===id);return h(`${id} ${p?.title||''} · ${p?labels[p.status]:'미확인'}`);}).join('<br>')}</p>`:''}</div><details class="detail-section"><summary class="small-label">등록된 상세 요구사항 모두 보기</summary><p class="dim" style="margin-top:10px">${h(details)}</p><p class="dim" style="margin-top:10px">상위 검증 전략: ${h(t.parent.testStrategy||'미기록')}</p></details><div class="detail-section"><p class="dim">Task Master 상태 변경: ${h(date(t.updatedAt))}<br>등록 당시 설명과 현재 상태를 구분해 읽어 주세요.</p></div><div class="detail-actions"><a class="action primary" href="/document/remaining" target="_blank" rel="noopener">남은 조치 원문 ↗</a><a class="action" href="/document/progress" target="_blank" rel="noopener">수행 기록 ↗</a></div>`;
 }
 function renderEvidence(){const e=data.evidence,n=e.native,m=e.measurement;
- $('evidence').innerHTML=`<div class="evidence-top"><h3 style="margin:0">최근 기록된 범위 검증</h3><span class="badge ${e.status==='verified'?'done':'other'}">${e.status==='verified'?(m?'계측 기록 확인':'로그 검산 확인'):'근거 확인 필요'}</span></div>${m?`<div class="evidence-number">${m.runs.toLocaleString()}<small>회 관찰 실행</small></div><p>추적 ON/OFF ${m.pairs}쌍 · 배치 해시 확인<br>완료 ${h(date(m.completedAt))}</p><p>메모리 관찰값이며 시험 합격 수나 RSS 상한이 아닙니다.</p>`:n?`<div class="evidence-number">${n.tests.toLocaleString()}<small>개 시험 · exit ${h(n.exitCode)}</small></div><p>건너뜀 ${n.skipped}개 · ${n.seconds.toFixed(1)}초<br>완료 ${h(date(n.completedAt))}</p>`:`<p>${h(e.message)}</p>`}<p>이 결과는 해당 수정 범위의 검증입니다.<br>U 단계 전체 완료와 구분합니다.</p><details class="evidence-details" id="evidence-details"><summary>적용 범위와 남은 제약</summary><h4>검증 기록의 적용 범위</h4><p class="scope">${h(e.scope||'기록에서 범위를 확인하지 못했습니다.')}</p>${e.verdict?`<p class="receipt">${h(e.verdict)}</p>`:''}<h4>해결·검증이 남은 내용</h4>${Array.isArray(e.remaining)&&e.remaining.length?`<ul>${e.remaining.map(item=>`<li>${h(item)}</li>`).join('')}</ul>`:'<p>미완료 사항은 수행 기록 원문에서 확인하세요.</p>'}${e.sha256?`<p class="receipt">근거 SHA256<br>${h(e.sha256)}</p>`:''}</details><a href="/document/progress" target="_blank" rel="noopener" class="small-label">검증 범위·제약·전체 명령 확인 ↗</a>`;
+ $('evidence').innerHTML=`<div class="evidence-top"><h3 style="margin:0">최근 기록된 범위 검증</h3><span class="badge ${e.status==='verified'?'done':'other'}">${e.status==='verified'?(m?'계측 기록 확인':'로그 검산 확인'):'근거 확인 필요'}</span></div>${m?`<div class="evidence-number">${m.runs.toLocaleString()}<small>회 관찰 실행</small></div><p>추적 ON/OFF ${m.pairs}쌍 · 배치 해시 확인<br>완료 ${h(date(m.completedAt))}</p><p>메모리 관찰값이며 시험 합격 수나 RSS 상한이 아닙니다.</p>`:n?`<div class="evidence-number">${n.tests.toLocaleString()}<small>개 시험 · exit ${h(n.exitCode)}</small></div><p>건너뜀 ${n.skipped}개 · ${n.seconds.toFixed(1)}초<br>완료 ${h(date(n.completedAt))}</p>`:`<p>${h(e.message)}</p>`}<p>이 결과는 해당 수정 범위의 검증입니다.<br>U 단계 전체 완료와 구분합니다.</p><details class="evidence-details" id="evidence-details"><summary>적용 범위와 남은 제약</summary><h4>검증 기록의 적용 범위</h4><p class="scope">${h(e.scope||'기록에서 범위를 확인하지 못했습니다.')}</p>${e.verdict?`<p class="receipt">${h(e.verdict)}</p>`:''}<h4>이 검증 기록 작성 당시 남은 내용</h4><p>현재 남은 조치는 상단의 최근 개발 기록과 바로 다음 조치를 확인하세요.</p>${Array.isArray(e.remaining)&&e.remaining.length?`<ul>${e.remaining.map(item=>`<li>${h(item)}</li>`).join('')}</ul>`:'<p>미완료 사항은 수행 기록 원문에서 확인하세요.</p>'}${e.sha256?`<p class="receipt">근거 SHA256<br>${h(e.sha256)}</p>`:''}</details><a href="/document/progress" target="_blank" rel="noopener" class="small-label">검증 범위·제약·전체 명령 확인 ↗</a>`;
 }
 function renderWorktree(){
  const w=data.git.worktree,total=w?w.tracked+w.untracked:null;
@@ -73,8 +113,131 @@ function renderWorktree(){
   '커밋 전 변경: 추적 파일 '+w.tracked+'개 · 미추적 파일/폴더 '+w.untracked+'개. 아래 검증은 최근 문서에 연결된 기록이며, 작업 중인 모든 변경의 검증 완료를 뜻하지 않습니다.':
   '커밋 전 변경 없음. 아래 검증 결과는 기록에 명시된 범위에 한정됩니다.';
 }
-function render(){renderWorktree();renderStats();renderNavigation();renderRows();renderDetail();renderEvidence();$('activity').textContent=data.latestTitle||'최근 수행 기록 미확인';$('next').textContent=data.nextAction?`바로 다음 조치: ${data.nextAction}`:data.current.length?`현재 ${data.current.map(t=>`${t.id} ${t.title}`).join(' · ')} · 세부 미완료는 작업 상세에서 확인하세요.`:'진행 중인 하위 작업이 없습니다.';$('activity-date').textContent=data.activityUpdatedAt?`문서 갱신 ${date(data.activityUpdatedAt)}`:'';$('branch').textContent=data.git.branch||'브랜치 확인 불가';$('commit').textContent=data.git.commit?`commit ${data.git.commit.slice(0,8)}`:'커밋 확인 불가';$('source').textContent=`tasks.json · SHA256 ${data.source.sha256.slice(0,12)}`;const issues=data.separateIssues;$('separate').hidden=!issues.length;$('separate').innerHTML=issues.map(i=>`<h3><span class="mono">${h(i.id)}</span> · ${h(i.title)}</h3><p>${h(i.note)}</p><a class="small-label" href="/document/remaining" target="_blank" rel="noopener">별도 항목 확인 ↗</a>`).join('');}
-async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;try{if(location.protocol==='file:')throw new Error('이 HTML의 실시간 연동은 실행기를 통해 http://127.0.0.1:8766/에서 열어 주세요.');const response=await fetch('/api/state',{cache:'no-store',signal:AbortSignal.timeout(12000)});const next=await response.json();if(!response.ok)throw new Error(next.message||'원본 상태를 읽을 수 없습니다.');if(next.schema!=='sfl-taskmaster-dashboard-v1')throw new Error('예상한 Task Master 연결이 아닙니다.');const key=[next.revision,next.source.sha256,next.git.branch,next.git.commit,next.latestTitle,next.evidence.sha256,next.evidence.status].join('|');data=next;if(!selected)selected=data.current[0]?.id||data.tasks[0]?.subtasks[0]?.id;if(!phase)phase=data.phases.find(p=>p.taskIds.includes(selected?.split('.')[0]))?.id||data.phases.find(p=>p.status!=='done')?.id||'all';if(key!==version){version=key;render();}$('content').hidden=false;$('loading').hidden=true;$('error').hidden=true;$('connection').classList.remove('stale');$('connection').textContent='원본 연결 · 5초 갱신';$('checked').textContent=`마지막 확인 ${date(next.observedAt)} · 원본 변경 ${date(next.source.updatedAt)}`;}catch(error){$('loading').hidden=true;$('error').hidden=false;$('error').textContent=`갱신하지 못했습니다. ${error.message}${data?' 현재 화면은 마지막으로 확인한 상태입니다.':''}`;$('connection').classList.add('stale');$('connection').textContent='연결 확인 필요';}finally{busy=false;$('refresh').disabled=false;}}
+let runtimeOpen=false;
+const runtimeNumber=new Intl.NumberFormat('ko-KR');
+const runtimeCount=value=>Number.isSafeInteger(value)?runtimeNumber.format(value)+'개':'기록 대기';
+const runtimeGib=value=>Number.isFinite(value)?(value/(1024**3)).toFixed(1)+'GiB':'미확인';
+const runtimeDuration=value=>{
+ if(!Number.isFinite(value)||value<0)return '미확인';
+ const minutes=Math.floor(value/60),hours=Math.floor(minutes/60);
+ return [hours?hours+'시간':'',minutes%60?minutes%60+'분':''].filter(Boolean).join(' ')||'1분 미만';
+};
+function runtimeRow(){
+ return '<tr class="runtime-row"><td colspan="3"><details class="runtime-details" id="runtime-details"'+
+  (runtimeOpen?' open':'')+'><summary><span class="runtime-labels"><strong>'+h(data.modelTaskId)+' 전체 모델 검증</strong>'+
+  '<span id="runtime-status" class="badge in-progress">확인 대기</span><span class="runtime-toggle">상세</span></span>'+
+  '<span id="runtime-counts" class="runtime-counts"></span><span id="runtime-times" class="runtime-times"></span>'+
+  '</summary><div class="runtime-body" id="runtime-body"></div></details></td></tr>';
+}
+function runtimePlots(history){
+ if(history.length<2)return '<p>두 번째 계산 기록이 들어오면 변화를 표시합니다.</p>';
+ const changes=history.slice(1).map((point,i)=>{
+  const previous=history[i], minutes=(point.at-previous.at)/60000;
+  return {at:point.loggedAt,processed:(point.processed-previous.processed)/minutes,found:(point.distinct-previous.distinct)/minutes};
+ });
+ const scale=Math.max(1,...changes.flatMap(row=>[row.processed,row.found]));
+ const low=Math.min(...history.map(point=>point.queued)), high=Math.max(...history.map(point=>point.queued));
+ const bar=(type,height)=>'<i class="'+type+'" style="height:'+height.toFixed(2)+'%"></i>';
+ const activity=changes.map(row=>'<span title="'+h(row.at+' · 분당 처리 '+runtimeCount(Math.round(row.processed))+
+  ' · 분당 새 발견 '+runtimeCount(Math.round(row.found)))+'">'+bar('processed',row.processed/scale*100)+bar('found',row.found/scale*100)+'</span>').join('');
+ const waiting=history.map(row=>'<span title="'+h(row.loggedAt+' · 검사 대기 '+runtimeCount(row.queued))+'">'+
+  bar('wait',8+92*(high===low?0.5:(row.queued-low)/(high-low)))+'</span>').join('');
+ const clock=value=>h(value.slice(11,16));
+ return '<div class="runtime-legend"><span><i class="processed"></i>분당 처리</span><span><i class="found"></i>분당 새 발견</span></div>'+
+  '<div class="runtime-plot" role="img" aria-label="기록 사이 분당 처리와 새 발견의 변화">'+activity+'</div>'+
+  '<div class="runtime-legend"><span><i class="wait"></i>대기량 · 관측 범위 '+runtimeCount(low)+'–'+runtimeCount(high)+'</span></div>'+
+  '<div class="runtime-plot" role="img" aria-label="'+h('대기량 '+runtimeCount(history[0].queued)+'에서 '+runtimeCount(history.at(-1).queued))+'">'+waiting+'</div>'+
+  '<div class="runtime-axis"><span>'+clock(history[0].loggedAt)+'</span><span>'+clock(history.at(-1).loggedAt)+'</span></div>';
+}
+function renderRuntime(){
+ const status=$('runtime-status');
+ if(!status)return;
+ const progress=data.modelProgress,r=progress?.runtime;
+ const phase=r?.phase||'unknown';
+ const phaseLabels={running:r?.combined?'계산 중 · 두 종료 조건':progress?.condition==='CallerReturns'?'계산 중 · 두 번째 조건':'계산 중 · 첫 번째 조건',
+  temporal:'상태 탐색 완료 · 종료 조건 검사 중',
+  restoring:'저장점 불러오는 중 · 첫 번째 조건',
+  finalizing:'계산 종료 · 결과 정리 중','drain-review':'첫 번째 결과 검산 대기','caller-wait':'두 번째 조건 시작 대기',
+  'final-review':'최종 검산 확인 중',complete:'완료',failed:'중단',unknown:'실행 확인 대기'};
+ status.textContent=phaseLabels[phase]||phaseLabels.unknown;
+ status.className='badge '+(phase==='failed'||phase==='unknown'?'other':phase==='complete'?'done':'in-progress');
+ const processed=r?.processed??(Number.isSafeInteger(progress?.distinct)&&Number.isSafeInteger(progress?.queued)?progress.distinct-progress.queued:null);
+ const saved=r?.saved;
+ const restore=r?.restoration;
+ const restoreStage=restore?.stage==='index'?'복원용 인덱스 구성':'다음 탐색 후보 복원';
+ $('runtime-counts').innerHTML=restore?
+  '<span class="runtime-count">복원에서 읽은 기록<b>'+runtimeCount(restore.records)+'</b></span>'+
+  '<span class="runtime-count">이 단계에서 읽을 기록<b>'+runtimeCount(restore.total-restore.records)+'</b></span>':
+  '<span class="runtime-count">'+(saved?'저장점까지 처리한 수':'처리한 수(로그 기준)')+'<b>'+runtimeCount(processed??saved?.processed)+
+  '</b></span><span class="runtime-count">'+(saved?'저장점 당시 대기 수':'아직 기다리는 수')+'<b>'+runtimeCount(progress?.queued??saved?.queued)+'</b></span>';
+ const since=r?.startedAt?runtimeDuration((Date.parse(r.endedAt||data.observedAt)-Date.parse(r.startedAt))/1000):null;
+ const checked=r?.sample?.at?'실행 확인 '+date(r.sample.at)+(r.sample.fresh?'':' · 확인 지연'):'실행 확인 시각 대기';
+ const logged=progress?.loggedAt?'마지막 계산 기록 '+progress.loggedAt.slice(11)+' KST':'계산 기록 대기';
+ const checkpoint=r?.checkpointAt?'마지막 중간 저장 '+r.checkpointAt.slice(11)+' KST':null;
+ $('runtime-times').innerHTML=[since&&'시작 후 '+since,checked,logged,checkpoint,progress?.logStatus==='delayed'&&'새 계산 기록 대기'].filter(Boolean).map(value=>'<span>'+h(value)+'</span>').join('');
+ const steps=r?.combined?[['fullRun','두 종료 조건 검사'],['readback','원시 결과 검산'],['final','최종 판정']]:
+  [['drain','첫 번째 조건 계산'],['drainReview','첫 번째 결과 검산'],['caller','두 번째 조건 검사'],['final','최종 판정']];
+ const stepText={waiting:'대기',current:'진행 중',done:'완료',failed:'중단'};
+ const stages=steps.map(([key,name])=>{
+  const state=r?.stages?.[key]||'waiting';
+  return '<li data-state="'+h(state)+'">'+name+'<small>'+h(stepText[state]||'대기')+'</small></li>';
+ }).join('');
+ const change=r?.change;
+ const delta=change&&((change.queued===0?'대기량 변화 없음':'대기량 '+runtimeCount(Math.abs(change.queued))+(change.queued>0?' 증가':' 감소')));
+ const trend=change?'<p>최근 '+Math.round(change.minutes)+'분 동안 '+runtimeCount(change.processed)+' 처리 · '+runtimeCount(change.discovered)+' 새로 발견 · '+delta+'.</p>':'';
+ const history=Array.isArray(r?.history)?r.history:[];
+ const samples=r?.sample;
+ const hasMemory=Boolean(samples?.fresh);
+ const diskWarning=Number.isFinite(r?.diskFree)&&Number.isFinite(r?.limits?.disk)&&r.diskFree<=r.limits.disk+2*(1024**3);
+ const memoryWarning=hasMemory&&Number.isFinite(r?.limits?.memory)&&
+  [samples.freeMemory,samples.commitMargin].some(value=>Number.isFinite(value)&&value<=r.limits.memory+1024**3);
+ const warning=diskWarning||memoryWarning;
+ const reason=r?.failure?.reason||'';
+ const stopReason=/time budget exhausted|deadline/i.test(reason)?'검사 시간 상한 도달':
+  /artifact cap/i.test(reason)?'계산 자료 상한 도달':
+  /disk floor|storage guard/i.test(reason)?'디스크 보호 기준 도달':
+  /outofmemory|memory margin|commit margin/i.test(reason)?'메모리 보호 기준 관련 오류':reason||'종료 이유 확인 대기';
+ const action=r?.failure?
+  '중단 · '+date(r.failure.at)+' · '+stopReason+' · 실행 기록 확인 필요':
+  warning?[diskWarning&&'디스크 여유 확인 필요',memoryWarning&&'메모리 여유 확인 필요'].filter(Boolean).join(' · '):
+  ['running','restoring','temporal'].includes(phase)?'조치 필요 없음':
+  phase==='finalizing'?'결과 정리 중':phaseLabels[phase]||'확인 대기';
+ const capacity=r?'<p>디스크 여유 '+runtimeGib(r.diskFree)+' · 안전 기준 '+runtimeGib(r.limits.disk)+
+  '</p><p>메모리 여유 '+runtimeGib(hasMemory?samples.freeMemory:null)+
+  ' · Windows 예약 여유 '+runtimeGib(hasMemory?samples.commitMargin:null)+' · 각각 안전 기준 '+runtimeGib(r.limits.memory)+
+  '</p>':'';
+ const time=phase==='complete'?'전체 모델 판정 완료.':'전체 완료 시각 미정.'+
+  (Number.isFinite(r?.backlogMinutes)?' 현재 대기분만 약 '+runtimeDuration(r.backlogMinutes*60)+
+  '. 새 대상이 더 생기지 않고 최근 속도가 유지되는 경우입니다.':'')+
+  (r?.limits?.seconds?' '+(r.combined?'이번 검사에서 ':'조건당 ')+runtimeDuration(r.limits.seconds)+'은 실행 상한입니다.':'');
+ const activity=restore?
+  '<h4>'+restoreStage+(phase==='failed'?' · 중단 시 기록':'')+'</h4><p>'+
+  runtimeCount(restore.total)+' 중 '+runtimeCount(restore.records)+' 읽었습니다.</p>'+
+  '<progress class="runtime-restore-progress" aria-label="'+restoreStage+'" value="'+h(restore.records)+
+  '" max="'+h(restore.total)+'"></progress>'+
+  '<p>저장점까지 검사한 상태 '+runtimeCount(saved?.processed)+' · 저장 당시 대기 '+runtimeCount(saved?.queued)+
+  '. 새 상태 탐색을 시작하면 계산 수가 표시됩니다.</p>':
+  '<p>처리한 수는 발견한 수에서 대기 중인 수를 뺀 값으로, 검사 중인 일부가 포함될 수 있습니다.</p>'+
+  '<h4>최근 30분의 진행</h4>'+trend+runtimePlots(history);
+ $('runtime-body').innerHTML='<h4>무엇을 확인하는 중인가</h4><p>'+
+  (r?.combined?'관측 5개와 작업자 3명의 전체 모델에서 저장을 기다리던 작업이 정리되고, 요청에 결과가 돌아가는지 검사합니다. 종료 후 원래 모델과의 동등성과 결과를 검산합니다.':
+  progress?.condition==='CallerReturns'?'저장 결과를 기다리는 요청이 결과를 돌려받는지 검사합니다.':
+  '앱을 종료할 때 저장을 기다리던 작업이 제대로 정리되는지 가능한 상황을 검사합니다.')+
+  '</p><ol class="runtime-stages" aria-label="검증 단계">'+stages+'</ol>'+
+  activity+
+  '<h4>완료 예상</h4><p>'+h(time)+'</p>'+
+  '<div class="runtime-action'+(warning||r?.failure?' warning':'')+'">'+h(action)+capacity+'</div>';
+}
+function renderModelProgress(){
+ const latest=data.modelProgress, node=$('model-progress');
+ node.hidden=!latest;
+ if(!latest||!Number.isSafeInteger(latest.distinct)||!Number.isSafeInteger(latest.queued)){node.hidden=true;node.textContent='';return;}
+ const note=latest.logStatus==='terminal-recorded'?' · 종료 기록 생성, 판정은 아래 검증 기록 참조':
+  latest.logStatus==='delayed'?' · 로그 갱신 지연':'';
+ node.textContent=`${data.modelTaskId} ${latest.condition} · ${latest.loggedAt} KST · 고유 상태 ${latest.distinct.toLocaleString('ko-KR')}개 · 탐색 대기 ${latest.queued.toLocaleString('ko-KR')}개${note}`;
+}
+function render(){renderWorktree();renderStats();renderNavigation();renderRows();renderDetail();renderEvidence();renderModelProgress();$('activity').textContent=data.latestTitle||'최근 수행 기록 미확인';$('next').textContent=data.nextAction?`바로 다음 조치: ${data.nextAction}`:data.current.length?`현재 ${data.current.map(t=>`${t.id} ${t.title}`).join(' · ')} · 세부 미완료는 작업 상세에서 확인하세요.`:'진행 중인 하위 작업이 없습니다.';$('activity-date').textContent=data.activityUpdatedAt?`문서 갱신 ${date(data.activityUpdatedAt)}`:'';$('branch').textContent=data.git.branch||'브랜치 확인 불가';$('commit').textContent=data.git.commit?`commit ${data.git.commit.slice(0,8)}`:'커밋 확인 불가';$('source').textContent=`tasks.json · SHA256 ${data.source.sha256.slice(0,12)}`;const issues=data.separateIssues;$('separate').hidden=!issues.length;$('separate').innerHTML=issues.map(i=>`<h3><span class="mono">${h(i.id)}</span> · ${h(i.title)}</h3><p>${h(i.note)}</p><a class="small-label" href="/document/remaining" target="_blank" rel="noopener">별도 항목 확인 ↗</a>`).join('');}
+async function refresh(){if(busy)return;busy=true;$('refresh').disabled=true;try{if(location.protocol==='file:')throw new Error('이 HTML의 실시간 연동은 실행기를 통해 http://127.0.0.1:8766/에서 열어 주세요.');const response=await fetch('/api/state',{cache:'no-store',signal:AbortSignal.timeout(12000)});const next=await response.json();if(!response.ok)throw new Error(next.message||'원본 상태를 읽을 수 없습니다.');if(next.schema!=='sfl-taskmaster-dashboard-v1')throw new Error('예상한 Task Master 연결이 아닙니다.');const key=[next.structureRevision??next.revision,next.source.sha256,next.git.branch,next.git.commit,next.latestTitle,next.nextAction,next.evidence.sha256,next.evidence.status].join('|');data=next;if(!selected)selected=data.current[0]?.id||data.tasks[0]?.subtasks[0]?.id;if(!phase)phase=data.phases.find(p=>p.taskIds.includes(selected?.split('.')[0]))?.id||data.phases.find(p=>p.status!=='done')?.id||'all';if(key!==version){version=key;render();}else{renderRuntime();renderModelProgress();}$('content').hidden=false;$('loading').hidden=true;$('error').hidden=true;$('connection').classList.remove('stale');$('connection').textContent='원본 연결 · 5초 갱신';$('checked').textContent=`마지막 확인 ${date(next.observedAt)} · 원본 변경 ${date(next.source.updatedAt)}`;}catch(error){$('loading').hidden=true;$('error').hidden=false;$('error').textContent=`갱신하지 못했습니다. ${error.message}${data?' 현재 화면은 마지막으로 확인한 상태입니다.':''}`;$('connection').classList.add('stale');$('connection').textContent='연결 확인 필요';}finally{busy=false;$('refresh').disabled=false;}}
 document.addEventListener('click',event=>{const phaseButton=event.target.closest('[data-phase]');if(phaseButton&&data){phase=phaseButton.dataset.phase;const rows=allRows().filter(t=>phase==='all'||(phase==='done'?t.status==='done':t.phase===phase));selected=rows.find(t=>t.status==='in-progress')?.id||rows[0]?.id||null;renderNavigation();renderRows();renderDetail();}const taskButton=event.target.closest('[data-task]');if(taskButton&&data){selected=taskButton.dataset.task;renderRows();renderDetail();if(innerWidth<1000)$('detail').scrollIntoView({behavior:'smooth',block:'start'});}});
 $('search').addEventListener('input',renderRows);$('status').addEventListener('change',renderRows);$('refresh').addEventListener('click',refresh);refresh();setInterval(refresh,5000);
 </script>

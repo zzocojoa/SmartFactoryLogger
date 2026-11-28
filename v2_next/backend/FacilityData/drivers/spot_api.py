@@ -73,12 +73,23 @@ from backend.FacilityData.spot_observation_fact import (
     encode_spot_diagnostic_evidence_codes,
 )
 from backend.FacilityData.spot_config_provenance import build_spot_configuration_snapshot
-from backend.FacilityData.spot_image_fact import SPOT_IMAGE_FACT_FILENAME, SpotImageCaptureWriter
+from backend.FacilityData.persistence_identity import (
+    ImagePersistenceIdentity, image_persistence_identity_digest, temperature_persistence_identity,
+)
+from backend.FacilityData.spot_image_fact import SPOT_IMAGE_FACT_FILENAME, SpotImageCaptureWriter, SpotImageManifestSnapshot
+from backend.FacilityData.image_output_content import (
+    IMAGE_OUTPUT_DIGEST_SCRATCH_BYTES, image_output_decode_requirement, image_source_payload_digest,
+)
+from backend.FacilityData.image_output_evidence import (
+    IMAGE_OUTPUT_SINKS, ImageOutputIntent, ImageOutputResult, ImageOutputSource,
+)
 from backend.FacilityData.persistence_payload import (
     PayloadBudgetExceeded, decoded_string_bytes, encode_image_snapshot_payload,
     image_snapshot_encoding_workspace, prepare_json_payload,
 )
-from backend.FacilityData.persistence_pressure import StoragePressureMonitor, StoragePressureSample
+from backend.FacilityData.persistence_pressure import (
+    StoragePressureMonitor, StoragePressureSample, storage_output_counts, storage_pressure_report,
+)
 from backend.FacilityData.temperature_state import (
     TemperatureStateDecision,
     TemperatureStateInput,
@@ -158,6 +169,7 @@ _img_cache_entry: Optional[_SpotImageCacheEntry] = None
 _img_refresh_task: Optional[asyncio.Task[_SpotImageCacheEntry]] = None
 _img_accepting_requests = True
 _img_last_source: Optional[str] = None
+_img_last_storage_response: dict[str, Any] | None = None
 _img_downstream_request_count = 0
 _img_snapshot_downstream_request_count = 0
 _img_live_downstream_request_count = 0
@@ -402,6 +414,10 @@ class _SpotImageCaptureEvent:
     writer_signature: Optional[tuple[Path, Path, int, float]] = None
     capture_id: Optional[str] = None
     snapshot_text_storage_bytes: int = 0
+    output_intent: ImageOutputIntent | None = None
+    source_payload_digest: bytes | None = None
+    capture_mode: str = "event"
+    settings_identity: ImagePersistenceIdentity | None = None
 
 
 @dataclass(frozen=True)
@@ -422,6 +438,15 @@ class _ImageCaptureAdmissionBinding:
     production_scope: tuple[ImageProductionRecorder, ImageAcquisitionPlan] | None = None
 
 
+@dataclass
+class _ImageNativeInterval:
+    # The existing file owner may warm a manifest before official acquisition
+    # starts. Bind its one logical output source before tracked admission; the
+    # accounting lock serializes adoption with actual native-interval closure.
+    source: ImageOutputSource | None = None
+    closed: bool = False
+
+
 _SPOT_IMAGE_CAPTURE_QUEUE_MAX = 128
 _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT = 128 * 1024**2
 _SPOT_IMAGE_CAPTURE_QUEUE: queue.Queue[_SpotImageCaptureEvent] = queue.Queue(maxsize=_SPOT_IMAGE_CAPTURE_QUEUE_MAX)
@@ -435,8 +460,10 @@ _spot_image_capture_lock = threading.Lock()
 # memory-only shutdown snapshots. Writer construction has its own lock.
 _spot_image_capture_writer_lock = threading.Lock()
 _spot_image_capture_thread: Optional[threading.Thread] = None
+_spot_image_capture_interval: _ImageNativeInterval | None = None
 _spot_image_capture_writer: Optional[SpotImageCaptureWriter] = None
 _spot_image_capture_writer_signature: Optional[tuple[Path, Path, int, float]] = None
+_spot_image_manifest_snapshots: dict[Path, SpotImageManifestSnapshot] = {}
 _spot_image_storage_activation: Optional[tuple[str, tuple[Path, Path, int, float]]] = None
 _spot_image_storage_generation = 0
 _spot_image_initialization_retry_at: Optional[float] = None
@@ -469,11 +496,16 @@ _spot_image_decode_retained_bytes = 0
 _spot_image_decode_borrowed_bytes = 0
 _spot_image_capture_failure_count = 0
 _spot_image_capture_recovery: Optional[_SpotImageCaptureEvent] = None
+# One compact current result belongs to the existing native owner until its
+# trace transfer succeeds, including a fatal exit before the helper is called.
+# It contains no JPEG/snapshot/CSV body and is never a per-ID retry collection.
+_spot_image_capture_output_pending: ImageOutputResult | None = None
 _spot_image_capture_retry_at: Optional[float] = None
 _spot_image_capture_retry_delay = 1.0
 _spot_image_capture_retry_error_count = 0
 _spot_image_capture_recovered_count = 0
 _spot_image_capture_last_fact: Optional[Dict[str, str]] = None
+_spot_image_capture_last_settings: ImagePersistenceIdentity | None = None
 _spot_image_shutdown_baseline: Optional[Dict[str, Any]] = None
 
 
@@ -792,7 +824,7 @@ def _reserve_image_writer_payload(
     token = object()
     with _spot_image_capture_lock:
         borrowed = 0
-        if (reason == "image_fact_append_byte_limit"
+        if (reason in {"image_fact_append_byte_limit", "image_fact_output_hash_byte_limit"}
                 and threading.current_thread() is _spot_image_capture_thread
                 and _spot_image_decode_active_token in _spot_image_decode_reservations):
             # This append scope releases its formatting buffers before it
@@ -860,13 +892,23 @@ def _get_spot_image_capture_writer(
 
 
 def _start_spot_image_capture_worker(*, force: bool = False) -> None:
-    global _spot_image_capture_thread
+    global _spot_image_capture_thread, _spot_image_capture_interval
     if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set() and not force:
         return
     with _spot_image_capture_lock:
         if _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.is_set() or _image_probe_manual_recovery_required():
             return
+        # A closed predecessor is never the source for a legacy direct helper.
+        publisher = (_spot_image_production._image_outputs
+                     if _spot_image_production is not None and not _spot_image_production.snapshot()['production_closed']
+                     else None)
         if _spot_image_capture_thread is not None and _spot_image_capture_thread.is_alive():
+            interval = _spot_image_capture_interval
+            if publisher is not None and interval is not None and not interval.closed:
+                if interval.source is None:
+                    interval.source = publisher.open_source()
+                elif interval.source._publisher is not publisher:
+                    raise RuntimeError('An active native image source belongs to another run')
             return
         if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set() and not force:
             return
@@ -880,12 +922,24 @@ def _start_spot_image_capture_worker(*, force: bool = False) -> None:
         ):
             return
         _SPOT_IMAGE_CAPTURE_STOP.clear()
-        _spot_image_capture_thread = threading.Thread(
-            target=_spot_image_capture_worker,
-            name="spot-image-capture-writer",
-            daemon=True,
-        )
-        _spot_image_capture_thread.start()
+        source = publisher.open_source() if publisher is not None else None
+        interval = _ImageNativeInterval(source)
+        _spot_image_capture_interval = interval
+        try:
+            _spot_image_capture_thread = threading.Thread(
+                target=_spot_image_capture_worker,
+                args=(interval,),
+                name="spot-image-capture-writer",
+                daemon=True,
+            )
+            _spot_image_capture_thread.start()
+        except BaseException:
+            _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.set()
+            interval.closed, interval.source = True, None
+            if source is not None:
+                source._publisher.fail()
+                source.close()
+            raise
 
 
 def _request_spot_image_manifest_initialization() -> None:
@@ -971,34 +1025,88 @@ def _spot_image_capture_failure_evidence(
     }
 
 
-def _probe_spot_image_storage_if_due(writer: SpotImageCaptureWriter) -> None:
-    captured_at = time.time()
+def _probe_spot_image_storage_if_due(
+    writer: SpotImageCaptureWriter, *, recovery: _SpotImageCaptureEvent | None = None,
+) -> None:
     with config.PERSISTENCE_CONFIG_LOCK:
         mode = _spot_image_capture_mode()
         signature = _spot_image_capture_config_signature()
     with _spot_image_capture_lock:
         activation = _spot_image_storage_activation
         generation = _spot_image_storage_generation
-    if (mode == "off" or not _SPOT_IMAGE_CAPTURE_QUEUE.empty()
+        recovering_stage = _spot_image_capture_pending_stages.get(id(recovery)) if recovery is not None else None
+    if (mode == "off" or (recovery is None and not _SPOT_IMAGE_CAPTURE_QUEUE.empty())
             or _SPOT_IMAGE_CAPTURE_STOP.is_set() or _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set()
             or writer is not _spot_image_capture_writer or signature != _spot_image_capture_writer_signature
             or (generation > 0 and activation != (mode, signature))):
         return
+    if recovery is not None and (recovering_stage is None or recovering_stage.config_generation != generation
+                                 or recovery.writer_signature != signature or writer.config_generation != generation
+                                 or _spot_image_shutdown_baseline is not None):
+        return
+    captured_at = recovery.captured_at if recovery is not None else time.time()
     writer.bind_destination_probe_generation(generation)
     if writer.destination_probe_due(captured_at=captured_at, now_monotonic=time.monotonic()):
         writer.probe_storage_destinations(captured_at=captured_at)
 
 
-def _spot_image_capture_worker() -> None:
+def _spot_image_capture_worker(interval: _ImageNativeInterval | None = None) -> None:
+    # Fresh owners register before Thread.start. A preexisting manifest-only
+    # owner adopts before tracked admission, never by reading a later global
+    # recorder at exit. Both paths close after actual retention cleanup.
+    if interval is None:
+        interval = _ImageNativeInterval()
+    try:
+        _run_spot_image_capture_worker()
+    except BaseException:
+        _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.set()
+        with _spot_image_capture_lock:
+            source = interval.source
+        if source is not None:
+            source._publisher.fail()
+        pending = _spot_image_capture_output_pending
+        if pending is not None:
+            pending._intent._publisher.fail()
+        _logger.exception('SPOT image native output owner failed')
+    finally:
+        with _spot_image_capture_lock:
+            interval.closed = True
+            source, interval.source = interval.source, None
+        if source is not None:
+            source.close()
+
+
+def _publish_spot_image_output_result(result: ImageOutputResult) -> None:
+    global _spot_image_capture_output_pending
+    # One compact result stays with the existing native owner. No data writer
+    # is called by this loop and no decoded/event body survives into it.
+    publisher = result._intent._publisher
+    with _spot_image_capture_lock:
+        if _spot_image_capture_output_pending is not result:
+            raise RuntimeError('Native owner lost its original untransferred image result')
+    while not publisher.publish(result):
+        # STOP.wait() would spin after shutdown is requested. The caller's join
+        # remains bounded while this original owner retains unfinished evidence.
+        time.sleep(.05)
+    with _spot_image_capture_lock:
+        if _spot_image_capture_output_pending is not result:
+            raise RuntimeError('Image result ownership changed during trace transfer')
+        _spot_image_capture_output_pending = None
+
+
+def _run_spot_image_capture_worker() -> None:
     global _spot_image_capture_failure_count, _spot_image_capture_last_fact
+    global _spot_image_capture_last_settings
     global _spot_image_capture_last_error_at, _spot_image_capture_last_error_code, _spot_image_capture_last_error_message
     global _spot_image_capture_last_write_at, _spot_image_capture_written_count
     global _spot_image_capture_pending_payload_bytes
     global _spot_image_decode_active_token, _spot_image_decode_retained_bytes
     global _spot_image_capture_recovery, _spot_image_capture_retry_at, _spot_image_capture_retry_delay
+    global _spot_image_capture_output_pending
     global _spot_image_capture_retry_error_count, _spot_image_capture_recovered_count
     global _spot_image_initialization_retry_at, _spot_image_initialization_retry_delay
     writer: Optional[SpotImageCaptureWriter] = None
+    event: _SpotImageCaptureEvent | None = None
     try:
         while (not _SPOT_IMAGE_CAPTURE_STOP.is_set() or not _SPOT_IMAGE_CAPTURE_QUEUE.empty()
                or _SPOT_IMAGE_MANIFEST_INITIALIZATION_REQUESTED.is_set()
@@ -1014,6 +1122,10 @@ def _spot_image_capture_worker() -> None:
                     break
                 remaining = max(0.0, (_spot_image_capture_retry_at or 0.0) - time.monotonic())
                 if remaining:
+                    # A retained capture blocks the idle path. Let its original
+                    # owner check the matching destination during the backoff.
+                    if writer is not None:
+                        _probe_spot_image_storage_if_due(writer, recovery=_spot_image_capture_recovery)
                     _SPOT_IMAGE_CAPTURE_STOP.wait(min(remaining, 0.1))
                     continue
                 event = _spot_image_capture_recovery
@@ -1061,16 +1173,33 @@ def _spot_image_capture_worker() -> None:
                             writer._cleanup_retention(time.time(), allow_start=False)
                             _probe_spot_image_storage_if_due(writer)
                     continue
+            assert event is not None
             fact: Optional[Dict[str, str]] = None
             capture_error: Optional[Exception] = None
-            failure_stage = "writer_initialization"
+            failure_stage = 'output_context' if event.output_intent is not None else 'writer_initialization'
             failure_evidence = None
             decoded_snapshot = None
             processing_bytes = 0
+            output_attempt = None
+            output_result = None
+            observed_outputs: set[str] = set()
             try:
+                if event.output_intent is not None:
+                    if event.source_payload_digest is None:
+                        raise RuntimeError('Original image envelope hash is unavailable')
+                    output_attempt = event.output_intent._publisher.attempt(
+                        event.output_intent, event.source_payload_digest)
+                failure_stage = 'writer_initialization'
                 with _spot_image_capture_lock:
                     admitted_stage = _spot_image_capture_pending_stages.get(id(event))
                     generation = admitted_stage.config_generation if admitted_stage is not None else 0
+                    if event.output_intent is not None:
+                        required = image_output_decode_requirement(event.snapshot_text_storage_bytes)
+                        if (_spot_image_decode_reservations.get(id(event)) != required
+                                or required > _spot_image_decode_capacity_bytes):
+                            raise RuntimeError('Image output workspace lost its original admission')
+                        _spot_image_decode_active_token = id(event)
+                        _spot_image_decode_retained_bytes = 0
                 current_writer = _get_spot_image_capture_writer(event.writer_signature, generation=generation)
                 if writer is not None and writer is not current_writer:
                     writer.close_retention_scan()
@@ -1085,7 +1214,9 @@ def _spot_image_capture_worker() -> None:
                     with _spot_image_capture_lock:
                         reserved_decode = _spot_image_decode_reservations.get(id(event))
                         if reserved_decode is not None:
-                            if reserved_decode != required or required > _spot_image_decode_capacity_bytes:
+                            demand = (image_output_decode_requirement(text_bytes)
+                                      if event.output_intent is not None else required)
+                            if reserved_decode != demand or demand > _spot_image_decode_capacity_bytes:
                                 raise RuntimeError("Image decode capacity lost its admission binding")
                         else:
                             # Legacy direct events did not reserve a decode lease.
@@ -1115,6 +1246,12 @@ def _spot_image_capture_worker() -> None:
                 else:
                     decoded_snapshot = event.observation_snapshot
                 failure_stage = "write_capture"
+                def observe_output(sink: str, result: str, digest: bytes,
+                                   identity: tuple[int, int, int, int]) -> None:
+                    assert output_attempt is not None
+                    output_attempt.data(sink, result, digest, identity)
+                    observed_outputs.add(sink)
+
                 fact = writer.write_capture(
                     capture_id=event.capture_id,
                     image_bytes=event.image_bytes,
@@ -1124,7 +1261,11 @@ def _spot_image_capture_worker() -> None:
                     image_age_ms=event.image_age_ms,
                     link_checked_at=event.link_checked_at,
                     observation_snapshot=decoded_snapshot,
+                    **({'on_output': observe_output} if output_attempt is not None else {}),
                 )
+                snapshot = replace(writer.manifest_snapshot(event.capture_mode), settings_identity=event.settings_identity)
+                with _spot_image_capture_lock:
+                    _spot_image_manifest_snapshots[snapshot.fact_path] = snapshot
             except Exception as exc:  # pragma: no cover - exercised through integration-style tests
                 capture_error = exc
             finally:
@@ -1135,12 +1276,36 @@ def _spot_image_capture_worker() -> None:
                         event, capture_error, stage=failure_stage, error_at=time.time(),
                         failure_count=_spot_image_capture_failure_count + 1,
                     )
-                retain_for_retry = (
+                retain_for_manual = (event.output_intent is not None and output_attempt is None
+                                     and capture_error is not None)
+                if retain_for_manual:
+                    # Admission already transferred this exact body. A failed
+                    # original publisher cannot start its output attempt; keep
+                    # the event/lease/task for manual recovery, not data loss
+                    # disguised as a completed native failure.
+                    _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.set()
+                    assert event.output_intent is not None
+                    event.output_intent._publisher.fail()
+                retain_for_retry = retain_for_manual or (
                     isinstance(capture_error, OSError)
                     and not (writer is not None and writer._fact_append_uncertain)
                     and not _SPOT_IMAGE_CAPTURE_STOP.is_set()
                     and _spot_image_shutdown_baseline is None
                 )
+                if output_attempt is not None:
+                    if capture_error is not None:
+                        unresolved = ('RECOVERY_PENDING' if retain_for_retry else
+                                      'UNCERTAIN' if failure_stage == 'write_capture' else 'FAILED')
+                        for sink in IMAGE_OUTPUT_SINKS:
+                            if sink not in observed_outputs:
+                                output_attempt.data(sink, unresolved)
+                    settings_digest = (image_persistence_identity_digest(event.settings_identity.public_fields())
+                                       if event.settings_identity is not None else None)
+                    output_result = output_attempt.finish(settings_digest=settings_digest)
+                    with _spot_image_capture_lock:
+                        if _spot_image_capture_output_pending is not None:
+                            raise RuntimeError('Native image owner already retains an untransferred result')
+                        _spot_image_capture_output_pending = output_result
                 reserved_bytes = event.reserved_payload_bytes
                 event_token = id(event)
                 if retain_for_retry:
@@ -1149,6 +1314,7 @@ def _spot_image_capture_worker() -> None:
                 # Drop temporary decoded copies before returning reservations.
                 capture_error = None
                 decoded_snapshot = None
+                output_attempt = None
                 # Outcome accounting and Queue.task_done() are one atomic state
                 # transition. Shutdown can therefore never observe a recorded
                 # failure while the same capture still appears unfinished.
@@ -1165,14 +1331,18 @@ def _spot_image_capture_worker() -> None:
                         _sync_image_decode_capacity_locked()
                     # Remove the stage before this object's id can be reused
                     # by a producer, and release payload before its budget.
-                    del event
+                    completed_settings = event.settings_identity
+                    event = None
                     if retain_for_retry:
                         _spot_image_capture_retry_error_count += 1
-                        _spot_image_capture_retry_at = time.monotonic() + _spot_image_capture_retry_delay
-                        _spot_image_capture_retry_delay = min(30.0, _spot_image_capture_retry_delay * 2.0)
+                        _spot_image_capture_retry_at = (None if retain_for_manual else
+                                                       time.monotonic() + _spot_image_capture_retry_delay)
+                        if not retain_for_manual:
+                            _spot_image_capture_retry_delay = min(30.0, _spot_image_capture_retry_delay * 2.0)
                         _spot_image_capture_pending_payload_bytes -= processing_bytes
                         assert failure_evidence is not None
-                        failure_evidence["event"] = "spot_image_capture_retry_pending"
+                        failure_evidence["event"] = ('spot_image_capture_manual_recovery_pending'
+                                                     if retain_for_manual else 'spot_image_capture_retry_pending')
                         failure_evidence["failure_count"] = _spot_image_capture_failure_count
                         failure_evidence["retry_error_count"] = _spot_image_capture_retry_error_count
                         failure_evidence["next_retry_at_monotonic"] = _spot_image_capture_retry_at
@@ -1180,6 +1350,7 @@ def _spot_image_capture_worker() -> None:
                         _spot_image_capture_written_count += 1
                         _spot_image_capture_last_write_at = time.time()
                         _spot_image_capture_last_fact = dict(fact)
+                        _spot_image_capture_last_settings = completed_settings
                         _spot_image_capture_last_error_code = None
                         _spot_image_capture_last_error_message = None
                     else:
@@ -1197,6 +1368,12 @@ def _spot_image_capture_worker() -> None:
                         _spot_image_capture_retry_delay = 1.0
                         _spot_image_capture_pending_payload_bytes -= reserved_bytes + processing_bytes
                         _SPOT_IMAGE_CAPTURE_QUEUE.task_done()
+            # Data counters/queue completion refer to data, not trace ACKs.
+            # The live source and pending result keep overall close incomplete.
+            fact = None
+            if output_result is not None:
+                _publish_spot_image_output_result(output_result)
+                output_result = None
             if failure_evidence is not None:
                 # Default stderr formatting drops LogRecord.extra. Keep the safe
                 # capture identity in the message even after later writes recover.
@@ -1207,12 +1384,21 @@ def _spot_image_capture_worker() -> None:
                         "error_type": failure_evidence["error_type"],
                     },
                 )
-            if retain_for_retry and failure_stage == "writer_initialization":
-                _SPOT_IMAGE_MANIFEST_INITIALIZATION_FAILED.set()
+            if retain_for_retry and (failure_stage == "writer_initialization" or retain_for_manual):
+                if not retain_for_manual:
+                    _SPOT_IMAGE_MANIFEST_INITIALIZATION_FAILED.set()
                 # Keep the same event, queue task and payload reservation for
                 # the replacement owner; the service tick cannot overlap us.
                 break
 
+    except BaseException:
+        # An unexpected exit before native task completion retains the exact
+        # body and byte lease for manual recovery. The wrapper's failure latch
+        # prevents a replacement owner from silently accepting more work.
+        if event is not None:
+            with _spot_image_capture_lock:
+                _spot_image_capture_recovery = event
+        raise
     finally:
         if writer is not None:
             try:
@@ -1237,7 +1423,8 @@ def stop_spot_image_capture_writer(timeout_sec: float = 2.0) -> bool:
     if thread is not None and thread.is_alive():
         thread.join(timeout=max(0.0, timeout_sec))
     with _spot_image_capture_lock:
-        preparation_drained = not _spot_image_capture_preparations and _spot_image_capture_pending_payload_bytes == 0
+        preparation_drained = (not _spot_image_capture_preparations and _spot_image_capture_pending_payload_bytes == 0
+                               and _spot_image_capture_output_pending is None)
     return (preparation_drained and not _SPOT_IMAGE_MANIFEST_INITIALIZATION_REQUESTED.is_set()
             and not _SPOT_IMAGE_MANIFEST_INITIALIZATION_FAILED.is_set()
             and not _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.is_set()
@@ -1310,6 +1497,8 @@ def _image_shutdown_status_locked() -> Dict[str, Any]:
     initialization_failed = _SPOT_IMAGE_MANIFEST_INITIALIZATION_FAILED.is_set()
     owner_release_failed = _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.is_set()
     probe_manual_recovery = _image_probe_manual_recovery_required()
+    publisher = _spot_image_production._image_outputs if _spot_image_production is not None else None
+    output_state = publisher.snapshot() if publisher is not None else None
     stages = tuple(_spot_image_capture_pending_stages.values())
     timing_known = (len(stages) == unfinished
                     and all(stage.clock_domain == clock_domain_id() for stage in stages))
@@ -1317,6 +1506,7 @@ def _image_shutdown_status_locked() -> Dict[str, Any]:
     writes_drained = (bool(baseline) and blocked and stopping and not alive and queued == 0
                       and unfinished == 0 and accounting and not initialization_pending
                       and not _spot_image_capture_preparations and _spot_image_capture_pending_payload_bytes == 0
+                      and _spot_image_capture_output_pending is None
                       and not owner_release_failed and not probe_manual_recovery)
     return {
         "shutdown_id": baseline.get("shutdown_id"),
@@ -1338,6 +1528,7 @@ def _image_shutdown_status_locked() -> Dict[str, Any]:
         "written_count": _spot_image_capture_written_count,
         "failure_count": failures,
         "pending_recovery": int(_spot_image_capture_recovery is not None),
+        "pending_output_publication_count": int(_spot_image_capture_output_pending is not None),
         "retry_error_count": _spot_image_capture_retry_error_count,
         "recovered_count": _spot_image_capture_recovered_count,
         "next_retry_at_monotonic": _spot_image_capture_retry_at,
@@ -1366,10 +1557,12 @@ def _image_shutdown_status_locked() -> Dict[str, Any]:
         "owner_release_failed": owner_release_failed,
         "probe_manual_recovery_required": probe_manual_recovery,
         "writes_drained": writes_drained,
+        "image_persistence_outcomes": output_state,
         # This is evidence of unresolved writes, not an image-loss estimate.
         "integrity_unresolved": failures > 0 or _spot_image_capture_retry_error_count > 0
         or _spot_image_capture_dropped_count > 0
-        or not writes_drained or delta is None or initialization_failed,
+        or not writes_drained or delta is None or initialization_failed
+        or (output_state is not None and not output_state['outputs_drained']),
     }
 
 
@@ -1397,6 +1590,31 @@ def get_spot_image_capture_shutdown_status() -> Dict[str, Any]:
     """Return a fresh, memory-only snapshot; this does not request shutdown."""
     with _spot_image_capture_lock:
         return _image_shutdown_status_locked()
+
+
+def get_spot_image_manifest_snapshots() -> tuple[str | None, tuple[SpotImageManifestSnapshot, ...]]:
+    """Read the latest summary per fact path once the image shutdown has drained."""
+    with _spot_image_capture_lock:
+        if not _spot_image_manifest_snapshots:
+            return None, ()
+        state = _image_shutdown_status_locked()
+        if (state["shutdown_id"] is None or not state["writes_drained"]
+                or state["failure_count"] or state["retry_error_count"]):
+            raise RuntimeError("SPOT image fact closeout has unresolved writes")
+        return state["shutdown_id"], tuple(_spot_image_manifest_snapshots.values())
+
+
+def publish_spot_image_manifest(
+    shutdown_id: str, snapshot: SpotImageManifestSnapshot, staged: Path, final_path: Path,
+) -> None:
+    """Fence the atomic publication against a restart or a changed fact file."""
+    with _spot_image_capture_lock:
+        state = _image_shutdown_status_locked()
+        if (state["shutdown_id"] != shutdown_id or not state["writes_drained"]
+                or _spot_image_manifest_snapshots.get(snapshot.fact_path) is not snapshot
+                or not snapshot.matches_file()):
+            raise RuntimeError("SPOT image fact changed before final manifest publication")
+        staged.replace(final_path)
 
 
 def get_spot_image_storage_pressure_samples() -> tuple[StoragePressureSample, ...]:
@@ -1445,6 +1663,10 @@ def get_spot_image_storage_pressure_samples() -> tuple[StoragePressureSample, ..
             count_limit=_SPOT_IMAGE_CAPTURE_QUEUE_MAX, byte_limit=_SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT,
             writer_alive=state["worker_alive"], manual_recovery_required=bool(manual),
             budget_pending_count=state["unfinished_tasks"], budget_pending_bytes=state["pending_payload_bytes"],
+            probe_status=probe.get("probe_status"), probe_checked_monotonic=probe.get("probe_checked_monotonic"),
+            last_probe_success_monotonic=probe.get("last_probe_success_monotonic"),
+            last_error_code=probe.get("file_check_error_type") or probe.get("probe_error_type"),
+            output_counts=storage_output_counts(state["image_persistence_outcomes"], binding[1], scope="runtime_sink"),
         ))
     unbound_count = state["unfinished_tasks"] - state["pending_stage_count"]
     unbound_bytes = (state["pending_payload_bytes"] - state["pending_capture_payload_bytes"]
@@ -1460,6 +1682,16 @@ def get_spot_image_storage_pressure_samples() -> tuple[StoragePressureSample, ..
             writer_alive=state["worker_alive"],
         ))
     return tuple(samples)
+
+
+def get_spot_storage_pressure_report() -> dict[str, Any]:
+    monitor = _storage_pressure_monitor
+    return monitor.report() if monitor is not None else storage_pressure_report()
+
+
+def get_spot_temperature_trace_failure_count() -> int | None:
+    recorder = _spot_temperature_production
+    return recorder._trace.snapshot()["failure_count"] if recorder is not None else None
 
 
 def stop_spot_image_capture_for_shutdown(timeout_sec: float = 2.0) -> bool:
@@ -1483,6 +1715,7 @@ def stop_spot_image_capture_for_shutdown(timeout_sec: float = 2.0) -> bool:
 
 def _reset_spot_image_capture_state_for_tests() -> None:
     global _spot_image_capture_writer, _spot_image_capture_writer_signature, _spot_image_capture_thread
+    global _spot_image_capture_interval
     global _spot_image_capture_enqueued_count, _spot_image_capture_written_count, _spot_image_capture_dropped_count
     global _spot_image_capture_dropped_oversize_count, _spot_image_capture_dropped_queue_full_count
     global _spot_image_capture_dropped_pending_limit_count
@@ -1493,12 +1726,15 @@ def _reset_spot_image_capture_state_for_tests() -> None:
     global _spot_image_capture_failure_count, _spot_image_capture_last_enqueue_at, _spot_image_capture_last_write_at
     global _spot_image_capture_last_error_at, _spot_image_capture_last_error_code, _spot_image_capture_last_error_message
     global _spot_image_capture_last_fact, _spot_image_shutdown_baseline
+    global _spot_image_capture_last_settings
     global _spot_image_capture_last_enqueue_monotonic
     global _spot_image_capture_recovery, _spot_image_capture_retry_at, _spot_image_capture_retry_delay
+    global _spot_image_capture_output_pending
     global _spot_image_capture_retry_error_count, _spot_image_capture_recovered_count
     global _spot_image_storage_activation, _spot_image_storage_generation
     global _spot_image_initialization_retry_at, _spot_image_initialization_retry_delay
     stop_spot_image_capture_writer(timeout_sec=0.5)
+    _spot_image_capture_output_pending = None
     if _spot_image_capture_recovery is not None:
         _spot_image_capture_recovery = None
         _SPOT_IMAGE_CAPTURE_QUEUE.task_done()
@@ -1513,6 +1749,8 @@ def _reset_spot_image_capture_state_for_tests() -> None:
         _spot_image_capture_writer_signature = None
     with _spot_image_capture_lock:
         _spot_image_capture_thread = None
+        _spot_image_capture_interval = None
+        _spot_image_manifest_snapshots.clear()
         _spot_image_capture_enqueued_count = 0
         _spot_image_capture_written_count = 0
         _spot_image_capture_dropped_count = 0
@@ -1542,6 +1780,7 @@ def _reset_spot_image_capture_state_for_tests() -> None:
         _spot_image_capture_last_error_code = None
         _spot_image_capture_last_error_message = None
         _spot_image_capture_last_fact = None
+        _spot_image_capture_last_settings = None
         _spot_image_shutdown_baseline = None
         _spot_image_storage_activation = None
         _spot_image_storage_generation = 0
@@ -1556,6 +1795,7 @@ def _reset_spot_image_capture_state_for_tests() -> None:
 
 def _reset_spot_image_request_state_for_tests() -> None:
     global _img_fetch_lock, _img_cache_entry, _img_refresh_task, _img_accepting_requests, _img_last_source
+    global _img_last_storage_response
     global _img_capture_preparation_task
     global _img_downstream_request_count, _img_upstream_request_count, _img_cache_hit_count
     global _img_http_dispatch_count, _img_storage_suppressed_task_count
@@ -1584,6 +1824,7 @@ def _reset_spot_image_request_state_for_tests() -> None:
     _img_refresh_task = None
     _img_accepting_requests = True
     _img_last_source = None
+    _img_last_storage_response = None
     _img_downstream_request_count = 0
     _img_snapshot_downstream_request_count = 0
     _img_live_downstream_request_count = 0
@@ -1665,6 +1906,12 @@ def _spot_image_capture_fact_stats_if_available() -> tuple[Optional[int], Option
         _spot_image_capture_writer_lock.release()
 
 
+def get_spot_image_settings_identity() -> dict[str, Any] | None:
+    with _spot_image_capture_lock:
+        settings = _spot_image_capture_last_settings
+    return settings.public_fields() if settings is not None else None
+
+
 def get_spot_image_capture_health(*, wait_for_manifest: bool = True) -> Dict[str, Any]:
     fact_row_count, fact_sha256, fact_manifest_state_ready = (
         _spot_image_capture_fact_stats() if wait_for_manifest
@@ -1699,6 +1946,7 @@ def get_spot_image_capture_health(*, wait_for_manifest: bool = True) -> Dict[str
             "pending_payload_byte_limit": _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT,
             "failure_count": _spot_image_capture_failure_count,
             "pending_recovery": int(_spot_image_capture_recovery is not None),
+            "pending_output_publication_count": int(_spot_image_capture_output_pending is not None),
             "retry_error_count": _spot_image_capture_retry_error_count,
             "recovered_count": _spot_image_capture_recovered_count,
             "next_retry_at_monotonic": _spot_image_capture_retry_at,
@@ -1708,10 +1956,15 @@ def get_spot_image_capture_health(*, wait_for_manifest: bool = True) -> Dict[str
             "last_error_code": _spot_image_capture_last_error_code,
             "last_error_message": _spot_image_capture_last_error_message,
             "last_capture_id": last_fact.get("spot_image_capture_id"),
+            "settings_identity": (_spot_image_capture_last_settings.public_fields()
+                                  if _spot_image_capture_last_settings is not None else None),
             "last_capture_path": last_fact.get("spot_image_path"),
             "last_capture_link_status": last_fact.get("spot_image_link_status"),
             "last_capture_link_age_ms": last_fact.get("spot_image_link_age_ms"),
             "last_capture_linked_observation_key": last_fact.get("spot_image_linked_observation_key"),
+            "image_persistence_outcomes": (
+                _spot_image_production._image_outputs.snapshot()
+                if _spot_image_production is not None and _spot_image_production._image_outputs is not None else None),
         }
 
 
@@ -1899,7 +2152,9 @@ def _bind_spot_image_production(
     if scope is None:
         return binding  # Legacy direct helpers do not invent an acquisition run.
     recorder, plan = scope
-    rejected = recorder.bind(plan, binding.stage.config_generation, binding.stage.destinations)
+    settings = binding.capture.settings_identity
+    rejected = recorder.bind(plan, binding.stage.config_generation, binding.stage.destinations,
+                             settings_identity=settings.public_fields() if settings is not None else None)
     if rejected is not None:
         _release_spot_image_preparation(binding)
         with _spot_image_capture_lock:
@@ -1995,6 +2250,9 @@ def _check_image_admission_locked(
     global _spot_image_capture_dropped_pending_limit_count
     if _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set():
         return ImageCaptureAdmissionResult("REJECTED_CLOSED", "persistence_closed", capture_id)
+    if _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.is_set():
+        _spot_image_capture_dropped_count += 1
+        return ImageCaptureAdmissionResult('REJECTED_UNAVAILABLE', 'image_output_owner_failed', capture_id)
     if _image_probe_manual_recovery_required():
         _spot_image_capture_dropped_count += 1
         return ImageCaptureAdmissionResult("REJECTED_UNAVAILABLE", "image_probe_manual_recovery", capture_id)
@@ -2037,7 +2295,8 @@ def _bind_spot_image_capture_admission_locked(
         return ImageCaptureAdmissionResult("REJECTED_LIMIT", "image_too_large", capture_id)
     link_checked_at: Optional[float] = None
     snapshot = None
-    if bool(getattr(config, "SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION", True)):
+    link_to_observation = bool(getattr(config, "SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION", True))
+    if link_to_observation:
         link_checked_at = time.time()
         snapshot = get_spot_temperature_poll_snapshot()
     if not _should_enqueue_spot_image_capture(mode, snapshot):
@@ -2053,15 +2312,23 @@ def _bind_spot_image_capture_admission_locked(
     capture = _SpotImageCaptureEvent(
         image_bytes=bytes(image_bytes), captured_at=captured_at, source_url=image_url,
         source=source, image_age_ms=image_age_ms, link_checked_at=link_checked_at,
-        observation_snapshot=snapshot, writer_signature=signature, capture_id=capture_id,
+        observation_snapshot=snapshot, writer_signature=signature, capture_id=capture_id, capture_mode=mode,
     )
     with _spot_image_capture_lock:
         rejected = _check_image_admission_locked(min_interval_sec, capture_id, include_preparations=True)
         if rejected is not None:
             return rejected
         _bind_spot_image_activation_locked((mode, signature))
+        generation = _spot_image_storage_generation
+        if (capture_id and _spot_image_submission_scope.get() is not None
+                and finite_number(min_interval_sec) is not None and finite_number(signature[3]) is not None):
+            settings = ImagePersistenceIdentity(
+                capture_id, generation, _SPOT_RUNTIME_GIT_COMMIT, mode, max_bytes, min_interval_sec,
+                signature[2], link_to_observation, signature[3])
+            if image_persistence_identity_digest(settings.public_fields()) is not None:
+                capture = replace(capture, settings_identity=settings)
         stage = _ImageCapturePendingStage(
-            time.monotonic(), clock_domain_id(), _spot_image_storage_generation,
+            time.monotonic(), clock_domain_id(), generation,
             (("image_fact", fact_key), ("image_jpeg", jpeg_key)), 0)
         token = object()
         _spot_image_capture_preparations.add(token)
@@ -2079,20 +2346,25 @@ def _enqueue_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) ->
     image_bytes = binding.capture.image_bytes
     snapshot = binding.capture.observation_snapshot
     capture_id = binding.capture.capture_id
+    intent = binding.production_scope[1].output_intent if binding.production_scope is not None else None
     with _spot_image_capture_lock:
         available = _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT - _spot_image_capture_pending_payload_bytes
         decode_capacity = _spot_image_decode_capacity_bytes
     reserved_bytes = transferred_bytes = 0
     prepared_snapshot = snapshot_payload = event = None
     try:
+        if intent is not None:
+            assert capture_id is not None
+            intent.claim(capture_id, binding.stage.config_generation, binding.stage.destinations)
+        hash_scratch = IMAGE_OUTPUT_DIGEST_SCRATCH_BYTES if intent is not None else 0
         workspace = text_bytes = 0
         if snapshot is not None:
             prepared_snapshot, payload_bound, characters, width = prepare_json_payload(
-                snapshot, available - len(image_bytes) + decode_capacity, text_copies=2,
+                snapshot, available - len(image_bytes) - hash_scratch + decode_capacity, text_copies=2,
             )
             text_bytes = characters * width
             workspace = image_snapshot_encoding_workspace(payload_bound, characters, width)
-        required = len(image_bytes) + workspace
+        required = len(image_bytes) + workspace + hash_scratch
         with _spot_image_capture_lock:
             if _spot_image_capture_pending_payload_bytes + required > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT:
                 raise PayloadBudgetExceeded
@@ -2105,16 +2377,25 @@ def _enqueue_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) ->
             if len(snapshot_payload) > payload_bound:
                 raise ValueError("Image snapshot exceeded its preflight bound")
         payload_size = len(image_bytes) + (len(snapshot_payload) if snapshot_payload is not None else 0)
+        source_digest = None
+        if intent is not None:
+            assert capture_id is not None
+            source_digest = image_source_payload_digest(capture_id=capture_id,
+                captured_at=binding.capture.captured_at, image_digest=hashlib.sha256(image_bytes).digest(),
+                source_url=binding.capture.source_url, source=binding.capture.source,
+                image_age_ms=binding.capture.image_age_ms, link_checked_at=binding.capture.link_checked_at,
+                observation_snapshot=prepared_snapshot)
         event = replace(
             binding.capture,
             observation_snapshot=snapshot_payload, reserved_payload_bytes=payload_size,
             snapshot_text_storage_bytes=text_bytes,
+            output_intent=intent, source_payload_digest=source_digest,
         )
         with _spot_image_capture_lock:
             rejected = _check_image_admission_locked(binding.min_interval_sec, capture_id, include_preparations=False)
             if rejected is not None:
                 return rejected
-            decode_required = 2 * text_bytes
+            decode_required = image_output_decode_requirement(text_bytes) if intent is not None else 2 * text_bytes
             decode_delta = max(0, decode_required - _spot_image_decode_capacity_bytes)
             if (_spot_image_capture_pending_payload_bytes - reserved_bytes + payload_size + decode_delta
                     > _SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT):
@@ -2126,11 +2407,17 @@ def _enqueue_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) ->
             reserved_bytes = payload_size
             _spot_image_workspace_stages[binding.token] = replace(binding.stage, payload_bytes=payload_size)
             try:
-                _SPOT_IMAGE_CAPTURE_QUEUE.put_nowait(event)
+                if intent is None:
+                    _SPOT_IMAGE_CAPTURE_QUEUE.put_nowait(event)
+                else:
+                    intent._publisher.accept(intent, commit_admission=partial(_SPOT_IMAGE_CAPTURE_QUEUE.put_nowait, event))
             except queue.Full:
                 _spot_image_capture_dropped_count += 1
                 _spot_image_capture_dropped_queue_full_count += 1
                 return ImageCaptureAdmissionResult("REJECTED_FULL", "queue_full", capture_id)
+            except ValueError:
+                _spot_image_capture_dropped_count += 1
+                return ImageCaptureAdmissionResult('REJECTED_UNAVAILABLE', 'image_output_publisher_unavailable', capture_id)
             transferred_bytes = payload_size
             admitted_monotonic = time.monotonic()
             # Preparation can overlap a later config publication. Preserve this
@@ -2171,7 +2458,16 @@ def _enqueue_bound_spot_image_capture(binding: _ImageCaptureAdmissionBinding) ->
                 _spot_image_capture_pending_payload_bytes -= reserved_bytes - transferred_bytes
                 if binding.token in _spot_image_capture_preparations:
                     _spot_image_workspace_stages[binding.token] = binding.stage
-    _start_spot_image_capture_worker()
+    try:
+        _start_spot_image_capture_worker()
+    except Exception:
+        # The queue transfer already happened. Preserve its ACCEPTED
+        # disposition and original queued body; the owner latch blocks more
+        # work and shutdown stays incomplete until manual recovery.
+        _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.set()
+        if intent is not None:
+            intent._publisher.fail()
+        _logger.exception('SPOT image accepted capture has no started native owner')
     return ImageCaptureAdmissionResult("ACCEPTED", None, capture_id)
 
 
@@ -2469,6 +2765,9 @@ def _spot_image_response(
 ) -> tuple[bytes, Dict[str, Any]]:
     global _img_last_source
     _img_last_source = source
+    storage = _record_spot_image_storage_response(
+        source, upstream_suppressed=upstream_suppressed,
+        retry_after_sec=math.ceil(max(1.0, _spot_image_cache_ttl_sec(profile))) if upstream_suppressed else None)
     return entry.image_bytes, {
         "status": "ok",
         "source": source,
@@ -2477,10 +2776,20 @@ def _spot_image_response(
         "age_ms": _spot_image_cache_age_ms(entry),
         "image_path": "/image.jpg",
         "profile": profile,
-        "image_upstream_suppressed": upstream_suppressed,
-        "suppression_reason": "storage_pressure" if upstream_suppressed else None,
-        "retry_after_sec": math.ceil(max(1.0, _spot_image_cache_ttl_sec(profile))) if upstream_suppressed else None,
+        **storage,
     }
+
+
+def _record_spot_image_storage_response(source: str, *, upstream_suppressed: bool,
+                                        retry_after_sec: int | None) -> dict[str, Any]:
+    global _img_last_storage_response
+    dispatch = {"cache": "not_dispatched", "upstream": "dispatched", "coalesced": "coalesced"}.get(source)
+    data = {"image_upstream_dispatch": "not_dispatched" if upstream_suppressed else dispatch,
+            "image_upstream_suppressed": upstream_suppressed,
+            "suppression_reason": "storage_pressure" if upstream_suppressed else None,
+            "retry_after_sec": retry_after_sec}
+    _img_last_storage_response = data
+    return data
 
 
 def _spot_diagnostic_storage_suppressed() -> bool:
@@ -2512,7 +2821,9 @@ def _spot_image_pressure_response(profile: SpotImageProfile) -> tuple[bytes, Dic
     if entry is not None and entry.image_url == image_url:
         _img_cache_hit_count += 1
         return _spot_image_response(entry, profile=profile, source="cache", upstream_suppressed=True)
-    raise SpotStoragePressureError(math.ceil(max(1.0, _spot_image_cache_ttl_sec(profile))))
+    retry_after = math.ceil(max(1.0, _spot_image_cache_ttl_sec(profile)))
+    _record_spot_image_storage_response("", upstream_suppressed=True, retry_after_sec=retry_after)
+    raise SpotStoragePressureError(retry_after)
 
 
 def _resolve_spot_temperature_url() -> str:
@@ -3412,7 +3723,7 @@ def _submit_spot_observation_fact(snapshot: Dict[str, Any]) -> Optional[Concurre
                 future.set_result(plan.result)
             else:
                 try:
-                    future = owner.submit_detailed(snapshot)
+                    future = owner.submit_detailed(snapshot, output_intent=plan.output_intent)
                 except Exception:
                     future = ConcurrentFuture()
                     future.set_result(FactAdmissionResult(
@@ -3740,6 +4051,11 @@ def get_spot_temperature_poll_snapshot() -> Optional[Dict[str, Any]]:
         return dict(_spot_temperature_snapshot)
 
 
+def get_spot_temperature_settings_identity() -> dict[str, Any] | None:
+    snapshot = get_spot_temperature_poll_snapshot()
+    return temperature_persistence_identity(snapshot) if snapshot is not None else None
+
+
 def _spot_source_freshness_for_snapshot(
     snapshot: Optional[Dict[str, Any]],
     now: float,
@@ -3882,6 +4198,7 @@ def _build_spot_temperature_snapshot_diagnostics(now: float) -> Dict[str, Any]:
         snapshot_age_ms = (now - float(completed_at)) * 1000.0
 
     payload = {k: v for k, v in snapshot.items() if not k.startswith("_")}
+    payload["temperature_settings_identity"] = temperature_persistence_identity(snapshot)
     diagnostics_captured_monotonic = _positive_float_or_none(
         snapshot.get("_diagnostics_captured_monotonic")
     )
@@ -4103,6 +4420,7 @@ def get_spot_diagnostics() -> Dict[str, Any]:
     payload: Dict[str, Any] = {
         "image_status": "error" if _img_last_error_code else ("ok" if _img_last_success_at else "idle"),
         "image_source": _img_last_source,
+        **(_img_last_storage_response or {}),
         "failure_count": int(_img_failure_count),
         "last_error_at": float(_img_last_error) if _img_last_error else None,
         "last_error_code": _img_last_error_code,
@@ -4206,6 +4524,13 @@ def get_spot_diagnostics() -> Dict[str, Any]:
     payload.update(_spot_background_request_budget())
     payload.update(_spot_source_port_diagnostics())
     payload.update(_build_spot_temperature_snapshot_diagnostics(now))
+    with _spot_diagnostics_lock:
+        sweep = _spot_diagnostics_snapshot
+        if sweep is not None:
+            payload["latest_diagnostic_sweep"] = {
+                "capture_status": sweep.get("diagnostics_capture_status"),
+                "field_status": dict(sweep.get("diagnostics_field_status") or {}),
+            }
     payload.update(_build_internal_temperature_diagnostics(now, include_cached_at=False))
     payload["diagnostic_request_journal"] = _spot_diagnostic_request_journal_snapshot()
     return payload
@@ -5027,6 +5352,7 @@ async def _start_spot_poll_loop(
     global _storage_pressure_monitor, _spot_shutdown_pressure_monitor_stopped
     global _spot_journal_initialization_task
     global _spot_temperature_production, _spot_image_production
+    global _spot_image_shutdown_baseline
     if _spot_journal_initialization_task is not None:
         raise RuntimeError("SPOT journal initialization shutdown is incomplete")
     if _spot_poll_task and not _spot_poll_task.done():
@@ -5040,6 +5366,17 @@ async def _start_spot_poll_loop(
     with _spot_image_capture_lock:
         if _spot_image_capture_preparations:
             raise RuntimeError("SPOT image preparation shutdown is incomplete")
+        alive_image_owner = _spot_image_capture_thread is not None and _spot_image_capture_thread.is_alive()
+        interval = _spot_image_capture_interval
+        warm_owner = (alive_image_owner and interval is not None and not interval.closed
+                      and interval.source is None and not _SPOT_IMAGE_CAPTURE_STOP.is_set()
+                      and not _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.is_set())
+        if ((alive_image_owner and not warm_owner) or _SPOT_IMAGE_CAPTURE_QUEUE.unfinished_tasks):
+            raise RuntimeError('SPOT image capture owner shutdown is incomplete')
+        if _SPOT_IMAGE_CAPTURE_OWNER_RELEASE_FAILED.is_set():
+            raise RuntimeError('SPOT image capture owner release is unconfirmed')
+        if _SPOT_IMAGE_MANIFEST_INITIALIZATION_FAILED.is_set():
+            raise RuntimeError('SPOT image initialization has a recorded failure')
     if _spot_diagnostics_task is not None or _internal_temperature_task is not None:
         # Late completion does not reap an old generation's task or evidence.
         # Only explicit stop may clear these references before a fresh start.
@@ -5051,10 +5388,23 @@ async def _start_spot_poll_loop(
     if (_spot_temperature_production is not None
             and not _spot_temperature_production.snapshot()['terminal_evidence_committed']):
         raise RuntimeError('SPOT temperature production terminal evidence is incomplete')
+    if _spot_temperature_production is not None:
+        prior_output = _spot_temperature_production.snapshot()
+        if (prior_output['output_tracking_enabled'] and (not prior_output['output_evidence_complete']
+                                                       or prior_output['trace']['failure_count'])):
+            raise RuntimeError('SPOT temperature output evidence is incomplete or has a recorded failure')
     if _spot_image_production is not None:
         image_evidence = _spot_image_production.snapshot()
         if not image_evidence['released'] or not image_evidence['terminal_evidence_committed']:
             raise RuntimeError('SPOT image production evidence shutdown is incomplete')
+        if (image_evidence['output_tracking_enabled'] and (not image_evidence['output_evidence_complete']
+                                                         or image_evidence['trace']['failure_count'])):
+            raise RuntimeError('SPOT image output evidence is incomplete or has a recorded failure')
+
+    if (_spot_observation_queue is not None and any(
+            owner.snapshot().get('native_owner_failed', False) for owner in _spot_observation_queue.owners())):
+        # Disabling future fact writes cannot erase a prior owner's failure.
+        raise RuntimeError('SPOT observation persistence shutdown is incomplete: recorded native owner failure')
 
     if bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)):
         with _spot_observation_queue_lock:
@@ -5102,21 +5452,29 @@ async def _start_spot_poll_loop(
         _spot_journal_initialization_task = None
         with _spot_shutdown_state_lock:
             _spot_shutdown_task_states['journal_initialization'] = 'completed'
-    _activate_spot_image_storage()
     _storage_pressure_monitor = StoragePressureMonitor(
         lambda: _storage_pressure_samples(storage_sample_provider))
     with _spot_shutdown_state_lock:
         _spot_shutdown_pressure_monitor_stopped = False
     try:
-        _storage_pressure_monitor.start()
-        _start_spot_http_transport()
         with _spot_temperature_snapshot_lock:
             _spot_temperature_production = TemperatureProductionRecorder(
-                Path(config.LOG_PATH), _spot_service_instance_id, after_sequence=_spot_poll_seq)
+                Path(config.LOG_PATH), _spot_service_instance_id, after_sequence=_spot_poll_seq, track_outputs=True)
         _spot_temperature_production.start()
         _spot_image_production = ImageProductionRecorder(
-            Path(config.LOG_PATH), _spot_service_instance_id, after_sequence=_img_refresh_success_count)
+            Path(config.LOG_PATH), _spot_service_instance_id, after_sequence=_img_refresh_success_count, track_outputs=True)
         _spot_image_production.start()
+        with _spot_image_capture_lock:
+            # A new original run may clear its predecessor's stop request only
+            # after the complete owner/evidence guards above have passed.
+            _SPOT_IMAGE_CAPTURE_STOP.clear()
+            _SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.clear()
+            _spot_image_shutdown_baseline = None
+        if warm_owner:
+            _start_spot_image_capture_worker()  # Adopt, without waiting for unrelated initializer I/O.
+        _activate_spot_image_storage()
+        _storage_pressure_monitor.start()
+        _start_spot_http_transport()
         _img_accepting_requests = True
         _spot_poll_running = True
         coroutine = _spot_poll_loop()
@@ -5127,6 +5485,8 @@ async def _start_spot_poll_loop(
             raise
     except BaseException:
         _spot_poll_running = False
+        if _spot_image_production is not None:
+            await asyncio.to_thread(stop_spot_image_capture_for_shutdown, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC)
         if _spot_temperature_production is not None:
             await asyncio.to_thread(_spot_temperature_production.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC)
         if _spot_image_production is not None:
@@ -5291,7 +5651,14 @@ async def _stop_spot_poll_loop() -> bool:
     # A timed-out native preparation or network response still owns this run.
     # Do not freeze its acquisition boundary until the actual producer stops.
     image_evidence_drained = image_recorder is None
+    image_owner_drained = image_recorder is None
     if image_recorder is not None and image_refresh_stopped:
+        # App-level cleanup calls the image stopper again later. Set the first
+        # baseline once and join the data owner before closing its trace source;
+        # late preparation still owns admission when refresh stop timed out.
+        image_state = image_recorder.snapshot()
+        image_owner_drained = (not image_state['output_tracking_enabled'] or image_state['released']
+            or await asyncio.to_thread(stop_spot_image_capture_for_shutdown, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC))
         image_evidence_drained = await asyncio.to_thread(
             image_recorder.close, _SPOT_OBSERVATION_FACT_DRAIN_TIMEOUT_SEC)
     image_not_rejected = image_recorder is None or image_recorder.snapshot()['rejected_count'] == 0
@@ -5304,6 +5671,7 @@ async def _stop_spot_poll_loop() -> bool:
         and production_evidence_drained
         and production_not_rejected
         and image_evidence_drained
+        and image_owner_drained
         and image_not_rejected
     )
 
@@ -5388,12 +5756,19 @@ def get_spot_poll_shutdown_status() -> Dict[str, Any]:
     observation_fact_drained = spot_observation_fact_writes_drained()
     production_state = _spot_temperature_production.snapshot() if _spot_temperature_production is not None else None
     production_drained = production_state is None or (production_state['evidence_complete']
-                                                      and production_state['released'])
+        and production_state['released'] and (not production_state['output_tracking_enabled']
+            or (production_state['output_evidence_complete'] and not production_state['trace']['failure_count'])))
     production_not_rejected = production_state is None or production_state['rejected_count'] == 0
     image_production_state = _spot_image_production.snapshot() if _spot_image_production is not None else None
     image_production_drained = image_production_state is None or (
-        image_production_state['evidence_complete'] and image_production_state['released'])
+        image_production_state['evidence_complete'] and image_production_state['released']
+        and (not image_production_state['output_tracking_enabled']
+             or (image_production_state['output_evidence_complete'] and not image_production_state['trace']['failure_count'])))
     image_production_not_rejected = image_production_state is None or image_production_state['rejected_count'] == 0
+    image_native = get_spot_image_capture_shutdown_status() if image_production_state is not None else None
+    image_native_drained = image_native is None or (image_native['writes_drained']
+        and not image_native['failure_count'] and not image_native['retry_error_count']
+        and not image_native['manifest_initialization_failed'])
     return {
         "tasks": task_states,
         "tasks_drained": tasks_drained,
@@ -5414,6 +5789,7 @@ def get_spot_poll_shutdown_status() -> Dict[str, Any]:
             and production_not_rejected
             and image_production_drained
             and image_production_not_rejected
+            and image_native_drained
         ),
     }
 

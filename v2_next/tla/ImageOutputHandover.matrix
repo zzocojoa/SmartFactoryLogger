@@ -1,0 +1,77 @@
+# PREPARED_NOT_EXECUTED. No TLC or mutation run has been authorized/executed.
+# Proposed aggregate execution budget900s, case120s,4workers,heap4GiB,final LTL.
+# Root must review final source binding, model feasibility and wall-budget runner.
+# One physical native worker; an initial untracked warm box is separate from logical sources.
+# MaxIntervals1/2/3 are sequential original sources, not extra workers.
+# Shipped128/2000 cases use explicit opaque-prefix occupancy projections.
+spec ImageOutputHandover.tla
+check INVARIANTS TypeOK OriginalBinding ObligationConservation NativeAccounting BodyOwnership MetadataHasNoDecodedBody ResultOwnership FifoDeliveryOrder RecoveryAndHandoverOrder ErrorBoundaryOrder CapacityBounds NoDoubleDataWrite NoStaleCommit OwnDurableAck SourceOwnership IntervalBoxOwnership PreparationSettledAfterKick TerminalSourceSettled NoFalseClean FailureHistory ReplacementSafe
+check PROPERTIES CallerReturns DrainTerminates OpenRunEventuallyCommits CleanDataDrain
+reach FullQueue | normal-three
+reach QueuedFull | normal-three
+reach MetadataHeldWithoutBody | permanent-metadata-refusal
+reach PartialFactRecovery | partial-one
+reach StaleSuccessAfterUncertainty | stale-uncertain
+reach SameSegmentReceipts | same-segment-two
+reach RefusedMetadata | permanent-metadata-refusal
+reach OriginalBodyAcrossSourceRestart | original-init-restart
+reach InitErrorSourceClosed | original-init-restart
+reach FailedThreadStartRetainsQueue | thread-start-failure
+reach FatalResultRetained | fatal-metadata
+reach LatePreparationAfterClose | normal-one
+reach SourceStillOpenAfterProducerStop | normal-one
+reach CallerTimedOutWithOwnedResult | permanent-metadata-refusal
+reach OpaqueReceiptBoundary | shipped-receipts-full
+reach ShippedTaskBoundary | shipped-tasks-full
+reach ManualBeforeOutputContext | trace-fatal-before-attempt
+reach TwoGenerations | same-segment-two
+run empty-off | Items=0 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=FALSE WarmInitFails=FALSE PreexistingWarm=FALSE
+run warm-empty-init-failure | Items=0 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=2 WarmSource=TRUE WarmInitFails=TRUE PreexistingWarm=FALSE
+run normal-one | Items=1 QueueCapacity=1 ReceiptCapacity=1 SegmentSlots=1 RecordsPerSegment=1 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run normal-three | Items=3 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run normal-five | Items=5 QueueCapacity=2 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run partial-one | Items=1 QueueCapacity=1 ReceiptCapacity=1 SegmentSlots=2 RecordsPerSegment=1 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={1} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run partial-two | Items=2 QueueCapacity=2 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={1} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run stale-uncertain | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=1 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={1} UncertainAt={1} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run original-init-restart | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={1} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=2 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run three-source-intervals | Items=3 QueueCapacity=2 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={1,2} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=3 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run thread-start-failure | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=TRUE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=FALSE WarmInitFails=FALSE PreexistingWarm=FALSE
+run fatal-before-data | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={1} FatalStage="before-data" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run fatal-after-jpeg | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={1} FatalStage="after-jpeg" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run fatal-finish | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={1} FatalStage="finish" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run fatal-cleanup | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={1} FatalStage="cleanup" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run fatal-metadata | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={1} FatalStage="metadata" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run retention-failure | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=TRUE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run permanent-metadata-refusal | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=TRUE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run trace-once | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="once" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run trace-permanent | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="permanent" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run trace-fatal-before-attempt | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=1 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="fatal" MaxIntervals=1 WarmSource=FALSE WarmInitFails=FALSE PreexistingWarm=FALSE
+run queue-full-defensive | Items=1 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={1} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=FALSE WarmInitFails=FALSE PreexistingWarm=FALSE
+run same-segment-two | Items=2 QueueCapacity=2 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run shipped-tasks-full | Items=1 QueueCapacity=128 ReceiptCapacity=2000 SegmentSlots=2 RecordsPerSegment=1000 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=128 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run shipped-trace-prefill | Items=2 QueueCapacity=128 ReceiptCapacity=2000 SegmentSlots=2 RecordsPerSegment=1000 PrefillSegments=2 PrefillTail=1000 HeldReceiptPrefix=1999 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+run shipped-receipts-full | Items=1 QueueCapacity=128 ReceiptCapacity=2000 SegmentSlots=2 RecordsPerSegment=1000 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=2000 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=FALSE
+
+
+# Explicit r5 startup/adoption and exact close extraction schedules.
+reach UntrackedWarmIO | warm-adoption-one
+reach AdoptionDuringWarmIO | warm-adoption-one
+reach AdoptionAfterWarmIO | warm-adoption-one
+reach OfficialReadyWhileWarmIO | warm-adoption-one
+reach ClosedBoxDefersAdoption | warm-adoption-init-error
+reach AdoptedSourceExtracted | warm-adoption-one
+reach UntrackedExitDoesNotClosePublisher | warm-adoption-init-error
+reach FreshQueueBeforeThreadStart | thread-start-failure
+reach OfficialStartRefusedAfterInitError | warm-adoption-init-error
+run warm-adoption-one | Items=1 QueueCapacity=1 ReceiptCapacity=1 SegmentSlots=1 RecordsPerSegment=1 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=TRUE
+run warm-adoption-three | Items=3 QueueCapacity=1 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=1 WarmSource=TRUE WarmInitFails=FALSE PreexistingWarm=TRUE
+run warm-adoption-init-error | Items=1 QueueCapacity=1 ReceiptCapacity=1 SegmentSlots=1 RecordsPerSegment=1 PrefillSegments=0 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="none" MaxIntervals=2 WarmSource=TRUE WarmInitFails=TRUE PreexistingWarm=TRUE
+
+# r3 independent original-order and error-boundary observations; prior cases retained.
+reach QueuedSuccessors | normal-five
+reach RecoveryAheadOfQueuedSuccessor | three-source-intervals
+reach StoppedOriginalRetry | partial-one
+reach PublisherFailedBeforeAdmission | error-order-three
+reach AcceptedPublisherFailedBeforeSource | trace-fatal-before-attempt
+reach AcceptedSourceOpenRefusal | trace-fatal-before-attempt
+run error-order-three | Items=3 QueueCapacity=2 ReceiptCapacity=2 SegmentSlots=2 RecordsPerSegment=2 PrefillSegments=1 PrefillTail=1 HeldReceiptPrefix=0 HeldTaskPrefix=0 InitFailAt={} FactRetryAt={} UncertainAt={} QueueRefuseAt={} StartFails=FALSE FatalAt={} FatalStage="none" RetentionFails=FALSE PermanentRefusal=FALSE TraceFailureMode="fatal" MaxIntervals=1 WarmSource=FALSE WarmInitFails=FALSE PreexistingWarm=FALSE

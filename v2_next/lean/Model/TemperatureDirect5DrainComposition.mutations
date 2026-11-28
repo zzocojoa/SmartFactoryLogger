@@ -1,0 +1,11 @@
+mutation enter terminal control while a receipt remains unacknowledged
+-   decide (Drained ordinary) && decide (ordinary.phase = .terminalCheck)
++   decide (ordinary.pendingTrace = 0) && decide (ordinary.phase = .terminalCheck)
+
+mutation enter terminal control from the flush phase
+-   decide (Drained ordinary) && decide (ordinary.phase = .terminalCheck)
++   decide (Drained ordinary)
+
+mutation leave the third owner open during terminal entry
+-   (List.finRange 3).all (fun i => decide ((owners i).phase = .closed)) &&
++   (List.finRange 3).all (fun i => if i = 2 then true else decide ((owners i).phase = .closed)) &&

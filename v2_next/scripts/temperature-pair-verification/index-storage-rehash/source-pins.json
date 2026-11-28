@@ -1,0 +1,168 @@
+{
+  "schema": "sfl-qualified-rehash-source-mirror-v1",
+  "status": "BYTE_IDENTICAL_SOURCE_MIRROR_CANDIDATE_NOT_ADOPTED",
+  "preparation_scope": "WORKTREE_ONLY_NO_COMPILE_NO_INDEX_OR_COMMIT_WRITE",
+  "sources": [
+    {
+      "path": "BoundedIndexStorage.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\BoundedIndexStorage.java",
+      "sha256": "24424313f6e3d7cc1a64987c4d3860713347c415b3cb9b0dd3cd05c33b4b327c",
+      "prior_repo_sha256": "24424313f6e3d7cc1a64987c4d3860713347c415b3cb9b0dd3cd05c33b4b327c",
+      "git_blob_oid": "55e96263bc07175c216c800cdb81d027253f7ba8",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/BoundedIndexStorage.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/BoundedIndexStorage.java: filter: unset"
+    },
+    {
+      "path": "IndexCacheVectorProbe.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\IndexCacheVectorProbe.java",
+      "sha256": "ba33b9fbad0303f2c39f146ec5a386dbb9993e3a8f2128de7f99fd1a1f20639e",
+      "prior_repo_sha256": "ba33b9fbad0303f2c39f146ec5a386dbb9993e3a8f2128de7f99fd1a1f20639e",
+      "git_blob_oid": "08be8bf720d57eb0fde9034f91b669acaa297af7",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/IndexCacheVectorProbe.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/IndexCacheVectorProbe.java: filter: unset"
+    },
+    {
+      "path": "IndexStorageProbe.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\IndexStorageProbe.java",
+      "sha256": "195353e283a49919c8ce315429992e36aef4c3e361d3132211e7fd1c6ee7d79e",
+      "prior_repo_sha256": "195353e283a49919c8ce315429992e36aef4c3e361d3132211e7fd1c6ee7d79e",
+      "git_blob_oid": "f69ca3d687f54a486a7c5c6e809ac7052f121f49",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/IndexStorageProbe.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/IndexStorageProbe.java: filter: unset"
+    },
+    {
+      "path": "NativeAliasVectorProbe.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\NativeAliasVectorProbe.java",
+      "sha256": "46494e6dc33cd36a8c1b1a0ae67caf5ba3cb29cffe9c34948e34c56f272117b7",
+      "prior_repo_sha256": "a6592bed04f895f3fd9f3d29b9fc5c74d60f166b86b5a6186d19d7b3e13640f7",
+      "git_blob_oid": "fd397a0fc59c590212908180295c8beb915dd064",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/NativeAliasVectorProbe.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/NativeAliasVectorProbe.java: filter: unset"
+    },
+    {
+      "path": "NodePtrTable.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\NodePtrTable.java",
+      "sha256": "e62eba9fddf459276e1f253741eb0ed23d092f3ae7c6777f887344e4a6b5cf6d",
+      "prior_repo_sha256": "e62eba9fddf459276e1f253741eb0ed23d092f3ae7c6777f887344e4a6b5cf6d",
+      "git_blob_oid": "872b0a76b772f15f05a257f626f39f78a114f21f",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/NodePtrTable.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/NodePtrTable.java: filter: unset"
+    },
+    {
+      "path": "TableauDiskGraph.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\TableauDiskGraph.java",
+      "sha256": "eb3e8506022fdf25743081037cf5eccb8b0f49cfdbc89725ffb12a2d0c840ee0",
+      "prior_repo_sha256": "eb3e8506022fdf25743081037cf5eccb8b0f49cfdbc89725ffb12a2d0c840ee0",
+      "git_blob_oid": "e8efeca90416a942dbaffce90ceb4b3be806a2b6",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauDiskGraph.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauDiskGraph.java: filter: unset"
+    },
+    {
+      "path": "TableauNodePtrTable.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\TableauNodePtrTable.java",
+      "sha256": "ec6214c298b43da6c855c280b4575cc8a0ed994438b996ba625768b88b9e4001",
+      "prior_repo_sha256": "8a807270a8f9c8280376b4ca4107214b05f5e26aa985c917af4a80049f3d210a",
+      "git_blob_oid": "9a29459bfd8c64888f8df5829530a2e41ca10ab2",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauNodePtrTable.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauNodePtrTable.java: filter: unset"
+    },
+    {
+      "path": "TableauRecordStorage.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\TableauRecordStorage.java",
+      "sha256": "cb3e17bfc7454845a3ebaaab7713b21a1952b74b01e0f29b1bdc28c9dcfc55ff",
+      "prior_repo_sha256": "7bb9f2dfbdceea714e828f4851ee89b85052af03d772fd6331dae2d4bb2fdf0b",
+      "git_blob_oid": "4761f9c50693ce857eafca7a9104b2e829f32b85",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauRecordStorage.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauRecordStorage.java: filter: unset"
+    },
+    {
+      "path": "TableauStorageProbe.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\TableauStorageProbe.java",
+      "sha256": "014c0832d8aec41f3878db3aae76b3e574d6c928b508bd5b3acffc754ecb395b",
+      "prior_repo_sha256": "21ac3cf104ba99fb97065083c46be94bc0dc4d9b98c56c307f6ea7612a9d1d4e",
+      "git_blob_oid": "72836c00406250fae92d4dcafd35ca591650edac",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauStorageProbe.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/TableauStorageProbe.java: filter: unset"
+    },
+    {
+      "path": "probes/LargeRehashProbe.java",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXGROW_PREP_20261119_d47e82ba\\LargeRehashProbe.java",
+      "sha256": "5516b8902b3424b26971d5d9d55cc98f70f72f9ad0c279e83f60fe34c03b6632",
+      "prior_repo_sha256": null,
+      "git_blob_oid": "014ec3ba9e9e53eaf6663fef5e3eba36b64f286c",
+      "attributes": "v2_next/scripts/temperature-pair-verification/index-storage-rehash/probes/LargeRehashProbe.java: text: unset\nv2_next/scripts/temperature-pair-verification/index-storage-rehash/probes/LargeRehashProbe.java: filter: unset"
+    }
+  ],
+  "source_count": 10,
+  "changed_original_sources": [
+    "NativeAliasVectorProbe.java",
+    "TableauNodePtrTable.java",
+    "TableauRecordStorage.java",
+    "TableauStorageProbe.java"
+  ],
+  "same_original_sources": [
+    "BoundedIndexStorage.java",
+    "IndexCacheVectorProbe.java",
+    "IndexStorageProbe.java",
+    "NodePtrTable.java",
+    "TableauDiskGraph.java"
+  ],
+  "qualified_receipts": {
+    "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_OWNER_20261119_4d928b6f\\plan.json": "ce6c150d23654316d4883fb5f2fb24f632a43a5ee7ad103f0579d9e66c3fc492",
+    "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_OWNER_20261119_4d928b6f\\compile-readback.json": "e172b6e51f9737cb38fc08ae69013d66123b8f6d14384892ec0c11a56036a70d",
+    "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_OWNER_20261119_4d928b6f\\qualify-readback.json": "f29a34ec5029672d01ffe7f5a118f686c0052d702816aa6a6cbe85c6be85eb49"
+  },
+  "qualified_class_trees": {
+    "overlay": {
+      "root": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\classes-overlay",
+      "files": {
+        "tlc2\\tool\\liveness\\BoundedIndexStorage$Key.class": "a61871d36d2fb4e836c8d20b2f8fefff243d3e72900526f31dad6c0cc857cb35",
+        "tlc2\\tool\\liveness\\BoundedIndexStorage$Page.class": "b474d56685d8eb11d63c6774ba01cb24654f2c42419aadaecf780aaca57afd99",
+        "tlc2\\tool\\liveness\\BoundedIndexStorage$Shared.class": "b0340f827cc4838026dba41ed55b48fcb40e9367562c08ccf7eaf96974f4af93",
+        "tlc2\\tool\\liveness\\BoundedIndexStorage$Store.class": "8e382cc6d58f0416dca50d2969bbe9b98b3b3d4a84d4cb824f9b3bba24b5fee1",
+        "tlc2\\tool\\liveness\\BoundedIndexStorage.class": "46e99a376cd2582123a4d4bf8aeacee3daca49e35f7a478dd0ae0fb619206c74",
+        "tlc2\\tool\\liveness\\IndexCacheVectorProbe.class": "6aa3a262b1767661435c88a08fa289e9c18b9085cc665d01d487bb3234534728",
+        "tlc2\\tool\\liveness\\IndexStorageProbe$Pair.class": "252a96dd914973940574f6f4e6e943feb05bc2445f16e85511b5e79fe278a518",
+        "tlc2\\tool\\liveness\\IndexStorageProbe.class": "ab983e786f8bc87a5d6f5569d9fd932ae46781c4a3868d49ebffccc8423ecec5",
+        "tlc2\\tool\\liveness\\NodePtrTable.class": "aefdc0e3e4e37f6e1b3e624893ba34288e095834d5ae78daa342b870042db56e",
+        "tlc2\\tool\\liveness\\TableauDiskGraph$ReverseTraversableTableauNodePtrTable.class": "d28c4ef92f2829524f179fbdc993f3c2334ce9aaa35e0e8c23cc0c7e5c4ab4c6",
+        "tlc2\\tool\\liveness\\TableauDiskGraph.class": "a48877202d5bfd98a075185e7fa535a2f7f304db623e9d562782cd1237f78748",
+        "tlc2\\tool\\liveness\\TableauNodePtrTable$DetailedFormatter.class": "6b310362514d085424c6dca964e53f9fb3c357b9ea86a49e66cce63ab80f2855",
+        "tlc2\\tool\\liveness\\TableauNodePtrTable$DiskNodes.class": "c481a7c8563cb756d071a3614ed189b4470d16f4474213dec252f8912d98e890",
+        "tlc2\\tool\\liveness\\TableauNodePtrTable.class": "0da1e9ecb430b5fc2ea6fde90b8c5920ab0eb847fe55ab3a5b586db68bc3478d",
+        "tlc2\\tool\\liveness\\TableauRecordStorage$Alias.class": "2f0be1cf0398473c1430fbf83779f1c0b358e853a553845fac0a0cdaa4a709d7",
+        "tlc2\\tool\\liveness\\TableauRecordStorage$Arena.class": "3557456facfc2d0ca0e250f7fe3f8ad5e2214f367e114f96ba1f796b01fd4c6f",
+        "tlc2\\tool\\liveness\\TableauRecordStorage$Key.class": "6c8dea968f4c75722bcafbe0a706cb05b8e18b9c18a7150c582b03ce8b2416a7",
+        "tlc2\\tool\\liveness\\TableauRecordStorage.class": "4c0b27a4471094c44db6aedf286e9fd24a9a74536745147750c8b7023589dfc8",
+        "tlc2\\tool\\liveness\\TableauStorageProbe.class": "d0c4957f0dc43f81842bf20bd9c42c49e234619173ed27896192fc371b0e59f2"
+      }
+    },
+    "extras": {
+      "root": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\classes-extras",
+      "files": {
+        "tlc2\\tool\\liveness\\LargeRehashProbe.class": "bb5c3ae3efecdb696a9a065b943fcdb061b2e427e274165b6f27d63c001846b8",
+        "tlc2\\tool\\liveness\\NativeAliasVectorProbe.class": "50d21b8ecfd12ed0520f82a4532e083472675b003a8ca859b16a7d5a661e7dc9"
+      }
+    },
+    "baseline": {
+      "root": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\classes-baseline",
+      "files": {
+        "tlc2\\tool\\liveness\\TableauStorageProbe.class": "d0c4957f0dc43f81842bf20bd9c42c49e234619173ed27896192fc371b0e59f2"
+      }
+    }
+  },
+  "actual_compile_commands": [
+    {
+      "path": "provenance/compiler-overlay.command.json",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\compiler-overlay\\command.json",
+      "sha256": "f1a933e0c0a720329461c17e3926296c06d4dfb7cb29fc7752350193abe99128"
+    },
+    {
+      "path": "provenance/compiler-extras.command.json",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\compiler-extras\\command.json",
+      "sha256": "b989d4cdcc69f66ad2ce2595921f15cd07960e66c0901a62db02d8d2ab31d7cd"
+    },
+    {
+      "path": "provenance/compiler-baseline.command.json",
+      "origin": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\compiler-baseline\\command.json",
+      "sha256": "3ab2611696c6123aec7f8ab5b9dc1cc53fb1d3cf7baf579a0bde348a8c59bc5b"
+    }
+  ],
+  "notice_sha256": "05325b15d108f171b2978d26acf46e067ed67284dbddc23126e1313574f4d00f",
+  "compiled_from_repo_mirror": false,
+  "compiler_rerun": false,
+  "full_conditions_completed": 0,
+  "whole8_3_complete": false,
+  "minimum_ram": "NOT_VERIFIED"
+}

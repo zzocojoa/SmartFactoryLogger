@@ -1,0 +1,20 @@
+# Small abstract instances of the real large->large branch, NOT shipped sizes.
+# All source-slot injections and live/cold alias subsets are explored.
+# Per case120s; aggregate1200s; native fixture separately checks actual sizes.
+spec TableauRelocation.tla
+check INVARIANTS TypeOK SameArena CountPreserved PrefixConservation NoDuplicateOffsets DirectoryKeys FirstEmptyOrder FlushBeforeBinding WriteBound ProbeBound NoPrematureRetire NoFalseReturn PublishedBeforeCopy LookupComplete
+check PROPERTIES Terminates
+reach ZeroCopied | one-zero
+reach Collision | three-collide
+reach Wrapped | three-wrap
+reach KeyWithoutOffset | one-zero
+reach PartialPublishedFailure | three-failure
+reach Completed | empty
+run empty | OldSlots=1 Items=0 KeyMode="collide" FailAt={}
+run one-zero | OldSlots=1 Items=1 KeyMode="collide" FailAt={}
+run two-collide | OldSlots=2 Items=2 KeyMode="collide" FailAt={}
+run three-collide | OldSlots=3 Items=3 KeyMode="collide" FailAt={}
+run three-wrap | OldSlots=3 Items=3 KeyMode="wrap" FailAt={}
+run five-holes | OldSlots=5 Items=3 KeyMode="spread" FailAt={}
+run five-full | OldSlots=5 Items=5 KeyMode="wrap" FailAt={}
+run three-failure | OldSlots=3 Items=3 KeyMode="wrap" FailAt={"allocate","scan","flush","seek","key","offset","advance","retire"}

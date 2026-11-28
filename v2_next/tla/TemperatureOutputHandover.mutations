@@ -1,0 +1,227 @@
+# Revised protocol mutation coverage; each planted bug must violate its named property.
+
+mutation callback writes an out-of-range identity
+detects TypeOK
+only direct1
+- !.resolved = @ \cup {i}]
++ !.resolved = @ \cup {i,Items+1}]
+
+mutation accept increments pending twice
+detects StatePartition
+only direct1
+- !.counts[Owner(i)]["PENDING"] = @+1
++ !.counts[Owner(i)]["PENDING"] = @+2
+
+mutation native take retains queued payload
+detects PayloadOwnership
+only direct1
+- !.queue = @ \ {i}, !.pc[s] = "data"
++ !.queue = @, !.pc[s] = "data"
+
+mutation receipt fifo becomes a stack
+detects ReceiptOwnership
+only shared2
+- !.fifo = Append(@,c),
++ !.fifo = <<c>> \o @,
+
+mutation acknowledge another writers equal numeric token
+detects MatchingCommit
+only direct1
+- Ackable == {c \in SeqSet(e.fifo) : e.token[c] <= t.committed}
++ Ackable == {c \in SeqSet(e.fifo) : e.token[c] <= (IF t.foreign > t.committed THEN t.foreign ELSE t.committed)}
+
+mutation original capability ignores run scope
+detects OriginalIdentity
+only direct1
+- OwnBinding(expected, actual) == expected = actual
++ OwnBinding(expected, actual) == expected.key = actual.key /\ expected.owner = actual.owner /\ expected.generation = actual.generation /\ expected.path = actual.path
+
+mutation recovery rewrites confirmed uncertain data
+detects AtMostOnceData
+only recovery2
+- !.writes[i] = IF @ = 0 THEN 1 ELSE @
++ !.writes[i] = @+1
+
+mutation source lifetime opens twice
+detects SourceLifetime
+only direct1
+- THEN 1 ELSE 0]
+-   /\ e' = [e EXCEPT !.state[i] = "PENDING"
++ THEN 2 ELSE 0]
++   /\ e' = [e EXCEPT !.state[i] = "PENDING"
+
+mutation terminal ignores late admission callbacks
+detects NoPrematureTerminal
+only direct1
+- Closing == a.frozen /\ CallbacksSettled /\ SourcesSettled
++ Closing == a.frozen /\ SourcesSettled
+
+mutation reported recovery is mistaken for committed output
+detects CompletionSound
+only recovery2
+- Structural == e.expected = e.reported /\ e.expected = e.committed
++ Structural == e.expected = e.reported
+
+mutation terminal persists precommit false field
+detects TerminalRecordMatches
+only direct1
+- !.summaryToken = AppendToken, !.summary = Structural
++ !.summaryToken = AppendToken, !.summary = FALSE
+
+mutation terminal checks stop token instead of summary token
+detects TerminalDurable
+only direct1
+- IF p.summaryToken > 0 /\ t.committed >= p.summaryToken
++ IF p.summaryToken > 0 /\ t.committed >= p.stopToken
+
+mutation successful retry erases historical trace failure
+detects FailureHistoryVisible
+only terminal-retry1
+- t' = [t EXCEPT !.committed = headToken,
++ t' = [t EXCEPT !.committed = headToken, !.history = FALSE,
+
+mutation normal stop ignores retained trace failure
+detects CleanStopSound
+only terminal-retry1
+- NormalAllowed == p.terminal /\ p.complete /\ ~t.history /\ ~f.failure
++ NormalAllowed == p.terminal /\ p.complete /\ ~f.failure
+
+mutation lost publisher timed wake
+detects DrainTerminates
+only direct1
+- /\ p.pc = "wait" /\ ~p.terminal
++ /\ p.pc = "wait" /\ ~p.terminal /\ FALSE
+
+mutation caller timeout never returns
+detects CallerReturns
+only direct1
+- CallerReturn ==
+-   /\ caller = "waiting"
++ CallerReturn ==
++   /\ caller = "waiting" /\ FALSE
+
+mutation original payload released before metadata publication
+detects PayloadOwnership
+only direct1
+- f' = [f EXCEPT !.pc[s] = "handover", !.failure = @ \/ result # "DATA",
++ f' = [f EXCEPT !.pc[s] = "handover", !.memory[i] = "none", !.failure = @ \/ result # "DATA",
+
+mutation nested recovery releases suspended later payload
+detects PayloadOwnership
+only recovery2
+- f' = [f EXCEPT !.resume[s] = f.item[s], !.item[s] = i,
++ f' = [f EXCEPT !.resume[s] = f.item[s], !.memory[f.item[s]] = "none", !.item[s] = i,
+
+mutation source closes while active with consistent open count
+detects SourceLifetime
+only direct1
+- CloseSource(s) ==
+-   /\ f.pc[s] = "idle" /\ s \notin f.closed
++ CloseSource(s) ==
++   /\ s \notin f.closed
+
+mutation original capability ignores owner
+detects OriginalIdentity
+only direct1
+- OwnBinding(expected, actual) == expected = actual
++ OwnBinding(expected, actual) == [expected EXCEPT !.owner = 0] = [actual EXCEPT !.owner = 0]
+
+mutation original capability ignores generation
+detects OriginalIdentity
+only direct1
+- OwnBinding(expected, actual) == expected = actual
++ OwnBinding(expected, actual) == [expected EXCEPT !.generation = 0] = [actual EXCEPT !.generation = 0]
+
+mutation original capability ignores path
+detects OriginalIdentity
+only direct1
+- OwnBinding(expected, actual) == expected = actual
++ OwnBinding(expected, actual) == [expected EXCEPT !.path = 0] = [actual EXCEPT !.path = 0]
+
+mutation original capability ignores key
+detects OriginalIdentity
+only direct1
+- OwnBinding(expected, actual) == expected = actual
++ OwnBinding(expected, actual) == [expected EXCEPT !.key = 0] = [actual EXCEPT !.key = 0]
+
+mutation native outer exception omits its failure latches and history exposes it
+detects FailureHistoryVisible
+only source-fail2
+- NativeDeath(s) ==
+-   /\ s \in FailSources /\ s \notin f.closed /\ f.pc[s] = "idle"
+-   /\ f' = [f EXCEPT !.pc[s] = "native-count", !.nativeDead = @ \cup {s},
+-                     !.nativeSeen = @ \cup {s}]
+-   /\ wake' = TRUE
+-   /\ UNCHANGED <<a,e,t,p,refused,foreignTried,foreignAccepted,caller>>
+- CountNativeFailure(s) ==
+-   /\ f.pc[s] = "native-count"
+-   /\ f' = [f EXCEPT !.pc[s] = "native-close", !.failure = TRUE,
+-                     !.seenFailure = TRUE, !.nativeCounted = @ \cup {s}]
+-   /\ UNCHANGED <<a,e,t,p,wake,refused,foreignTried,foreignAccepted,caller>>
++ NativeDeath(s) ==
++   /\ s \in FailSources /\ s \notin f.closed /\ f.pc[s] = "idle"
++   /\ f' = [f EXCEPT !.pc[s] = "native-count", !.nativeDead = @,
++                     !.nativeSeen = @ \cup {s}]
++   /\ wake' = TRUE
++   /\ UNCHANGED <<a,e,t,p,refused,foreignTried,foreignAccepted,caller>>
++ CountNativeFailure(s) ==
++   /\ f.pc[s] = "native-count"
++   /\ f' = [f EXCEPT !.pc[s] = "native-close", !.failure = @,
++                     !.seenFailure = TRUE, !.nativeCounted = @ \cup {s}]
++   /\ UNCHANGED <<a,e,t,p,wake,refused,foreignTried,foreignAccepted,caller>>
+
+mutation native outer exception omitted latches cannot yield clean stop
+detects CleanStopSound
+only source-fail2
+- NativeDeath(s) ==
+-   /\ s \in FailSources /\ s \notin f.closed /\ f.pc[s] = "idle"
+-   /\ f' = [f EXCEPT !.pc[s] = "native-count", !.nativeDead = @ \cup {s},
+-                     !.nativeSeen = @ \cup {s}]
+-   /\ wake' = TRUE
+-   /\ UNCHANGED <<a,e,t,p,refused,foreignTried,foreignAccepted,caller>>
+- CountNativeFailure(s) ==
+-   /\ f.pc[s] = "native-count"
+-   /\ f' = [f EXCEPT !.pc[s] = "native-close", !.failure = TRUE,
+-                     !.seenFailure = TRUE, !.nativeCounted = @ \cup {s}]
+-   /\ UNCHANGED <<a,e,t,p,wake,refused,foreignTried,foreignAccepted,caller>>
++ NativeDeath(s) ==
++   /\ s \in FailSources /\ s \notin f.closed /\ f.pc[s] = "idle"
++   /\ f' = [f EXCEPT !.pc[s] = "native-count", !.nativeDead = @,
++                     !.nativeSeen = @ \cup {s}]
++   /\ wake' = TRUE
++   /\ UNCHANGED <<a,e,t,p,refused,foreignTried,foreignAccepted,caller>>
++ CountNativeFailure(s) ==
++   /\ f.pc[s] = "native-count"
++   /\ f' = [f EXCEPT !.pc[s] = "native-close", !.failure = @,
++                     !.seenFailure = TRUE, !.nativeCounted = @ \cup {s}]
++   /\ UNCHANGED <<a,e,t,p,wake,refused,foreignTried,foreignAccepted,caller>>
+
+mutation prepared admission ignores native death at final publication
+detects NativeAdmissionSafe
+only source-fail2
+-   /\ Owner(i) \notin f.nativeDead
++   /\ TRUE
+
+mutation source finally closes before recording the native failure counter
+detects FailureHistoryVisible
+only source-fail2
+- CloseNativeSource(s) ==
+-   /\ f.pc[s] = "native-close"
++ CloseNativeSource(s) ==
++   /\ f.pc[s] \in {"native-close","native-count"}
+
+mutation fact storage OFF bypasses native failure startup guard
+detects RestartSound
+only source-fail2
+- RestartAllowed(storageEnabled) == p.terminal /\ f.open = 0 /\ f.nativeDead = {}
+-                                  /\ (~storageEnabled \/ NormalAllowed)
++ RestartAllowed(storageEnabled) == p.terminal /\ f.open = 0
++                                  /\ (~storageEnabled \/ (f.nativeDead = {} /\ NormalAllowed))
+
+mutation actual ACK batch reverses order without changing membership
+detects ReceiptOwnership
+only shared2
+- ReceiptActualAckBatch == SelectSeq(e.fifo,LAMBDA c : c \in Ackable)
++ ReceiptActualAckBatch ==
++   LET batch == SelectSeq(e.fifo,LAMBDA c : c \in Ackable) IN
++     [n \in 1..Len(batch) |-> batch[Len(batch)-n+1]]

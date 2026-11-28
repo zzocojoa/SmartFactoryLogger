@@ -159,13 +159,15 @@ def run_child(root: Path, recover: bool) -> None:
                     # Hold a real fact write at the file I/O boundary. The
                     # production queue and shutdown must retain this unfinished
                     # work until it is released; no stop/close method is mocked.
-                    original_write = observation._writer.write_fact
+                    original_write = observation._writer.write_fact_detailed
                     def delayed_write(*args, **kwargs):
+                        assert kwargs.get('output_context') is not None
                         write_entered.set()
                         if not write_release.wait(10):
                             raise AssertionError('test did not release fact write')
                         return original_write(*args, **kwargs)
-                    stack.enter_context(patch.object(observation._writer, 'write_fact', side_effect=delayed_write))
+                    stack.enter_context(patch.object(observation._writer, 'write_fact_detailed',
+                                                     side_effect=delayed_write))
                     assert await asyncio.to_thread(write_entered.wait, 5)
                     assert observation.snapshot()['inflight'] is True
                     assert observation.snapshot()['pending_write_count'] >= 1

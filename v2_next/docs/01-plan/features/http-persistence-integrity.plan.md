@@ -310,6 +310,8 @@ IC02–IC04의 완료 근거는 아래 기존 시험에 연결한다. 진단 중
 - 설정 fingerprint는 저장·주기·판정에 필요한 허용 목록만 사용한다. 인증정보는 포함하지 않는다.
 - 기존 200/500ms 필드는 호환성을 위해 유지하고 legacy 의미를 명시한다. 신규 소비자는 `diagnostic_reference_ms`와 `operational_budget`을 분리한다.
 - 운영 budget이 없으면 운영 성능은 `NOT_EVALUATED`다. 실제 HTTP 오류·저장 거절·파일 불일치는 계속 실패로 취급한다.
+- `scripts/field-v1028/assess_persistence_operation.py`는 수집기의 HTTP `manifest.json`과 저장 검증기의 `summary.json`을 각각 별도 확보한 SHA256으로 확인한다. 승인된 기준 파일이 있을 때 `--budget`과 별도로 확보한 `--budget-sha256`을 전달한다. `sfl-approved-persistence-budget-v1`은 승인 여부·정책 ID·빌드·세 저장 경로의 설정 지문·저장 API와 검증기 계약·p99 기준을 함께 묶는다. 관측된 빌드와 설정이 다르거나 활성 증거가 부족하면 운영 성능은 미평가로 남는다. `--http`와 기준 파일 없이 저장 검증만 읽을 때도 저장 결과의 확인된 실패는 유지한다.
+- 실행 형식은 `python scripts/field-v1028/assess_persistence_operation.py --http <수집_폴더> --http-manifest-sha256 <SHA256> --storage-audit <저장_검증_summary.json> --storage-audit-sha256 <SHA256> --out <새_결과.json>`이다. 종료 코드는 범위 내 구성요소 검증 0, 확인된 실패 1, 자료 불충분 2다. 이 판정의 출시 상태는 `HOLD`다. 기존 1.0.32 승인 문서는 해당 빌드의 판단에만 사용한다.
 - 추적 메타데이터·종료 manifest·validator의 계약 버전을 함께 맞춘다. 구버전 자료는 재해석하지 않는다.
 - 출력별 상태, `config_generation`, `DATA_WRITTEN_EVIDENCE_PENDING`, 단계 예정 시각·초과 지연, 목적지별 가용성·probe 결과, 복구 처리 단위와 이미지 억제 메타데이터를 새 판정 계약에 포함한다. legacy 응답에서 이 필드가 없으면 unknown/NOT_EVALUATED로 처리하며 성공 값으로 채우지 않는다. RR04의 이미지 헤더·상태 API·CORS·프런트엔드 parser 및 timer 계약을 같은 변경 단위로 검증한다.
 - FR01의 owner 초기화 상태/세대, FR02의 task·dispatch·미발송 억제 구분과 진단 journal 결과, FR03의 센서 일치 조건, IC01의 응답/표시 식별과 timer 책임도 해당 계약·검증기에 연결한다. 기존 계수의 의미는 유지하며 신규 dispatch 필드가 없는 legacy 자료로 “발송 0건”을 판정하지 않는다. 원본 센서 URL이나 인증정보를 새 공개 진단 필드에 노출하지 않는다.

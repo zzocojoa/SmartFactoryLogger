@@ -1,0 +1,700 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureDirect5PublicationBound",
+  "declarations": [
+    {
+      "name": "TemperatureDirect5PublicationBound.Append",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → TemperatureDirect5PublicationBound.Entry capacity → Nat → Option (TemperatureDirect5PublicationBound.Ledger capacity)",
+      "typeHash": "62752265bd0f73638c6984ee3e873f271c81f33bf479c262b1b1b5f3c7541e87",
+      "valueHash": "38effe85a83fd34390d04a76470acc61e82cfae805fc638fe4f509e6df55f77a"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Append.eq_1",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (s : TemperatureDirect5PublicationBound.Ledger capacity) (token : Nat) (a : Fin capacity), TemperatureDirect5PublicationBound.Append s (TemperatureDirect5PublicationBound.Entry.data a) token = if a ∈ s.published then none else some { published := a :: s.published, stopToken := s.stopToken, summaryToken := s.summaryToken }",
+      "typeHash": "befa83a7dd43521d0183d9eacafe69da5c15e7fa774d93e62ba552f9e2f8041b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Append.eq_2",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (s : TemperatureDirect5PublicationBound.Ledger capacity) (token : Nat), TemperatureDirect5PublicationBound.Append s TemperatureDirect5PublicationBound.Entry.stop token = if s.stopToken = 0 ∧ token > 0 then some { published := s.published, stopToken := token, summaryToken := s.summaryToken } else none",
+      "typeHash": "78de2acaeb216d97fc0419e7a9a2100a122623475615d04f8ae3e216b3bd7709",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Append.eq_3",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (s : TemperatureDirect5PublicationBound.Ledger capacity) (token : Nat), TemperatureDirect5PublicationBound.Append s TemperatureDirect5PublicationBound.Entry.summary token = if s.summaryToken = 0 ∧ token > 0 then some { published := s.published, stopToken := s.stopToken, summaryToken := token } else none",
+      "typeHash": "86df4a73581a51d2f53737581ba55e9b4e9e7fb1c9b405fca65150c05e8cb202",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.AppendToken",
+      "kind": "definition",
+      "type": "Bool → Nat → Nat → Nat",
+      "typeHash": "643ba40f9f0c17840029214ba7ca0fc3c01efd52253ffb98ab122d7bcbfaf2b8",
+      "valueHash": "50e257eb895b5d287a3e935d4f7ebfaa50cbc75fa333582ad2653ebcf5907780"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry",
+      "kind": "inductive",
+      "type": "Nat → Type",
+      "typeHash": "403e7dc09d227d5e3cd13c57a1231ba11a4be13891cdada17cd8aa833b33d940",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.casesOn",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → (t : TemperatureDirect5PublicationBound.Entry capacity) → ((cap : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data cap)) → motive TemperatureDirect5PublicationBound.Entry.stop → motive TemperatureDirect5PublicationBound.Entry.summary → motive t",
+      "typeHash": "b2527a921c56689a71bf66ca8327aadeea43f63e78f48a1f6a6eff0f0b57d6c2",
+      "valueHash": "f07f72310ed4e793132be39576b13dc475c3fea6e8b7215d83e232a5d0dafac1"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.ctorElim",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5PublicationBound.Entry capacity) → ctorIdx = t.ctorIdx → TemperatureDirect5PublicationBound.Entry.ctorElimType ctorIdx → motive t",
+      "typeHash": "64550f19002c8d89c6e7b97565386bc94d46afc3ac00d23a138839a77be1d2c2",
+      "valueHash": "6c13cc381aedc7d00b01dca08ade7f60e9d133d41fafc8b78826b54fffba9bb5"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.ctorElimType",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "9ff8b12d46f9ae4ad6a4970ff8f5195c67afaf53179fdf72ca04ccf0a7d6b307",
+      "valueHash": "1d8eabbee46c99e2bdee7830b8bb1eebfed7a2fa4eb0fc466f957f6caf2da1d9"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.ctorIdx",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Entry capacity → Nat",
+      "typeHash": "7f5652b748e35fd9f72e70f725f63264c0fe0a544da1dbe2c6dff922a85730e3",
+      "valueHash": "b61482de946a8ff2b2f6e0c89a5fcf7a37dd5f7cbfd2d509471b0aa49271a704"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.data",
+      "kind": "constructor",
+      "type": "{capacity : Nat} → Fin capacity → TemperatureDirect5PublicationBound.Entry capacity",
+      "typeHash": "db976f8254db847d29c22f26a28195392e8e96f668bae215dd2b827622f0ab6f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.data.elim",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → (t : TemperatureDirect5PublicationBound.Entry capacity) → t.ctorIdx = 0 → ((cap : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data cap)) → motive t",
+      "typeHash": "a6f940a9610765a225ecce6575a1a15b828efb972c3d4830b2e87e3f5aecfbd1",
+      "valueHash": "1090c9204f552f6a834749f93702bc099c5f797854955d6dd127cb63d2c7fdb6"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.data.inj",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} {cap cap_1 : Fin capacity}, TemperatureDirect5PublicationBound.Entry.data cap = TemperatureDirect5PublicationBound.Entry.data cap_1 → cap = cap_1",
+      "typeHash": "3472b788ec5bdd4bf4e0dcaee39bfce78e66c7a88edad3f5c9e3d935281277b6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.data.injEq",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (cap cap_1 : Fin capacity), (TemperatureDirect5PublicationBound.Entry.data cap = TemperatureDirect5PublicationBound.Entry.data cap_1) = (cap = cap_1)",
+      "typeHash": "0822b25f03f11062e6fab9f7bd17104899293ae8adfdb94ca160968f8f7abd17",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.data.noConfusion",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {P : Sort u} → {cap cap' : Fin capacity} → TemperatureDirect5PublicationBound.Entry.data cap = TemperatureDirect5PublicationBound.Entry.data cap' → (cap ≍ cap' → P) → P",
+      "typeHash": "ecedb2a4aa16adcba7819c7c76bcf4537ca9408884a597a5e148b1c00c24c189",
+      "valueHash": "37706f5175ac10bf250f1f686508a26b8aaefa28970ef5bf65b9494d23975102"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.data.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (cap : Fin capacity), sizeOf (TemperatureDirect5PublicationBound.Entry.data cap) = 1 + sizeOf cap",
+      "typeHash": "fcb302291a064007075723ee35d4269f884df73d620511243404d9580d988b73",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {capacity : Nat} → {t : TemperatureDirect5PublicationBound.Entry capacity} → {capacity' : Nat} → {t' : TemperatureDirect5PublicationBound.Entry capacity'} → capacity = capacity' → t ≍ t' → TemperatureDirect5PublicationBound.Entry.noConfusionType P t t'",
+      "typeHash": "f703a067ea269e05daa4a4aa33a5da1eb142823083ee5f3fb82c09e8633fee52",
+      "valueHash": "7666d038db2e9039d73f5fd6287edd3d4332b1089b15b7969fd0e83e8b217204"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → {capacity : Nat} → TemperatureDirect5PublicationBound.Entry capacity → {capacity' : Nat} → TemperatureDirect5PublicationBound.Entry capacity' → Sort u",
+      "typeHash": "d7d6a2d2c5b55b36cdc002ab27977cb212585da6fa562577ff2bb3941bf92746",
+      "valueHash": "f321feb9061400e42c92c286a29e499bab6d932b9aa2c4fdddb20337c1984c23"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.rec",
+      "kind": "recursor",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → ((cap : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data cap)) → motive TemperatureDirect5PublicationBound.Entry.stop → motive TemperatureDirect5PublicationBound.Entry.summary → (t : TemperatureDirect5PublicationBound.Entry capacity) → motive t",
+      "typeHash": "c52bfe06177ad70739f474c369a744dc2ee0583aa3f51157537c57727cb28dc3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.recOn",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → (t : TemperatureDirect5PublicationBound.Entry capacity) → ((cap : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data cap)) → motive TemperatureDirect5PublicationBound.Entry.stop → motive TemperatureDirect5PublicationBound.Entry.summary → motive t",
+      "typeHash": "b2527a921c56689a71bf66ca8327aadeea43f63e78f48a1f6a6eff0f0b57d6c2",
+      "valueHash": "2a0ddd1b49fb4e40677867534086e33510c764ec5902aa1836864ef95ddd1798"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.stop",
+      "kind": "constructor",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Entry capacity",
+      "typeHash": "a8303b177e5055f0d7d56fb7538f80fed78cd5861c9c57d6ae397ecb8186b4dc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.stop.elim",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → (t : TemperatureDirect5PublicationBound.Entry capacity) → t.ctorIdx = 1 → motive TemperatureDirect5PublicationBound.Entry.stop → motive t",
+      "typeHash": "fbc64516113e6dae2849d8d7de11cb73781d104382cf754a29edef2023d90af9",
+      "valueHash": "b05ee75f90a66c63aab2f798787ab8665559a20aea369b28ef3c1e398c3c21c3"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.stop.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat}, sizeOf TemperatureDirect5PublicationBound.Entry.stop = 1",
+      "typeHash": "47471a079f6f31747295103754c421a1b825b4eb4b1eacb1722c7784eec2c618",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.summary",
+      "kind": "constructor",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Entry capacity",
+      "typeHash": "a8303b177e5055f0d7d56fb7538f80fed78cd5861c9c57d6ae397ecb8186b4dc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.summary.elim",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u} → (t : TemperatureDirect5PublicationBound.Entry capacity) → t.ctorIdx = 2 → motive TemperatureDirect5PublicationBound.Entry.summary → motive t",
+      "typeHash": "f47d354d9a7be8cc203dd76cf666a142bb2e47a96863b7db532ffda981f3c591",
+      "valueHash": "40cfb8cbbfa72f1a1023aff1b6f7242bba12c7b8efb125176877fbc49f11631c"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Entry.summary.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat}, sizeOf TemperatureDirect5PublicationBound.Entry.summary = 1",
+      "typeHash": "d69b5f5f694b7e5d20882c84cff3581ee9e565d87b3f9f679b92ba7cd3520a87",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Init",
+      "kind": "definition",
+      "type": "(capacity : Nat) → TemperatureDirect5PublicationBound.Ledger capacity",
+      "typeHash": "8779aa0026c7a4b4cdec00823fed14bdcc89a0a98628b93aa6b94ca91239e649",
+      "valueHash": "9d51dc9914002bb4fa99fddce6f52d2be624f63a9cf41ddb2173158a1ec78648"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Init.eq_1",
+      "kind": "theorem",
+      "type": "∀ (capacity : Nat), TemperatureDirect5PublicationBound.Init capacity = { published := [], stopToken := 0, summaryToken := 0 }",
+      "typeHash": "104cd080ab0d3e70e3f3aefea0ca72c15ddb48c0827c6df7fc390d995d8a69ff",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger",
+      "kind": "inductive",
+      "type": "Nat → Type",
+      "typeHash": "403e7dc09d227d5e3cd13c57a1231ba11a4be13891cdada17cd8aa833b33d940",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.casesOn",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Ledger capacity → Sort u} → (t : TemperatureDirect5PublicationBound.Ledger capacity) → ((published : List (Fin capacity)) → (stopToken summaryToken : Nat) → motive { published := published, stopToken := stopToken, summaryToken := summaryToken }) → motive t",
+      "typeHash": "3c705f90182897906af7bf7d790abc1dc0e61dee65481fca97217cc149f2b032",
+      "valueHash": "851c030c7bf19f83af9a957f2fcf1b623cf27e506c95a7f78cc6b0671f0f3043"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.ctorIdx",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → Nat",
+      "typeHash": "9e71f356d6e720fea1a4f8071d4220811ffdf3e31b4265b9c293c3a38ea43ffc",
+      "valueHash": "b6d72192dddb4049700ba84d7803e28614eae258b03843b22258dbea7ff307d4"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.mk",
+      "kind": "constructor",
+      "type": "{capacity : Nat} → List (Fin capacity) → Nat → Nat → TemperatureDirect5PublicationBound.Ledger capacity",
+      "typeHash": "00d99abe27a39d57c0ae5a824304e991141327ea8a0eb3a54a0cb72b48528570",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} {published : List (Fin capacity)} {stopToken summaryToken : Nat} {published_1 : List (Fin capacity)} {stopToken_1 summaryToken_1 : Nat}, { published := published, stopToken := stopToken, summaryToken := summaryToken } = { published := published_1, stopToken := stopToken_1, summaryToken := summaryToken_1 } → published = published_1 ∧ stopToken = stopToken_1 ∧ summaryToken = summaryToken_1",
+      "typeHash": "4a6e06abd191cb66f8f08169b16088708dec050553ead7b3aa59547530929d34",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (published : List (Fin capacity)) (stopToken summaryToken : Nat) (published_1 : List (Fin capacity)) (stopToken_1 summaryToken_1 : Nat), ({ published := published, stopToken := stopToken, summaryToken := summaryToken } = { published := published_1, stopToken := stopToken_1, summaryToken := summaryToken_1 }) = (published = published_1 ∧ stopToken = stopToken_1 ∧ summaryToken = summaryToken_1)",
+      "typeHash": "ebc5ff322fdb2e98347cee89c1397e7b8261a9297266762edca04c4a2c986a5e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.mk.noConfusion",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {P : Sort u} → {published : List (Fin capacity)} → {stopToken summaryToken : Nat} → {published' : List (Fin capacity)} → {stopToken' summaryToken' : Nat} → { published := published, stopToken := stopToken, summaryToken := summaryToken } = { published := published', stopToken := stopToken', summaryToken := summaryToken' } → (published ≍ published' → stopToken = stopToken' → summaryToken = summaryToken' → P) → P",
+      "typeHash": "d06bfcaad026d6496750065275f127f5f441b73aab06402ab2ceb0c5643830e3",
+      "valueHash": "efff710c1ff6ecfcb38f919cd7ad5e7acad37da5553b56bcae3b4c687c766857"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (published : List (Fin capacity)) (stopToken summaryToken : Nat), sizeOf { published := published, stopToken := stopToken, summaryToken := summaryToken } = 1 + sizeOf published + sizeOf stopToken + sizeOf summaryToken",
+      "typeHash": "ad388b2073b401480c3859e333ec632d7c03b9368be30761cac496a361022286",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {capacity : Nat} → {t : TemperatureDirect5PublicationBound.Ledger capacity} → {capacity' : Nat} → {t' : TemperatureDirect5PublicationBound.Ledger capacity'} → capacity = capacity' → t ≍ t' → TemperatureDirect5PublicationBound.Ledger.noConfusionType P t t'",
+      "typeHash": "15ca691166e55d2407fa11364287fca40d2e157f9e9f6fc8071cc7c790d711ac",
+      "valueHash": "39d414227467b9d7d1211bfea1f41e178fa6cd3a59c80bb6bf6531f7b1b0d7b3"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → {capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → {capacity' : Nat} → TemperatureDirect5PublicationBound.Ledger capacity' → Sort u",
+      "typeHash": "f4f202275ce92cac6913309650a2e5aece499b0cccea551f77d5d21dd01cc660",
+      "valueHash": "2be5aa1be6e4aae5fdc29ffb44c812da9d119754c305b51187a088ecc4460b9f"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.published",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → List (Fin capacity)",
+      "typeHash": "11f8c30b77dae2dfd9e123f0b406e1b21b42aec1fd7084080829f7253f36d574",
+      "valueHash": "8055bb6975310c3df659c0d729f16b5a1d38807551d05b87da0a188e95970df0"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.rec",
+      "kind": "recursor",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Ledger capacity → Sort u} → ((published : List (Fin capacity)) → (stopToken summaryToken : Nat) → motive { published := published, stopToken := stopToken, summaryToken := summaryToken }) → (t : TemperatureDirect5PublicationBound.Ledger capacity) → motive t",
+      "typeHash": "9f668f1dc364dcef5003ddf9e4cf956a2988b1ad1ee95cd373faa86cd5c780ff",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.recOn",
+      "kind": "definition",
+      "type": "{capacity : Nat} → {motive : TemperatureDirect5PublicationBound.Ledger capacity → Sort u} → (t : TemperatureDirect5PublicationBound.Ledger capacity) → ((published : List (Fin capacity)) → (stopToken summaryToken : Nat) → motive { published := published, stopToken := stopToken, summaryToken := summaryToken }) → motive t",
+      "typeHash": "3c705f90182897906af7bf7d790abc1dc0e61dee65481fca97217cc149f2b032",
+      "valueHash": "fba8b0a44b88d26dfd13d55ee4b0db5acea0a133f14848249108eab6709a109c"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.stopToken",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → Nat",
+      "typeHash": "807693cb82604235c16d5762634aa4936567745b61dee513b53b7eed56d05587",
+      "valueHash": "07c8c86c6af43caec7a6a97be9295cdbd3fa626649c22e0277e847a273b52558"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Ledger.summaryToken",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → Nat",
+      "typeHash": "807693cb82604235c16d5762634aa4936567745b61dee513b53b7eed56d05587",
+      "valueHash": "96a6bc61a05f289b13743c3b7522098b47cd049feadb86de06c180eadb0fe129"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.OriginalCaps",
+      "kind": "definition",
+      "type": "(items : Nat) → List (Fin (2 * items))",
+      "typeHash": "29fe28003e46be71e897c448eb24c4c1a3e89ccf13f9fc3caf3c5628d2a6ae3a",
+      "valueHash": "8b2a77025dff2426327a88629db348c6aad3c0a76d264cdca5668226997b4f2c"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.OriginalCaps.eq_1",
+      "kind": "theorem",
+      "type": "∀ (items : Nat), TemperatureDirect5PublicationBound.OriginalCaps items = List.map (fun item => ⟨2 * ↑item, ⋯⟩) (List.finRange items)",
+      "typeHash": "ce8cd6c4f137d0133ddaeb6e30862dab7bdcf55661d6220933bff6404634c5c7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Rank",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → Nat",
+      "typeHash": "3e6903d002eacc2de9b2f7f40b098d8e6845b629778978b1ec9def4bef87cbda",
+      "valueHash": "77576fee6d7a0c9f5914c7fd85dfc512e92db61af45468f3af9df4d65c6f8a24"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Rank.eq_1",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (s : TemperatureDirect5PublicationBound.Ledger capacity), TemperatureDirect5PublicationBound.Rank s = s.published.length + TemperatureDirect5PublicationBound.tokenCount s.stopToken + TemperatureDirect5PublicationBound.tokenCount s.summaryToken",
+      "typeHash": "45dfbebe057a06e8d9a91629d0f47b605c491f2961cc2f50bdc5e2c66c62e4fb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Step",
+      "kind": "inductive",
+      "type": "(capacity : Nat) → TemperatureDirect5PublicationBound.Ledger capacity → TemperatureDirect5PublicationBound.Ledger capacity → Option (TemperatureDirect5PublicationBound.Entry capacity) → Prop",
+      "typeHash": "66a9f83846715b1fd4b22192b9c52d01ff466391619ef8b64f70bafafc81f9dc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Step.append",
+      "kind": "constructor",
+      "type": "∀ {capacity : Nat} {before after : TemperatureDirect5PublicationBound.Ledger capacity} {entry : TemperatureDirect5PublicationBound.Entry capacity} {token : Nat}, TemperatureDirect5PublicationBound.Append before entry token = some after → TemperatureDirect5PublicationBound.Step capacity before after (some entry)",
+      "typeHash": "4eb5f8d615eedefe6aa42cc7d5894d8a0c790de46107c5d78deeb78e6966a04c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Step.casesOn",
+      "kind": "definition",
+      "type": "∀ {capacity : Nat} {a : TemperatureDirect5PublicationBound.Ledger capacity} {motive : (a_1 : TemperatureDirect5PublicationBound.Ledger capacity) → (a_2 : Option (TemperatureDirect5PublicationBound.Entry capacity)) → TemperatureDirect5PublicationBound.Step capacity a a_1 a_2 → Prop} {a_1 : TemperatureDirect5PublicationBound.Ledger capacity} {a_2 : Option (TemperatureDirect5PublicationBound.Entry capacity)} (t : TemperatureDirect5PublicationBound.Step capacity a a_1 a_2), (∀ {after : TemperatureDirect5PublicationBound.Ledger capacity} {entry : TemperatureDirect5PublicationBound.Entry capacity} {token : Nat} (applied : TemperatureDirect5PublicationBound.Append a entry token = some after), motive after (some entry) ⋯) → motive a none ⋯ → motive a_1 a_2 t",
+      "typeHash": "ca318fa178c0b6be30fcb5878b13b0ecd503b27590a5dbdacb956cb2ab92e6b5",
+      "valueHash": "7e902c9f6608e2ef8b857d2da056483cfb807c7c9dbbc7c545d0e2433ce1c875"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Step.frame",
+      "kind": "constructor",
+      "type": "∀ {capacity : Nat} (s : TemperatureDirect5PublicationBound.Ledger capacity), TemperatureDirect5PublicationBound.Step capacity s s none",
+      "typeHash": "e6528d5ef9f0f4072a5521af4991163c0d9117530acd4643af987070b5c5ae88",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Step.rec",
+      "kind": "recursor",
+      "type": "∀ {capacity : Nat} {a : TemperatureDirect5PublicationBound.Ledger capacity} {motive : (a_1 : TemperatureDirect5PublicationBound.Ledger capacity) → (a_2 : Option (TemperatureDirect5PublicationBound.Entry capacity)) → TemperatureDirect5PublicationBound.Step capacity a a_1 a_2 → Prop}, (∀ {after : TemperatureDirect5PublicationBound.Ledger capacity} {entry : TemperatureDirect5PublicationBound.Entry capacity} {token : Nat} (applied : TemperatureDirect5PublicationBound.Append a entry token = some after), motive after (some entry) ⋯) → motive a none ⋯ → ∀ {a_1 : TemperatureDirect5PublicationBound.Ledger capacity} {a_2 : Option (TemperatureDirect5PublicationBound.Entry capacity)} (t : TemperatureDirect5PublicationBound.Step capacity a a_1 a_2), motive a_1 a_2 t",
+      "typeHash": "23e7a9942bd085d06c4f94af3526640579480a2878f0d1480c83f5cd52809c6c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.Step.recOn",
+      "kind": "definition",
+      "type": "∀ {capacity : Nat} {a : TemperatureDirect5PublicationBound.Ledger capacity} {motive : (a_1 : TemperatureDirect5PublicationBound.Ledger capacity) → (a_2 : Option (TemperatureDirect5PublicationBound.Entry capacity)) → TemperatureDirect5PublicationBound.Step capacity a a_1 a_2 → Prop} {a_1 : TemperatureDirect5PublicationBound.Ledger capacity} {a_2 : Option (TemperatureDirect5PublicationBound.Entry capacity)} (t : TemperatureDirect5PublicationBound.Step capacity a a_1 a_2), (∀ {after : TemperatureDirect5PublicationBound.Ledger capacity} {entry : TemperatureDirect5PublicationBound.Entry capacity} {token : Nat} (applied : TemperatureDirect5PublicationBound.Append a entry token = some after), motive after (some entry) ⋯) → motive a none ⋯ → motive a_1 a_2 t",
+      "typeHash": "ca318fa178c0b6be30fcb5878b13b0ecd503b27590a5dbdacb956cb2ab92e6b5",
+      "valueHash": "b4977fc6de81d28d2906ac6ff209fddf68a0510829c1e7809fd5463c09709949"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.adjacent_mono",
+      "kind": "theorem",
+      "type": "∀ (rank : Nat → Nat), (∀ (n : Nat), rank n ≤ rank (n + 1)) → ∀ (a b : Nat), a ≤ b → rank a ≤ rank b",
+      "typeHash": "3806ee7cdd27b4ad7e69e63470bb63524f4e4efa06fd0ad8415cef5b4c40229c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.allDirect5",
+      "kind": "definition",
+      "type": "List (TemperatureDirect5PublicationBound.Entry 10)",
+      "typeHash": "88a33badf110e077cc37f43ade1ff1afdaf6b20d37caebe8a7ed7024808685b3",
+      "valueHash": "3dfb67a47fd0047549d00e8285dfb87098ffe81f523b28dc69f5821efdf17f81"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.appendSequence",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → List (TemperatureDirect5PublicationBound.Entry capacity) → Option (TemperatureDirect5PublicationBound.Ledger capacity)",
+      "typeHash": "126fc9be0dfe7f8882a41ea8e25eabe5c81da73781826584b78249909866fdad",
+      "valueHash": "6264e246047edbc51077dd203834623e82615508ee5d6712e42468d6e6634e52"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.append_token_positive",
+      "kind": "theorem",
+      "type": "∀ (newSegment : Bool) (nextToken tailToken : Nat), 0 < nextToken → (newSegment = false → 0 < tailToken) → 0 < TemperatureDirect5PublicationBound.AppendToken newSegment nextToken tailToken",
+      "typeHash": "7abaded401a562a5c68e5e134ad823d9be0578c79045442a0430d2751d5a7aca",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.bounded_rank_stabilizes",
+      "kind": "theorem",
+      "type": "∀ (rank : Nat → Nat) (bound : Nat), (∀ (n : Nat), rank n ≤ rank (n + 1)) → (∀ (n : Nat), rank n ≤ bound) → ∃ k, ∀ (n : Nat), k ≤ n → rank n = rank k",
+      "typeHash": "c7c4a8aa8421eaffd8437c0be4194b77b4f4154b4772859dd58ddfdc1d70354c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.eventually_no_append",
+      "kind": "theorem",
+      "type": "∀ (capacity : Nat) (run : Nat → TemperatureDirect5PublicationBound.Ledger capacity) (event : Nat → Option (TemperatureDirect5PublicationBound.Entry capacity)), run 0 = TemperatureDirect5PublicationBound.Init capacity → (∀ (n : Nat), TemperatureDirect5PublicationBound.Step capacity (run n) (run (n + 1)) (event n)) → ∃ n, ∀ (m : Nat), n ≤ m → event m = none",
+      "typeHash": "1d640f37adfeba89964294d2d4a3c848d1700b6634e9ff42cc1071bb78c7cb56",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.guardsMatch",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublicationBound.Ledger 10 → TemperatureDirect5PublicationBound.Entry 10 → Nat → Bool",
+      "typeHash": "42d226077b956464e091305f66eb0c0df30af01236139d79d18b43b26a9c05e5",
+      "valueHash": "a6c46ea54f2316a358f900e5fb5f5a7cd6783db07239614fb92ff077a0f1a0b6"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.guardsMatch.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublicationBound.Entry 10 → Sort u_1) → (entry : TemperatureDirect5PublicationBound.Entry 10) → ((cap : Fin 10) → motive (TemperatureDirect5PublicationBound.Entry.data cap)) → (Unit → motive TemperatureDirect5PublicationBound.Entry.stop) → (Unit → motive TemperatureDirect5PublicationBound.Entry.summary) → motive entry",
+      "typeHash": "1ac880b147cb45724c81e7bea9e5efbcf92297e2b49e62e20aca0c6313833e4c",
+      "valueHash": "dfa0ac6261b31df0464e6609f79ff3dc22d47943b4b711a68da1dea8e6c9f137"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.healthy_direct5_budget",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5PublicationBound.Ledger 10}, s.published.Nodup → (∀ (cap : Fin 10), cap ∈ s.published → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5) → s.published.length ≤ 5 ∧ TemperatureDirect5PublicationBound.Rank s ≤ 7 ∧ TemperatureDirect5PublicationBound.Rank s < 1000 ∧ s.published.length < 2000",
+      "typeHash": "923dfdcae0c889f44213505113fc4ce0689a03bed7511940cc4f36ad68229751",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.healthy_trace_budget",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureDirect5PublicationBound.Ledger 10) (event : Nat → Option (TemperatureDirect5PublicationBound.Entry 10)), run 0 = TemperatureDirect5PublicationBound.Init 10 → (∀ (n : Nat), TemperatureDirect5PublicationBound.Step 10 (run n) (run (n + 1)) (event n)) → (∀ (n : Nat) (cap : Fin 10), event n = some (TemperatureDirect5PublicationBound.Entry.data cap) → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5) → ∀ (n : Nat), (run n).published.length ≤ 5 ∧ TemperatureDirect5PublicationBound.Rank (run n) ≤ 7 ∧ TemperatureDirect5PublicationBound.Rank (run n) < 1000 ∧ (run n).published.length < 2000",
+      "typeHash": "bc2153b2717cfdbc99e4f9dd0ddde9e5237a77d12c9f8b82ef2699ecc7c0b42b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instBEqEntry",
+      "kind": "definition",
+      "type": "{capacity : Nat} → BEq (TemperatureDirect5PublicationBound.Entry capacity)",
+      "typeHash": "c632811c9ccbc0c1ec23b8b93b569a1bcd482b0df83f7643cbebdd95f87c62bb",
+      "valueHash": "981ca7c5d6632973ea1ab9a95c27c2d720f089692ff337deaae7ff1158afd1ae"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instBEqEntry.beq",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Entry capacity → TemperatureDirect5PublicationBound.Entry capacity → Bool",
+      "typeHash": "fe71cc5a2e9dfe4352fba348e1c29e5e357fef95f54cc2b6e24ee77131539351",
+      "valueHash": "20087212bc7f88133d09d9052023e2e19afc361a3b5d2c9ba8db6eed53838171"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instBEqEntry.beq.match_1",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (motive : TemperatureDirect5PublicationBound.Entry capacity → TemperatureDirect5PublicationBound.Entry capacity → Sort u_1) → (x x_1 : TemperatureDirect5PublicationBound.Entry capacity) → ((a b : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data a) (TemperatureDirect5PublicationBound.Entry.data b)) → (Unit → motive TemperatureDirect5PublicationBound.Entry.stop TemperatureDirect5PublicationBound.Entry.stop) → (Unit → motive TemperatureDirect5PublicationBound.Entry.summary TemperatureDirect5PublicationBound.Entry.summary) → ((x x_2 : TemperatureDirect5PublicationBound.Entry capacity) → motive x x_2) → motive x x_1",
+      "typeHash": "9b72c0e6b0cfc1b28ff349f0d76c1f6c7e4868df7235b248d5557f9473733cb4",
+      "valueHash": "85b95b7dc03521a415967bbebb07c2b9efb2cb83a8d4866413d91419a7d636e1"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instBEqLedger",
+      "kind": "definition",
+      "type": "{capacity : Nat} → BEq (TemperatureDirect5PublicationBound.Ledger capacity)",
+      "typeHash": "e3c573b8dda32420e493837893050b71c42c6ac933eee2d30fd61e5da8335998",
+      "valueHash": "de81d194ce4a4a230c705297f86437c4719179c2523e4ef88bd21ccd11de6979"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instBEqLedger.beq",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → TemperatureDirect5PublicationBound.Ledger capacity → Bool",
+      "typeHash": "354d31b79a847cd32a64d0fd1a7566e4710e4c298ab9452e9a78ec9f8380c611",
+      "valueHash": "f08cbda68e4429de9c2e471b0dace58e090297d03b6c3ff8d01557fbdc9e9488"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instBEqLedger.beq.match_1",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (motive : TemperatureDirect5PublicationBound.Ledger capacity → TemperatureDirect5PublicationBound.Ledger capacity → Sort u_1) → (x x_1 : TemperatureDirect5PublicationBound.Ledger capacity) → ((a : List (Fin capacity)) → (a_1 a_2 : Nat) → (b : List (Fin capacity)) → (b_1 b_2 : Nat) → motive { published := a, stopToken := a_1, summaryToken := a_2 } { published := b, stopToken := b_1, summaryToken := b_2 }) → ((x x_2 : TemperatureDirect5PublicationBound.Ledger capacity) → motive x x_2) → motive x x_1",
+      "typeHash": "7ceb83980deaa1659b6cc491a52e994627ab80a540c668d85a9ac396bde0f23b",
+      "valueHash": "a177537cd4e390a98e43e7d7d0b8b27dc2d04f545cb330d57b799ca477c83e61"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instDecidableEqEntry",
+      "kind": "definition",
+      "type": "{capacity : Nat} → DecidableEq (TemperatureDirect5PublicationBound.Entry capacity)",
+      "typeHash": "d2e818fbb96a3ab1aed59d4e620a2a839d5390067b910293e585bd9f989d33e6",
+      "valueHash": "a1cadf7bdbc304bf4d1b70708cbed9f33de32d948bac4de02ee6015f42a21c5a"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instDecidableEqEntry.decEq",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (x x_1 : TemperatureDirect5PublicationBound.Entry capacity) → Decidable (x = x_1)",
+      "typeHash": "398207c5647c5017f40d4e1c6e62844dc7afbb8871ec8473b81ce66a94c96200",
+      "valueHash": "ee0621f38b93bbbba11a855e366a1966ff9fc2908a0db911e35d36333d798374"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instDecidableEqEntry.decEq.match_1",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (motive : TemperatureDirect5PublicationBound.Entry capacity → TemperatureDirect5PublicationBound.Entry capacity → Sort u_1) → (x x_1 : TemperatureDirect5PublicationBound.Entry capacity) → ((a b : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data a) (TemperatureDirect5PublicationBound.Entry.data b)) → ((cap : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data cap) TemperatureDirect5PublicationBound.Entry.stop) → ((cap : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data cap) TemperatureDirect5PublicationBound.Entry.summary) → ((cap : Fin capacity) → motive TemperatureDirect5PublicationBound.Entry.stop (TemperatureDirect5PublicationBound.Entry.data cap)) → (Unit → motive TemperatureDirect5PublicationBound.Entry.stop TemperatureDirect5PublicationBound.Entry.stop) → (Unit → motive TemperatureDirect5PublicationBound.Entry.stop TemperatureDirect5PublicationBound.Entry.summary) → ((cap : Fin capacity) → motive TemperatureDirect5PublicationBound.Entry.summary (TemperatureDirect5PublicationBound.Entry.data cap)) → (Unit → motive TemperatureDirect5PublicationBound.Entry.summary TemperatureDirect5PublicationBound.Entry.stop) → (Unit → motive TemperatureDirect5PublicationBound.Entry.summary TemperatureDirect5PublicationBound.Entry.summary) → motive x x_1",
+      "typeHash": "cf257f6978a514fa477965c4fb9a52eb727631d978deea98853be47cf7ac19d9",
+      "valueHash": "e2b975decd0006136953003f5b21797284c8cbd5b405b2aad230bdc6e06d548f"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instDecidableEqLedger",
+      "kind": "definition",
+      "type": "{capacity : Nat} → DecidableEq (TemperatureDirect5PublicationBound.Ledger capacity)",
+      "typeHash": "1bc16a8708aa0ddc28032fb3c7fa7013342a208493e0472b643dc86b72fbd016",
+      "valueHash": "78f860fe3b5f5b2027b732a8cd0ad7aeb6eeb0acc6dbf6ee24feec59afd151c8"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instDecidableEqLedger.decEq",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (x x_1 : TemperatureDirect5PublicationBound.Ledger capacity) → Decidable (x = x_1)",
+      "typeHash": "5e356af30900ca09aac26bf3c5eb136e0efc85d88b3d9e4df4dcc2669ec86652",
+      "valueHash": "3d53f9299337aa6a26fe7dfc7617340841c03556fc73c87cbc265ef8776b96be"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instDecidableEqLedger.decEq.match_1",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (motive : TemperatureDirect5PublicationBound.Ledger capacity → TemperatureDirect5PublicationBound.Ledger capacity → Sort u_1) → (x x_1 : TemperatureDirect5PublicationBound.Ledger capacity) → ((a : List (Fin capacity)) → (a_1 a_2 : Nat) → (b : List (Fin capacity)) → (b_1 b_2 : Nat) → motive { published := a, stopToken := a_1, summaryToken := a_2 } { published := b, stopToken := b_1, summaryToken := b_2 }) → motive x x_1",
+      "typeHash": "a0a978c0535f342063f6bab092907135024e5d2900760a0a15303f0fdffcf6d0",
+      "valueHash": "ce30d04970c945f79d824308bf02e916dd6614c0d703207b61993f3484baab4c"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprEntry",
+      "kind": "definition",
+      "type": "{capacity : Nat} → Repr (TemperatureDirect5PublicationBound.Entry capacity)",
+      "typeHash": "f04e6e0cb7aa55f9f259bb92b6c8edc998ec14541b89474f975a10c5621e4b5b",
+      "valueHash": "448bc6371b1b77275239d64f60db0366854d233bfbaa814c496a6be589bb4bc0"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprEntry.repr",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Entry capacity → Nat → Format",
+      "typeHash": "0d5c73b3b549bcca794888079e805125377d8f20dbde99c3ff6df6f59a71b0fc",
+      "valueHash": "b9035674745797d54a607c41e5d4126142d025e3e4c98e518b1ab2d5488e0d1e"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprEntry.repr.match_1",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u_1) → (x : TemperatureDirect5PublicationBound.Entry capacity) → ((a : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data a)) → (Unit → motive TemperatureDirect5PublicationBound.Entry.stop) → (Unit → motive TemperatureDirect5PublicationBound.Entry.summary) → motive x",
+      "typeHash": "ca395c81c49abe1ee140d2042aa33d493b2f3c67802da2c740fe53afc8aa2eeb",
+      "valueHash": "c99502916535c1f9e8e92dc874adef71088713ee6862ce82e7f549f062bba998"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprEntry.repr.match_1.eq_1",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u_1) (a : Fin capacity) (h_1 : (a : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data a)) (h_2 : Unit → motive TemperatureDirect5PublicationBound.Entry.stop) (h_3 : Unit → motive TemperatureDirect5PublicationBound.Entry.summary), (match TemperatureDirect5PublicationBound.Entry.data a with | TemperatureDirect5PublicationBound.Entry.data a => h_1 a | TemperatureDirect5PublicationBound.Entry.stop => h_2 () | TemperatureDirect5PublicationBound.Entry.summary => h_3 ()) = h_1 a",
+      "typeHash": "de190270f3f914d4e848d3b2a929109f53808b9e99fbeb0a75929400f20022b3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprEntry.repr.match_1.eq_2",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u_1) (h_1 : (a : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data a)) (h_2 : Unit → motive TemperatureDirect5PublicationBound.Entry.stop) (h_3 : Unit → motive TemperatureDirect5PublicationBound.Entry.summary), (match TemperatureDirect5PublicationBound.Entry.stop with | TemperatureDirect5PublicationBound.Entry.data a => h_1 a | TemperatureDirect5PublicationBound.Entry.stop => h_2 () | TemperatureDirect5PublicationBound.Entry.summary => h_3 ()) = h_2 ()",
+      "typeHash": "aa049638362fbc2f8295cbe1ab46f1dd98a7c958cc06baae53c601351a9da4af",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprEntry.repr.match_1.eq_3",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} (motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u_1) (h_1 : (a : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data a)) (h_2 : Unit → motive TemperatureDirect5PublicationBound.Entry.stop) (h_3 : Unit → motive TemperatureDirect5PublicationBound.Entry.summary), (match TemperatureDirect5PublicationBound.Entry.summary with | TemperatureDirect5PublicationBound.Entry.data a => h_1 a | TemperatureDirect5PublicationBound.Entry.stop => h_2 () | TemperatureDirect5PublicationBound.Entry.summary => h_3 ()) = h_3 ()",
+      "typeHash": "f1663a9d6791371eb8e57d7cece51f0f27df163ec54a329228d65977c9450eea",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprEntry.repr.match_1.splitter",
+      "kind": "definition",
+      "type": "{capacity : Nat} → (motive : TemperatureDirect5PublicationBound.Entry capacity → Sort u_1) → (x : TemperatureDirect5PublicationBound.Entry capacity) → ((a : Fin capacity) → motive (TemperatureDirect5PublicationBound.Entry.data a)) → (Unit → motive TemperatureDirect5PublicationBound.Entry.stop) → (Unit → motive TemperatureDirect5PublicationBound.Entry.summary) → motive x",
+      "typeHash": "ca395c81c49abe1ee140d2042aa33d493b2f3c67802da2c740fe53afc8aa2eeb",
+      "valueHash": "af25ea7495c11dd7856f8a7311c155af9a7f1a275965bdb12808015f7193d95b"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprLedger",
+      "kind": "definition",
+      "type": "{capacity : Nat} → Repr (TemperatureDirect5PublicationBound.Ledger capacity)",
+      "typeHash": "ae8b27b6c4a0cd198050e3b68934bf85525a7ee4c56c379aab6b27bf4ed033cf",
+      "valueHash": "99b6f20999773001be35febadd72fefc0e4489283b23df60af0ba38e389b45f2"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.instReprLedger.repr",
+      "kind": "definition",
+      "type": "{capacity : Nat} → TemperatureDirect5PublicationBound.Ledger capacity → Nat → Format",
+      "typeHash": "7faa76fb334407ef594fc3619c37c329b5b86c2100262c6a364b696e2750687c",
+      "valueHash": "0525de2a67e09c29811ce9b5a69167e6b1022a6545bbbd160bee3f731a996711"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.original_caps_preserved",
+      "kind": "theorem",
+      "type": "∀ {before after : TemperatureDirect5PublicationBound.Ledger 10} {event : Option (TemperatureDirect5PublicationBound.Entry 10)}, TemperatureDirect5PublicationBound.Step 10 before after event → before.published ⊆ TemperatureDirect5PublicationBound.OriginalCaps 5 → (∀ (cap : Fin 10), event = some (TemperatureDirect5PublicationBound.Entry.data cap) → cap ∈ TemperatureDirect5PublicationBound.OriginalCaps 5) → after.published ⊆ TemperatureDirect5PublicationBound.OriginalCaps 5",
+      "typeHash": "c8d1cd7cae5485f83a47c1d0237130252aec3d441ea3a5e44a1b6e82d8f230ee",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.proposals",
+      "kind": "definition",
+      "type": "List (TemperatureDirect5PublicationBound.Entry 10 × Nat)",
+      "typeHash": "bcea58320e81466aec9a9476bc816bbc8f8605ec1b9ac10bc9b735de2c337b8e",
+      "valueHash": "d14f80e2ee1ec83bfa17eff80b498d34ef2b9db21053b91d57c239ec7f9f19b0"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.published_fits_universe",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} {s : TemperatureDirect5PublicationBound.Ledger capacity}, s.published.Nodup → TemperatureDirect5PublicationBound.Rank s ≤ capacity + 2",
+      "typeHash": "5d9e0809de75b9a485044b29af9740d7dd57bf75ed9e6640b2d53fed2a947507",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.step_facts",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} {before after : TemperatureDirect5PublicationBound.Ledger capacity} {event : Option (TemperatureDirect5PublicationBound.Entry capacity)}, TemperatureDirect5PublicationBound.Step capacity before after event → before.published.Nodup → after.published.Nodup ∧ TemperatureDirect5PublicationBound.Rank after = TemperatureDirect5PublicationBound.Rank before + if event.isSome = true then 1 else 0",
+      "typeHash": "460e64614b9198ebdfae8fa40d2c3c60500c138042c731c79955e5d4078aeaf2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.subsets",
+      "kind": "definition",
+      "type": "{α : Type} → List α → List (List α)",
+      "typeHash": "06630e92b84b9a4ab0f024475d905a73e248444f8e8db3cf8a477bb7e11b2698",
+      "valueHash": "cc921a9c071da48d7f8229b05dcd27e8a52f108c24ffa2d7f3657dee2d1a3129"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.subsets.match_1",
+      "kind": "definition",
+      "type": "{α : Type} → (motive : List α → Sort u_1) → (x : List α) → (Unit → motive []) → ((first : α) → (rest : List α) → motive (first :: rest)) → motive x",
+      "typeHash": "e1ffa6f29269ac779a72d81c544c11420ed1a3f07278ffc03eb8ed55faac371d",
+      "valueHash": "e294bb5ce9a9a7ba3ed50e1c20faaede0824334651c8ffce53c23cc631ba0fc4"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.successful_append_grows",
+      "kind": "theorem",
+      "type": "∀ {capacity : Nat} {before after : TemperatureDirect5PublicationBound.Ledger capacity} {entry : TemperatureDirect5PublicationBound.Entry capacity} {token : Nat}, TemperatureDirect5PublicationBound.Append before entry token = some after → before.published.Nodup → after.published.Nodup ∧ TemperatureDirect5PublicationBound.Rank after = TemperatureDirect5PublicationBound.Rank before + 1",
+      "typeHash": "cc04192ed6435871bc8aebf4c640c3f012d9579b2644ce22e237ec58e8fd8114",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.testLedgers",
+      "kind": "definition",
+      "type": "List (TemperatureDirect5PublicationBound.Ledger 10)",
+      "typeHash": "1c06884e4e9a1ee1f225ecbfddbe861d68d7ae81f95f0f68b4c9c9a4dbc520fe",
+      "valueHash": "3f4dedae835739799ad8b0c5eb936dad633d00d71d6a967a92dffa6aa494a208"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.tokenCount",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "f771ef84874fb5c184af14af3b066958430d5f965d5f2c83118b3dfd7394e8a7",
+      "valueHash": "18919d8c95e75a1a3f703cad46f744e28422ac3f7b57b62c830f16670c23c0a0"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.tokenCount.eq_1",
+      "kind": "theorem",
+      "type": "∀ (token : Nat), TemperatureDirect5PublicationBound.tokenCount token = if token = 0 then 0 else 1",
+      "typeHash": "bc5e2d34c99e71eec95e4f35317abc5f250f5e8352504f2535a76f94f22a72c0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.token_count_le_one",
+      "kind": "theorem",
+      "type": "∀ (token : Nat), TemperatureDirect5PublicationBound.tokenCount token ≤ 1",
+      "typeHash": "d21bc02e62f7c48357d3cbf9326658a1d3e9dde4a2e0b4e832341bf91f623b4b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.trace_caps_unique",
+      "kind": "theorem",
+      "type": "∀ (capacity : Nat) (run : Nat → TemperatureDirect5PublicationBound.Ledger capacity) (event : Nat → Option (TemperatureDirect5PublicationBound.Entry capacity)), run 0 = TemperatureDirect5PublicationBound.Init capacity → (∀ (n : Nat), TemperatureDirect5PublicationBound.Step capacity (run n) (run (n + 1)) (event n)) → ∀ (n : Nat), (run n).published.Nodup",
+      "typeHash": "a09b1fbca14c770ca4f2273802e91c05223acf1680d6431b47f396326d08c35f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.validEdge",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublicationBound.Ledger 10 → TemperatureDirect5PublicationBound.Entry 10 → Nat → Bool",
+      "typeHash": "42d226077b956464e091305f66eb0c0df30af01236139d79d18b43b26a9c05e5",
+      "valueHash": "71f01fff2873fad4141ac9d29cbfabbc5eb1e8c467dd6543009757565ad664d8"
+    },
+    {
+      "name": "TemperatureDirect5PublicationBound.validEdge.match_1",
+      "kind": "definition",
+      "type": "(motive : Option (TemperatureDirect5PublicationBound.Ledger 10) → Sort u_1) → (x : Option (TemperatureDirect5PublicationBound.Ledger 10)) → (Unit → motive none) → ((s' : TemperatureDirect5PublicationBound.Ledger 10) → motive (some s')) → motive x",
+      "typeHash": "779b1002a1e17de3d95572a9d491c602a273042d9eb912fe5b3c3b5a6493443d",
+      "valueHash": "f107bf33414b9f7e2090f7d2092160f16cf1e8c315d7138b945bb08582704d13"
+    },
+    {
+      "name": "match_82",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublicationBound.Entry 10 × Nat → Sort u_1) → (x : TemperatureDirect5PublicationBound.Entry 10 × Nat) → ((entry : TemperatureDirect5PublicationBound.Entry 10) → (token : Nat) → motive (entry, token)) → motive x",
+      "typeHash": "5d0449579c2d633ae6395855b4e1f94834c9e2d1aac16ff0bfaf00ca2bf44b81",
+      "valueHash": "a93c5b7e8d62f4b80036418f6738d53d73ab3ce5f11a894f169fb0863ec895b2"
+    }
+  ]
+}

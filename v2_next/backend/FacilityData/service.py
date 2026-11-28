@@ -605,6 +605,7 @@ class PLCService:
         payload.update(
             {
                 "diagnostics_available": True,
+                "settings_identity": diagnostics.get("temperature_settings_identity"),
                 "observation_persistence": fact_health.get("persistence"),
                 "validation_state": "shadow",
                 "operational_truth": False,
@@ -613,7 +614,36 @@ class PLCService:
         )
         return payload
 
+    def get_storage_persistence_status(self, *, temperature_health: Dict[str, Any] | None = None,
+                                       image_capture: Dict[str, Any] | None = None) -> Dict[str, Any]:
+        from backend.FacilityData.drivers import spot_api as spot_control
+
+        current = spot_control.get_spot_storage_pressure_report()
+        if temperature_health is None:
+            temperature_failures = spot_control.get_spot_observation_fact_health().get("write_failure_count")
+        else:
+            temperature_failures = temperature_health.get("v2_4_operational", {}).get("observation_fact_write_failure_count")
+        if image_capture is None:
+            image_capture = spot_control.get_spot_image_capture_health(wait_for_manifest=False)
+        image_outputs = image_capture.get("image_persistence_outcomes") or {}
+        counts = {
+            "csv": logger_service.get_storage_failure_counts(),
+            "temperature": {"write_or_rejection_count": temperature_failures,
+                            "trace_failure_count": spot_control.get_spot_temperature_trace_failure_count()},
+            "images": {"write_failure_count": image_capture.get("failure_count"),
+                       "retry_error_count": image_capture.get("retry_error_count"),
+                       "dropped_count": image_capture.get("dropped_count"),
+                       "trace_failure_count": image_outputs.get("historical_trace_failure_count")},
+        }
+        has_failure = any(type(count) is int and count > 0 for source in counts.values() for count in source.values())
+        current["historical_integrity"] = {"scope": "runtime_failure_counters",
+                                          "status": "FAILURE_OBSERVED" if has_failure else "NOT_EVALUATED",
+                                          "counts": counts}
+        return current
+
     def get_health(self) -> Dict[str, Any]:
+        from backend.FacilityData.drivers.spot_api import get_spot_image_settings_identity
+
         with self.lock:
             last_update = self.last_update
         with self.driver_state_lock:
@@ -639,6 +669,9 @@ class PLCService:
             "driver_snapshot_age_sec": driver_snapshot_age_sec,
             "driver_last_error": driver_last_error,
             "comm": comm_metrics,
+            "csv_settings_identity": logger_service.get_csv_settings_identity(),
+            "image_settings_identity": get_spot_image_settings_identity(),
+            "storage_persistence": self.get_storage_persistence_status(temperature_health=spot_temperature),
             "spot_temperature": spot_temperature,
         }
 

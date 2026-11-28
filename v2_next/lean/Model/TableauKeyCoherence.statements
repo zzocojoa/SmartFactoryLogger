@@ -1,0 +1,882 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TableauKeyCoherence",
+  "declarations": [
+    {
+      "name": "TableauKeyCoherence.Binding",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.casesOn",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Binding → Sort u} → (t : TableauKeyCoherence.Binding) → ((key : TableauKeyCoherence.Fingerprint) → (ref : TableauKeyCoherence.Ref) → motive { key := key, ref := ref }) → motive t",
+      "typeHash": "7b9036dc195b93e49a5e6707f4c2b8d6b78c9f007ec318f6c2983b9e8f489043",
+      "valueHash": "d874b46dd026d445ebf316651a12e90702b557f5317669c743dd09e5eac68b11"
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.ctorIdx",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Binding → Nat",
+      "typeHash": "f70ffc631788c6747cce8baf4728e259e37f4d0a0217443ced77158448fcbefd",
+      "valueHash": "540ffe3cbb9953f1f51c9fdfe5ac7133ee88377a66f74fa4829dc049fb3d8f44"
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.key",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Binding → TableauKeyCoherence.Fingerprint",
+      "typeHash": "ff5a249c6aad383112ac1a8d6e1811ccdba73de65ba0a4fad59fee2071f14bf2",
+      "valueHash": "c169e1fd3f00305377f6cc38062dcb2018f4e7f717899d63ba4fd0674a8496c4"
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.mk",
+      "kind": "constructor",
+      "type": "TableauKeyCoherence.Fingerprint → TableauKeyCoherence.Ref → TableauKeyCoherence.Binding",
+      "typeHash": "30dccbb36c80aa41fa19c1e4b96b0042a6ddc12f8d14b908aea00ccd6933b546",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {key : TableauKeyCoherence.Fingerprint} {ref : TableauKeyCoherence.Ref} {key_1 : TableauKeyCoherence.Fingerprint} {ref_1 : TableauKeyCoherence.Ref}, { key := key, ref := ref } = { key := key_1, ref := ref_1 } → key = key_1 ∧ ref = ref_1",
+      "typeHash": "28f7504b7751a237067d3230167023ae0c402dc430ebe82d4e41e7adfc0fb424",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (key : TableauKeyCoherence.Fingerprint) (ref : TableauKeyCoherence.Ref) (key_1 : TableauKeyCoherence.Fingerprint) (ref_1 : TableauKeyCoherence.Ref), ({ key := key, ref := ref } = { key := key_1, ref := ref_1 }) = (key = key_1 ∧ ref = ref_1)",
+      "typeHash": "18c38b66c242fbbfd9d35b5d3233118c2b41ddc74151e1020f73dbcdfb225eb7",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {key : TableauKeyCoherence.Fingerprint} → {ref : TableauKeyCoherence.Ref} → {key' : TableauKeyCoherence.Fingerprint} → {ref' : TableauKeyCoherence.Ref} → { key := key, ref := ref } = { key := key', ref := ref' } → (key = key' → ref = ref' → P) → P",
+      "typeHash": "2992715675d62a2a3eb164ae721bfa6bb9d2b644d0758737f1c1f098f551e635",
+      "valueHash": "5a6f8877043091035a98684d38245af48cc9fbb208a58f8acbf5c7f250ac295c"
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (key : TableauKeyCoherence.Fingerprint) (ref : TableauKeyCoherence.Ref), sizeOf { key := key, ref := ref } = 1 + sizeOf key + sizeOf ref",
+      "typeHash": "0bb443d6d0fe4065d251709dfc10aa929f3c8e107f682e568ab809c4d58baf23",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TableauKeyCoherence.Binding} → t = t' → TableauKeyCoherence.Binding.noConfusionType P t t'",
+      "typeHash": "ac328782b8cbc5387fa3a952f3dde8e27bda5d1423964733585dfb718ea686e3",
+      "valueHash": "1514832180059908123301d4d1972bfccb7ad1e195d0b4f0e1260df60491e897"
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TableauKeyCoherence.Binding → TableauKeyCoherence.Binding → Sort u",
+      "typeHash": "a3e05747f605f1b665c3c0bd5c1bfca42ca7fcd17887c93c993c0cdc38711665",
+      "valueHash": "e686481735dc7e53062af12855c7a5d35aff8cd5565e002ed4ca792d3e3c54ab"
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.rec",
+      "kind": "recursor",
+      "type": "{motive : TableauKeyCoherence.Binding → Sort u} → ((key : TableauKeyCoherence.Fingerprint) → (ref : TableauKeyCoherence.Ref) → motive { key := key, ref := ref }) → (t : TableauKeyCoherence.Binding) → motive t",
+      "typeHash": "04e0fdb58defe1b45e6be76f5459565b3675c5dda7c8c8a1a294ece9d3aba9a2",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.recOn",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Binding → Sort u} → (t : TableauKeyCoherence.Binding) → ((key : TableauKeyCoherence.Fingerprint) → (ref : TableauKeyCoherence.Ref) → motive { key := key, ref := ref }) → motive t",
+      "typeHash": "7b9036dc195b93e49a5e6707f4c2b8d6b78c9f007ec318f6c2983b9e8f489043",
+      "valueHash": "b38979352ca7796b672bd0cb00c026bdc4abf3e853a962ef50a3d1240d003d9b"
+    },
+    {
+      "name": "TableauKeyCoherence.Binding.ref",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Binding → TableauKeyCoherence.Ref",
+      "typeHash": "5870c3888741142d847264e241c992d10ace0b9ccc397163cb7a46edf8ae7995",
+      "valueHash": "da690b360e72c45f45c4ee2f58c0a84e87aa1ead059bd597dc6f9d456f1e1846"
+    },
+    {
+      "name": "TableauKeyCoherence.Coherent",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → Prop",
+      "typeHash": "058b3285d02c77a197581eb4ad9618327c8e750f42a1818b825f472d51a7365d",
+      "valueHash": "412eca86355d1e3d7b460d3d307122b0e9be01a63063961a0452dc81e538bc8f"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.append",
+      "kind": "constructor",
+      "type": "Nat → TableauKeyCoherence.Record → TableauKeyCoherence.Edit",
+      "typeHash": "c4b48639e3b3b4ef2b2db6d9da499c22cb9b47111cf1cbffb19ed6620db81149",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.append.elim",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → (t : TableauKeyCoherence.Edit) → t.ctorIdx = 2 → ((len : Nat) → (tail : TableauKeyCoherence.Record) → motive (TableauKeyCoherence.Edit.append len tail)) → motive t",
+      "typeHash": "3f9f19f5e5c421fadb7f613652d4ed4d1e00434df0ff85779bbf73628c8d5faa",
+      "valueHash": "dc57d045aa8b792d71d1951f5a84eb0e16f5f9b518b32a31fa502d98e2314180"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.append.inj",
+      "kind": "theorem",
+      "type": "∀ {len : Nat} {tail : TableauKeyCoherence.Record} {len_1 : Nat} {tail_1 : TableauKeyCoherence.Record}, TableauKeyCoherence.Edit.append len tail = TableauKeyCoherence.Edit.append len_1 tail_1 → len = len_1 ∧ tail = tail_1",
+      "typeHash": "9d8b598a8a5d67d9fb0c4f977a9bbc4d4ca6a3d8fef3580d2860faafc626cf5c",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.append.injEq",
+      "kind": "theorem",
+      "type": "∀ (len : Nat) (tail : TableauKeyCoherence.Record) (len_1 : Nat) (tail_1 : TableauKeyCoherence.Record), (TableauKeyCoherence.Edit.append len tail = TableauKeyCoherence.Edit.append len_1 tail_1) = (len = len_1 ∧ tail = tail_1)",
+      "typeHash": "8fd44fdc829c4f89ed26063527146def681263bd84aaf0c876c9d5fcebd0468b",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.append.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {len : Nat} → {tail : TableauKeyCoherence.Record} → {len' : Nat} → {tail' : TableauKeyCoherence.Record} → TableauKeyCoherence.Edit.append len tail = TableauKeyCoherence.Edit.append len' tail' → (len = len' → tail = tail' → P) → P",
+      "typeHash": "dee4df2a98b6cce84d72107df1e17e1d6672d6b7c61191f2baca67b8fc4cdb47",
+      "valueHash": "662f9d4d485023a306bffa49b25736fc2f7b263833db33df0e90ff606b0c372a"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.append.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (len : Nat) (tail : TableauKeyCoherence.Record), sizeOf (TableauKeyCoherence.Edit.append len tail) = 1 + sizeOf len",
+      "typeHash": "7794f16e924f35d2af55e49f1cb8fb044145c8769eedbfc21a36b7c3b08d301a",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.casesOn",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → (t : TableauKeyCoherence.Edit) → ((index : Nat) → (value : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.word index value)) → ((loc : Nat) → (hi lo : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.element loc hi lo)) → ((len : Nat) → (tail : TableauKeyCoherence.Record) → motive (TableauKeyCoherence.Edit.append len tail)) → ((stride : Nat) → motive (TableauKeyCoherence.Edit.reset stride)) → motive t",
+      "typeHash": "d20d732fe165991acd2a20dd13e440927d9a96899d00161f2477ef5cf1b49ad9",
+      "valueHash": "d2d8aa54ba1761b0fe1376539d044fbf55475a0fd4591489b9e052fcdf01f8fc"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → (ctorIdx : Nat) → (t : TableauKeyCoherence.Edit) → ctorIdx = t.ctorIdx → TableauKeyCoherence.Edit.ctorElimType ctorIdx → motive t",
+      "typeHash": "fdf899a8219c1463c079bb3ae7e0ac6d8caa7854a46093f8f41cdfcca65ea45b",
+      "valueHash": "64d95255e5345a15c10e1b1dce98788c81455869839dd91e4ab27fae788381dc"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "c82dd771c9efbfd1c576ddfc8b9423f44f2e831bc1ad1037b009cc2a1584cbe6",
+      "valueHash": "4038b8455d2458b989774d672bb291903064e38754f4780400c5fa36c40c5a60"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.ctorIdx",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Edit → Nat",
+      "typeHash": "20517c2271f15f71635ff403ca9ed52ceac09697f4e369692bb8a21879917193",
+      "valueHash": "ae2fbbebaa23653770975693b2867c1cf67bd981a95eecd1945b0abff367542e"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.element",
+      "kind": "constructor",
+      "type": "Nat → TableauKeyCoherence.Word → TableauKeyCoherence.Word → TableauKeyCoherence.Edit",
+      "typeHash": "4c2973bf1729629a6097a14cccac6f826c60ae3f9568caea16f1951800bec93c",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.element.elim",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → (t : TableauKeyCoherence.Edit) → t.ctorIdx = 1 → ((loc : Nat) → (hi lo : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.element loc hi lo)) → motive t",
+      "typeHash": "31db01074328a15f2e37cea15e1e6559ce6395b47a726a2958d315536071bbeb",
+      "valueHash": "58834c3220323bd92f03385c078000c0343dfe18af7cf539fe0b755cfae58224"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.element.inj",
+      "kind": "theorem",
+      "type": "∀ {loc : Nat} {hi lo : TableauKeyCoherence.Word} {loc_1 : Nat} {hi_1 lo_1 : TableauKeyCoherence.Word}, TableauKeyCoherence.Edit.element loc hi lo = TableauKeyCoherence.Edit.element loc_1 hi_1 lo_1 → loc = loc_1 ∧ hi = hi_1 ∧ lo = lo_1",
+      "typeHash": "281c33ac26a93e424d1c9230d1dc116247210e7c3e853bd224ac2166ad30f076",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.element.injEq",
+      "kind": "theorem",
+      "type": "∀ (loc : Nat) (hi lo : TableauKeyCoherence.Word) (loc_1 : Nat) (hi_1 lo_1 : TableauKeyCoherence.Word), (TableauKeyCoherence.Edit.element loc hi lo = TableauKeyCoherence.Edit.element loc_1 hi_1 lo_1) = (loc = loc_1 ∧ hi = hi_1 ∧ lo = lo_1)",
+      "typeHash": "c78fcbf429734df300776966772e2e3e96863e43d038f624be6027839bc629c4",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.element.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {loc : Nat} → {hi lo : TableauKeyCoherence.Word} → {loc' : Nat} → {hi' lo' : TableauKeyCoherence.Word} → TableauKeyCoherence.Edit.element loc hi lo = TableauKeyCoherence.Edit.element loc' hi' lo' → (loc = loc' → hi = hi' → lo = lo' → P) → P",
+      "typeHash": "42b41062d6a872c972526a3002d917b79d5eae5740f1090828f3efe9270843c8",
+      "valueHash": "97c0f64151234b2def371a21e226ecd29aec67b2d2903fc148a48d334e2d852a"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.element.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (loc : Nat) (hi lo : TableauKeyCoherence.Word), sizeOf (TableauKeyCoherence.Edit.element loc hi lo) = 1 + sizeOf loc + sizeOf hi + sizeOf lo",
+      "typeHash": "8a947254cd96820aa4f1f8e3493034d9f30f048d956a3e5fdab5f75983477a90",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TableauKeyCoherence.Edit} → t = t' → TableauKeyCoherence.Edit.noConfusionType P t t'",
+      "typeHash": "e0d43eb2959ec32d417a58412991a1d8595f43b9e8337fe40ea60305783fedfd",
+      "valueHash": "a5ceb9b5b00f0f0a47998d29b45ed69a808996cd2b86155be597c0482d30b2af"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TableauKeyCoherence.Edit → TableauKeyCoherence.Edit → Sort u",
+      "typeHash": "18709f0fb7c052772b2e247acf04fdbdc6d2015a553bf49c3153093ccb944931",
+      "valueHash": "8c94af8bd89368c748eca6ed4f25450f337729b14e29c53ea02ff3bafa2958d2"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.rec",
+      "kind": "recursor",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → ((index : Nat) → (value : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.word index value)) → ((loc : Nat) → (hi lo : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.element loc hi lo)) → ((len : Nat) → (tail : TableauKeyCoherence.Record) → motive (TableauKeyCoherence.Edit.append len tail)) → ((stride : Nat) → motive (TableauKeyCoherence.Edit.reset stride)) → (t : TableauKeyCoherence.Edit) → motive t",
+      "typeHash": "4abd0bff4336c7f811e3cc74b632674c5e2b37f6ec86d1d62a6942ac323e1200",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.recOn",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → (t : TableauKeyCoherence.Edit) → ((index : Nat) → (value : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.word index value)) → ((loc : Nat) → (hi lo : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.element loc hi lo)) → ((len : Nat) → (tail : TableauKeyCoherence.Record) → motive (TableauKeyCoherence.Edit.append len tail)) → ((stride : Nat) → motive (TableauKeyCoherence.Edit.reset stride)) → motive t",
+      "typeHash": "d20d732fe165991acd2a20dd13e440927d9a96899d00161f2477ef5cf1b49ad9",
+      "valueHash": "3093ed9736ca5de13294141ff4323b6ca6818158b51016ec2966bd0b442f3530"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.reset",
+      "kind": "constructor",
+      "type": "Nat → TableauKeyCoherence.Edit",
+      "typeHash": "fd3d5d9152c02fa724574d4b1473358e45600e45f80b1ff726196f8e14ae6eb5",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.reset.elim",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → (t : TableauKeyCoherence.Edit) → t.ctorIdx = 3 → ((stride : Nat) → motive (TableauKeyCoherence.Edit.reset stride)) → motive t",
+      "typeHash": "a7b01ddbe75e376cfd0d4efe1cd1a09948ddad9d491290e8aaa13323d381010b",
+      "valueHash": "86d67d2ad8e5bc1dda9b2bf107abb3150e310fb348f36219a4d9c36ad4f6a92b"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.reset.inj",
+      "kind": "theorem",
+      "type": "∀ {stride stride_1 : Nat}, TableauKeyCoherence.Edit.reset stride = TableauKeyCoherence.Edit.reset stride_1 → stride = stride_1",
+      "typeHash": "102c8bce604743313f3a5fcd9e9d65be61a788b92980ca190b3e312267d1d966",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.reset.injEq",
+      "kind": "theorem",
+      "type": "∀ (stride stride_1 : Nat), (TableauKeyCoherence.Edit.reset stride = TableauKeyCoherence.Edit.reset stride_1) = (stride = stride_1)",
+      "typeHash": "248a735654f3334992f14b82062135e0d4f42e5e033dcf7244f75e365c9aaaeb",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.reset.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {stride stride' : Nat} → TableauKeyCoherence.Edit.reset stride = TableauKeyCoherence.Edit.reset stride' → (stride = stride' → P) → P",
+      "typeHash": "bb074d316ac24300a905edd392a91f4e3eb370b9b9f604895c729a5a75c73f1a",
+      "valueHash": "c7315cb87bc1f9577f9b2cce78728a48fab34edce26bc42219ec1480a71ba69a"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.reset.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (stride : Nat), sizeOf (TableauKeyCoherence.Edit.reset stride) = 1 + sizeOf stride",
+      "typeHash": "58fc5be64538e54980e4ba4a040160a57a5aeef62b7ab2ce197384862b979cd9",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.word",
+      "kind": "constructor",
+      "type": "Nat → TableauKeyCoherence.Word → TableauKeyCoherence.Edit",
+      "typeHash": "200d8b273d4d051f39538167e526412446d1db8528f9e840e5b4fd20a59ec768",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.word.elim",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.Edit → Sort u} → (t : TableauKeyCoherence.Edit) → t.ctorIdx = 0 → ((index : Nat) → (value : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.word index value)) → motive t",
+      "typeHash": "d83b2ea927817f9627d30b06b95a927d3783d6eb41466ce866bae2e5a9fd03be",
+      "valueHash": "934b0015b2b6d524d37dd3a9e80fc356d230cf92b5c14c2d30c129013060227a"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.word.inj",
+      "kind": "theorem",
+      "type": "∀ {index : Nat} {value : TableauKeyCoherence.Word} {index_1 : Nat} {value_1 : TableauKeyCoherence.Word}, TableauKeyCoherence.Edit.word index value = TableauKeyCoherence.Edit.word index_1 value_1 → index = index_1 ∧ value = value_1",
+      "typeHash": "57bb665cae0f7c29549db79e1af7458ce7d5af7a8556ad598223b346c9c4d145",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.word.injEq",
+      "kind": "theorem",
+      "type": "∀ (index : Nat) (value : TableauKeyCoherence.Word) (index_1 : Nat) (value_1 : TableauKeyCoherence.Word), (TableauKeyCoherence.Edit.word index value = TableauKeyCoherence.Edit.word index_1 value_1) = (index = index_1 ∧ value = value_1)",
+      "typeHash": "30df6ed260204808b3d3d1d79cc5c7b38b92fcc2b1ccb49ed17d5b5df8bf7c60",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.word.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {index : Nat} → {value : TableauKeyCoherence.Word} → {index' : Nat} → {value' : TableauKeyCoherence.Word} → TableauKeyCoherence.Edit.word index value = TableauKeyCoherence.Edit.word index' value' → (index = index' → value = value' → P) → P",
+      "typeHash": "dca9cef2b5c244d807453a85edb1553fa22cbc59c05b9686ecfb4ea04f27e86e",
+      "valueHash": "51d1144593cae9331e01aa5ef276e48b0058d81f79d17f0cebf4727937c63194"
+    },
+    {
+      "name": "TableauKeyCoherence.Edit.word.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (index : Nat) (value : TableauKeyCoherence.Word), sizeOf (TableauKeyCoherence.Edit.word index value) = 1 + sizeOf index + sizeOf value",
+      "typeHash": "b4ec2d04ff55f1661edf2d041f49c035b0ea153ece01be7360b8ecc6afa448ea",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.Fingerprint",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "70e91df6bd5d65f21a3ee7e2c012fb4c282b6073ad9e9dec4ac0ebdc245f5071"
+    },
+    {
+      "name": "TableauKeyCoherence.Record",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "64c82689583e17ec9d6a9cb4f7243606b274b4613201475c9cc6a188974a5f78"
+    },
+    {
+      "name": "TableauKeyCoherence.Ref",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "6def92781923628851a78888c2498a5fb1bc397cd49a33e06576698f394f0a05"
+    },
+    {
+      "name": "TableauKeyCoherence.Slot",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "6def92781923628851a78888c2498a5fb1bc397cd49a33e06576698f394f0a05"
+    },
+    {
+      "name": "TableauKeyCoherence.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.State.body",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → TableauKeyCoherence.Ref → TableauKeyCoherence.Record",
+      "typeHash": "643f82a950d116d36ce2b3e47f5ad3b9d368baec8d1bdfdc0a7d5a6707ea9410",
+      "valueHash": "45527179d8f313f6c8847fc5135b56a21d9f622776f0c1cbfec28d5d91137c5f"
+    },
+    {
+      "name": "TableauKeyCoherence.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.State → Sort u} → (t : TableauKeyCoherence.State) → ((body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record) → (starts : TableauKeyCoherence.Ref → Prop) → (directoryArena : Nat → Nat) → (dir : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding) → motive { body := body, starts := starts, directoryArena := directoryArena, dir := dir }) → motive t",
+      "typeHash": "ae936fffa4bbf23e75374fbe3b32fbcefd9003fb5681dc670c6ab916bc326fb2",
+      "valueHash": "8634fbcf2f59335c289a7c868468a0673769ab1daa4ca50a3c07ceda542cc40e"
+    },
+    {
+      "name": "TableauKeyCoherence.State.ctorIdx",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → Nat",
+      "typeHash": "cc9706b17303b3b7da1d6d81610f7e06185fcf45c772d4fa99733d7e1fcf47de",
+      "valueHash": "bcae781601173b14dc249a2fd9610f76d15752bee7a731c5cf1c35b7f3e1e5f0"
+    },
+    {
+      "name": "TableauKeyCoherence.State.dir",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding",
+      "typeHash": "1977382dee33b1641f91cd69af92d4e0196fa78ab50270f13c591a59ff85e8ba",
+      "valueHash": "46a7101fd734786acd723cf0ab12a51914ad9502b758e44271fd3e28290bccff"
+    },
+    {
+      "name": "TableauKeyCoherence.State.directoryArena",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → Nat → Nat",
+      "typeHash": "85b48fd578c03cd7bc7f71e158f05ebbe328b1fbfe000478f0582cca322d8dfa",
+      "valueHash": "09a3ec726e2625e7a8c731efedfb8e12d19c5085ea7213ae87b597eed180c980"
+    },
+    {
+      "name": "TableauKeyCoherence.State.mk",
+      "kind": "constructor",
+      "type": "(TableauKeyCoherence.Ref → TableauKeyCoherence.Record) → (TableauKeyCoherence.Ref → Prop) → (Nat → Nat) → (TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding) → TableauKeyCoherence.State",
+      "typeHash": "2be39028a69ef70d8881af10c9a38c8fcc2fab54df1094b7c8a4102de01af11c",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record} {starts : TableauKeyCoherence.Ref → Prop} {directoryArena : Nat → Nat} {dir : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding} {body_1 : TableauKeyCoherence.Ref → TableauKeyCoherence.Record} {starts_1 : TableauKeyCoherence.Ref → Prop} {directoryArena_1 : Nat → Nat} {dir_1 : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding}, { body := body, starts := starts, directoryArena := directoryArena, dir := dir } = { body := body_1, starts := starts_1, directoryArena := directoryArena_1, dir := dir_1 } → body = body_1 ∧ starts = starts_1 ∧ directoryArena = directoryArena_1 ∧ dir = dir_1",
+      "typeHash": "559994fb4c3a690fb32f5df9faa86bfc30af4ec3f1d0730642db411b2111fca1",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record) (starts : TableauKeyCoherence.Ref → Prop) (directoryArena : Nat → Nat) (dir : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding) (body_1 : TableauKeyCoherence.Ref → TableauKeyCoherence.Record) (starts_1 : TableauKeyCoherence.Ref → Prop) (directoryArena_1 : Nat → Nat) (dir_1 : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding), ({ body := body, starts := starts, directoryArena := directoryArena, dir := dir } = { body := body_1, starts := starts_1, directoryArena := directoryArena_1, dir := dir_1 }) = (body = body_1 ∧ starts = starts_1 ∧ directoryArena = directoryArena_1 ∧ dir = dir_1)",
+      "typeHash": "bc121a6fea36543de2df18024ed49ce150977b64480e5fdaead3d1ee681a05a0",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record} → {starts : TableauKeyCoherence.Ref → Prop} → {directoryArena : Nat → Nat} → {dir : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding} → {body' : TableauKeyCoherence.Ref → TableauKeyCoherence.Record} → {starts' : TableauKeyCoherence.Ref → Prop} → {directoryArena' : Nat → Nat} → {dir' : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding} → { body := body, starts := starts, directoryArena := directoryArena, dir := dir } = { body := body', starts := starts', directoryArena := directoryArena', dir := dir' } → (body = body' → starts = starts' → directoryArena = directoryArena' → dir = dir' → P) → P",
+      "typeHash": "1e01d78104c5ed8d82639e1ced7d0b58cdf03b44e18e568bbd8fdec9c183a909",
+      "valueHash": "3b43f796a8b1381a8d5f7ce481055031d2c4e983203043de0fa4cf03bc4d7b58"
+    },
+    {
+      "name": "TableauKeyCoherence.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record) (starts : TableauKeyCoherence.Ref → Prop) (directoryArena : Nat → Nat) (dir : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding), sizeOf { body := body, starts := starts, directoryArena := directoryArena, dir := dir } = 1",
+      "typeHash": "78b22787d757a628e2fa5f22c976c54975bb836f9fdec8f93ff77bfaf9c6eb35",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TableauKeyCoherence.State} → t = t' → TableauKeyCoherence.State.noConfusionType P t t'",
+      "typeHash": "22baeeb99e4096cc112a05a05eeeb8e66a91553a0066230f8916aa83ef8f15aa",
+      "valueHash": "11ea63be55280c14ad1cf6497a409c09182a98ee0d23bc954a1c7978fa536358"
+    },
+    {
+      "name": "TableauKeyCoherence.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TableauKeyCoherence.State → TableauKeyCoherence.State → Sort u",
+      "typeHash": "e29b1e26c842f992bccbdcad67f6480b9c66201ebbb1b9fb2d9f0ca8d3491726",
+      "valueHash": "d77ad2a923de8ffca74750bcf8a0b97717c00f3b57aa90e1f9d6d80b490f1d5e"
+    },
+    {
+      "name": "TableauKeyCoherence.State.rec",
+      "kind": "recursor",
+      "type": "{motive : TableauKeyCoherence.State → Sort u} → ((body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record) → (starts : TableauKeyCoherence.Ref → Prop) → (directoryArena : Nat → Nat) → (dir : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding) → motive { body := body, starts := starts, directoryArena := directoryArena, dir := dir }) → (t : TableauKeyCoherence.State) → motive t",
+      "typeHash": "7a1d681e19285729ac32daf3f5aac200f58e23bf2e81e17ecda5fd5b6bc3c7a5",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.State.recOn",
+      "kind": "definition",
+      "type": "{motive : TableauKeyCoherence.State → Sort u} → (t : TableauKeyCoherence.State) → ((body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record) → (starts : TableauKeyCoherence.Ref → Prop) → (directoryArena : Nat → Nat) → (dir : TableauKeyCoherence.Slot → Option TableauKeyCoherence.Binding) → motive { body := body, starts := starts, directoryArena := directoryArena, dir := dir }) → motive t",
+      "typeHash": "ae936fffa4bbf23e75374fbe3b32fbcefd9003fb5681dc670c6ab916bc326fb2",
+      "valueHash": "78113706eec29fa30e67ed4516a671a643084a895af2c9f2f00c520ce18f0ddf"
+    },
+    {
+      "name": "TableauKeyCoherence.State.starts",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → TableauKeyCoherence.Ref → Prop",
+      "typeHash": "d6cdb1b0f2c1b92b212e47a8619aa478273003f6df876affea949f0c1eab3dd5",
+      "valueHash": "386c1c6a04570f09d0fd9ed36c3cc349a8e907d16e8f12a40dc4cc817259a60c"
+    },
+    {
+      "name": "TableauKeyCoherence.ValidEdit",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Edit → Prop",
+      "typeHash": "7ab554c7e2fa19cee02a02b8219e7390f0eafaf2c0c084ff6820735b3bc4a083",
+      "valueHash": "58a6f07fb9528f62b990ed2c56b0147b4a7b0016b5c30bc811ded795ae79afd2"
+    },
+    {
+      "name": "TableauKeyCoherence.ValidEdit.match_1",
+      "kind": "definition",
+      "type": "(motive : TableauKeyCoherence.Edit → Sort u_1) → (x : TableauKeyCoherence.Edit) → ((index : Nat) → (value : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.word index value)) → ((loc : Nat) → (hi lo : TableauKeyCoherence.Word) → motive (TableauKeyCoherence.Edit.element loc hi lo)) → ((len : Nat) → (tail : TableauKeyCoherence.Record) → motive (TableauKeyCoherence.Edit.append len tail)) → ((stride : Nat) → motive (TableauKeyCoherence.Edit.reset stride)) → motive x",
+      "typeHash": "cd306a4aa01784099fdeaf247c1b958ad288712a4917aa704c84caf8b9ba752f",
+      "valueHash": "dc14c943c752d154e14e284a83451eadabfabaf7a30653ac4cce54ff167cd156"
+    },
+    {
+      "name": "TableauKeyCoherence.Word",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "0df9004da9362a2515a1cf4c5ad8bf80a4a99739f5e94779e6f3e942bcbc9295"
+    },
+    {
+      "name": "TableauKeyCoherence.admit",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → TableauKeyCoherence.Slot → TableauKeyCoherence.Ref → TableauKeyCoherence.Record → TableauKeyCoherence.State",
+      "typeHash": "41103855d159f80c0bfce74bdc1c637c048aca4a695295e28a0820dc64e6bd6e",
+      "valueHash": "83bfbdf6e2218961d65a6ca61380936bacb0d3559865e6e1c2d799130ded6760"
+    },
+    {
+      "name": "TableauKeyCoherence.admit_arena_map_unchanged",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (slot : TableauKeyCoherence.Slot) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), (TableauKeyCoherence.admit s slot r value).directoryArena = s.directoryArena",
+      "typeHash": "0a24e74dd19995ee42adb9d5dddf9d64b79cd2348a8c479bbc5209a21c11ff36",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.admit_body_roundtrip",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (slot : TableauKeyCoherence.Slot) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), (TableauKeyCoherence.admit s slot r value).body r = value",
+      "typeHash": "4ebaee0b5a8ad0ee7308f895a1920941fb8934bd7064146a45ef949f487c6992",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.admit_other_body",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (slot : TableauKeyCoherence.Slot) (r other : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), other ≠ r → (TableauKeyCoherence.admit s slot r value).body other = s.body other",
+      "typeHash": "371ce400dbbfa041ed6152b267e787cf2808737e30feb07f59ae84f4780976b3",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.admit_other_slot",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (slot other : TableauKeyCoherence.Slot) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), other ≠ slot → (TableauKeyCoherence.admit s slot r value).dir other = s.dir other",
+      "typeHash": "2f7ebd1a25753aa08cd77e2de27d5e9800df8223cff763990e5ea215c7652871",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.admit_preserves_coherence",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (slot : TableauKeyCoherence.Slot) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), TableauKeyCoherence.Coherent s → r.fst = s.directoryArena slot.fst → ¬s.starts r ∨ TableauKeyCoherence.fp value = TableauKeyCoherence.fp (s.body r) → TableauKeyCoherence.Coherent (TableauKeyCoherence.admit s slot r value)",
+      "typeHash": "dfd9623c44fe8a02b32ac56bfc8ca2cfaedd2bc816444a2c14e82e871cfb85f5",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.admit_publishes_exact_start",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (slot : TableauKeyCoherence.Slot) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), (TableauKeyCoherence.admit s slot r value).starts r ∧ (TableauKeyCoherence.admit s slot r value).dir slot = some { key := TableauKeyCoherence.fp value, ref := r }",
+      "typeHash": "b79a06ce3f31bd8d74740fd75a68e8530a74976a457e8561a999c4a8e6c1b4fb",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.admit_start_set_exact",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (slot : TableauKeyCoherence.Slot) (r other : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), (TableauKeyCoherence.admit s slot r value).starts other ↔ other = r ∨ s.starts other",
+      "typeHash": "8fcd18519f125296ff85cd8f5b2ec9bc89b7fcf1b6e300d2885e6471ebb8f818",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.appendElem",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Record → Nat → TableauKeyCoherence.Record → TableauKeyCoherence.Record",
+      "typeHash": "d4b2c4769972493f8bd65b74df9d9690c3d1b7a1a2673e2661d55fdccd8c42d5",
+      "valueHash": "35dd7c751ed426e434795d781c98e0b42086f082f779aac01dbab04d94928353"
+    },
+    {
+      "name": "TableauKeyCoherence.append_keeps_key",
+      "kind": "theorem",
+      "type": "∀ (r tail : TableauKeyCoherence.Record) (len : Nat), 2 ≤ len → TableauKeyCoherence.fp (TableauKeyCoherence.appendElem r len tail) = TableauKeyCoherence.fp r",
+      "typeHash": "d46a0843b5dc4e3c4c61ce28042acf6ee306374cab1f6eb1683b97ffad883fb6",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.applyEdit",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Record → TableauKeyCoherence.Edit → TableauKeyCoherence.Record",
+      "typeHash": "0e931af10a4f2a2f4197702129cadba1e2aa69788dad6eef4130338ac2fd684d",
+      "valueHash": "49ed7790d62259d88131a7674e3b26a1d0e0e304da68ab1e951d0381e8bb8fa8"
+    },
+    {
+      "name": "TableauKeyCoherence.bindingBad",
+      "kind": "definition",
+      "type": "List TableauKeyCoherence.Fingerprint",
+      "typeHash": "00122f7f6679c60040f50b2e763e0280334342bbcb1e7e6acb7251339a65fa32",
+      "valueHash": "c2d000eb55225742f19c0c1995ff7b3e457f298a350e690f5084cd8f119d4142"
+    },
+    {
+      "name": "TableauKeyCoherence.bindingView",
+      "kind": "definition",
+      "type": "Option TableauKeyCoherence.Binding → Option (TableauKeyCoherence.Fingerprint × TableauKeyCoherence.Ref)",
+      "typeHash": "32c7e26abd645f7de808deb4b4dbb1f4a925a983aee8eedf5bae3f8837da6589",
+      "valueHash": "e90e38551f2cc1cd0c100a93bac76837e41001f41759442ae0e44bc010c3bbce"
+    },
+    {
+      "name": "TableauKeyCoherence.body_edit_other_ref",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (r other : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), other ≠ r → (TableauKeyCoherence.updateBody s r value).body other = s.body other",
+      "typeHash": "cdec254dff458c07a7377ec14669e36febaac8e002a9084d82cf2e165c4121d0",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.body_edit_preserves_coherence",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), TableauKeyCoherence.Coherent s → TableauKeyCoherence.fp value = TableauKeyCoherence.fp (s.body r) → TableauKeyCoherence.Coherent (TableauKeyCoherence.updateBody s r value)",
+      "typeHash": "b214956bf390b766c6708235cf16c730ecf5105ee23d4fd6e3a983a48b547e13",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.body_edit_roundtrip",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), (TableauKeyCoherence.updateBody s r value).body r = value",
+      "typeHash": "81ebaf214b2101e82d60f31c8eebfd0d3d277828b36d7b7ce25d14a4875f1628",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.boundedView",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → List TableauKeyCoherence.Ref → Bool",
+      "typeHash": "83cf75ed2bbccabd65cd96be01e6e0be67cf925d38c4cd47acbb7e501866af52",
+      "valueHash": "0bab2555cae4dc895a6eb292a40918c7543fde4e5b9755999f7d7690d6730830"
+    },
+    {
+      "name": "TableauKeyCoherence.boundedView.match_1",
+      "kind": "definition",
+      "type": "(motive : Option TableauKeyCoherence.Binding → Sort u_1) → (x : Option TableauKeyCoherence.Binding) → (Unit → motive none) → ((b : TableauKeyCoherence.Binding) → motive (some b)) → motive x",
+      "typeHash": "2c40c9420960c39fb7cc45dc31df82aac7e4e85590fc508f020bc8fea9fe2f9c",
+      "valueHash": "e070fe0d38217d4c020be168c9ebd08ca1037fd45ee48fe849e1e58619d57ce5"
+    },
+    {
+      "name": "TableauKeyCoherence.cold_flush_no_change",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (r : TableauKeyCoherence.Ref), TableauKeyCoherence.flushLive s r none = s",
+      "typeHash": "93a95762684149172a3c7158d931598f0accb0ecd519e621418fae1bc185f7a9",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.constructed_prefix",
+      "kind": "theorem",
+      "type": "∀ (hi lo : TableauKeyCoherence.Word), TableauKeyCoherence.fp (TableauKeyCoherence.fromWords hi lo) = (hi, lo)",
+      "typeHash": "65ab3f87218096e27953a39058d98ba7fc4cf2bbff871f12bf263adeb6fdbb9a",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.copyBinding",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → TableauKeyCoherence.Slot → TableauKeyCoherence.Slot → TableauKeyCoherence.State",
+      "typeHash": "81cf20b2b1205c99b26cfca839a6f1ece5981f04a4e8c87de68e65ee09e2dea1",
+      "valueHash": "b220a1e320a037a5573bec677ae5edeb1e8e2565a8356383bd3ddb82cb127107"
+    },
+    {
+      "name": "TableauKeyCoherence.copy_does_not_reallocate_records",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (source target : TableauKeyCoherence.Slot), (TableauKeyCoherence.copyBinding s source target).body = s.body ∧ (TableauKeyCoherence.copyBinding s source target).starts = s.starts",
+      "typeHash": "88b9634e0744da5b5d8c94bcb3c53feba3073c08d9d1fe1448c2e83374ebf6ce",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.copy_keeps_offset_and_key",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (source target : TableauKeyCoherence.Slot), (TableauKeyCoherence.copyBinding s source target).dir target = s.dir source",
+      "typeHash": "64ac49cb1f58e697b3b21ea371abbfda90a637fb3e2ff041b99783befa63e91b",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.copy_preserves_coherence",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (source target : TableauKeyCoherence.Slot), TableauKeyCoherence.Coherent s → s.directoryArena source.fst = s.directoryArena target.fst → TableauKeyCoherence.Coherent (TableauKeyCoherence.copyBinding s source target)",
+      "typeHash": "7ffd02b37d9dbe3980a97d2b996f1c38e8e9cbf36d7e9bb2d3140aa7d37f9798",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.copy_preserves_other_slot",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (source target other : TableauKeyCoherence.Slot), other ≠ target → (TableauKeyCoherence.copyBinding s source target).dir other = s.dir other",
+      "typeHash": "a887ef022b509490ffd461ab543f320e6648d14f98f62e98b4fc84d052d8e282",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.editBad",
+      "kind": "definition",
+      "type": "List (TableauKeyCoherence.Fingerprint × Nat)",
+      "typeHash": "17f80ce248ec1225e25ff4d7da7b0c9334fca89dba02c04de26c23bba049d755",
+      "valueHash": "ee00aa26eed4f035545cd0f2b65193e1d444fd0f09f35fda43b1d9c198654f7d"
+    },
+    {
+      "name": "TableauKeyCoherence.element_edit_keeps_key",
+      "kind": "theorem",
+      "type": "∀ (r : TableauKeyCoherence.Record) (loc : Nat) (hi lo : TableauKeyCoherence.Word), 2 ≤ loc → TableauKeyCoherence.fp (TableauKeyCoherence.putElem r loc hi lo) = TableauKeyCoherence.fp r",
+      "typeHash": "01d997f00175db3e140c2bd57a747c6882c63d3e7f0c9dd18e2492375c3bd23a",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.empty",
+      "kind": "definition",
+      "type": "(TableauKeyCoherence.Ref → TableauKeyCoherence.Record) → (TableauKeyCoherence.Ref → Prop) → (Nat → Nat) → TableauKeyCoherence.State",
+      "typeHash": "5c5b069f5aacd0211f1fbb33217062b71b4e209710e28634254ee8af88be0195",
+      "valueHash": "58fac0e2fa4251c31a8de8b0954f331675c5f43164cb10e7515b148b9cd1fa97"
+    },
+    {
+      "name": "TableauKeyCoherence.empty_is_coherent",
+      "kind": "theorem",
+      "type": "∀ (body : TableauKeyCoherence.Ref → TableauKeyCoherence.Record) (starts : TableauKeyCoherence.Ref → Prop) (arenas : Nat → Nat), TableauKeyCoherence.Coherent (TableauKeyCoherence.empty body starts arenas)",
+      "typeHash": "a42ac83be2d210d14e8d7804a75b033a68029d24da4d26c0ec12847b426daec8",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.flushLive",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → TableauKeyCoherence.Ref → Option TableauKeyCoherence.Record → TableauKeyCoherence.State",
+      "typeHash": "1fcfd41c4452c5a80f20362dcab2679d1a07e0020224ac2c67940585504bfe6a",
+      "valueHash": "8bbfcec05e185f2e3beb32e1caa9417a756d95015eafbf452a0c434767da2c3a"
+    },
+    {
+      "name": "TableauKeyCoherence.flush_preserves_coherence",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (r : TableauKeyCoherence.Ref) (live : Option TableauKeyCoherence.Record), TableauKeyCoherence.Coherent s → (∀ (value : TableauKeyCoherence.Record), live = some value → TableauKeyCoherence.fp value = TableauKeyCoherence.fp (s.body r)) → TableauKeyCoherence.Coherent (TableauKeyCoherence.flushLive s r live)",
+      "typeHash": "6584a394986bcc74d879bb2b7b0376f3d420fd1b5fb5a618f193d57b3ecc1fb3",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.fp",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Record → TableauKeyCoherence.Fingerprint",
+      "typeHash": "c96064223b55444fd107e0589e54e25558591d103825f740619936f95ddf9a03",
+      "valueHash": "79d4bef17640c82714cbc3363c6a25790e0caf72ee73bdbcb8e256c0e8a8d961"
+    },
+    {
+      "name": "TableauKeyCoherence.fromWords",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Word → TableauKeyCoherence.Word → TableauKeyCoherence.Record",
+      "typeHash": "2bdad961b3d17a0db95a98438e70689d478bdcd088d2f6c5cb5fb75594c4e3fc",
+      "valueHash": "6bd6028a026a42593fc6971fe10311c869cc6d23ad9b38221d6d2ed2ebd7bf86"
+    },
+    {
+      "name": "TableauKeyCoherence.keyForLookup",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Fingerprint → Option TableauKeyCoherence.Record → TableauKeyCoherence.Fingerprint",
+      "typeHash": "7c9150292eb7be99343d9b5b43d20ad41f636c5c3a7f0f06b0c7f92de0b9340f",
+      "valueHash": "9592dea4dc55ad30eeece1911d8a0b2f252c48fdae2ec587ffb7cb757dc61dff"
+    },
+    {
+      "name": "TableauKeyCoherence.keyForLookup.match_1",
+      "kind": "definition",
+      "type": "(motive : Option TableauKeyCoherence.Record → Sort u_1) → (live : Option TableauKeyCoherence.Record) → (Unit → motive none) → ((value : TableauKeyCoherence.Record) → motive (some value)) → motive live",
+      "typeHash": "00b0531cc490d36d7fe89c19e507e23ed7d143339187fd42654d9f19de1985c7",
+      "valueHash": "ce3eb98118ade0f21b4bc5ad829f8a31eae67420e12633ca87ebeae530dd65bd"
+    },
+    {
+      "name": "TableauKeyCoherence.live_flush_keeps_identity",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), (TableauKeyCoherence.flushLive s r (some value)).dir = s.dir ∧ (TableauKeyCoherence.flushLive s r (some value)).starts = s.starts",
+      "typeHash": "9763def63fc1b44fc349bcf8866ef55f3f1eca3a487cf3417de5dfee39c7c68d",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.live_flush_roundtrip",
+      "kind": "theorem",
+      "type": "∀ (s : TableauKeyCoherence.State) (r : TableauKeyCoherence.Ref) (value : TableauKeyCoherence.Record), (TableauKeyCoherence.flushLive s r (some value)).body r = value",
+      "typeHash": "4c1cb63d93917cb55fdc6b82960f11ea01f1ddefb5d6ede806d68ffa5da7a1a3",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.lookup_matches_body",
+      "kind": "theorem",
+      "type": "∀ (stored : TableauKeyCoherence.Fingerprint) (body : TableauKeyCoherence.Record) (live : Option TableauKeyCoherence.Record), stored = TableauKeyCoherence.fp body → (∀ (value : TableauKeyCoherence.Record), live = some value → TableauKeyCoherence.fp value = TableauKeyCoherence.fp body) → TableauKeyCoherence.keyForLookup stored live = TableauKeyCoherence.fp body",
+      "typeHash": "341d1eaf70d299fdac277aa6c84a840a3edcdfde5f58586fe62a400e53a1377b",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.nativePrefixVectors",
+      "kind": "definition",
+      "type": "List (TableauKeyCoherence.Fingerprint × TableauKeyCoherence.Fingerprint × TableauKeyCoherence.Fingerprint)",
+      "typeHash": "7a6dc8ca7c1a37076216af90594616ed56ae8a5465aec420b3c4ca67f666e8b3",
+      "valueHash": "a5c4030c85f5a3b191077b41141a45b9e46d863d4e13016875167adb39f6aaf8"
+    },
+    {
+      "name": "TableauKeyCoherence.putElem",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Record → Nat → TableauKeyCoherence.Word → TableauKeyCoherence.Word → TableauKeyCoherence.Record",
+      "typeHash": "5ad281ea878610886abace44ac1cbe3c1c554cda7a9836744e9504c0a9c7b5da",
+      "valueHash": "102655842646b3abce9a52a538b5d9cad37449f5e8fd4ee66cee5944444bedff"
+    },
+    {
+      "name": "TableauKeyCoherence.resetElems",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Record → Nat → TableauKeyCoherence.Record",
+      "typeHash": "4d6ce39223f1d3a89416aa79e63b7f9dc0394b94771f1820012c04e97a0cb1e9",
+      "valueHash": "daee019fc3c2066a8ee8bc8493c112029403b868295292b9e60eb653b42a1f74"
+    },
+    {
+      "name": "TableauKeyCoherence.reset_keeps_key",
+      "kind": "theorem",
+      "type": "∀ (r : TableauKeyCoherence.Record) (stride : Nat), TableauKeyCoherence.fp (TableauKeyCoherence.resetElems r stride) = TableauKeyCoherence.fp r",
+      "typeHash": "82c2bb2365cb83337ecfd3971d8c5eabf66174954f78ebdaa9897e97913dfc2b",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.runEdits",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Record → List TableauKeyCoherence.Edit → TableauKeyCoherence.Record",
+      "typeHash": "0088ea651d07a34b556b292b2f8f326272dfe958b0c8e7befc9d622502d17dcf",
+      "valueHash": "258e7461c79b521ebfc7bd0c8adb0fa354410bd4f4536cef81643192e11e6684"
+    },
+    {
+      "name": "TableauKeyCoherence.runEdits.match_1",
+      "kind": "definition",
+      "type": "(motive : TableauKeyCoherence.Record → List TableauKeyCoherence.Edit → Sort u_1) → (x : TableauKeyCoherence.Record) → (x_1 : List TableauKeyCoherence.Edit) → ((r : TableauKeyCoherence.Record) → motive r []) → ((r : TableauKeyCoherence.Record) → (edit : TableauKeyCoherence.Edit) → (rest : List TableauKeyCoherence.Edit) → motive r (edit :: rest)) → motive x x_1",
+      "typeHash": "173ff0004954c2f0638456af2c15bc3f7af1a1f7198166ba79bc8c80318e9b2f",
+      "valueHash": "7bae35fa245f70e4f8d428859a0e2104df6e6c38f5aa4b8d3bd41c15d14b0b86"
+    },
+    {
+      "name": "TableauKeyCoherence.sample",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Fingerprint → TableauKeyCoherence.State",
+      "typeHash": "a759adddeb6c431ddb18a789c21239e91447c9e56ca2d64984797bfb89f80f52",
+      "valueHash": "c7057097b4f145861194742e65c7a08dc1d57b9da9572379eb86e78633650295"
+    },
+    {
+      "name": "TableauKeyCoherence.samples",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Fingerprint → List (TableauKeyCoherence.State × List TableauKeyCoherence.Ref)",
+      "typeHash": "baf2465112aeae45cc83aa9dc582559ff77b9a7607fc9ccf47219c60fffa4979",
+      "valueHash": "9458a02c13cb8d125273c44317a92dac4122fee18663178129182da5d0a3f525"
+    },
+    {
+      "name": "TableauKeyCoherence.smallSlots",
+      "kind": "definition",
+      "type": "List TableauKeyCoherence.Slot",
+      "typeHash": "f9fa59b794de63d41a87de183d04fd9996c864b9d903f730b9874e28ae643df6",
+      "valueHash": "d03deb856fcd0e56575159f6f2448e168093cff21408c4614e78e8580c2cd368"
+    },
+    {
+      "name": "TableauKeyCoherence.smallStarts",
+      "kind": "definition",
+      "type": "List TableauKeyCoherence.Ref",
+      "typeHash": "69ce0e387bf964f18bdfbea2a38196c64b1ac4765cd7e1da1dd0df537e41f566",
+      "valueHash": "195307a07f62aad0de22f1e07a407d7db6ea26219f99a4afb93e9b277a91ba7d"
+    },
+    {
+      "name": "TableauKeyCoherence.updateBody",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.State → TableauKeyCoherence.Ref → TableauKeyCoherence.Record → TableauKeyCoherence.State",
+      "typeHash": "9559f8b2e75a0895480e6b3f4611cde39d1b6f4e21785aad5b59a7bb513bc447",
+      "valueHash": "9a6e57af93176c8ee8e496d908089bee2fc5f66a7ac9c54848188148ad8b7585"
+    },
+    {
+      "name": "TableauKeyCoherence.valid_edit_keeps_key",
+      "kind": "theorem",
+      "type": "∀ (r : TableauKeyCoherence.Record) (edit : TableauKeyCoherence.Edit), TableauKeyCoherence.ValidEdit edit → TableauKeyCoherence.fp (TableauKeyCoherence.applyEdit r edit) = TableauKeyCoherence.fp r",
+      "typeHash": "bdf31d334646869763bbae91def9d4bfe33cbeeffdcd2073e4e6f7cee45f932d",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.valid_history_keeps_key",
+      "kind": "theorem",
+      "type": "∀ (r : TableauKeyCoherence.Record) (edits : List TableauKeyCoherence.Edit), (∀ (edit : TableauKeyCoherence.Edit), edit ∈ edits → TableauKeyCoherence.ValidEdit edit) → TableauKeyCoherence.fp (TableauKeyCoherence.runEdits r edits) = TableauKeyCoherence.fp r",
+      "typeHash": "f55a9d04d6b5aed72fb94e50f439c4139ecdf52c8fedc8a9396f40ab5f7daba6",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.wordPairs",
+      "kind": "definition",
+      "type": "List TableauKeyCoherence.Fingerprint",
+      "typeHash": "00122f7f6679c60040f50b2e763e0280334342bbcb1e7e6acb7251339a65fa32",
+      "valueHash": "9d68291906429cd342abb2679c852bf0ed082da10744a059055c6294bd506de0"
+    },
+    {
+      "name": "TableauKeyCoherence.word_edit_keeps_key",
+      "kind": "theorem",
+      "type": "∀ (r : TableauKeyCoherence.Record) (index : Nat) (v : TableauKeyCoherence.Word), 2 ≤ index → TableauKeyCoherence.fp (TableauKeyCoherence.writeWord r index v) = TableauKeyCoherence.fp r",
+      "typeHash": "b419d48883f82f207ce6117b3ec183734012df7596235f17df0a4f9220ebf657",
+      "valueHash": null
+    },
+    {
+      "name": "TableauKeyCoherence.writeWord",
+      "kind": "definition",
+      "type": "TableauKeyCoherence.Record → Nat → TableauKeyCoherence.Word → TableauKeyCoherence.Record",
+      "typeHash": "259b1590b03062527b93dcb25d5b07c23b8ffa0c63ac3adafdada83ef5d8eb08",
+      "valueHash": "35fd4d572e62b2553081df2394d97e01b56428b9eb44c5a208fc23710756bf7d"
+    }
+  ]
+}

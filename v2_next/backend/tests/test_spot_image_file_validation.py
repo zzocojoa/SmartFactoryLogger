@@ -28,6 +28,73 @@ class SpotImageFileValidationTests(unittest.TestCase):
             writer.writerow(["capture-1", "spot_images/recorded.jpg", hashlib.sha256(image.read_bytes()).hexdigest(), image.stat().st_size])
         return fact, capture, image
 
+    def test_trace_checks_original_row_and_generation_with_unchanged_inputs(self) -> None:
+        from scripts.validate_spot_image_files import audit_image_files
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            fact, capture, image = self.make_copy(root)
+            with fact.open("r", encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.reader(stream))
+            evidence = json.dumps({
+                "contract_version": "SPOT_IMAGE_FACT_ROW_CONTENT_V1",
+                "columns": rows[0], "values": rows[1],
+            }, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            identity = {"capture_id": "capture-1", "scope_id": "scope-1"}
+            destinations = [["image_fact", "a" * 64], ["image_jpeg", "b" * 64]]
+            original_binding = {**identity, "config_generation": 4, "destinations": destinations}
+
+            def output(digest, revision=1, state="DATA_WRITTEN_EVIDENCE_PENDING"):
+                return {"revision": revision, "state": state, "output_payload_hash": digest,
+                        "file_identity": [1, 2, 32, 4] if digest else None}
+
+            jpeg = output(hashlib.sha256(image.read_bytes()).hexdigest())
+            result = {"kind": "image_output_result", **original_binding, "source_payload_hash": "c" * 64,
+                      "outputs": {"image_fact": output(hashlib.sha256(evidence).hexdigest(), 2),
+                                  "image_jpeg": {**jpeg, "state": "COMMITTED"}}}
+            deferred = {**result, "outputs": {
+                "image_fact": output(None, state="RECOVERY_PENDING"), "image_jpeg": jpeg}}
+            trace = root / "trace.jsonl"
+            baseline = [
+                {"schema_version": 1, "producer_instance_id": "producer", "writer_instance_id": "writer", "segment_id": 1},
+                {"kind": "image_acquisition", **identity, "producer_seq": 7},
+                {"kind": "image_admission_binding", **original_binding, "producer_seq": 7,
+                 "required_sinks": ["image_fact", "image_jpeg"]},
+                deferred,
+            ]
+
+            def write_trace(*extra):
+                trace.write_text("".join(json.dumps(item) + "\n" for item in (*baseline, *extra)), encoding="utf-8")
+
+            write_trace(result)
+            originals = {entry: entry.read_bytes() for entry in (fact, image, trace)}
+            verified = audit_image_files(fact, capture, root / "verified", trace_paths=(trace,))
+            self.assertEqual(verified["status"], "PASS")
+            self.assertEqual(verified["image_trace_gate"], "VERIFIED")
+            self.assertEqual(verified["trace_matched_fact_rows"], 1)
+            self.assertEqual(verified["full_data_gate"], "NOT_EVALUATED")
+            self.assertEqual(originals, {entry: entry.read_bytes() for entry in originals})
+
+            reordered = [values[::-1] for values in rows]
+            with fact.open("w", encoding="utf-8-sig", newline="") as stream:
+                csv.writer(stream).writerows(reordered)
+            legacy = audit_image_files(fact, capture, root / "legacy")
+            self.assertEqual(legacy["status"], "PASS")
+            mismatch = audit_image_files(fact, capture, root / "mismatch", trace_paths=(trace,))
+            self.assertEqual(mismatch["status"], "FAIL")
+            self.assertIn("image_fact_output_hash_mismatch", mismatch["issue_counts"])
+            fact.write_bytes(originals[fact])
+
+            write_trace({**result, "config_generation": 5})
+            wrong_generation = audit_image_files(fact, capture, root / "generation", trace_paths=(trace,))
+            self.assertEqual(wrong_generation["image_trace_gate"], "FAIL")
+            self.assertIn("image_output_binding_mismatch", wrong_generation["issue_counts"])
+
+            write_trace(result, {**result, "outputs": {**result["outputs"], "image_jpeg": output("d" * 64)}})
+            conflict = audit_image_files(fact, capture, root / "conflict", trace_paths=(trace,))
+            self.assertEqual(conflict["image_trace_gate"], "FAIL")
+            self.assertIn("conflicting_image_output_revision", conflict["issue_counts"])
+
     def test_duplicate_fact_is_failure_and_checked_file_count_is_unique(self) -> None:
         from scripts.validate_spot_image_files import audit_image_files
 

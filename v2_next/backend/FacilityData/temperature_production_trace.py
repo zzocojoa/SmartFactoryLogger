@@ -10,9 +10,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 import threading
 import time
-from typing import Any, Mapping
+from typing import Any, Mapping, Protocol
 from uuid import uuid4
 
+from backend.FacilityData.persistence_identity import temperature_persistence_identity
 from backend.FacilityData.persistence_pressure import StoragePressureSample
 from backend.FacilityData.persistence_trace import (
     AdmissionRejectionRange, PersistenceTraceWriter,
@@ -20,6 +21,14 @@ from backend.FacilityData.persistence_trace import (
 )
 from backend.FacilityData.spot_observation_queue import FactAdmissionBinding, FactAdmissionResult
 from backend.FacilityData.temperature_production import ProductionAdmissionLedger, ProductionAdmissionTicket
+from backend.FacilityData.temperature_output_evidence import TemperatureOutputIntent, TemperatureOutputPublisher
+
+
+class _RequiredOutputPublisher(Protocol):
+    def snapshot(self) -> dict[str, Any]: ...
+    def acknowledge(self) -> None: ...
+    def seal(self) -> None: ...
+    def fail(self) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -27,14 +36,16 @@ class TemperatureAdmissionPlan:
     ticket: ProductionAdmissionTicket
     binding: FactAdmissionBinding | None
     result: FactAdmissionResult | None
+    output_intent: TemperatureOutputIntent | None = None
 
 
 class TemperatureProductionRecorder:
     # Image evidence reuses the same bounded publication/claim/close protocol;
     # acquisition and binding semantics remain in its separate subclass.
     _stream_name = 'temperature'
+    _required_sink_count = 1
 
-    def __init__(self, root: Path, producer_id: str, *, after_sequence: int = 0):
+    def __init__(self, root: Path, producer_id: str, *, after_sequence: int = 0, track_outputs: bool = False):
         self._ledger = ProductionAdmissionLedger(producer_id, after_sequence=after_sequence)
         self.producer_id = producer_id
         self.scope_id = uuid4().hex
@@ -59,6 +70,13 @@ class TemperatureProductionRecorder:
         self._summary_token: int | None = None
         self._claimed: AdmissionRejectionRange | None = None
         self._claim_token: int | None = None
+        self._outputs = (TemperatureOutputPublisher(self._trace, self._append_lock, self._wake, self.scope_id)
+                         if track_outputs else None)
+        # Temperature's typed capability factory remains separate. Shared
+        # publication/close only needs this small interface; an image recorder
+        # selects its own two-sink publisher before starting the same thread.
+        self._required_outputs: _RequiredOutputPublisher | None = self._outputs
+        self._output_evidence_complete: bool | None = False if track_outputs else None
 
     def start(self) -> bool:
         with self._state_lock:
@@ -97,6 +115,7 @@ class TemperatureProductionRecorder:
         generation = binding.config_generation if binding is not None else None
         if generation is not None and (isinstance(generation, bool) or generation <= 0):
             raise ValueError('An assigned owner generation must be positive')
+        settings_identity = temperature_persistence_identity(identity) if binding is not None else None
         with self._state_lock:
             if sequence > self._last_produced:
                 raise ValueError('A disposition cannot invent production')
@@ -123,12 +142,18 @@ class TemperatureProductionRecorder:
                         'owner_instance_id': binding.owner_instance_id,
                         'config_generation': generation, 'fact_path': str(binding.destination_path),
                         'required_sinks': ['temperature_fact'],
+                        **({'temperature_settings_identity': settings_identity} if settings_identity is not None else {}),
                         **{name: identity.get(name) for name in (
                             'spot_observation_seq', 'spot_raw_payload_hash', 'spot_config_fingerprint_sha256')},
                     })
                     if token is None:
                         result = FactAdmissionResult('REJECTED_LIMIT', 'temperature_trace_capacity', key)
-        plan = TemperatureAdmissionPlan(ticket, binding, result)
+        output_intent = None
+        if result is None and self._outputs is not None:
+            assert binding is not None and binding.owner_instance_id is not None
+            assert generation is not None and binding.destination_path is not None
+            output_intent = self._outputs.intent(key, binding.owner_instance_id, generation, binding.destination_path)
+        plan = TemperatureAdmissionPlan(ticket, binding, result, output_intent)
         if result is not None:
             self.resolve(plan, result)
         self._wake.set()
@@ -165,7 +190,8 @@ class TemperatureProductionRecorder:
         if thread is not None and thread.ident is not None and thread is not threading.current_thread():
             thread.join(max(0.0, timeout_sec))
         state = self.snapshot()
-        return state['evidence_complete'] and state['released']
+        return (state['evidence_complete'] and state['released']
+                and (self._required_outputs is None or (state['output_evidence_complete'] and not state['trace']['failure_count'])))
 
     def snapshot(self) -> dict[str, Any]:
         with self._state_lock:
@@ -179,13 +205,18 @@ class TemperatureProductionRecorder:
                          terminal_evidence_committed=self._terminal_evidence_committed,
                          scope_id=self.scope_id, trace_root=str(self.trace_root))
         trace = self._trace.snapshot()
+        if self._required_outputs is not None:
+            state.update(self._required_outputs.snapshot())
+        state['output_tracking_enabled'] = self._required_outputs is not None
+        state['output_evidence_complete'] = self._output_evidence_complete
         state['unaccounted_count'] = state['produced_count'] - state['accounted_count']
         state['details_incomplete'] |= unbound != 0
         state['writer_alive'] = self._thread is not None and self._thread.is_alive()
         state['released'] = (self._finished.is_set() and not state['writer_alive']
                              and not unbound and not state['pending_disposition_count']
                              and not state['pending_outcome_count'] and not trace['pending_bytes']
-                             and not trace['unresolved_access_handle_count'])
+                             and not trace['unresolved_access_handle_count']
+                             and (self._required_outputs is None or state['output_sources_settled']))
         state['trace'] = trace
         state['trace_generation_scope'] = f'{self._stream_name}_run_trace_anchor'
         state['data_integrity_status'] = 'NOT_EVALUATED'
@@ -201,6 +232,8 @@ class TemperatureProductionRecorder:
                 'after_producer_seq': self._after_sequence}
 
     def _acknowledge(self) -> None:
+        if self._required_outputs is not None:
+            self._required_outputs.acknowledge()
         if (self._claim_token is not None
                 and self._trace.snapshot()['committed_segment_seq'] >= self._claim_token):
             assert self._claimed is not None
@@ -240,7 +273,8 @@ class TemperatureProductionRecorder:
                 continue
             state = self.snapshot()
             closing = (state['production_closed'] and not state['pending_binding_count']
-                       and state['all_dispositions_resolved'] and not state['pending_outcome_count'])
+                       and state['all_dispositions_resolved'] and not state['pending_outcome_count']
+                       and (self._required_outputs is None or state['output_sources_settled']))
             self._trace.flush(force=closing)
             if closing and not self._trace.snapshot()['pending_segments']:
                 with self._append_lock:
@@ -249,11 +283,19 @@ class TemperatureProductionRecorder:
                             'kind': f'{self._stream_name}_producer_stop', 'scope_id': self.scope_id,
                             'final_producer_seq': state['last_producer_seq']})
                     if self._stop_token is not None and self._summary_token is None:
+                        summary_state = {key: value for key, value in state.items()
+                            if key not in {'trace', 'writer_alive', 'released', 'evidence_complete',
+                                           'terminal_evidence_committed'}}
+                        if self._required_outputs is not None:
+                            # The output records are already durable here.
+                            # Do not persist the runtime's pre-terminal false
+                            # flag. Historical failures still block clean stop.
+                            summary_state['output_evidence_complete'] = (state['all_outputs_committed']
+                                and state['expected_output_count'] == self._required_sink_count * state['accepted_count']
+                                and not self._trace.snapshot()['incomplete'])
                         self._summary_token = self._trace.append({
                             'kind': f'{self._stream_name}_producer_summary', 'scope_id': self.scope_id,
-                            **{key: value for key, value in state.items()
-                               if key not in {'trace', 'writer_alive', 'released', 'evidence_complete',
-                                              'terminal_evidence_committed'}},
+                            **summary_state,
                         })
                 self._trace.flush(force=True)
                 trace = self._trace.snapshot()
@@ -261,6 +303,12 @@ class TemperatureProductionRecorder:
                     with self._state_lock:
                         self._terminal_evidence_committed = True
                         self._evidence_complete = not state['details_incomplete'] and not trace['incomplete']
+                        if self._required_outputs is not None:
+                            outputs = self._required_outputs.snapshot()
+                            self._output_evidence_complete = (outputs['all_outputs_committed']
+                                and outputs['expected_output_count'] == self._required_sink_count * state['accepted_count']
+                                and not trace['incomplete'])
+                            self._required_outputs.seal()
                     return True
             self._trace.probe_storage()
             return False
@@ -281,6 +329,8 @@ class TemperatureProductionRecorder:
                 delay = min([TRACE_FLUSH_INTERVAL_SEC, *(value-now for value in due)])
                 self._wake.wait(delay)
         except Exception:
+            if self._required_outputs is not None:
+                self._required_outputs.fail()
             with self._state_lock:
                 self._writer_failed = True
         finally:

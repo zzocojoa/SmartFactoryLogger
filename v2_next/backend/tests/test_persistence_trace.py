@@ -151,6 +151,7 @@ class PersistenceTraceTests(unittest.TestCase):
                 clock[0] = 101.0
                 writer.probe_storage()
                 self.assertEqual(writer.snapshot()["current_storage_availability"], "blocked")
+                self.assertEqual(writer.storage_pressure_sample().probe_status, "blocked")
                 writer.append({"kind": "second"})
                 clock[0] = 101.5
                 self.assertFalse(writer.flush(force=True),
@@ -167,6 +168,8 @@ class PersistenceTraceTests(unittest.TestCase):
                 self.assertTrue(writer.flush(force=True))
             state = writer.snapshot()
             self.assertEqual(state["current_storage_availability"], "available")
+            self.assertEqual(writer.storage_pressure_sample().probe_status, "available")
+            self.assertEqual(state["last_probe_error"], "PermissionError")
             self.assertEqual(state["failure_count"], 1)
             self.assertEqual(state["probe_failure_count"], 1)
             self.assertEqual(state["pending_records"], 0)

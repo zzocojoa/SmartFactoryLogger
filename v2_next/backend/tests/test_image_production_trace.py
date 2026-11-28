@@ -258,6 +258,45 @@ class ImageProductionRecorderTests(unittest.TestCase):
             self.assertFalse(failed.close(.02))
             self.assertFalse(failed.snapshot()['terminal_evidence_committed'])
 
+    def test_required_two_sink_close_reconciles_one_original_acquisition(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recorder = ImageProductionRecorder(Path(folder), 'output-producer', track_outputs=True)
+            self.assertTrue(recorder.start())
+            self.addCleanup(recorder.close, 3)
+            source = recorder._image_outputs.open_source()
+            self.addCleanup(source.close)
+            plan = self.acquire(recorder, 1)
+            self.assertIsNone(recorder.bind(plan, 7, self.destinations()))
+            intent = plan.output_intent
+            self.assertIsNotNone(intent)
+            intent.claim(plan.capture_id, 7, self.destinations())
+            recorder._image_outputs.accept(intent)
+            recorder.settle(plan, 'ACCEPTED', None, capture_id=plan.capture_id)
+            attempt = recorder._image_outputs.attempt(intent, b's' * 32)
+            attempt.data('image_jpeg', 'DATA_WRITTEN', b'j' * 32, (1, 2, 632, 4))
+            attempt.data('image_fact', 'RECOVERY_PENDING')
+            self.assertTrue(recorder._image_outputs.publish(attempt.finish()))
+            self.assertFalse(recorder.close(.02))
+            self.assertFalse(recorder.snapshot()['released'])
+            self.assertEqual(recorder.snapshot()['expected_output_count'], 2)
+
+            retry = recorder._image_outputs.attempt(intent, b's' * 32)
+            retry.data('image_jpeg', 'ALREADY_COMMITTED', b'j' * 32, (1, 2, 632, 4))
+            retry.data('image_fact', 'DATA_WRITTEN', b'f' * 32, (1, 3, 400, 5))
+            self.assertTrue(recorder._image_outputs.publish(retry.finish()))
+            source.close()
+            self.assertTrue(recorder.close(3))
+            state = recorder.snapshot()
+            self.assertEqual(state['accepted_count'], 1)
+            self.assertEqual(state['expected_output_count'], 2)
+            self.assertTrue(state['output_evidence_complete'] and state['released'])
+            for counts in state['current_state_counts'].values():
+                self.assertEqual(counts['COMMITTED'], 1)
+                self.assertEqual(sum(counts.values()), 1)
+            summary, = [row for row in self.records(recorder) if row.get('kind') == 'image_producer_summary']
+            self.assertEqual((summary['accepted_count'], summary['expected_output_count']), (1, 2))
+            self.assertTrue(summary['output_evidence_complete'])
+
 
 if __name__ == '__main__':
     unittest.main()

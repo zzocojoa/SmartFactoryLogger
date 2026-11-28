@@ -33,6 +33,21 @@ def test_missed_synthetic_image_slots_are_not_saved_image_loss():
     assert combine({'image': value})['collection_status'] == 'INCOMPLETE'
 
 
+def test_explicit_http_error_cannot_be_masked_by_the_collector_success_flag():
+    endpoint = ENDPOINTS[0]
+    rows = [request(0, 50, status=503, body_complete=True, decode_complete=True)]
+
+    legacy = summarize_channel(endpoint, rows, 1)
+    result = assess_channel(endpoint, rows, 1)
+
+    assert legacy['http_component_status'] == result['legacy_status'] == 'PASS'
+    assert result['request_status'] == 'FAIL'
+    assert result['request_errors'] == 1
+    assert result['operational_performance'] == 'NOT_EVALUATED'
+    assert result['diagnostic_reference_ms'] == 200
+    assert combine({'health': result})['collection_status'] == 'FAIL'
+
+
 def test_error_remains_failure_even_with_incomplete_measurement():
     row = request(0, 5000)
     row.update(timeout=True, request_success=False)

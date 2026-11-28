@@ -1,0 +1,805 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureFactoredProjection",
+  "declarations": [
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.caller",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → TemperatureFactoredProjection.CallerPc",
+      "typeHash": "429664b729acdf3b91d84ff58c6f84a983ca7e6513d88cd649cdffa036b07dcd",
+      "valueHash": "d6b4cfb7a7907c7dd477179cb2e08298efd630504eb30146520c4386f3c2a939"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.ActorCoordinates → Sort u} → (t : TemperatureFactoredProjection.ActorCoordinates) → ((produced : Nat) → (frozen : Bool) → (status : List Nat) → (resolved : List Bool) → (ownerPc : TemperatureFactoredProjection.Owner → Nat) → (publisherPc : Nat) → (caller : TemperatureFactoredProjection.CallerPc) → motive { produced := produced, frozen := frozen, status := status, resolved := resolved, ownerPc := ownerPc, publisherPc := publisherPc, caller := caller }) → motive t",
+      "typeHash": "0b23574be71334f16e36f27c6cba858f828233e395db2f543d2472ff574d2ea6",
+      "valueHash": "379d777a80088db34d689f44517752d337df3027069ca6f124877d279879656a"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → Nat",
+      "typeHash": "b4b1bab3692bfcef50cbce6fc2edb5b64bc5c9f7122139836933f14d88b5472e",
+      "valueHash": "0721c9856f431e6435610442ed36a5060356cee83ecc8ce1b073b9f3f124b357"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.frozen",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → Bool",
+      "typeHash": "b4ed37c995a5789bd256454ef20de219da53957317e18de11d3e8b3e03974315",
+      "valueHash": "ac7ebddb6a989013a836c56782f3f91dfef323507e922be55097af4b7b9fd6f7"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.mk",
+      "kind": "constructor",
+      "type": "Nat → Bool → List Nat → List Bool → (TemperatureFactoredProjection.Owner → Nat) → Nat → TemperatureFactoredProjection.CallerPc → TemperatureFactoredProjection.ActorCoordinates",
+      "typeHash": "0abd09e8a03ea468be26ddc8536ffcb5ba9ef55d49bcc4c97bbdbdfb3a57d7ff",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {produced : Nat} {frozen : Bool} {status : List Nat} {resolved : List Bool} {ownerPc : TemperatureFactoredProjection.Owner → Nat} {publisherPc : Nat} {caller : TemperatureFactoredProjection.CallerPc} {produced_1 : Nat} {frozen_1 : Bool} {status_1 : List Nat} {resolved_1 : List Bool} {ownerPc_1 : TemperatureFactoredProjection.Owner → Nat} {publisherPc_1 : Nat} {caller_1 : TemperatureFactoredProjection.CallerPc}, { produced := produced, frozen := frozen, status := status, resolved := resolved, ownerPc := ownerPc, publisherPc := publisherPc, caller := caller } = { produced := produced_1, frozen := frozen_1, status := status_1, resolved := resolved_1, ownerPc := ownerPc_1, publisherPc := publisherPc_1, caller := caller_1 } → produced = produced_1 ∧ frozen = frozen_1 ∧ status = status_1 ∧ resolved = resolved_1 ∧ ownerPc = ownerPc_1 ∧ publisherPc = publisherPc_1 ∧ caller = caller_1",
+      "typeHash": "4aa0c32fc3da23247f074b00ec3832d898dca0b62f480ac5ae58ec825bdbdd2d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (produced : Nat) (frozen : Bool) (status : List Nat) (resolved : List Bool) (ownerPc : TemperatureFactoredProjection.Owner → Nat) (publisherPc : Nat) (caller : TemperatureFactoredProjection.CallerPc) (produced_1 : Nat) (frozen_1 : Bool) (status_1 : List Nat) (resolved_1 : List Bool) (ownerPc_1 : TemperatureFactoredProjection.Owner → Nat) (publisherPc_1 : Nat) (caller_1 : TemperatureFactoredProjection.CallerPc), ({ produced := produced, frozen := frozen, status := status, resolved := resolved, ownerPc := ownerPc, publisherPc := publisherPc, caller := caller } = { produced := produced_1, frozen := frozen_1, status := status_1, resolved := resolved_1, ownerPc := ownerPc_1, publisherPc := publisherPc_1, caller := caller_1 }) = (produced = produced_1 ∧ frozen = frozen_1 ∧ status = status_1 ∧ resolved = resolved_1 ∧ ownerPc = ownerPc_1 ∧ publisherPc = publisherPc_1 ∧ caller = caller_1)",
+      "typeHash": "f34172d6db4374cf1327ad8eb07c42600b0663660d49a031adaf801a5a9a7fc1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {produced : Nat} → {frozen : Bool} → {status : List Nat} → {resolved : List Bool} → {ownerPc : TemperatureFactoredProjection.Owner → Nat} → {publisherPc : Nat} → {caller : TemperatureFactoredProjection.CallerPc} → {produced' : Nat} → {frozen' : Bool} → {status' : List Nat} → {resolved' : List Bool} → {ownerPc' : TemperatureFactoredProjection.Owner → Nat} → {publisherPc' : Nat} → {caller' : TemperatureFactoredProjection.CallerPc} → { produced := produced, frozen := frozen, status := status, resolved := resolved, ownerPc := ownerPc, publisherPc := publisherPc, caller := caller } = { produced := produced', frozen := frozen', status := status', resolved := resolved', ownerPc := ownerPc', publisherPc := publisherPc', caller := caller' } → (produced = produced' → frozen = frozen' → status = status' → resolved = resolved' → ownerPc = ownerPc' → publisherPc = publisherPc' → caller = caller' → P) → P",
+      "typeHash": "beb28d70041ae844ea23dc9d11bc83d6b5ede9113c7f75cd4712f417cef1eb9f",
+      "valueHash": "cfafb71a50e6ab30b2e39b6809964b7c9a44e55f925beb20ea2c3cb13322ab9f"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (produced : Nat) (frozen : Bool) (status : List Nat) (resolved : List Bool) (ownerPc : TemperatureFactoredProjection.Owner → Nat) (publisherPc : Nat) (caller : TemperatureFactoredProjection.CallerPc), sizeOf { produced := produced, frozen := frozen, status := status, resolved := resolved, ownerPc := ownerPc, publisherPc := publisherPc, caller := caller } = 1 + sizeOf produced + sizeOf frozen + sizeOf status + sizeOf resolved + sizeOf publisherPc + sizeOf caller",
+      "typeHash": "be44a46cb85d5dd1009c92ee1fff7cee820302a38c77f479a14773295838a5f6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureFactoredProjection.ActorCoordinates} → t = t' → TemperatureFactoredProjection.ActorCoordinates.noConfusionType P t t'",
+      "typeHash": "4d64d0c98779d5e46a4e8356c3cb2108fb1fa6dd7b1e86c6e93e050944a671fb",
+      "valueHash": "8f3352dccf946a47c3a0dfb7568267d25579b8565cf6644578ddf83f7959ba00"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureFactoredProjection.ActorCoordinates → TemperatureFactoredProjection.ActorCoordinates → Sort u",
+      "typeHash": "4bcb82ca44353e48698d9d37eff298d66abdf017abef2c5c27be2396e55d78f8",
+      "valueHash": "fdf3f789ef4c848820da97d61eed2548182f91e7d2b2c36345b7a050a8df7934"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.ownerPc",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → TemperatureFactoredProjection.Owner → Nat",
+      "typeHash": "71d3c47d0b7fdcf5bfa2b8d331b64ebf81c4b8af823d3d68580a528a2efda808",
+      "valueHash": "557baf9e85187149a5e8614fb791b1b5c51fc4ae5c18dc24f9060f25cbc90a1a"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.produced",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → Nat",
+      "typeHash": "e6ff0a1ea5b8eef2162b3d7753923fd527147213b14e64b11b4c7fd69a0fda7d",
+      "valueHash": "63950820d67840a14f25bf8143e738504096fd2be5e1ef90546b7b813ead25c9"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.publisherPc",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → Nat",
+      "typeHash": "e6ff0a1ea5b8eef2162b3d7753923fd527147213b14e64b11b4c7fd69a0fda7d",
+      "valueHash": "4b6d7dfbfc8b2119e80e1da8192263bb7782dd5c22db97c721431e33dcf26377"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureFactoredProjection.ActorCoordinates → Sort u} → ((produced : Nat) → (frozen : Bool) → (status : List Nat) → (resolved : List Bool) → (ownerPc : TemperatureFactoredProjection.Owner → Nat) → (publisherPc : Nat) → (caller : TemperatureFactoredProjection.CallerPc) → motive { produced := produced, frozen := frozen, status := status, resolved := resolved, ownerPc := ownerPc, publisherPc := publisherPc, caller := caller }) → (t : TemperatureFactoredProjection.ActorCoordinates) → motive t",
+      "typeHash": "95b00c0d35b0d25c4770f6af32f8bb11ca79a7efe1453d1109993fbb03991b84",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.ActorCoordinates → Sort u} → (t : TemperatureFactoredProjection.ActorCoordinates) → ((produced : Nat) → (frozen : Bool) → (status : List Nat) → (resolved : List Bool) → (ownerPc : TemperatureFactoredProjection.Owner → Nat) → (publisherPc : Nat) → (caller : TemperatureFactoredProjection.CallerPc) → motive { produced := produced, frozen := frozen, status := status, resolved := resolved, ownerPc := ownerPc, publisherPc := publisherPc, caller := caller }) → motive t",
+      "typeHash": "0b23574be71334f16e36f27c6cba858f828233e395db2f543d2472ff574d2ea6",
+      "valueHash": "065d653631e78129523ed0b28c745f6ed5c77f390d88a270a35c3f8a448efd9e"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.resolved",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → List Bool",
+      "typeHash": "ce4814351ab2016ccb281f5a6516b21f9d4bd1b6c93ae3dac569454c508be0f6",
+      "valueHash": "0712e86761847d8be9986d4617a7283bb6258fe110bc0c830d481ea89837195d"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ActorCoordinates.status",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → List Nat",
+      "typeHash": "76a5858c8aa6b5031f3799eafbb4fd27f414561a0adc2c5dd9243e52345641d2",
+      "valueHash": "a8b2c62ff63137497242f4ed1a6eb76dbfbcfb90471f1cc0e46989625e0a2e3c"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → (t : TemperatureFactoredProjection.CallerPc) → motive TemperatureFactoredProjection.CallerPc.idle → motive TemperatureFactoredProjection.CallerPc.waiting → motive TemperatureFactoredProjection.CallerPc.returned → motive t",
+      "typeHash": "256e4b4a0b8b61dc5d453e66215f33e591d86891015addba25319ec153d8783d",
+      "valueHash": "eae681623a9286cb091ab893f8550967cb520d0909df02de9fd1b437b754c81f"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → (ctorIdx : Nat) → (t : TemperatureFactoredProjection.CallerPc) → ctorIdx = t.ctorIdx → TemperatureFactoredProjection.CallerPc.ctorElimType ctorIdx → motive t",
+      "typeHash": "bda8d1e9e7ab3e3f253e24948b06076f2bf37cd9c09c313cd41f88f1de6e9feb",
+      "valueHash": "76f87a0a727388de2e978b14e0bb95759515f36a1bb792102f2fb11432dd796d"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "2104e38d0dfd801a8650f9d78948fccbf295ee292fbd6fae093a2984c0b4544b",
+      "valueHash": "0f0052402671c74f61eee859ab937f75c008d292b4541c60fa8f251e1b26a31f"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.CallerPc → Nat",
+      "typeHash": "d38ab096506ca104ebcbdda0df817341657800a13877b04c82e03fdb122d6cde",
+      "valueHash": "294abf63f7168fde4ae516613f095d943f5f53811b5e96cf5127353829dd7539"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.idle",
+      "kind": "constructor",
+      "type": "TemperatureFactoredProjection.CallerPc",
+      "typeHash": "addf367b0bce7c41572ab843533adb7e9c656403e0fea2161e3c74765f78bf74",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.idle.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → (t : TemperatureFactoredProjection.CallerPc) → t.ctorIdx = 0 → motive TemperatureFactoredProjection.CallerPc.idle → motive t",
+      "typeHash": "0f68337a6aac67221e0e13de75e11ceffa14c70c5201bfec805a5313baea0987",
+      "valueHash": "1c5e6c9647be0ee6ae4b2f06badcb3b590f36b24964f0214587000cbe4529d22"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.idle.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureFactoredProjection.CallerPc.idle = 1",
+      "typeHash": "d60559632e5f65be324aa826231c81103322dab2ba7f813d129839fec2a837a5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureFactoredProjection.CallerPc} → x = y → TemperatureFactoredProjection.CallerPc.noConfusionType P x y",
+      "typeHash": "c98826d132a9e626292468b2eff41a8c8c9c82160d5285cadc2656d772676507",
+      "valueHash": "d34ed866f65886267cc9460cc631ed2f89304fc23633374c0397378e16ebecff"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureFactoredProjection.CallerPc → TemperatureFactoredProjection.CallerPc → Sort v✝",
+      "typeHash": "d05de83e189e9d75a7aa8a1535096cdf92277869f6d596e118761827a721643c",
+      "valueHash": "3aebc27d86da094be71ea358c339dd36e0fe3366a8562906a6eddf81d0ef3447"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureFactoredProjection.CallerPc",
+      "typeHash": "bf03c95438f5d0accbc1a9711c05ba325fde0e815aa3e36fae4353168eb2bcb1",
+      "valueHash": "4146d15b7efea659d03d7ca0f7124a8c976eecaa8a76758e0af79c38ad56711b"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureFactoredProjection.CallerPc), TemperatureFactoredProjection.CallerPc.ofNat x.ctorIdx = x",
+      "typeHash": "b5de70305d013fc3655a92a9beaef07cb798ca779ecb6abd570ffe0bcf6714ac",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → motive TemperatureFactoredProjection.CallerPc.idle → motive TemperatureFactoredProjection.CallerPc.waiting → motive TemperatureFactoredProjection.CallerPc.returned → (t : TemperatureFactoredProjection.CallerPc) → motive t",
+      "typeHash": "d670a9378c4dea2bdf84dabc84ec3cfc40765d56aabc54479d31e061a57972c0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → (t : TemperatureFactoredProjection.CallerPc) → motive TemperatureFactoredProjection.CallerPc.idle → motive TemperatureFactoredProjection.CallerPc.waiting → motive TemperatureFactoredProjection.CallerPc.returned → motive t",
+      "typeHash": "256e4b4a0b8b61dc5d453e66215f33e591d86891015addba25319ec153d8783d",
+      "valueHash": "eae681623a9286cb091ab893f8550967cb520d0909df02de9fd1b437b754c81f"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.returned",
+      "kind": "constructor",
+      "type": "TemperatureFactoredProjection.CallerPc",
+      "typeHash": "addf367b0bce7c41572ab843533adb7e9c656403e0fea2161e3c74765f78bf74",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.returned.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → (t : TemperatureFactoredProjection.CallerPc) → t.ctorIdx = 2 → motive TemperatureFactoredProjection.CallerPc.returned → motive t",
+      "typeHash": "40b0dba2b0209c907b745d8dcc7a855459dded8d98883dbc6c58dd17555cafd7",
+      "valueHash": "5c3bde3d5d03426d689bbf8a2b0d81badc35386bb418bb7d6e39d835bcd407f3"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.returned.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureFactoredProjection.CallerPc.returned = 1",
+      "typeHash": "82ed3e3cd1b8baa7fb84e4355ddff4c69d448e08c4f7920f3b7ee556d4d17f98",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.waiting",
+      "kind": "constructor",
+      "type": "TemperatureFactoredProjection.CallerPc",
+      "typeHash": "addf367b0bce7c41572ab843533adb7e9c656403e0fea2161e3c74765f78bf74",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.waiting.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.CallerPc → Sort u} → (t : TemperatureFactoredProjection.CallerPc) → t.ctorIdx = 1 → motive TemperatureFactoredProjection.CallerPc.waiting → motive t",
+      "typeHash": "0d7537055cdfd88825840c44704bec4bae19b583743c09a39666d8827fd1357d",
+      "valueHash": "b4bd187532b2e4b0d0c524067853ae0f1e61fb273ae3d8f47be5bbe46a103dc2"
+    },
+    {
+      "name": "TemperatureFactoredProjection.CallerPc.waiting.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureFactoredProjection.CallerPc.waiting = 1",
+      "typeHash": "aa869f87c240dbd16f8c7cba90ea414de3c4ff6f38913537da122a4a9d54acdc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.HealthyReceipt",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "a32bf5d46e08bd07c8bf64d082d23460ee26b7fb49999e315feed18177b63b51"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Key",
+      "kind": "definition",
+      "type": "Type u → Type (max u 0)",
+      "typeHash": "569d6d794a997174c2c2b6a5d8540aec5254d44e378d058f0e9ac2b323c6539f",
+      "valueHash": "da2bdc67170ee9f5c1a37e691446c59b4c2819d06ae4b8cdb64fc20cb8bc2464"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Owner",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "e6a03e828bf328fe1ca6fbc16cb6df40cd3733a618a5ae37dc7f8fbcb2ebd8a3"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Raw",
+      "kind": "definition",
+      "type": "Type u → Type (max u 0)",
+      "typeHash": "569d6d794a997174c2c2b6a5d8540aec5254d44e378d058f0e9ac2b323c6539f",
+      "valueHash": "b7e222d2b67c471a7b7d4e9d8ee1cce24e91d62640d883620611576042ad3928"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.acked",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ReceiptKey → TemperatureReceiptEnvelope.RecordId → Bool",
+      "typeHash": "5df323a7414d29a495dbbb577b85df8aa933d9d13cf97ccd80a0af53c33aa6d9",
+      "valueHash": "dcb995fe3956689ab312fedfea0f84019191c0628aa622cd5500ff7063e4e31a"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.assigned",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ReceiptKey → TemperatureReceiptEnvelope.RecordId → Bool",
+      "typeHash": "5df323a7414d29a495dbbb577b85df8aa933d9d13cf97ccd80a0af53c33aa6d9",
+      "valueHash": "3b65fc49f83671ecdf8aea25868676eb3233b9e9117ad44aae13c79c980c61f0"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.ReceiptKey → Sort u} → (t : TemperatureFactoredProjection.ReceiptKey) → ((sticky : Bool) → (assigned pending fifo acked : TemperatureReceiptEnvelope.RecordId → Bool) → motive { sticky := sticky, assigned := assigned, pending := pending, fifo := fifo, acked := acked }) → motive t",
+      "typeHash": "5da781d19d9810fcedaa3aa257d85e17377781de4c9102069be8a082278eec28",
+      "valueHash": "2e4a1bd27c94068ac164fef7c92962a190eb4b75a38b2e06accce566aba68cea"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ReceiptKey → Nat",
+      "typeHash": "5e019c848febe20ac86e9995f6a8c4527065519bc65e58d10b7795d95bd74ac4",
+      "valueHash": "174d88b132430b091b1419b02db15e3f0fbea17249df0ed5b66a6db0fae69fcf"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.fifo",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ReceiptKey → TemperatureReceiptEnvelope.RecordId → Bool",
+      "typeHash": "5df323a7414d29a495dbbb577b85df8aa933d9d13cf97ccd80a0af53c33aa6d9",
+      "valueHash": "ec50c9b97e8560f1f1af76b3b7cd9c9e352564fbb36c23681fe37e948f79e2d6"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.mk",
+      "kind": "constructor",
+      "type": "Bool → (TemperatureReceiptEnvelope.RecordId → Bool) → (TemperatureReceiptEnvelope.RecordId → Bool) → (TemperatureReceiptEnvelope.RecordId → Bool) → (TemperatureReceiptEnvelope.RecordId → Bool) → TemperatureFactoredProjection.ReceiptKey",
+      "typeHash": "7b697fc22799b41a425637a5ee52ef01e11d0d6d611992e7764ea6e14340d5d1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {sticky : Bool} {assigned pending fifo acked : TemperatureReceiptEnvelope.RecordId → Bool} {sticky_1 : Bool} {assigned_1 pending_1 fifo_1 acked_1 : TemperatureReceiptEnvelope.RecordId → Bool}, { sticky := sticky, assigned := assigned, pending := pending, fifo := fifo, acked := acked } = { sticky := sticky_1, assigned := assigned_1, pending := pending_1, fifo := fifo_1, acked := acked_1 } → sticky = sticky_1 ∧ assigned = assigned_1 ∧ pending = pending_1 ∧ fifo = fifo_1 ∧ acked = acked_1",
+      "typeHash": "a803ae455194d0095624fbe90a2ac0eeb6f42aefd454e3ef603080bc7f1d642b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (sticky : Bool) (assigned pending fifo acked : TemperatureReceiptEnvelope.RecordId → Bool) (sticky_1 : Bool) (assigned_1 pending_1 fifo_1 acked_1 : TemperatureReceiptEnvelope.RecordId → Bool), ({ sticky := sticky, assigned := assigned, pending := pending, fifo := fifo, acked := acked } = { sticky := sticky_1, assigned := assigned_1, pending := pending_1, fifo := fifo_1, acked := acked_1 }) = (sticky = sticky_1 ∧ assigned = assigned_1 ∧ pending = pending_1 ∧ fifo = fifo_1 ∧ acked = acked_1)",
+      "typeHash": "6d931de7ac5f9a04efc98526bac84292776b304d7ed7a9d7bdd452318276b1fc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {sticky : Bool} → {assigned pending fifo acked : TemperatureReceiptEnvelope.RecordId → Bool} → {sticky' : Bool} → {assigned' pending' fifo' acked' : TemperatureReceiptEnvelope.RecordId → Bool} → { sticky := sticky, assigned := assigned, pending := pending, fifo := fifo, acked := acked } = { sticky := sticky', assigned := assigned', pending := pending', fifo := fifo', acked := acked' } → (sticky = sticky' → assigned = assigned' → pending = pending' → fifo = fifo' → acked = acked' → P) → P",
+      "typeHash": "e8ceb443ce20b638a74bf283bb183fac44003bef856c69f44a2dd5165c2404f5",
+      "valueHash": "b49a9a660e8d1debcc9f278e3c63c76af11639f19854f1ad94d3b32797dcd207"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (sticky : Bool) (assigned pending fifo acked : TemperatureReceiptEnvelope.RecordId → Bool), sizeOf { sticky := sticky, assigned := assigned, pending := pending, fifo := fifo, acked := acked } = 1 + sizeOf sticky",
+      "typeHash": "ce6e90313f04758509c51d44604c84b9e0f44accbc0bbb06cd04a8924bc03e96",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureFactoredProjection.ReceiptKey} → t = t' → TemperatureFactoredProjection.ReceiptKey.noConfusionType P t t'",
+      "typeHash": "7675bd3dd9d5204fbfffa6c03c8891463e07b0101d173bb782c0653c1d564604",
+      "valueHash": "441c8d691b8f0f11909ce595c013c07cb894803fa75586af5ba9eb9ccbf097ee"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureFactoredProjection.ReceiptKey → TemperatureFactoredProjection.ReceiptKey → Sort u",
+      "typeHash": "3b0c0e59eb5e0f6a7e313f3826373ca7684cb1b1833e86b6da236150f8be9aaf",
+      "valueHash": "88ae5ccae18aa7793cc8fabde65444d91c34722c43a2c09ae78e7a8b63bddd14"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.pending",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ReceiptKey → TemperatureReceiptEnvelope.RecordId → Bool",
+      "typeHash": "5df323a7414d29a495dbbb577b85df8aa933d9d13cf97ccd80a0af53c33aa6d9",
+      "valueHash": "b4a9684decf0397c4764e817b3579af66764bda31fba3fe34d45c0c9fc6016a7"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureFactoredProjection.ReceiptKey → Sort u} → ((sticky : Bool) → (assigned pending fifo acked : TemperatureReceiptEnvelope.RecordId → Bool) → motive { sticky := sticky, assigned := assigned, pending := pending, fifo := fifo, acked := acked }) → (t : TemperatureFactoredProjection.ReceiptKey) → motive t",
+      "typeHash": "29baf8675fe9005981b3d680b53ad7917b1e82333f8b8b3746738b9388df176f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFactoredProjection.ReceiptKey → Sort u} → (t : TemperatureFactoredProjection.ReceiptKey) → ((sticky : Bool) → (assigned pending fifo acked : TemperatureReceiptEnvelope.RecordId → Bool) → motive { sticky := sticky, assigned := assigned, pending := pending, fifo := fifo, acked := acked }) → motive t",
+      "typeHash": "5da781d19d9810fcedaa3aa257d85e17377781de4c9102069be8a082278eec28",
+      "valueHash": "c86c70d4038fb9b062dcf247fa3622d03b2ef115345f5298c5dab9714826b959"
+    },
+    {
+      "name": "TemperatureFactoredProjection.ReceiptKey.sticky",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ReceiptKey → Bool",
+      "typeHash": "486ca9e96c5e36e0c94a82061c225a65d2154c6f3d8f9d55740d644fd7d531c9",
+      "valueHash": "452df7db5d872fbb00db373f049d6887ccefff7ffb3b45d9ecdb5164eae7083c"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules",
+      "kind": "inductive",
+      "type": "Type u → Type v → Type (max u v)",
+      "typeHash": "cbdcbc89cb63bdae95e7e091c6c9d743e04085e86cfd3dd7227f5df529fe5a67",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.actorEffect",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Parameter → TemperatureFactoredProjection.Key Actor → Actor",
+      "typeHash": "3acabfc9fb1dcee3d3bc433b16eeae2bf4bba0a70f0e38ddd6449acd79fc3429",
+      "valueHash": "813d2be542c5ebbfb0c03525b925bd9b1de914231d895963bac0f1e0070b89fa"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.casesOn",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → {motive : TemperatureFactoredProjection.Rules Actor Parameter → Sort u_1} → (t : TemperatureFactoredProjection.Rules Actor Parameter) → ((initialActor : Actor → Prop) → (observe : Actor → TemperatureFactoredProjection.ActorCoordinates) → (move : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner) → (guard : Parameter → TemperatureFactoredProjection.Key Actor → Prop) → (operation : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action) → (actorEffect : Parameter → TemperatureFactoredProjection.Key Actor → Actor) → motive { initialActor := initialActor, observe := observe, move := move, guard := guard, operation := operation, actorEffect := actorEffect }) → motive t",
+      "typeHash": "42ccb58c59343f7d0658bb0f32bff858e01b27aa3e794dadc760d0adb76f23ca",
+      "valueHash": "49c9e3c0d77300fec86aaee8b019eb8528a6491becbe9807f32c3ca869bac3ea"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.ctorIdx",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Nat",
+      "typeHash": "e04c68dfdef4106ee4fbf8205a1ed60ca2f25e246e2b4f7cd875a3259ae6fb8a",
+      "valueHash": "f018b9f0e4ca1b81d8e167b24776ff275bcdf08cab6c480034f2110bf6cbad8e"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.guard",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Parameter → TemperatureFactoredProjection.Key Actor → Prop",
+      "typeHash": "69f1a1aa357e84f8c6d50b5d81c35e5f1cfde3ccbdf5d59f54b64ff240f33e69",
+      "valueHash": "4f6acfba063fd34129f6f09b9361f4670097eccbc339f4e64efa464bd2af12f8"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.initialActor",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Actor → Prop",
+      "typeHash": "5ca4b646dc55095800a0fc0a94ff39d70128403a98f901db04404b9e5d27fd3d",
+      "valueHash": "875b932a6e26ad092015e27e9d61fc75b0170d13050a79dbf3c610beeec9f4c7"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.mk",
+      "kind": "constructor",
+      "type": "{Actor : Type u} → {Parameter : Type v} → (Actor → Prop) → (Actor → TemperatureFactoredProjection.ActorCoordinates) → (Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner) → (Parameter → TemperatureFactoredProjection.Key Actor → Prop) → (Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action) → (Parameter → TemperatureFactoredProjection.Key Actor → Actor) → TemperatureFactoredProjection.Rules Actor Parameter",
+      "typeHash": "a2f9a85cd2446efbe643b8a6d80cac9caa289d01df6cb616ecd081ecbea072da",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} {initialActor : Actor → Prop} {observe : Actor → TemperatureFactoredProjection.ActorCoordinates} {move : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner} {guard : Parameter → TemperatureFactoredProjection.Key Actor → Prop} {operation : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action} {actorEffect : Parameter → TemperatureFactoredProjection.Key Actor → Actor} {initialActor_1 : Actor → Prop} {observe_1 : Actor → TemperatureFactoredProjection.ActorCoordinates} {move_1 : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner} {guard_1 : Parameter → TemperatureFactoredProjection.Key Actor → Prop} {operation_1 : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action} {actorEffect_1 : Parameter → TemperatureFactoredProjection.Key Actor → Actor}, { initialActor := initialActor, observe := observe, move := move, guard := guard, operation := operation, actorEffect := actorEffect } = { initialActor := initialActor_1, observe := observe_1, move := move_1, guard := guard_1, operation := operation_1, actorEffect := actorEffect_1 } → initialActor = initialActor_1 ∧ observe = observe_1 ∧ move = move_1 ∧ guard = guard_1 ∧ operation = operation_1 ∧ actorEffect = actorEffect_1",
+      "typeHash": "a61a9454e12dc2212403017a2b72db5e8fdc32d9e126f2454024e093ca6f215d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} (initialActor : Actor → Prop) (observe : Actor → TemperatureFactoredProjection.ActorCoordinates) (move : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner) (guard : Parameter → TemperatureFactoredProjection.Key Actor → Prop) (operation : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action) (actorEffect : Parameter → TemperatureFactoredProjection.Key Actor → Actor) (initialActor_1 : Actor → Prop) (observe_1 : Actor → TemperatureFactoredProjection.ActorCoordinates) (move_1 : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner) (guard_1 : Parameter → TemperatureFactoredProjection.Key Actor → Prop) (operation_1 : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action) (actorEffect_1 : Parameter → TemperatureFactoredProjection.Key Actor → Actor), ({ initialActor := initialActor, observe := observe, move := move, guard := guard, operation := operation, actorEffect := actorEffect } = { initialActor := initialActor_1, observe := observe_1, move := move_1, guard := guard_1, operation := operation_1, actorEffect := actorEffect_1 }) = (initialActor = initialActor_1 ∧ observe = observe_1 ∧ move = move_1 ∧ guard = guard_1 ∧ operation = operation_1 ∧ actorEffect = actorEffect_1)",
+      "typeHash": "de8e8eef7e0144e60ffeca2f4a975058a0d5af58696a1ed7bf37386dfceb1904",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.mk.noConfusion",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → {P : Sort u_1} → {initialActor : Actor → Prop} → {observe : Actor → TemperatureFactoredProjection.ActorCoordinates} → {move : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner} → {guard : Parameter → TemperatureFactoredProjection.Key Actor → Prop} → {operation : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action} → {actorEffect : Parameter → TemperatureFactoredProjection.Key Actor → Actor} → {initialActor' : Actor → Prop} → {observe' : Actor → TemperatureFactoredProjection.ActorCoordinates} → {move' : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner} → {guard' : Parameter → TemperatureFactoredProjection.Key Actor → Prop} → {operation' : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action} → {actorEffect' : Parameter → TemperatureFactoredProjection.Key Actor → Actor} → { initialActor := initialActor, observe := observe, move := move, guard := guard, operation := operation, actorEffect := actorEffect } = { initialActor := initialActor', observe := observe', move := move', guard := guard', operation := operation', actorEffect := actorEffect' } → (initialActor ≍ initialActor' → observe ≍ observe' → move ≍ move' → guard ≍ guard' → operation ≍ operation' → actorEffect ≍ actorEffect' → P) → P",
+      "typeHash": "9a76135ab56119c8ed87dadbe88a4d1b4d8c53ce9a032ea723fef5797227bf10",
+      "valueHash": "963b1cb7fba1a209249649352e2cde6bb1afbcf0fc3ec063b2656363438c8234"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} [inst : SizeOf Actor] [inst_1 : SizeOf Parameter] (initialActor : Actor → Prop) (observe : Actor → TemperatureFactoredProjection.ActorCoordinates) (move : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner) (guard : Parameter → TemperatureFactoredProjection.Key Actor → Prop) (operation : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action) (actorEffect : Parameter → TemperatureFactoredProjection.Key Actor → Actor), sizeOf { initialActor := initialActor, observe := observe, move := move, guard := guard, operation := operation, actorEffect := actorEffect } = 1",
+      "typeHash": "3a0b94f523dbb7045ec88b606ec8d69db65c7e0d8aa0b36cd36ad1276c7bd550",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.move",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner",
+      "typeHash": "a717068dfb86a6ac485b97a4faf3ff1112eab0c91af9e75be179114d71357772",
+      "valueHash": "21dc513af033622a8e3b3335c28f9888f0c690cb139be81642a92fa09698461c"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {Actor : Type u} → {Parameter : Type v} → {t : TemperatureFactoredProjection.Rules Actor Parameter} → {Actor' : Type u} → {Parameter' : Type v} → {t' : TemperatureFactoredProjection.Rules Actor' Parameter'} → Actor = Actor' → Parameter = Parameter' → t ≍ t' → TemperatureFactoredProjection.Rules.noConfusionType P t t'",
+      "typeHash": "deca9bcb55f464cff57bd2bd0244037c1ac5dde87f51c2eddea1933791ffd8db",
+      "valueHash": "61eeff7f635159afd5032cb067e5ed8d8f86ca305d929f67a24d3b10014c88fb"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → {Actor' : Type u} → {Parameter' : Type v} → TemperatureFactoredProjection.Rules Actor' Parameter' → Sort u_1",
+      "typeHash": "f83a4d64363f10eb01811bc129131fd3909e475be5837bef2faa5a0b797c0973",
+      "valueHash": "f02ae757e6111c697df512700e56da9d0110584219ff980f7c10c4c503b1d1e6"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.observe",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Actor → TemperatureFactoredProjection.ActorCoordinates",
+      "typeHash": "9185de25458b77690748421f925a67e7af5a0dbb0f9a36a750c70c678bcdf361",
+      "valueHash": "ec3c3f9115091a5441ca5e9fb461c2c1634884f2b04a7537b85162fc263c19fb"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.operation",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "47f678cae1008618978aa19771f24f39876a196f5d92d1ae21743e6b7e81e0e9",
+      "valueHash": "7d60d867d2a69652d07b3e62d73d28fbd2eae454e30db552a9051f558f65ab9c"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.rec",
+      "kind": "recursor",
+      "type": "{Actor : Type u} → {Parameter : Type v} → {motive : TemperatureFactoredProjection.Rules Actor Parameter → Sort u_1} → ((initialActor : Actor → Prop) → (observe : Actor → TemperatureFactoredProjection.ActorCoordinates) → (move : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner) → (guard : Parameter → TemperatureFactoredProjection.Key Actor → Prop) → (operation : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action) → (actorEffect : Parameter → TemperatureFactoredProjection.Key Actor → Actor) → motive { initialActor := initialActor, observe := observe, move := move, guard := guard, operation := operation, actorEffect := actorEffect }) → (t : TemperatureFactoredProjection.Rules Actor Parameter) → motive t",
+      "typeHash": "be80a9837c3ae0fe9665bb7ca01e739a712578cbef9b6c3c7e68e4cd10468d7c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.Rules.recOn",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → {motive : TemperatureFactoredProjection.Rules Actor Parameter → Sort u_1} → (t : TemperatureFactoredProjection.Rules Actor Parameter) → ((initialActor : Actor → Prop) → (observe : Actor → TemperatureFactoredProjection.ActorCoordinates) → (move : Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner) → (guard : Parameter → TemperatureFactoredProjection.Key Actor → Prop) → (operation : Parameter → TemperatureFactoredProjection.Key Actor → TemperatureReceiptEffectCongruence.Action) → (actorEffect : Parameter → TemperatureFactoredProjection.Key Actor → Actor) → motive { initialActor := initialActor, observe := observe, move := move, guard := guard, operation := operation, actorEffect := actorEffect }) → motive t",
+      "typeHash": "42ccb58c59343f7d0658bb0f32bff858e01b27aa3e794dadc760d0adb76f23ca",
+      "valueHash": "f0f12103b41e7bab165ae760570e8e28c69e4d5497a0a7909338bade667d906a"
+    },
+    {
+      "name": "TemperatureFactoredProjection.Signatures",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Prop",
+      "typeHash": "72618cbbad1adfbe3e9f8d41b5c27aac43f5aa154b3bcebc656a386ceeda4b90",
+      "valueHash": "270bf210e8b1428bfa39c2a40227128da11cc2932effb9059f2b961651f6722f"
+    },
+    {
+      "name": "TemperatureFactoredProjection.actorSignature",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.ActorCoordinates → TemperatureFactoredProjection.ActorCoordinates → TemperatureKeyFairGroups.Signature TemperatureFactoredProjection.Owner",
+      "typeHash": "e1a6a47bbe2d1ff863d89e1e2f66821e3a567520da7fd97e64113f8e720947a4",
+      "valueHash": "380d32736a835b8c54a5d316dbc091f44f14b36afe066686585b9612ad19b498"
+    },
+    {
+      "name": "TemperatureFactoredProjection.actorSignature.match_1",
+      "kind": "definition",
+      "type": "(motive : List TemperatureFactoredProjection.Owner → Sort u_1) → (workers : List TemperatureFactoredProjection.Owner) → ((s : TemperatureFactoredProjection.Owner) → motive [s]) → ((x : List TemperatureFactoredProjection.Owner) → motive x) → motive workers",
+      "typeHash": "f368cbf3809b0af440e702a7067303fb81bcc4eaeabf095c103a07396b40950a",
+      "valueHash": "e2e621b89cf67d40a00eaa45580a30e9540919d9e75a91c93eeeeb0c12335ff5"
+    },
+    {
+      "name": "TemperatureFactoredProjection.applyReceipt",
+      "kind": "definition",
+      "type": "(s : TemperatureFactoredProjection.HealthyReceipt) → (action : TemperatureReceiptEffectCongruence.Action) → TemperatureReceiptEffectCongruence.Enabled s.val action → TemperatureFactoredProjection.HealthyReceipt",
+      "typeHash": "d6abf25df1549ca5709bc0ab2a613bf50bc2fc9c94894b250e23e34df76fa0cf",
+      "valueHash": "5b7ee9be1862dfcfeef6f55183787004a6450447866082959291fab4d15de353"
+    },
+    {
+      "name": "TemperatureFactoredProjection.bit_eq",
+      "kind": "theorem",
+      "type": "∀ (a b : Prop) [inst : Decidable a] [inst_1 : Decidable b], decide a = decide b ↔ (a ↔ b)",
+      "typeHash": "dbaa20a416d093987a0d94bfb35347374ea8ab97f4e22ab853b05d145425643b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.callerChange",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.CallerPc → TemperatureFactoredProjection.CallerPc → TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "fa32dc09568d7ced6287c98b762a6ddcc8288b7f4bde23a0e26d5e2dc71f8e2a",
+      "valueHash": "97921382efa5c7421c3af04264ebcd9ae86fc615ef06c3653b5219862e9a6a70"
+    },
+    {
+      "name": "TemperatureFactoredProjection.callerChange.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureFactoredProjection.CallerPc → TemperatureFactoredProjection.CallerPc → Sort u_1) → (old new : TemperatureFactoredProjection.CallerPc) → (Unit → motive TemperatureFactoredProjection.CallerPc.idle TemperatureFactoredProjection.CallerPc.waiting) → (Unit → motive TemperatureFactoredProjection.CallerPc.waiting TemperatureFactoredProjection.CallerPc.returned) → ((x x_1 : TemperatureFactoredProjection.CallerPc) → motive x x_1) → motive old new",
+      "typeHash": "34a4adfc3dab548ab85d89cfab746aba02b04d2fc66d78b3f2e19ba45183f54b",
+      "valueHash": "216e5858c4a5419601a999e8424a1fe2eb83063ab54057f859e8f1d5a7b4248b"
+    },
+    {
+      "name": "TemperatureFactoredProjection.factored_projection",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} (rules : TemperatureFactoredProjection.Rules Actor Parameter), TemperatureFactoredProjection.Signatures rules → TemperatureProjectionFairness.Projection (TemperatureFactoredProjection.rawGraph rules) (TemperatureFactoredProjection.keyGraph rules) TemperatureFactoredProjection.project",
+      "typeHash": "9bb6df11afb74d7a4eac2fd346dd6a5e74b03b3967516683a0853915a8139853",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.fixtureBits",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Raw Nat → Nat × List Bool",
+      "typeHash": "fb55ef776df01aff233257bab03c0d0f2a981020d19f03c944a05e0dd3310fe8",
+      "valueHash": "75d7bd59fc06e4012b808ea490750bb850d8a8251f21b69cf3a7bc3520e7c898"
+    },
+    {
+      "name": "TemperatureFactoredProjection.initialReceipt",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.HealthyReceipt",
+      "typeHash": "7252b182035e81df90deb754b4c8f19485d0d72e9f0674d690c5ede6531accd2",
+      "valueHash": "57ec444cff415d40c42964a7ef508889179384a47b1f7855c1a4ea1fe1a6ca29"
+    },
+    {
+      "name": "TemperatureFactoredProjection.instDecidableEqCallerPc",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureFactoredProjection.CallerPc",
+      "typeHash": "38b62864f700c31a9078c7b85b678e18a78b5fec1015b19d0b9c837b431775ee",
+      "valueHash": "60426d9c08ed24e1404e0e0449ec580927a2b4480047c98231c5d9738780deac"
+    },
+    {
+      "name": "TemperatureFactoredProjection.keyAction",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Parameter → TemperatureFactoredProjection.Key Actor → TemperatureFactoredProjection.Key Actor → Prop",
+      "typeHash": "e6064e7b399afea762ed9515ec6d2c2556f2472e0372b727909058779eb579b3",
+      "valueHash": "9ab8e06b5badf0cb962ce43ae3a34b9e7909323b15b0bc2de6cd30eba5ed597b"
+    },
+    {
+      "name": "TemperatureFactoredProjection.keyGraph",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → TemperatureProjectionFairness.Graph (TemperatureFactoredProjection.Key Actor) (TemperatureKeyFairGroups.FairGroup TemperatureFactoredProjection.Owner)",
+      "typeHash": "5ea4c253740cec2d368077637a6f3131558d635c01a94a448f66d00023edaa4e",
+      "valueHash": "892e0983c1e1f203469c486be4d1aac013341445662cee96263ad52b31731eb7"
+    },
+    {
+      "name": "TemperatureFactoredProjection.keySignature",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → TemperatureFactoredProjection.Key Actor → TemperatureFactoredProjection.Key Actor → TemperatureKeyFairGroups.Signature TemperatureFactoredProjection.Owner",
+      "typeHash": "215f6976042bed82b6357390ed2bfc63ab522a66dcf004a7f1cc5dd187eae705",
+      "valueHash": "fcb1d21ac2e3f9470dde1dd09efb5db003313add2f164a5b33e7909383699d82"
+    },
+    {
+      "name": "TemperatureFactoredProjection.leftAppend",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Raw Nat",
+      "typeHash": "daaf1942cd0d9d311f14d5c841075a0e8b08b7178bf8f2bc467638f3e15fd12d",
+      "valueHash": "36d03bb959727442e2f6d83430fbcabe56d7f32e0e39959f06d4428ad5ffe322"
+    },
+    {
+      "name": "TemperatureFactoredProjection.leftFixture",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Raw Nat",
+      "typeHash": "daaf1942cd0d9d311f14d5c841075a0e8b08b7178bf8f2bc467638f3e15fd12d",
+      "valueHash": "666e8fa4b03978fa712d8ce86f55bd4a333530872a490f5f918b8534b52312d4"
+    },
+    {
+      "name": "TemperatureFactoredProjection.leftFlush",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Raw Nat",
+      "typeHash": "daaf1942cd0d9d311f14d5c841075a0e8b08b7178bf8f2bc467638f3e15fd12d",
+      "valueHash": "e08aaa3af85e58d7f023e7f34a3d3018b8bdd7af78ca63fc29d7e922607837df"
+    },
+    {
+      "name": "TemperatureFactoredProjection.lift_fair_key_run",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} (rules : TemperatureFactoredProjection.Rules Actor Parameter), TemperatureFactoredProjection.Signatures rules → ∀ {run : Nat → TemperatureFactoredProjection.Key Actor}, TemperatureProjectionFairness.Behavior (TemperatureFactoredProjection.keyGraph rules) run → TemperatureProjectionFairness.FairTrace (TemperatureFactoredProjection.keyGraph rules) run → ∃ raw, TemperatureProjectionFairness.Behavior (TemperatureFactoredProjection.rawGraph rules) raw ∧ TemperatureProjectionFairness.FairTrace (TemperatureFactoredProjection.rawGraph rules) raw ∧ ∀ (n : Nat), TemperatureFactoredProjection.project (raw n) = run n",
+      "typeHash": "9d33b00bb23493864d12a41af2d1030fc99ec934f8749ddb07d0b61896a15948",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.lift_named_action",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} (rules : TemperatureFactoredProjection.Rules Actor Parameter) (action : Parameter) (raw : TemperatureFactoredProjection.Raw Actor) {after : TemperatureFactoredProjection.Key Actor}, TemperatureFactoredProjection.keyAction rules action (TemperatureFactoredProjection.project raw) after → ∃ next, TemperatureFactoredProjection.rawAction rules action raw next ∧ TemperatureFactoredProjection.project next = after",
+      "typeHash": "1e4ddf8a9eec5182fcf72cf8d7b00a43a19110af2236b590605f40479a3971b8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.namedKeyEdge",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner → TemperatureFactoredProjection.Key Actor → TemperatureFactoredProjection.Key Actor → Prop",
+      "typeHash": "3fc32f776414cb9ea51b077c10e21f7e744bd9ffca534595da5970d196b1e36b",
+      "valueHash": "817b0af31dce8523eb723a7fc6619b5004d9e9a5856037aec6696b6f132259c0"
+    },
+    {
+      "name": "TemperatureFactoredProjection.named_edge_signature",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} {rules : TemperatureFactoredProjection.Rules Actor Parameter}, TemperatureFactoredProjection.Signatures rules → ∀ {move : TemperatureKeyFairGroups.Move TemperatureFactoredProjection.Owner} {before after : TemperatureFactoredProjection.Key Actor}, TemperatureFactoredProjection.namedKeyEdge rules move before after → TemperatureKeyFairGroups.fits move (TemperatureFactoredProjection.keySignature rules before after) = true",
+      "typeHash": "20af9e0ff0138ad998ee68bffbea0c17a76ebe5cf3305f7e0c8f2e05ef7146e4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.permitted",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Parameter → TemperatureFactoredProjection.Raw Actor → Prop",
+      "typeHash": "b95ec7d03f91f46b317528c46b88e0a606e8026f497a4bba3170ad5878637716",
+      "valueHash": "6fc7f88d8fd76dbe5abfc9bc4f3ebe4d780696be04ac66254c71b584eecbf01d"
+    },
+    {
+      "name": "TemperatureFactoredProjection.probeRules",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Rules Nat Bool",
+      "typeHash": "607282c371cad90f42db3317778b9bde19078d6e5e3acf6e949ea8ec3364bbcf",
+      "valueHash": "239172e78fa0e3ac3dc4d9848d89d0103f6fc4c04925d18b49f552d7ae172ca4"
+    },
+    {
+      "name": "TemperatureFactoredProjection.project",
+      "kind": "definition",
+      "type": "{Actor : Type u} → TemperatureFactoredProjection.Raw Actor → TemperatureFactoredProjection.Key Actor",
+      "typeHash": "f6c2c36188114e7ef5de0e21be73b9750be146e5a4daffb088e01706711db5ad",
+      "valueHash": "9b8d4ede3a59d44f50dd505cda95e79fdbbacce0f25fea163c70741b4b3b9b82"
+    },
+    {
+      "name": "TemperatureFactoredProjection.rawAction",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → Parameter → TemperatureFactoredProjection.Raw Actor → TemperatureFactoredProjection.Raw Actor → Prop",
+      "typeHash": "229861a2a6ad51fd43b5af4bfa2985c1dfb30987468872fc6935a1dc0cb71332",
+      "valueHash": "919c30449a8cd509a188c6e37b5e5d4dc69fc5211a0580a44706d08746832c8f"
+    },
+    {
+      "name": "TemperatureFactoredProjection.rawGraph",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → TemperatureProjectionFairness.Graph (TemperatureFactoredProjection.Raw Actor) (TemperatureKeyFairGroups.FairGroup TemperatureFactoredProjection.Owner)",
+      "typeHash": "c3a2ee5c3e860a9b13d2eed0357c0752c7ac1d5e411d5daaf6ee1ef89c186fef",
+      "valueHash": "4e827de1094790a75354d5f157579a98657d99c5131ad3ea8a627f210dde4753"
+    },
+    {
+      "name": "TemperatureFactoredProjection.rawInitial",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → TemperatureFactoredProjection.Rules Actor Parameter → TemperatureFactoredProjection.Raw Actor → Prop",
+      "typeHash": "48beaa48e72b2c5dc2349c3823e3bfae20ff73092e790dde914d9f0319601da8",
+      "valueHash": "1f13144e374eb1c1893e5af94e79cf61698422579ed96838633292ba3abfb723"
+    },
+    {
+      "name": "TemperatureFactoredProjection.receiptKey",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureFactoredProjection.ReceiptKey",
+      "typeHash": "2df4aef4c4f9ef7bdeadc7020806893bc74e183c62b866f20c032a3cc94de387",
+      "valueHash": "0c3b3690ac25780d722ef905260f8a030fc5c74a7237a949b54b55d18c06bab8"
+    },
+    {
+      "name": "TemperatureFactoredProjection.receipt_key_eq",
+      "kind": "theorem",
+      "type": "∀ {left right : TemperatureReceiptEnvelope.State}, TemperatureFactoredProjection.receiptKey left = TemperatureFactoredProjection.receiptKey right ↔ TemperatureReceiptEffectCongruence.SameKey left right",
+      "typeHash": "079be3f3b34f4e360de997923821bf5a1d992e87ac3c05567be696bf6b766e39",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.representative_enabled",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} (rules : TemperatureFactoredProjection.Rules Actor Parameter) (action : Parameter) {s t : TemperatureFactoredProjection.Raw Actor}, TemperatureFactoredProjection.project s = TemperatureFactoredProjection.project t → (TemperatureFactoredProjection.permitted rules action s ↔ TemperatureFactoredProjection.permitted rules action t)",
+      "typeHash": "217c7db747f9c5eff34c99b15ae101f1c4d43c59fc99eed45bbfe35d27cdc707",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.representative_successor",
+      "kind": "theorem",
+      "type": "∀ {Actor : Type u} {Parameter : Type v} (rules : TemperatureFactoredProjection.Rules Actor Parameter) (action : Parameter) {s t : TemperatureFactoredProjection.Raw Actor}, TemperatureFactoredProjection.project s = TemperatureFactoredProjection.project t → ∀ (readyS : TemperatureFactoredProjection.permitted rules action s) (readyT : TemperatureFactoredProjection.permitted rules action t), TemperatureFactoredProjection.project (TemperatureFactoredProjection.successor rules action s readyS) = TemperatureFactoredProjection.project (TemperatureFactoredProjection.successor rules action t readyT)",
+      "typeHash": "feec0280688d089dad0ef9444310bb92b7c2d62e1565db971dfd5e1e548e42c9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.rightAppend",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Raw Nat",
+      "typeHash": "daaf1942cd0d9d311f14d5c841075a0e8b08b7178bf8f2bc467638f3e15fd12d",
+      "valueHash": "b650af44efa36b72ba4efef5654cb3cce46560555080b047603d719757941cac"
+    },
+    {
+      "name": "TemperatureFactoredProjection.rightFixture",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Raw Nat",
+      "typeHash": "daaf1942cd0d9d311f14d5c841075a0e8b08b7178bf8f2bc467638f3e15fd12d",
+      "valueHash": "7e42d1cc6380dd9c61b44dd3ce8a6ddee909d282ba68d8b24ef82ef84382d7a2"
+    },
+    {
+      "name": "TemperatureFactoredProjection.rightFlush",
+      "kind": "definition",
+      "type": "TemperatureFactoredProjection.Raw Nat",
+      "typeHash": "daaf1942cd0d9d311f14d5c841075a0e8b08b7178bf8f2bc467638f3e15fd12d",
+      "valueHash": "83df15f54370a93de0cd1f1e6037d49fda50cea24a4a374814e89b8042650243"
+    },
+    {
+      "name": "TemperatureFactoredProjection.stationary_has_no_group",
+      "kind": "theorem",
+      "type": "∀ (state : TemperatureFactoredProjection.ActorCoordinates), TemperatureKeyFairGroups.groupFromSignature (TemperatureFactoredProjection.actorSignature state state) = none",
+      "typeHash": "42e313786fc8a8f21efa39f10e8f8bf9d3418f8e2476fe3b08672af906051e57",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFactoredProjection.successor",
+      "kind": "definition",
+      "type": "{Actor : Type u} → {Parameter : Type v} → (rules : TemperatureFactoredProjection.Rules Actor Parameter) → (action : Parameter) → (s : TemperatureFactoredProjection.Raw Actor) → TemperatureFactoredProjection.permitted rules action s → TemperatureFactoredProjection.Raw Actor",
+      "typeHash": "2a3d5eecd74ebf00fc22760cfbd3a8fbf8e043669903f7631f92326246cdb72e",
+      "valueHash": "4c65a9709e311bf48dad7309179c1b8611b6d1f5ffa00f3a55a43c7ec77cd9a8"
+    }
+  ]
+}

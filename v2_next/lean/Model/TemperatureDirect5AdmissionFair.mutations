@@ -1,0 +1,7 @@
+mutation a callback leaves the produced item unresolved
+- def callbackResult : Phase := .resolved
++ def callbackResult : Phase := .awaiting
+
+mutation native death can leave a prepared item without an admission action
+-   phase = .prepared ∧ terminal = false ∧ (closed = true ∨ dead = true)
++   phase = .prepared ∧ terminal = false ∧ closed = true

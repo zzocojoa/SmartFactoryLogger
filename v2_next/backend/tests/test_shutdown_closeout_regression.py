@@ -2267,6 +2267,50 @@ class ShutdownCloseoutRegressionTests(unittest.TestCase):
         )
         self.assertEqual(order[-1], "spot_diagnostic_journal")
 
+    def test_closeout_audit_requires_the_observed_exit_of_the_exact_attempt(self) -> None:
+        from backend.FacilityData.shutdown_evidence import ShutdownEvidenceAttempt
+        from scripts.persistence_closeout_audit import audit_shutdown_attempt
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            identity = {"backend_process_id": 23, "backend_session_id": "session", "backend_generation_id": "generation"}
+            image = {"shutdown_id": "epoch", "unfinished_tasks": 0, "pending_recovery": 0,
+                     "pending_output_publication_count": 0, "pending_payload_bytes": 0,
+                     "historical_failures": 0, "new_failures_during_drain": 0, "failure_count": 0,
+                     "worker_alive": False, "writes_drained": True, "integrity_unresolved": False}
+            stages = dict.fromkeys(backend_app._CONTROL_SHUTDOWN_REQUIRED_STATUS_KEYS, True)
+            receipt = ShutdownEvidenceAttempt(root, entrypoint="control", identity=identity, image=image)
+            self.assertTrue(receipt.begin())
+            self.assertTrue(receipt.finish(image=image, stages=stages, stage_exit_code=0))
+            final = root / f"{receipt.attempt_id}.final.json"
+            proof = root / "process-exit.json"
+
+            def write_observation(**overrides):
+                value = {"schema": "sfl-shutdown-process-exit-v1", "identity": identity,
+                         "pid": 23, "exit_code": 0, "attempt_id": receipt.attempt_id,
+                         "final_sha256": hashlib.sha256(final.read_bytes()).hexdigest(), **overrides}
+                body = json.dumps(value).encode("utf-8")
+                proof.write_bytes(body)
+                return hashlib.sha256(body).hexdigest()
+
+            before = {path: path.read_bytes() for path in root.iterdir()}
+            no_process = audit_shutdown_attempt(final)
+            self.assertEqual(no_process["stages_status"], "VERIFIED", no_process)
+            self.assertEqual(no_process["status"], "INCOMPLETE")
+            self.assertEqual(no_process["process_exit_status"], "NOT_EVALUATED")
+            for overrides, expected, issue in (
+                ({}, "VERIFIED", None),
+                ({"attempt_id": "later-attempt"}, "FAIL", "process_exit_attempt_mismatch"),
+                ({"pid": 24}, "FAIL", "process_exit_identity_mismatch"),
+                ({"exit_code": 2}, "FAIL", "process_exit_nonzero"),
+            ):
+                with self.subTest(overrides=overrides):
+                    actual = audit_shutdown_attempt(final, process_exit_path=proof, process_exit_sha256=write_observation(**overrides))
+                    self.assertEqual(actual["status"], expected, actual)
+                    if issue:
+                        self.assertIn(issue, actual["issues"])
+            self.assertEqual({path: path.read_bytes() for path in before}, before)
+
     def test_control_shutdown_spot_failure_still_runs_closeout_and_exits_with_failure(self) -> None:
         async def exercise() -> None:
             # A completed earlier shutdown must not erase this attempt's error.

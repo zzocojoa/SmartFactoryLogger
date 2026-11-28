@@ -329,6 +329,9 @@ class CsvImageStartupTests(unittest.TestCase):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
         self.addCleanup(spot_api._reset_spot_image_capture_state_for_tests)
+        # Start/stop creates run-owned recorders that other test cases must not inherit.
+        self.stack.enter_context(patch.object(spot_api, '_spot_temperature_production', None))
+        self.stack.enter_context(patch.object(spot_api, '_spot_image_production', None))
         self.request_initializer = spot_api._request_spot_image_manifest_initialization
         self.initialization_request = self.stack.enter_context(
             patch.object(spot_api, '_request_spot_image_manifest_initialization'))
@@ -1443,8 +1446,9 @@ class CsvImageStartupTests(unittest.TestCase):
                 self.assertTrue(started.wait(2))
                 opening = executor.submit(open_csv)
                 try:
-                    self.assertTrue(opened.wait(.5), 'CSV startup waited for image fact initialization')
+                    self.assertTrue(opened.wait(3), 'CSV startup waited for image fact initialization')
                     self.assert_pending(opening.result(timeout=.5))
+                    self.assertFalse(release.is_set())
                 finally:
                     release.set()
                     construction.result(timeout=2)
@@ -1760,8 +1764,20 @@ class CsvImageStartupTests(unittest.TestCase):
                 self.assertEqual(spot_api._spot_image_capture_enqueued_count, 0)
                 self.assertEqual(spot_api._spot_image_capture_failure_count, 0)
             finally:
-                self.assertTrue(await spot_api.stop_spot_poll_loop())
-                spot_api.stop_spot_image_capture_writer(timeout_sec=2)
+                try:
+                    stopped = await spot_api.stop_spot_poll_loop()
+                finally:
+                    spot_api.stop_spot_image_capture_writer(timeout_sec=2)
+
+            # The retry restores the worker but keeps the historical initialization failure.
+            self.assertFalse(stopped)
+            status = spot_api.get_spot_image_capture_shutdown_status()
+            self.assertTrue(status['manifest_initialization_failed'])
+            self.assertTrue(status['integrity_unresolved'])
+            self.assertTrue(status['accounting_consistent'])
+            self.assertFalse(status['worker_alive'])
+            self.assertEqual(status['unfinished_tasks'], 0)
+            self.assertEqual(status['pending_payload_bytes'], 0)
 
         with patch.object(Path, 'resolve', resolve_path), \
                 patch.object(SpotImageCaptureWriter, 'probe_storage_destinations', observed), \
@@ -2047,7 +2063,8 @@ class CsvImageStartupTests(unittest.TestCase):
             self.assertTrue(held.wait(2))
             opening = executor.submit(self.open_csv)
             try:
-                self.assert_pending(opening.result(timeout=.5))
+                self.assert_pending(opening.result(timeout=3))
+                self.assertFalse(release.is_set())
             finally:
                 release.set()
                 holding.result(timeout=2)

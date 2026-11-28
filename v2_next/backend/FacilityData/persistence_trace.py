@@ -485,6 +485,10 @@ class PersistenceTraceWriter:
             clock_domain=state["clock_domain"], writer_alive=writer_alive,
             manual_recovery_required=state["manual_recovery_required"],
             admission_blocked_reason=state["admission_blocked_reason"],
+            probe_status=state["probe_status"],
+            probe_checked_monotonic=state["availability_checked_monotonic"],
+            last_probe_success_monotonic=state["last_probe_success_monotonic"],
+            last_error_code=state["last_probe_error"] or state["last_error"],
         )
 
     def snapshot(self) -> dict[str, Any]:
@@ -521,6 +525,9 @@ class PersistenceTraceWriter:
                     "next_probe_monotonic": (None if self._manual_recovery_required else self._next_probe_monotonic),
                     "probe_failure_count": self._probe_failure_count,
                     "probe_retry_delay_seconds": self._probe_retry_delay_seconds,
+                    "probe_status": ("blocked" if self._probe_failed else
+                                     "available" if (self._last_probe_success_monotonic is not None
+                                                     or self._last_success_monotonic is not None) else "unknown"),
                     "last_probe_success_monotonic": self._last_probe_success_monotonic,
                     "last_probe_error": self._last_probe_error,
                     "last_success_monotonic": self._last_success_monotonic,

@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from shutil import copy2, copytree
 import socket
 import tempfile
 import threading
@@ -16,6 +17,7 @@ from unittest.mock import AsyncMock, patch
 
 from PIL import Image
 from backend.FacilityData.drivers import spot_api as spot
+from backend.FacilityData import spot_image_fact
 
 
 class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
@@ -67,7 +69,12 @@ class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         await spot._stop_spot_poll_loop()
         spot.begin_spot_image_capture_shutdown()
         spot._SPOT_IMAGE_CAPTURE_ENQUEUE_DISABLED.set()
-        self.assertTrue(await asyncio.to_thread(spot.stop_spot_image_capture_writer, 3))
+        native_stopped = await asyncio.to_thread(spot.stop_spot_image_capture_writer, 3)
+        if getattr(self, 'expected_native_stop_incomplete', False):
+            self.assertFalse(native_stopped)
+            self.assertFalse(spot._spot_image_capture_thread.is_alive())
+        else:
+            self.assertTrue(native_stopped)
         temperature = spot._spot_temperature_production
         if temperature is not None:
             self.assertTrue(temperature.snapshot()['released'])
@@ -80,6 +87,10 @@ class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
             else:
                 self.assertTrue(image.snapshot()['released'])
         self.assertEqual(sum(guard.call_count for guard in self.guards), 0)
+        if getattr(self, 'expected_native_stop_incomplete', False):
+            # Only fixture cleanup discards a manually unresolved queue after
+            # assertions; product startup/stop never clears the failure latch.
+            spot._reset_spot_image_capture_state_for_tests()
 
     @staticmethod
     def records(recorder):
@@ -222,6 +233,168 @@ class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
             with (folder/'spot_image_fact.csv').open(encoding='utf-8-sig', newline='') as handle:
                 rows = list(csv.DictReader(handle))
             self.assertEqual([row['spot_image_capture_id'] for row in rows], [capture_id])
+
+        from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_outputs
+
+        audit_root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        traces = sorted(recorder.trace_root.glob('*.trace.jsonl'))
+        copied_roots = [audit_root / name for name in ('first-copy', 'second-copy')]
+        locations = []
+
+        for original, copied in zip((self.root, self.root / 'next'), copied_roots, strict=True):
+            copied.mkdir()
+            copy2(original / 'spot_image_fact.csv', copied / 'spot_image_fact.csv')
+            copytree(original / 'images', copied / 'images')
+            locations.append(ImageOutputLocation(str(original / 'spot_image_fact.csv'), copied / 'spot_image_fact.csv',
+                                                 str(original / 'images'), copied / 'images'))
+
+        inputs = [*traces, *(file for folder in copied_roots for file in folder.rglob('*') if file.is_file())]
+        before = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
+        verified = audit_image_outputs(locations, audit_root / 'verified', trace_paths=traces)
+        self.assertEqual(verified['status'], 'PASS', verified)
+        self.assertEqual(verified['image_output_coverage_status'], 'VERIFIED')
+        self.assertEqual(verified['trace_matched_fact_rows'], 2)
+        self.assertEqual(verified['checked_file_count'], 2)
+
+        missing = audit_image_outputs(locations[:1], audit_root / 'omitted', trace_paths=traces)
+        self.assertIn('missing_image_fact_destination', missing['issue_counts'])
+        self.assertEqual(missing['status'], 'FAIL')
+
+        swapped = [ImageOutputLocation(original.original_fact, copied.fact_path, original.original_capture_root, copied.capture_root)
+                   for original, copied in zip(locations, reversed(locations), strict=True)]
+        moved = audit_image_outputs(swapped, audit_root / 'swapped', trace_paths=traces)
+        self.assertIn('image_fact_destination_mismatch', moved['issue_counts'])
+        self.assertEqual(moved['status'], 'FAIL')
+
+        wrong_root = ImageOutputLocation(locations[0].original_fact, locations[0].fact_path,
+                                         str(self.root / 'another' / 'images'), locations[0].capture_root)
+        misbound = audit_image_outputs([wrong_root, locations[1]], audit_root / 'wrong-root', trace_paths=traces)
+        self.assertIn('image_jpeg_destination_mismatch', misbound['issue_counts'])
+        self.assertEqual(misbound['status'], 'FAIL')
+        self.assertEqual({path: hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}, before)
+
+    async def test_image_settings_follow_capture_and_each_final_manifest(self):
+        import httpx
+        from backend.app import app
+        from backend.FacilityData.repository import CSVLoggerService
+        from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_outputs
+
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        next_folder = self.root / 'next'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        identities = []
+        with patch.object(spot, '_SPOT_RUNTIME_GIT_COMMIT', 'a' * 40), \
+             patch.object(spot.config, 'SPOT_IMAGE_CAPTURE_MAX_BYTES', 20_000):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url='http://local.test') as client:
+                self.assertIsNone((await client.get('/health')).json()['image_settings_identity'])
+                for destination, mode, maximum in ((self.root, 'all', 20_000), (self.root, 'interval', 30_000),
+                                                   (next_folder, 'all', 40_000)):
+                    with spot.config.PERSISTENCE_CONFIG_LOCK:
+                        spot.config.LOG_PATH = str(destination)
+                        spot.config.SPOT_IMAGE_CAPTURE_MODE = mode
+                        spot.config.SPOT_IMAGE_CAPTURE_MAX_BYTES = maximum
+                    entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+                    self.assertTrue(await asyncio.to_thread(spot.flush_spot_image_capture_queue, 3))
+                    config = (await client.get('/api/spot/config')).json()['image_capture']
+                    health = (await client.get('/health')).json()['image_settings_identity']
+                    identity = config['settings_identity']
+                    self.assertEqual(identity, health)
+                    self.assertEqual(identity['capture_id'], entry.capture_id)
+                    self.assertEqual(identity['settings']['mode'], mode)
+                    self.assertEqual(identity['settings']['max_bytes'], maximum)
+                    self.assertNotIn('image-boundary.invalid', json.dumps(identity))
+                    identities.append(identity)
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        logger = CSVLoggerService(require_runtime_manifest_state=True)
+        self.assertTrue(logger._write_spot_image_fact_final_manifest_safely(next_folder))
+        bindings = [row['image_settings_identity'] for row in self.records(recorder)
+                    if row.get('kind') == 'image_admission_binding']
+        self.assertEqual(bindings, identities)
+        self.assertEqual(len({identity['settings_fingerprint_sha256'] for identity in identities}), 3)
+
+        audit_root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        locations = []
+        manifest_name = 'spot_image_fact_manifest.final.json'
+        for number, (folder, expected) in enumerate(((self.root, identities[1]), (next_folder, identities[2]))):
+            manifest = json.loads((folder / manifest_name).read_text(encoding='utf-8'))
+            self.assertEqual(manifest['image_settings_identity'], expected)
+            copy_root = audit_root / f'copy-{number}'
+            copy_root.mkdir()
+            for name in ('spot_image_fact.csv', manifest_name):
+                copy2(folder / name, copy_root / name)
+            copytree(folder / 'images', copy_root / 'images')
+            locations.append(ImageOutputLocation(str(folder / 'spot_image_fact.csv'), copy_root / 'spot_image_fact.csv',
+                                                 str(folder / 'images'), copy_root / 'images'))
+        traces = sorted(recorder.trace_root.glob('*.trace.jsonl'))
+        verified = audit_image_outputs(locations, audit_root / 'verified', trace_paths=traces)
+        self.assertEqual(verified['status'], 'PASS', verified)
+        self.assertEqual(verified['settings_identity']['status'], 'VERIFIED', verified)
+        self.assertEqual(verified['settings_identity']['row_counts'], {'verified': 3})
+        self.assertEqual(verified['settings_identity']['manifest_counts'], {'verified': 2})
+
+        mutated = audit_root / 'changed-traces'
+        mutated.mkdir()
+        copies = []
+        for trace in traces:
+            records = [json.loads(line) for line in trace.read_text(encoding='utf-8').splitlines()]
+            for row in records:
+                if row.get('kind') == 'image_admission_binding' and row['capture_id'] == identities[0]['capture_id']:
+                    row['image_settings_identity']['build_git_commit'] = 'b' * 40
+            path = mutated / trace.name
+            path.write_bytes(b''.join(json.dumps(row).encode('utf-8') + b'\n' for row in records))
+            copies.append(path)
+        mismatched = audit_image_outputs(locations, audit_root / 'wrong-build', trace_paths=copies)
+        self.assertEqual(mismatched['settings_identity']['status'], 'FAIL', mismatched)
+        self.assertIn('image_settings_identity_output_mismatch', mismatched['issue_counts'])
+
+        copied_manifest = locations[0].fact_path.with_name(manifest_name)
+        manifest = json.loads(copied_manifest.read_text(encoding='utf-8'))
+        manifest['image_settings_identity'] = identities[0]
+        copied_manifest.write_text(json.dumps(manifest), encoding='utf-8')
+        wrong_capture = audit_image_outputs(locations, audit_root / 'old-manifest', trace_paths=traces)
+        self.assertIn('image_settings_manifest_mismatch', wrong_capture['issue_counts'])
+        self.assertEqual(wrong_capture['settings_identity']['status'], 'FAIL')
+        copied_manifest.rename(copied_manifest.with_suffix('.omitted'))
+        missing = audit_image_outputs(locations, audit_root / 'missing-manifest', trace_paths=traces)
+        self.assertEqual(missing['status'], 'PASS', missing)
+        self.assertEqual(missing['settings_identity']['status'], 'INCOMPLETE')
+
+    async def test_image_verifier_routes_shared_fact_to_changed_capture_root(self):
+        from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_outputs
+
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        outside = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        first_root, second_root = self.root / 'images', outside / 'images'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        first = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+        self.assertTrue(await asyncio.to_thread(spot.flush_spot_image_capture_queue, 3))
+        with spot.config.PERSISTENCE_CONFIG_LOCK:
+            spot.config.SPOT_IMAGE_CAPTURE_PATH = str(second_root)
+        second = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+        self.assertTrue(await asyncio.to_thread(spot.flush_spot_image_capture_queue, 3))
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        fact = self.root / 'spot_image_fact.csv'
+        with fact.open(encoding='utf-8-sig', newline='') as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual([row['spot_image_capture_id'] for row in rows], [first.capture_id, second.capture_id])
+        self.assertEqual({row['spot_image_path'].split('/')[0] for row in rows}, {'images'})
+        self.assertEqual(len({row['spot_image_sha256'] for row in rows}), 1)
+        locations = [ImageOutputLocation(str(fact), fact, str(root), root) for root in (first_root, second_root)]
+        traces = sorted(recorder.trace_root.glob('*.trace.jsonl'))
+        verified = audit_image_outputs(locations, outside / 'verified', trace_paths=traces)
+        self.assertEqual(verified['status'], 'PASS', verified)
+        self.assertEqual(verified['trace_matched_fact_rows'], 2)
+        self.assertEqual(verified['inventory_file_count'], 2)
+
+        omitted = audit_image_outputs(locations[:1], outside / 'omitted', trace_paths=traces)
+        self.assertEqual(omitted['status'], 'FAIL')
+        self.assertIn('image_jpeg_destination_mismatch', omitted['issue_counts'])
 
     async def test_native_rejection_after_retained_binding_is_not_data_acceptance(self):
         self.synthetic_image()
@@ -399,6 +572,468 @@ class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         await spot._stop_spot_poll_loop()
         state = recorder.snapshot()
         self.assertTrue(state['terminal_evidence_committed'] and state['evidence_complete'] and state['released'])
+
+    async def test_image_jpeg_and_fact_have_independent_original_output_states(self):
+        body = self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        append = spot.SpotImageCaptureWriter._append_fact
+        blocked, entered = threading.Event(), threading.Event()
+        blocked.set()
+
+        def refuse_fact(writer, fact):
+            if blocked.is_set():
+                entered.set()
+                raise OSError('synthetic fact-only append failure after JPEG close')
+            return append(writer, fact)
+
+        with patch.object(spot.SpotImageCaptureWriter, '_append_fact', refuse_fact):
+            try:
+                entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+                self.assertTrue(await asyncio.to_thread(entered.wait, 3))
+                deadline = asyncio.get_running_loop().time() + 3
+                while True:
+                    status = spot.get_spot_image_capture_shutdown_status()
+                    if status['pending_recovery'] == 1:
+                        break
+                    self.assertLess(asyncio.get_running_loop().time(), deadline)
+                    await asyncio.sleep(.01)
+                self.assertEqual((status['enqueued_count'], status['written_count']), (1, 0))
+                self.assertEqual(recorder.snapshot()['accepted_count'], 1)
+                image, = self.root.rglob('*.jpg')
+                self.assertEqual(image.stem, entry.capture_id)
+                self.assertEqual(hashlib.sha256(image.read_bytes()).digest(), hashlib.sha256(body).digest())
+                outcomes = status['image_persistence_outcomes']
+                self.assertEqual(outcomes['current_state_contract'], 'REQUIRED_SINK_CURRENT_STATES_V1')
+                self.assertTrue(outcomes['current_state_counts_reconciled'])
+                counts = outcomes['current_state_counts']
+                self.assertEqual(set(counts), {'image_jpeg', 'image_fact'})
+                for values in counts.values():
+                    self.assertEqual(sum(values.values()), 1)
+                self.assertEqual(counts['image_jpeg']['COMMITTED']
+                                 + counts['image_jpeg']['DATA_WRITTEN_EVIDENCE_PENDING'], 1)
+                self.assertEqual(counts['image_fact']['RECOVERY_PENDING'], 1)
+                self.assertFalse(outcomes['outputs_drained'])
+            finally:
+                blocked.clear()
+                deadline = asyncio.get_running_loop().time() + 6
+                while spot.get_spot_image_capture_shutdown_status()['written_count'] != 1:
+                    self.assertLess(asyncio.get_running_loop().time(), deadline)
+                    await asyncio.sleep(.01)
+        await spot._stop_spot_poll_loop()
+        outcomes = spot.get_spot_image_capture_shutdown_status()['image_persistence_outcomes']
+        for values in outcomes['current_state_counts'].values():
+            self.assertEqual(values['COMMITTED'], 1)
+            self.assertEqual(sum(values.values()), 1)
+        with (self.root / 'spot_image_fact.csv').open(encoding='utf-8-sig', newline='') as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual([row['spot_image_capture_id'] for row in rows], [entry.capture_id])
+        self.assertEqual(len(list(self.root.rglob('*.jpg'))), 1)
+        self.assertEqual(hashlib.sha256(image.read_bytes()).digest(), hashlib.sha256(body).digest())
+
+    async def test_refused_output_metadata_keeps_only_original_result_and_never_rewrites_data(self):
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        append_trace = recorder._trace.append
+        append_fact = spot.SpotImageCaptureWriter._append_fact
+        dequeue = spot._SPOT_IMAGE_CAPTURE_QUEUE.get
+        allow, refused = threading.Event(), threading.Event()
+        self.releases.append(allow)
+        events, writes = [], []
+
+        def observe_dequeue(*args, **kwargs):
+            event = dequeue(*args, **kwargs)
+            events.append(weakref.ref(event))
+            return event
+
+        def refuse_result(record):
+            if record.get('kind') == 'image_output_result' and not allow.is_set():
+                refused.set()
+                return None
+            return append_trace(record)
+
+        def count_fact(writer, fact):
+            writes.append(fact['spot_image_capture_id'])
+            return append_fact(writer, fact)
+
+        with patch.object(recorder._trace, 'append', refuse_result), \
+             patch.object(spot.SpotImageCaptureWriter, '_append_fact', count_fact), \
+             patch.object(spot._SPOT_IMAGE_CAPTURE_QUEUE, 'get', observe_dequeue):
+            entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            self.assertTrue(await asyncio.to_thread(refused.wait, 3))
+            status = spot.get_spot_image_capture_shutdown_status()
+            self.assertEqual((status['written_count'], status['unfinished_tasks'], status['pending_payload_bytes']), (1, 0, 0))
+            outputs = status['image_persistence_outcomes']
+            self.assertEqual(outputs['open_output_source_count'], 1)
+            self.assertEqual(outputs['reported_output_count'], 0)
+            self.assertFalse(outputs['outputs_drained'])
+            for counts in outputs['current_state_counts'].values():
+                self.assertEqual(counts['DATA_WRITTEN_EVIDENCE_PENDING'], 1)
+            from backend.FacilityData.persistence_pressure import storage_pressure_report
+
+            published = storage_pressure_report(samples=spot.get_spot_image_storage_pressure_samples())
+            output_names = {'image_jpeg', 'image_fact'}
+            destinations = [item for item in published['destinations'] if item['sink_id'] in output_names]
+            self.assertEqual({item['sink_id'] for item in destinations}, output_names)
+            for item in destinations:
+                self.assertEqual(item['output_states']['scope'], 'runtime_sink')
+                self.assertEqual(item['output_states']['counts'], outputs['current_state_counts'][item['sink_id']])
+            gc.collect()
+            self.assertEqual(len(events), 1)
+            self.assertIsNone(events[0](), 'metadata retry retained the original body event')
+            self.assertFalse(await asyncio.to_thread(recorder.close, .02))
+            await asyncio.sleep(.12)
+            self.assertEqual(writes, [entry.capture_id])
+            allow.set()
+            self.assertTrue(await spot._stop_spot_poll_loop())
+        rows = [row for row in self.records(recorder) if row.get('kind') == 'image_output_result']
+        self.assertEqual([row['capture_id'] for row in rows], [entry.capture_id])
+        self.assertEqual(len(list(self.root.rglob('*.jpg'))), 1)
+        for counts in recorder.snapshot()['current_state_counts'].values():
+            self.assertEqual(counts['COMMITTED'], 1)
+
+    async def test_no_snapshot_hash_borrows_its_original_scratch_at_full_128mib_pool(self):
+        body = self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        # Fill the pool at the hash phase, after the separate CSV serializer
+        # has released its larger workspace. The held body has a real native
+        # reservation/allocation; counters and the shipped128MiB are unchanged.
+        spot._get_spot_image_capture_writer(spot._spot_image_capture_config_signature(), generation=1)
+        scratch = spot.IMAGE_OUTPUT_DIGEST_SCRATCH_BYTES
+        other_size = spot._SPOT_IMAGE_CAPTURE_PAYLOAD_BYTE_LIMIT - scratch - len(body)
+        original_hash = spot_image_fact.image_fact_payload_digest
+        original_observe = spot.SpotImageCaptureWriter._observe_fact_output
+        observed = []
+
+        def hash_at_capacity(columns, fact):
+            with spot._spot_image_capture_lock:
+                observed.append((spot._spot_image_capture_pending_payload_bytes,
+                    spot._spot_image_decode_capacity_bytes, spot._spot_image_decode_borrowed_bytes,
+                    spot._spot_image_decode_retained_bytes))
+            return original_hash(columns, fact)
+
+        def observe_at_full_pool(writer, fact, result, observer):
+            with spot._reserve_image_writer_payload(other_size, 'fixture_other_native_workspace',
+                    'image_fact', self.root / 'spot_image_fact.csv', 1):
+                other_body = bytearray(other_size)
+                try:
+                    return original_observe(writer, fact, result, observer)
+                finally:
+                    del other_body  # Release the real body before its reservation.
+
+        with patch.object(spot_image_fact, 'image_fact_payload_digest', hash_at_capacity), \
+             patch.object(spot.SpotImageCaptureWriter, '_observe_fact_output', observe_at_full_pool):
+            await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            deadline = asyncio.get_running_loop().time() + 4
+            while spot.get_spot_image_capture_shutdown_status()['written_count'] != 1:
+                self.assertLess(asyncio.get_running_loop().time(), deadline)
+                await asyncio.sleep(.01)
+        self.assertEqual(observed, [(128 * 1024**2, scratch, scratch, 0)])
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        final = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual((final['written_count'], final['failure_count'], final['pending_payload_bytes']), (1, 0, 0))
+        for counts in final['image_persistence_outcomes']['current_state_counts'].values():
+            self.assertEqual(counts['COMMITTED'], 1)
+
+    async def test_native_thread_start_failure_preserves_actual_admission_and_blocks_replacement(self):
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        start_thread = threading.Thread.start
+        self.expected_native_stop_incomplete = True
+
+        def refuse_native_start(thread):
+            if thread.name == 'spot-image-capture-writer':
+                raise RuntimeError('synthetic native Thread.start failure')
+            return start_thread(thread)
+
+        with patch.object(threading.Thread, 'start', refuse_native_start):
+            entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+        state = recorder.snapshot()
+        self.assertEqual((state['accepted_count'], state['pending_disposition_count']), (1, 0))
+        self.assertTrue(state['output_publisher_failed'])
+        self.assertEqual(state['open_output_source_count'], 0)
+        pending = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual((pending['unfinished_tasks'], pending['enqueued_count'], pending['written_count']), (1, 1, 0))
+        self.assertTrue(pending['owner_release_failed'])
+        self.assertGreater(pending['pending_payload_bytes'], 0)
+        queued, = spot._SPOT_IMAGE_CAPTURE_QUEUE.queue
+        self.assertEqual(queued.capture_id, entry.capture_id)
+        self.assertFalse(await spot._stop_spot_poll_loop())
+        with self.assertRaisesRegex(RuntimeError, 'capture owner'):
+            await spot._start_spot_poll_loop()
+        self.assertFalse(recorder.snapshot()['output_evidence_complete'])
+
+    async def test_writer_initialization_retry_keeps_capture_across_two_real_source_intervals(self):
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        publisher = recorder._image_outputs
+        original_writer = spot._get_spot_image_capture_writer
+        calls, sources = [], []
+        original_source = publisher.open_source
+        self.expected_native_stop_incomplete = True
+
+        def open_original_source():
+            source = original_source()
+            sources.append(source)
+            return source
+
+        def fail_first_initialization(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                raise PermissionError('synthetic transient native initialization refusal')
+            return original_writer(*args, **kwargs)
+
+        with patch.object(spot, '_get_spot_image_capture_writer', fail_first_initialization), \
+             patch.object(publisher, 'open_source', open_original_source):
+            entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            deadline = asyncio.get_running_loop().time() + 4
+            while spot._spot_image_capture_thread.is_alive():
+                self.assertLess(asyncio.get_running_loop().time(), deadline)
+                await asyncio.sleep(.01)
+            pending = spot.get_spot_image_capture_shutdown_status()
+            self.assertEqual((pending['pending_recovery'], pending['unfinished_tasks']), (1, 1))
+            self.assertEqual(pending['image_persistence_outcomes']['open_output_source_count'], 0)
+            self.assertEqual(len(sources), 1)
+            self.assertTrue(sources[0]._closed)
+            self.assertEqual(spot._spot_image_capture_recovery.capture_id, entry.capture_id)
+            for values in pending['image_persistence_outcomes']['current_state_counts'].values():
+                self.assertEqual(values['RECOVERY_PENDING'], 1)
+            while spot.get_spot_image_capture_shutdown_status()['written_count'] != 1:
+                self.assertLess(asyncio.get_running_loop().time(), deadline)
+                spot._start_spot_image_capture_worker()
+                await asyncio.sleep(.01)
+            self.assertEqual(len(sources), 2)
+            self.assertIs(sources[0]._publisher, sources[1]._publisher)
+            self.assertFalse(sources[1]._closed)
+        self.assertFalse(await spot._stop_spot_poll_loop(), 'initialization failure history disappeared')
+        self.assertTrue(all(source._closed for source in sources))
+        for values in recorder.snapshot()['current_state_counts'].values():
+            self.assertEqual(values['COMMITTED'], 1)
+        self.assertEqual(len(list(self.root.rglob('*.jpg'))), 1)
+        with self.assertRaisesRegex(RuntimeError, 'initialization has a recorded failure'):
+            await spot._start_spot_poll_loop()
+
+    async def test_normal_restart_uses_new_output_scope_and_preserves_closed_predecessor(self):
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        first = spot._spot_image_production
+        await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        prior_state = first.snapshot()
+        prior_files = {str(file): file.read_bytes() for file in first.trace_root.glob('*.trace.jsonl')}
+        await spot._start_spot_poll_loop()
+        second = spot._spot_image_production
+        self.assertNotEqual(first.scope_id, second.scope_id)
+        await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        self.assertEqual(first.snapshot(), prior_state)
+        self.assertEqual({str(file): file.read_bytes() for file in first.trace_root.glob('*.trace.jsonl')}, prior_files)
+        self.assertEqual(second.snapshot()['accepted_count'], 1)
+        for values in second.snapshot()['current_state_counts'].values():
+            self.assertEqual(values['COMMITTED'], 1)
+        self.assertEqual(spot.get_spot_image_capture_shutdown_status()['written_count'], 2)
+        self.assertEqual(len(list(self.root.rglob('*.jpg'))), 2)
+
+    async def _assert_native_failure_retains_untransferred_result(self, *, during_data):
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        publisher = recorder._image_outputs
+        self.expected_native_stop_incomplete = True
+        result_ids = []
+
+        class SyntheticNativeExit(BaseException):
+            pass
+
+        def fatal_data(writer, fact):
+            raise SyntheticNativeExit('synthetic exit before the result publication helper')
+
+        def fatal_publication(result):
+            result_ids.append(id(result))  # No test-owned result/body reference.
+            raise RuntimeError('synthetic result publication exception before transfer')
+
+        failure = (patch.object(spot.SpotImageCaptureWriter, '_append_fact', fatal_data) if during_data
+                   else patch.object(publisher, 'publish', fatal_publication))
+        with failure:
+            entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            deadline = asyncio.get_running_loop().time() + 3
+            while spot._spot_image_capture_thread.is_alive():
+                self.assertLess(asyncio.get_running_loop().time(), deadline)
+                await asyncio.sleep(.01)
+        gc.collect()
+        pending = getattr(spot, '_spot_image_capture_output_pending', None)
+        self.assertIsNotNone(pending, 'fatal native exit abandoned its untransferred two-sink result')
+        self.assertIs(pending._intent._pending_result, pending)
+        self.assertEqual(pending._record['capture_id'], entry.capture_id)
+        if not during_data:
+            self.assertEqual(result_ids, [id(pending)])
+        state = spot.get_spot_image_capture_shutdown_status()
+        self.assertEqual(state['pending_output_publication_count'], 1)
+        self.assertEqual((state['unfinished_tasks'], state['pending_payload_bytes']), (0, 0))
+        self.assertEqual((state['written_count'], state['failure_count']), (0, 1) if during_data else (1, 0))
+        self.assertTrue(state['owner_release_failed'])
+        self.assertTrue(state['image_persistence_outcomes']['output_publisher_failed'])
+        self.assertEqual(len(list(self.root.rglob('*.jpg'))), 1)
+        self.assertFalse(await spot._stop_spot_poll_loop())
+        self.assertFalse(spot.get_spot_poll_shutdown_status()['complete'])
+        with self.assertRaisesRegex(RuntimeError, 'capture owner'):
+            await spot._start_spot_poll_loop()
+
+    async def test_raised_metadata_publication_retains_exact_pending_result_after_native_exit(self):
+        await self._assert_native_failure_retains_untransferred_result(during_data=False)
+
+    async def test_native_baseexception_before_publication_retains_created_result(self):
+        await self._assert_native_failure_retains_untransferred_result(during_data=True)
+
+    async def test_native_unicode_envelope_and_closed_fact_match_independent_hashes(self):
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        spot.config.SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION = True
+        snapshot = {'spot_service_instance_id': 'original-poll', 'spot_poll_seq': 7,
+            'spot_last_poll_completed_at': '2026-11-04T19:00:00Z', 'spot_poll_status': 'success',
+            'spot_raw_validity': 'valid_temperature', 'spot_raw_value_text': '450.0',
+            'future_field': ['한😀\x00', {'escaped': '"\\\n' * 3000}]}
+        snapshot_before = json.dumps(snapshot)
+        enqueue = spot._SPOT_IMAGE_CAPTURE_QUEUE.put_nowait
+        expected = []
+
+        def canonical(value):
+            return hashlib.sha256(json.dumps(value, ensure_ascii=False, allow_nan=False,
+                sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+
+        def inspect_original_admission(event):
+            self.assertIsInstance(event.observation_snapshot, bytes)
+            expected_hash = canonical({'contract_version': 'SPOT_IMAGE_CAPTURE_ENVELOPE_V1',
+                'capture_id': event.capture_id, 'captured_at': event.captured_at,
+                'image_sha256': hashlib.sha256(event.image_bytes).hexdigest(),
+                'source_url': event.source_url, 'source': event.source,
+                'image_age_ms': event.image_age_ms, 'link_checked_at': event.link_checked_at,
+                'observation_snapshot': json.loads(event.observation_snapshot)})
+            self.assertEqual(event.source_payload_digest.hex(), expected_hash)
+            expected.append((expected_hash, event.output_intent.binding))
+            return enqueue(event)
+
+        await spot._start_spot_poll_loop()
+        with patch.object(spot, 'get_spot_temperature_poll_snapshot', return_value=snapshot), \
+             patch.object(spot._SPOT_IMAGE_CAPTURE_QUEUE, 'put_nowait', inspect_original_admission):
+            entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        self.assertEqual(json.dumps(snapshot), snapshot_before)
+        self.assertEqual(len(expected), 1)
+        record, = [row for row in self.records(spot._spot_image_production) if row.get('kind') == 'image_output_result']
+        self.assertEqual(record['capture_id'], entry.capture_id)
+        self.assertEqual(record['source_payload_hash'], expected[0][0])
+        self.assertEqual(record['config_generation'], expected[0][1][0])
+        self.assertEqual(record['destinations'], [list(pair) for pair in expected[0][1][1]])
+        with (self.root / 'spot_image_fact.csv').open(encoding='utf-8-sig', newline='') as handle:
+            fact, = csv.DictReader(handle)
+        expected_fact = canonical({'contract_version': 'SPOT_IMAGE_FACT_ROW_CONTENT_V1',
+            'columns': spot_image_fact.SPOT_IMAGE_FACT_COLUMNS,
+            'values': [fact.get(column, '') for column in spot_image_fact.SPOT_IMAGE_FACT_COLUMNS]})
+        self.assertEqual(record['outputs']['image_fact']['output_payload_hash'], expected_fact)
+
+    async def test_failed_original_publisher_before_data_attempt_retains_accepted_body_for_manual_recovery(self):
+        body = self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        dequeue = spot._SPOT_IMAGE_CAPTURE_QUEUE.get
+
+        def hold_original_dequeue(*args, **kwargs):
+            event = dequeue(*args, **kwargs)
+            entered.set()
+            if not release.wait(4):
+                raise AssertionError('original native dequeue barrier was not released')
+            return event
+
+        with patch.object(spot._SPOT_IMAGE_CAPTURE_QUEUE, 'get', hold_original_dequeue):
+            entry = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            self.assertTrue(await asyncio.to_thread(entered.wait, 3))
+            self.assertEqual(recorder.snapshot()['accepted_count'], 1)
+            self.expected_failed_image_scope = recorder
+            with patch.object(recorder, '_turn', side_effect=RuntimeError('synthetic original trace owner exit')):
+                recorder._wake.set()
+                deadline = asyncio.get_running_loop().time() + 3
+                while recorder._thread.is_alive():
+                    self.assertLess(asyncio.get_running_loop().time(), deadline)
+                    await asyncio.sleep(.01)
+            self.assertTrue(recorder.snapshot()['output_publisher_failed'])
+            release.set()
+            deadline = asyncio.get_running_loop().time() + 3
+            while True:
+                state = spot.get_spot_image_capture_shutdown_status()
+                if state['pending_recovery'] or state['failure_count']:
+                    break
+                self.assertLess(asyncio.get_running_loop().time(), deadline)
+                await asyncio.sleep(.01)
+            self.assertEqual((state['unfinished_tasks'], state['failure_count'], state['pending_recovery']), (1, 0, 1))
+            self.assertTrue(state['owner_release_failed'])
+            self.expected_native_stop_incomplete = True
+            self.assertGreater(state['pending_payload_bytes'], len(body))
+            self.assertEqual(state['pending_output_publication_count'], 0)
+            self.assertEqual(spot._spot_image_capture_recovery.capture_id, entry.capture_id)
+            self.assertEqual(spot._spot_image_capture_recovery.image_bytes, body)
+            self.assertEqual(state['written_count'], 0)
+            self.assertEqual(list(self.root.rglob('*.jpg')), [])
+        self.assertFalse(await spot._stop_spot_poll_loop())
+        with self.assertRaisesRegex(RuntimeError, 'capture owner'):
+            await spot._start_spot_poll_loop()
+
+    async def test_existing_manifest_initializer_is_adopted_before_tracked_admission_without_waiting(self):
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        get_writer = spot._get_spot_image_capture_writer
+
+        def hold_warm_initialization(*args, **kwargs):
+            entered.set()
+            if not release.wait(4):
+                raise AssertionError('preexisting manifest initializer was not released')
+            return get_writer(*args, **kwargs)
+
+        with patch.object(spot, '_get_spot_image_capture_writer', hold_warm_initialization):
+            # The real nonblocking CSV-sidecar request may precede official
+            # poll startup. It owns no admitted capture or previous run source.
+            with self.assertRaises(spot.FactPersistencePending):
+                spot.get_spot_image_capture_manifest_stats(
+                    fact_path=self.root / 'spot_image_fact.csv', wait_for_manifest=False)
+            self.assertTrue(await asyncio.to_thread(entered.wait, 3))
+            warm_thread = spot._spot_image_capture_thread
+            self.assertTrue(warm_thread.is_alive())
+            await asyncio.wait_for(spot._start_spot_poll_loop(), 2)
+            self.assertFalse(release.is_set(), 'poll startup waited for unrelated manifest I/O')
+            self.assertIs(spot._spot_image_capture_thread, warm_thread)
+            recorder = spot._spot_image_production
+            self.assertEqual(recorder.snapshot()['open_output_source_count'], 1)
+            release.set()
+            await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            self.assertTrue(await spot._stop_spot_poll_loop())
+        self.assertFalse(warm_thread.is_alive())
+        for counts in recorder.snapshot()['current_state_counts'].values():
+            self.assertEqual(counts['COMMITTED'], 1)
 
 
 if __name__ == '__main__':

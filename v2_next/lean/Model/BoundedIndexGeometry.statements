@@ -1,0 +1,175 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.BoundedIndexGeometry",
+  "declarations": [
+    {
+      "name": "BoundedIndexGeometry.allocationBad",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "c5f6609a03bf0f9a88702baa484be3834398c5089960f96a1d9f8ea49f60cbff"
+    },
+    {
+      "name": "BoundedIndexGeometry.allocationPayload",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "0d5981e99bbbc9457f25ccf422151bad612fde123491dfe58c2d649381846619",
+      "valueHash": "3b35a062c0151c42ec8c3cd76e2e13dd53988172557594a805523f9f12e36401"
+    },
+    {
+      "name": "BoundedIndexGeometry.allocation_within_global_payload",
+      "kind": "theorem",
+      "type": "∀ (cached : Nat), cached ≤ 8192 → BoundedIndexGeometry.allocationPayload cached ≤ 67108864",
+      "typeHash": "fcf06be0e7c3c0e8c43964deb22333d900f910b73d574ac8e050dd70da5f0f77",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.byteInPage",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "083ee5c60dd506592dc2a3aec7af9066ad74d673c745a6889f82e813ae391d23",
+      "valueHash": "834af4ae5013a0be6c2a5dd4dc5f5aa7288df04fed0584ad3eb48a9b13a1d77a"
+    },
+    {
+      "name": "BoundedIndexGeometry.codecVectors",
+      "kind": "definition",
+      "type": "List (Int × Int)",
+      "typeHash": "2c94c55357d3131f15501602d678b6681c8f6d0b27af7ce4e9b3b72349ebf9b0",
+      "valueHash": "26eaf2f5a6e2f2f910f2a5f1d9a3855afd55c79e644c7eb1d55be262d4a0d58d"
+    },
+    {
+      "name": "BoundedIndexGeometry.codec_roundtrip",
+      "kind": "theorem",
+      "type": "∀ (value : BitVec 64), BoundedIndexGeometry.decode (BoundedIndexGeometry.encode value) = value",
+      "typeHash": "716665c69cf825a116d75bf9fd1026e7f5a06ebb58ef24a294cb871c44d806bc",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.decode",
+      "kind": "definition",
+      "type": "BitVec 64 → BitVec 64",
+      "typeHash": "cf7fafaffde25d1ae88f928ccc724972c163234156a91fb5aacdf6ec029cadaa",
+      "valueHash": "72691d02ce80d269eca0429ed98ebc83395c40dfdc307d4e14f371641af170cc"
+    },
+    {
+      "name": "BoundedIndexGeometry.empty_encodes_zero",
+      "kind": "theorem",
+      "type": "BoundedIndexGeometry.encode (BitVec.allOnes 64) = 0",
+      "typeHash": "eaf5aa5c5debcb5043247742acc3fe3ba55868d4ab44b00c8612a1fd811ae291",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.encode",
+      "kind": "definition",
+      "type": "BitVec 64 → BitVec 64",
+      "typeHash": "cf7fafaffde25d1ae88f928ccc724972c163234156a91fb5aacdf6ec029cadaa",
+      "valueHash": "72691d02ce80d269eca0429ed98ebc83395c40dfdc307d4e14f371641af170cc"
+    },
+    {
+      "name": "BoundedIndexGeometry.fields_disjoint",
+      "kind": "theorem",
+      "type": "∀ (loc : Nat), BoundedIndexGeometry.byteInPage loc 0 + 8 ≤ BoundedIndexGeometry.byteInPage loc 1",
+      "typeHash": "f7d48cb804613fef9d0f34287e1b7adfe6f16fc520cdb792bb372122c77a4b40",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.fileBytes",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "e97f274f7465b15eca23315bac756cf58bf2bb40e398dec9658489262b67339a",
+      "valueHash": "c7416df3b751d55425efa487f022f808f00acf4214c5c8d1bbb6cba86cce813c"
+    },
+    {
+      "name": "BoundedIndexGeometry.file_size_fits_long",
+      "kind": "theorem",
+      "type": "∀ (capacity : Nat), capacity ≤ 2147483647 → BoundedIndexGeometry.fileBytes capacity ≤ 34359738352 ∧ BoundedIndexGeometry.fileBytes capacity < 9223372036854775808",
+      "typeHash": "f412fbd9a3b0788b9c929bee1c2db8d116acd9a187c5efee71a47a911563ac51",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.geometryBad",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "89c2998335f07de9c1add5851ea1dfceef679bbcfe788c9fc04871bf18450753"
+    },
+    {
+      "name": "BoundedIndexGeometry.geometryBad.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat → Sort u_1) → (x : Nat × Nat) → ((loc field : Nat) → motive (loc, field)) → motive x",
+      "typeHash": "1bc240e0ad0675ddc4197926e361c085f9452cb6637f7d2cf3efc32ef7b47c8e",
+      "valueHash": "942f34c899e8bf2b1ca4d79bf89ed170fdebb4ce3bc6638e93237a299beb26bb"
+    },
+    {
+      "name": "BoundedIndexGeometry.geometryVectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "d09873f720e7cd84f3aa3fdcdb0803637e23b2dc1d0cfda6e924580d42ab3738"
+    },
+    {
+      "name": "BoundedIndexGeometry.locations",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "c48f28933c3082a12357507bc49089550765ad5de8ea54fcb750722c255a2d84"
+    },
+    {
+      "name": "BoundedIndexGeometry.next_length_fits_int",
+      "kind": "theorem",
+      "type": "∀ (length : Nat), length ≤ 1073741823 → 2 * length + 1 ≤ 2147483647",
+      "typeHash": "b98cd12da0c996fb8577ecb2ab505a46adaa7b69dad2958ecba30d3cd1ad352d",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.pageOf",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "177d448ec195f68a2dc3b338dbeba034831248ae03a6399b286788692fbce4cb",
+      "valueHash": "b870a752e602eb55e3e91941c30ed465023781a531964b278aa62445dbddcbe2"
+    },
+    {
+      "name": "BoundedIndexGeometry.reconstruct_address",
+      "kind": "theorem",
+      "type": "∀ (loc field : Nat), BoundedIndexGeometry.pageOf loc * 8192 + BoundedIndexGeometry.byteInPage loc field = loc * 16 + field * 8",
+      "typeHash": "4f1fc30f744645e3e989cb16551ba92c5ac229f578bfe97a96981ffee1117e40",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.signedInputs",
+      "kind": "definition",
+      "type": "List Int",
+      "typeHash": "c2648b46630af3b2ad67dffe7e2741c6d339d686e5a48543a9d3cb71adc47c27",
+      "valueHash": "c5bc31c6d4b7dabed1629e2a76b1024b5aabf8d9d2c3221da667eab8c1a36553"
+    },
+    {
+      "name": "BoundedIndexGeometry.signed_roundtrip",
+      "kind": "theorem",
+      "type": "∀ (value : Int), -9223372036854775808 ≤ value → value < 9223372036854775808 → (BoundedIndexGeometry.decode (BoundedIndexGeometry.encode (BitVec.ofInt 64 value))).toInt = value",
+      "typeHash": "7b2b57d5a5c5b0a237c1f584421ef90fbcc81a95b8b680495659f84ebb7cea35",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.word_within_file",
+      "kind": "theorem",
+      "type": "∀ (loc field capacity : Nat), loc < capacity → field < 2 → BoundedIndexGeometry.pageOf loc * 8192 + BoundedIndexGeometry.byteInPage loc field + 8 ≤ BoundedIndexGeometry.fileBytes capacity",
+      "typeHash": "dd22e433559e4cd58143d279e4f8cd516f020110b92848c20a43c06e41906e35",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.word_within_page",
+      "kind": "theorem",
+      "type": "∀ (loc field : Nat), field < 2 → BoundedIndexGeometry.byteInPage loc field + 8 ≤ 8192",
+      "typeHash": "b0c8fd082e71238858c4db522b71ac5e20dbc6b24d364b3d8ea8e8f9400ffe04",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexGeometry.zero_is_empty",
+      "kind": "theorem",
+      "type": "BoundedIndexGeometry.decode 0 = BitVec.allOnes 64",
+      "typeHash": "30ff159d968ac9197474cdef3ffd016623eb93d84bcd2bb1a389f8b36c4c6aea",
+      "valueHash": null
+    }
+  ]
+}

@@ -1,0 +1,854 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureKeyFairGroups",
+  "declarations": [
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → (t : TemperatureKeyFairGroups.CallerChange) → motive TemperatureKeyFairGroups.CallerChange.stable → motive TemperatureKeyFairGroups.CallerChange.requestsClose → motive TemperatureKeyFairGroups.CallerChange.returns → motive TemperatureKeyFairGroups.CallerChange.other → motive t",
+      "typeHash": "994ab0092700c30704f3e93afd2a8cb1f177a5cd26a6aa3d9e22a29aedd1ae54",
+      "valueHash": "0ec4fb01877b84051c934561fea5471f6b28001089972346f06c1d02e996da14"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → (ctorIdx : Nat) → (t : TemperatureKeyFairGroups.CallerChange) → ctorIdx = t.ctorIdx → TemperatureKeyFairGroups.CallerChange.ctorElimType ctorIdx → motive t",
+      "typeHash": "1e9ec7820057b6cf39ee5a0363b23f3f949f4995d2c86e864ea21f7214790ec0",
+      "valueHash": "e14f3158c950d5da7b5ffa84c7cfc2870f5f038a9d1f6f7688230792f4974700"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "33cd1136a4889e8a75d989e1aab61af943f9374b7a282c2931c4aa8b220991a3",
+      "valueHash": "f91db4c6704684b9eb981c6d6f2be8c08905df6fa17eaa46c27df4feea948f05"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureKeyFairGroups.CallerChange → Nat",
+      "typeHash": "24bdea4068cc882119d02020c50221e303b6fe143ac9c90202b07845f3a0cd53",
+      "valueHash": "eee7234650ab40378fca326370adb69ef2601c82e26b3c5bffb19c78214712c3"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureKeyFairGroups.CallerChange} → x = y → TemperatureKeyFairGroups.CallerChange.noConfusionType P x y",
+      "typeHash": "4bd6d8e7648b725d58631fd81ec6d5dd75af58f82d3c0a98287255f0125b7fbf",
+      "valueHash": "d0f323be9a05365c1626b682cfa11e66407058e937de66344302794417193626"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureKeyFairGroups.CallerChange → TemperatureKeyFairGroups.CallerChange → Sort v✝",
+      "typeHash": "cdc3f46939d5db961f2b4ad75b4ade8644bbeaa4b75edeae1a2cff75327930f1",
+      "valueHash": "171e3822879eb7de455d1fab51e26c63f3b2c0af9e810eabf07a60f44b0bc140"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "05213377af3d4c25cfeb03812eb0100bba18fca2063d2abe5d76e461ae573c12",
+      "valueHash": "6976b38967749750256f2002cc5a2430d661c7f23dd65521186660891cc62fc2"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureKeyFairGroups.CallerChange), TemperatureKeyFairGroups.CallerChange.ofNat x.ctorIdx = x",
+      "typeHash": "cbf7042bf3496d757bf38791699b05a98b026df86b676686c9756b890b142538",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.other",
+      "kind": "constructor",
+      "type": "TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "540f317ba821d50b428cbb42684c63e0c323d7502227c7b2c3c8754a3cc72ccd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.other.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → (t : TemperatureKeyFairGroups.CallerChange) → t.ctorIdx = 3 → motive TemperatureKeyFairGroups.CallerChange.other → motive t",
+      "typeHash": "42aadda91911f66fce832051f2fbe92a4ed975d25377756706f41c0896f25894",
+      "valueHash": "ff1742a21d5a045c1300182d51c090ed191a21c6ab75defda70a7eafb522382e"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.other.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureKeyFairGroups.CallerChange.other = 1",
+      "typeHash": "a83fc58b1d1268fc91bdbd3f2ae2bff645a43893691213bd65adf8585304d040",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → motive TemperatureKeyFairGroups.CallerChange.stable → motive TemperatureKeyFairGroups.CallerChange.requestsClose → motive TemperatureKeyFairGroups.CallerChange.returns → motive TemperatureKeyFairGroups.CallerChange.other → (t : TemperatureKeyFairGroups.CallerChange) → motive t",
+      "typeHash": "1ba7912b89fdf0cd4dfa07179d26d0ba89498b8c0b0833d9fbd5f09eb66ea48f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → (t : TemperatureKeyFairGroups.CallerChange) → motive TemperatureKeyFairGroups.CallerChange.stable → motive TemperatureKeyFairGroups.CallerChange.requestsClose → motive TemperatureKeyFairGroups.CallerChange.returns → motive TemperatureKeyFairGroups.CallerChange.other → motive t",
+      "typeHash": "994ab0092700c30704f3e93afd2a8cb1f177a5cd26a6aa3d9e22a29aedd1ae54",
+      "valueHash": "0ec4fb01877b84051c934561fea5471f6b28001089972346f06c1d02e996da14"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.requestsClose",
+      "kind": "constructor",
+      "type": "TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "540f317ba821d50b428cbb42684c63e0c323d7502227c7b2c3c8754a3cc72ccd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.requestsClose.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → (t : TemperatureKeyFairGroups.CallerChange) → t.ctorIdx = 1 → motive TemperatureKeyFairGroups.CallerChange.requestsClose → motive t",
+      "typeHash": "2b569c31b249906c92479d5e813078145138d13cfb880eeb4ef339b57a0e12e1",
+      "valueHash": "23f636fe1dcdce684fddb45924fd4e694dc108d98ee0a754881428a40d2dfa4c"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.requestsClose.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureKeyFairGroups.CallerChange.requestsClose = 1",
+      "typeHash": "3f685f2f6b39c41def8656d4f2ed3453ea32f9240d2e6589345553cc30c076fd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.returns",
+      "kind": "constructor",
+      "type": "TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "540f317ba821d50b428cbb42684c63e0c323d7502227c7b2c3c8754a3cc72ccd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.returns.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → (t : TemperatureKeyFairGroups.CallerChange) → t.ctorIdx = 2 → motive TemperatureKeyFairGroups.CallerChange.returns → motive t",
+      "typeHash": "ffc41ed3c6f6171fcebca4fd67c35f720f7456d6d0ebf968fa8870cfdd531ad9",
+      "valueHash": "60f1388171f2fcc011c29a2f77559c24f0ac59c263193e99f32b2bc48748740d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.returns.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureKeyFairGroups.CallerChange.returns = 1",
+      "typeHash": "51d96ca8e5cfbbc0984f91792776d7b1c6a4bb084dab65112f243e14340e59f4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.stable",
+      "kind": "constructor",
+      "type": "TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "540f317ba821d50b428cbb42684c63e0c323d7502227c7b2c3c8754a3cc72ccd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.stable.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureKeyFairGroups.CallerChange → Sort u} → (t : TemperatureKeyFairGroups.CallerChange) → t.ctorIdx = 0 → motive TemperatureKeyFairGroups.CallerChange.stable → motive t",
+      "typeHash": "751ee745effa97e7d3bdbd2e9897c6cfccf7c50b6f3aa6c5c948bab8ecbeed1e",
+      "valueHash": "bc2f3e3c68dd6dab3d356010346aa32991d00944609ea50afc14e9904a64551d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.CallerChange.stable.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureKeyFairGroups.CallerChange.stable = 1",
+      "typeHash": "00ec7e6c06c971a672d7da2d9780da98559a3d73c2513f88621ff02318e7efc1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup",
+      "kind": "inductive",
+      "type": "Type u → Type u",
+      "typeHash": "8bdfa45bea71b59c50f4d45c75781edd2ec9c71619f62f2dda1e1c7afe9443e2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.admission",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.FairGroup Owner",
+      "typeHash": "9481f37315e6fa40f87477f0b34b77412dd56b50ff80484bb364875dd3536936",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.admission.elim",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → t.ctorIdx = 1 → motive TemperatureKeyFairGroups.FairGroup.admission → motive t",
+      "typeHash": "91fdd77f41fa921d84f177f6795c7d6bcec243800229660e3ce3ef0836538150",
+      "valueHash": "3a69c3936a95e651bd474d1cc348825bacf0ae60dd205b698a5ad86f087b6911"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.admission.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner], sizeOf TemperatureKeyFairGroups.FairGroup.admission = 1",
+      "typeHash": "8e789b2ca71662a29ba8848597c557b2bf6d10bc74501cbb02eafd34222700cd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.callback",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.FairGroup Owner",
+      "typeHash": "9481f37315e6fa40f87477f0b34b77412dd56b50ff80484bb364875dd3536936",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.callback.elim",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → t.ctorIdx = 2 → motive TemperatureKeyFairGroups.FairGroup.callback → motive t",
+      "typeHash": "4a9de08a86f574e70f2664bacdb8fdf3fa0b0e3b6f733c4f168c0c719f957099",
+      "valueHash": "f15e3029a8551142a99239d2ef35ed83130da0d64eaa6793acf582d4b01e401d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.callback.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner], sizeOf TemperatureKeyFairGroups.FairGroup.callback = 1",
+      "typeHash": "16ee07d19ea0843245f99483f52f41593a243c19a83404eb2e389e044fdbc5b0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.callerReturn",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.FairGroup Owner",
+      "typeHash": "9481f37315e6fa40f87477f0b34b77412dd56b50ff80484bb364875dd3536936",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.callerReturn.elim",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → t.ctorIdx = 5 → motive TemperatureKeyFairGroups.FairGroup.callerReturn → motive t",
+      "typeHash": "b51ba384e504ada278555e6183f1d1ed1db2ac3969e756ba781be6ea63be145a",
+      "valueHash": "4b2437bcac9b6518623ea404cd6213b04d35fea67a17b389850b07d7db578c6f"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.callerReturn.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner], sizeOf TemperatureKeyFairGroups.FairGroup.callerReturn = 1",
+      "typeHash": "c587d24cb0bc76d93b789792642e0c8ea75c14c8b2ea7eac672a57f8d8a79fdd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.casesOn",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → motive TemperatureKeyFairGroups.FairGroup.producer → motive TemperatureKeyFairGroups.FairGroup.admission → motive TemperatureKeyFairGroups.FairGroup.callback → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner)) → motive TemperatureKeyFairGroups.FairGroup.publisher → motive TemperatureKeyFairGroups.FairGroup.callerReturn → motive t",
+      "typeHash": "7a351010c6fda6b285ebcf99e8aefa580c2298aca437ba53998702d46b2926aa",
+      "valueHash": "692278ad91f3c1cf00242f791f48dbf0c3b04d24b6dd486dc7119c6aec2efe17"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.ctorElim",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (ctorIdx : Nat) → (t : TemperatureKeyFairGroups.FairGroup Owner) → ctorIdx = t.ctorIdx → TemperatureKeyFairGroups.FairGroup.ctorElimType ctorIdx → motive t",
+      "typeHash": "e0f9653df9f2b6f1d70c1875b2db417394769f5885f4120ac426e3daceaec9a3",
+      "valueHash": "6a690dfb57b12c068d3a4e9b9d0c1114aa3fdb7eeab211376e0c265145e58e91"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.ctorElimType",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → Nat → Sort (max 1 u_1 (imax (u + 1) u_1))",
+      "typeHash": "850a536aef5cc0439a648d4e428279d2b125c4d795c3a58fe16351117eef5f07",
+      "valueHash": "422710709335b67d9ffb6b8cde3e0fcf153b148d65007ad23d269034d82d568f"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.ctorIdx",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.FairGroup Owner → Nat",
+      "typeHash": "e4af9dafef99e5484ac15ec3433cff32b705227e81e72f4b282d7429c8b01643",
+      "valueHash": "852b6cd35fbf2cde08338d25d1e384a0edcedf0e7b9b5678e87a1ead9d0c3433"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.file",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → Owner → TemperatureKeyFairGroups.FairGroup Owner",
+      "typeHash": "4729df73f9e58f62fefb06b8f9783903b5b1f16c8a0f5ef31a040d65b265bee1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.file.elim",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → t.ctorIdx = 3 → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner)) → motive t",
+      "typeHash": "4bc60ab0a6e6b5960bf7628606a1dd066192d43a8f16f4f59287c3a8abb50a99",
+      "valueHash": "4b8d71cb1784a9bb1f95b2e7a2b3b9bebcc958507df5d550acc2a1eca6c9b576"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.file.inj",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} {owner owner_1 : Owner}, TemperatureKeyFairGroups.FairGroup.file owner = TemperatureKeyFairGroups.FairGroup.file owner_1 → owner = owner_1",
+      "typeHash": "45bf4fd6431822683b148d957bd7f47e85ceef876822a106d9d0967529d1e423",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.file.injEq",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} (owner owner_1 : Owner), (TemperatureKeyFairGroups.FairGroup.file owner = TemperatureKeyFairGroups.FairGroup.file owner_1) = (owner = owner_1)",
+      "typeHash": "93e3f9f8c376d5832ce42f53988a8b0d5a7fd7039a3980136a2826dbf55e697b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.file.noConfusion",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {P : Sort u_1} → {owner owner' : Owner} → TemperatureKeyFairGroups.FairGroup.file owner = TemperatureKeyFairGroups.FairGroup.file owner' → (owner ≍ owner' → P) → P",
+      "typeHash": "613e618017c2d51dec5f308d73638471fd5c0b0a5733549692e3f4582351c586",
+      "valueHash": "84b2251f49cca83a6d23faf85425cafa873eda06405fcc5e2013c8f973c054cb"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.file.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner] (owner : Owner), sizeOf (TemperatureKeyFairGroups.FairGroup.file owner) = 1 + sizeOf owner",
+      "typeHash": "1f8cd38cbbb73a0f4ab333f51bcdcdc991fb72d335cf64b0c3fa453a5fa59028",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {Owner : Type u} → {t : TemperatureKeyFairGroups.FairGroup Owner} → {Owner' : Type u} → {t' : TemperatureKeyFairGroups.FairGroup Owner'} → Owner = Owner' → t ≍ t' → TemperatureKeyFairGroups.FairGroup.noConfusionType P t t'",
+      "typeHash": "880759cac6e64e7eb273eeb797df6ab9831e688d2dd80cc9d4ffad5896feb52f",
+      "valueHash": "acb112be4aa01ae0193e757ee50385fc1a97be142bc64e6a910bd134e5405afe"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {Owner : Type u} → TemperatureKeyFairGroups.FairGroup Owner → {Owner' : Type u} → TemperatureKeyFairGroups.FairGroup Owner' → Sort u_1",
+      "typeHash": "86f6aa278ebddfe1c282fedebd7bb3b8995dc0c3f65c034763c05902c564ed38",
+      "valueHash": "46da9d9708c5e6006a3c95d9f5e4a6d42b8cb0173cb2d3213f9586b28de714fc"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.producer",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.FairGroup Owner",
+      "typeHash": "9481f37315e6fa40f87477f0b34b77412dd56b50ff80484bb364875dd3536936",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.producer.elim",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → t.ctorIdx = 0 → motive TemperatureKeyFairGroups.FairGroup.producer → motive t",
+      "typeHash": "993ac1e410c94b364e3e82f10866b5f3583f16f44348bb27498f3494bd0850bb",
+      "valueHash": "3151a38bf9d3ef76c6cf81b8fcd4129323b85a6e9a7f68689a1c1a496b87cbc1"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.producer.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner], sizeOf TemperatureKeyFairGroups.FairGroup.producer = 1",
+      "typeHash": "bdbb065ea2f65630d88ac94206953888fdf4e9b51ad0ec43aebdb1ebe2449445",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.publisher",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.FairGroup Owner",
+      "typeHash": "9481f37315e6fa40f87477f0b34b77412dd56b50ff80484bb364875dd3536936",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.publisher.elim",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → t.ctorIdx = 4 → motive TemperatureKeyFairGroups.FairGroup.publisher → motive t",
+      "typeHash": "310b8d5c5652c633dac03e61697948874e62067b54020271f9ae11a58354835a",
+      "valueHash": "b605eb4fd54cbd5bd6a60f68606245ce2291800baa67eed11754d6ff2946f712"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.publisher.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner], sizeOf TemperatureKeyFairGroups.FairGroup.publisher = 1",
+      "typeHash": "6267e66d9fcfcfb3723b985d1090221792f292fe2789dd034c7117c301fd28a3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.rec",
+      "kind": "recursor",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → motive TemperatureKeyFairGroups.FairGroup.producer → motive TemperatureKeyFairGroups.FairGroup.admission → motive TemperatureKeyFairGroups.FairGroup.callback → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner)) → motive TemperatureKeyFairGroups.FairGroup.publisher → motive TemperatureKeyFairGroups.FairGroup.callerReturn → (t : TemperatureKeyFairGroups.FairGroup Owner) → motive t",
+      "typeHash": "9e0bdb71fc2772337bc90cd340e4dd701a7dfe9c3e19c3e79f1735b7817f66c2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.FairGroup.recOn",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_1} → (t : TemperatureKeyFairGroups.FairGroup Owner) → motive TemperatureKeyFairGroups.FairGroup.producer → motive TemperatureKeyFairGroups.FairGroup.admission → motive TemperatureKeyFairGroups.FairGroup.callback → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner)) → motive TemperatureKeyFairGroups.FairGroup.publisher → motive TemperatureKeyFairGroups.FairGroup.callerReturn → motive t",
+      "typeHash": "7a351010c6fda6b285ebcf99e8aefa580c2298aca437ba53998702d46b2926aa",
+      "valueHash": "276e94b14cdda32007c4c3a41058aeaefc3b57ac6f74fb63475656d5a1aa606d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move",
+      "kind": "inductive",
+      "type": "Type u → Type u",
+      "typeHash": "8bdfa45bea71b59c50f4d45c75781edd2ec9c71619f62f2dda1e1c7afe9443e2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.casesOn",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.Move Owner → Sort u_1} → (t : TemperatureKeyFairGroups.Move Owner) → ((kind : TemperatureWakeReplay.RetainedAction) → (owner : Owner) → motive { kind := kind, owner := owner }) → motive t",
+      "typeHash": "48a0ec40040c93e488465507b7b1dc2c427b4c82bb5acb0b6c6e8301d6c483a6",
+      "valueHash": "831ca2cf90f0d414b4f975a13af89c68533b4250ec9241eeb5d63765a3276f2e"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.ctorIdx",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Move Owner → Nat",
+      "typeHash": "d644885a488aabb9ff25748f1f6f2d14b30f0a3ddfa468fbc4883c1f357d0c9d",
+      "valueHash": "78542438755f904ddb96d43e9d59cf13cf29cafb22e76a01cc8abc741d7f2294"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.kind",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Move Owner → TemperatureWakeReplay.RetainedAction",
+      "typeHash": "cf422d48228d4310071ab032800b493b2fa6cc717afea35908961c22e4b275d7",
+      "valueHash": "6a2fb21930818c1cc2ff59566e9c59786fa81044077415fe1c3f6a231ac4ae70"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.mk",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → TemperatureWakeReplay.RetainedAction → Owner → TemperatureKeyFairGroups.Move Owner",
+      "typeHash": "343a872f015947b88ff053dccf6112eb2fb3510d2c6391bc749daaff4f842bd0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} {kind : TemperatureWakeReplay.RetainedAction} {owner : Owner} {kind_1 : TemperatureWakeReplay.RetainedAction} {owner_1 : Owner}, { kind := kind, owner := owner } = { kind := kind_1, owner := owner_1 } → kind = kind_1 ∧ owner = owner_1",
+      "typeHash": "27b939ec4438ab49f23d18dd3db5578eb9f80c47a1ff611540522a8eebcab403",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} (kind : TemperatureWakeReplay.RetainedAction) (owner : Owner) (kind_1 : TemperatureWakeReplay.RetainedAction) (owner_1 : Owner), ({ kind := kind, owner := owner } = { kind := kind_1, owner := owner_1 }) = (kind = kind_1 ∧ owner = owner_1)",
+      "typeHash": "4630c5475c45c516546879ade5867fb3ed3476d5abd4fa564607a1966a080e7e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.mk.noConfusion",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {P : Sort u_1} → {kind : TemperatureWakeReplay.RetainedAction} → {owner : Owner} → {kind' : TemperatureWakeReplay.RetainedAction} → {owner' : Owner} → { kind := kind, owner := owner } = { kind := kind', owner := owner' } → (kind = kind' → owner ≍ owner' → P) → P",
+      "typeHash": "d2f52a6d6c104f77e2005b8b587b0dc1879fcb931eed377e33bb31ffbfa7853e",
+      "valueHash": "c16697e8ae84aec16a3fbdaf3deb7fc09411e91c83ecaaf61b112c41b389a661"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner] (kind : TemperatureWakeReplay.RetainedAction) (owner : Owner), sizeOf { kind := kind, owner := owner } = 1 + sizeOf kind + sizeOf owner",
+      "typeHash": "87f43b16700020adf377d7afbc768aebd89496a377ef72766693cd9431d332d0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {Owner : Type u} → {t : TemperatureKeyFairGroups.Move Owner} → {Owner' : Type u} → {t' : TemperatureKeyFairGroups.Move Owner'} → Owner = Owner' → t ≍ t' → TemperatureKeyFairGroups.Move.noConfusionType P t t'",
+      "typeHash": "fdaf72ae039be4cf69152f0260e7e87911c49af4a7fc30b24fe5848c2ab9e5c9",
+      "valueHash": "831c881d136cd2892adbdaa60f31c4815419b98287a6c2d7ee31b7a037b3c291"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {Owner : Type u} → TemperatureKeyFairGroups.Move Owner → {Owner' : Type u} → TemperatureKeyFairGroups.Move Owner' → Sort u_1",
+      "typeHash": "1c90264db26bc100e40002adc43e879058438989103e8b276772827acf44eb8b",
+      "valueHash": "2daad5748ac4f85ed0940fddb94653331b7b4c9adc4632a186d82688a0503fcc"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.owner",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Move Owner → Owner",
+      "typeHash": "32b01dc594762eb5eb463bea4ddd2976af12699e362bea5b63aedf882dbd3afc",
+      "valueHash": "2dde90bb2197e0ec621b2885f59946c6ecd01bc56f48e4dddf796193b00a6a6d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.rec",
+      "kind": "recursor",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.Move Owner → Sort u_1} → ((kind : TemperatureWakeReplay.RetainedAction) → (owner : Owner) → motive { kind := kind, owner := owner }) → (t : TemperatureKeyFairGroups.Move Owner) → motive t",
+      "typeHash": "8347a2c7291e89ca273aafa7685a444f85e5c3c3dc46b5b9b094b456fd3b93d0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Move.recOn",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.Move Owner → Sort u_1} → (t : TemperatureKeyFairGroups.Move Owner) → ((kind : TemperatureWakeReplay.RetainedAction) → (owner : Owner) → motive { kind := kind, owner := owner }) → motive t",
+      "typeHash": "48a0ec40040c93e488465507b7b1dc2c427b4c82bb5acb0b6c6e8301d6c483a6",
+      "valueHash": "04510054d250531630e68fab45cf23536b63b86dc959d2fec01799c38786dc02"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature",
+      "kind": "inductive",
+      "type": "Type u → Type u",
+      "typeHash": "8bdfa45bea71b59c50f4d45c75781edd2ec9c71619f62f2dda1e1c7afe9443e2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.caller",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "2a71a6eaa5b35a566f2961f894eadf6f0d33b1f9623a501a922bf9fc88516248",
+      "valueHash": "91da091f62aa906d9c19f8421453943b23b7fa82e50bd3c5024712781ee22e2d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.casesOn",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.Signature Owner → Sort u_1} → (t : TemperatureKeyFairGroups.Signature Owner) → ((producedChanged frozenChanged statusChanged resolvedChanged : Bool) → (ownerChanged : Option Owner) → (publisherChanged : Bool) → (caller : TemperatureKeyFairGroups.CallerChange) → motive { producedChanged := producedChanged, frozenChanged := frozenChanged, statusChanged := statusChanged, resolvedChanged := resolvedChanged, ownerChanged := ownerChanged, publisherChanged := publisherChanged, caller := caller }) → motive t",
+      "typeHash": "2b72b2701e84df4f2974ae36890738be5c17254bc3364da5ce8f002851806f15",
+      "valueHash": "9e48bf9dd9d15df9bf743b270e006887e50b0d9853016b8af32f9073b8477a3b"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.ctorIdx",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Nat",
+      "typeHash": "1850d2ca688ee7da1a6457f236871a4023ee3d94dd6d6de3d848171b0d6101dc",
+      "valueHash": "272cb2a54757fa5f29a008f308c9525448e82c557abbb366d5e08c4cd1a88924"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.frozenChanged",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "9ea3adeeeb6dff5bbf55813743040289d35e0c2d1ed0906d380fa891533d8ee5",
+      "valueHash": "464f49961ae99fb19d86fbfd025c474c58c4553aa0917fff06c45bc85bfeae0b"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.mk",
+      "kind": "constructor",
+      "type": "{Owner : Type u} → Bool → Bool → Bool → Bool → Option Owner → Bool → TemperatureKeyFairGroups.CallerChange → TemperatureKeyFairGroups.Signature Owner",
+      "typeHash": "15c010f1e7584b58257d0609bb08019ace94b74925c56849bff61af6932ab234",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} {producedChanged frozenChanged statusChanged resolvedChanged : Bool} {ownerChanged : Option Owner} {publisherChanged : Bool} {caller : TemperatureKeyFairGroups.CallerChange} {producedChanged_1 frozenChanged_1 statusChanged_1 resolvedChanged_1 : Bool} {ownerChanged_1 : Option Owner} {publisherChanged_1 : Bool} {caller_1 : TemperatureKeyFairGroups.CallerChange}, { producedChanged := producedChanged, frozenChanged := frozenChanged, statusChanged := statusChanged, resolvedChanged := resolvedChanged, ownerChanged := ownerChanged, publisherChanged := publisherChanged, caller := caller } = { producedChanged := producedChanged_1, frozenChanged := frozenChanged_1, statusChanged := statusChanged_1, resolvedChanged := resolvedChanged_1, ownerChanged := ownerChanged_1, publisherChanged := publisherChanged_1, caller := caller_1 } → producedChanged = producedChanged_1 ∧ frozenChanged = frozenChanged_1 ∧ statusChanged = statusChanged_1 ∧ resolvedChanged = resolvedChanged_1 ∧ ownerChanged = ownerChanged_1 ∧ publisherChanged = publisherChanged_1 ∧ caller = caller_1",
+      "typeHash": "7291532604f0db17ae60eb15a5baa680f94ec1146e2fc5369b36edac89395622",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} (producedChanged frozenChanged statusChanged resolvedChanged : Bool) (ownerChanged : Option Owner) (publisherChanged : Bool) (caller : TemperatureKeyFairGroups.CallerChange) (producedChanged_1 frozenChanged_1 statusChanged_1 resolvedChanged_1 : Bool) (ownerChanged_1 : Option Owner) (publisherChanged_1 : Bool) (caller_1 : TemperatureKeyFairGroups.CallerChange), ({ producedChanged := producedChanged, frozenChanged := frozenChanged, statusChanged := statusChanged, resolvedChanged := resolvedChanged, ownerChanged := ownerChanged, publisherChanged := publisherChanged, caller := caller } = { producedChanged := producedChanged_1, frozenChanged := frozenChanged_1, statusChanged := statusChanged_1, resolvedChanged := resolvedChanged_1, ownerChanged := ownerChanged_1, publisherChanged := publisherChanged_1, caller := caller_1 }) = (producedChanged = producedChanged_1 ∧ frozenChanged = frozenChanged_1 ∧ statusChanged = statusChanged_1 ∧ resolvedChanged = resolvedChanged_1 ∧ ownerChanged = ownerChanged_1 ∧ publisherChanged = publisherChanged_1 ∧ caller = caller_1)",
+      "typeHash": "8ac7e6423df36aa27f2bd4f2206a4b3336c98092502f4ae2227f88b3ec804716",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.mk.noConfusion",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {P : Sort u_1} → {producedChanged frozenChanged statusChanged resolvedChanged : Bool} → {ownerChanged : Option Owner} → {publisherChanged : Bool} → {caller : TemperatureKeyFairGroups.CallerChange} → {producedChanged' frozenChanged' statusChanged' resolvedChanged' : Bool} → {ownerChanged' : Option Owner} → {publisherChanged' : Bool} → {caller' : TemperatureKeyFairGroups.CallerChange} → { producedChanged := producedChanged, frozenChanged := frozenChanged, statusChanged := statusChanged, resolvedChanged := resolvedChanged, ownerChanged := ownerChanged, publisherChanged := publisherChanged, caller := caller } = { producedChanged := producedChanged', frozenChanged := frozenChanged', statusChanged := statusChanged', resolvedChanged := resolvedChanged', ownerChanged := ownerChanged', publisherChanged := publisherChanged', caller := caller' } → (producedChanged = producedChanged' → frozenChanged = frozenChanged' → statusChanged = statusChanged' → resolvedChanged = resolvedChanged' → ownerChanged ≍ ownerChanged' → publisherChanged = publisherChanged' → caller = caller' → P) → P",
+      "typeHash": "d9b2bca54c1aecbfa19b80cc8c3c6cb83e4ff1bdbe7e3ec057e3f9819c4f57da",
+      "valueHash": "49d364027ddf5167a0ca0953ea3629fb21e090ab7175dcca376e80da14b19d47"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : SizeOf Owner] (producedChanged frozenChanged statusChanged resolvedChanged : Bool) (ownerChanged : Option Owner) (publisherChanged : Bool) (caller : TemperatureKeyFairGroups.CallerChange), sizeOf { producedChanged := producedChanged, frozenChanged := frozenChanged, statusChanged := statusChanged, resolvedChanged := resolvedChanged, ownerChanged := ownerChanged, publisherChanged := publisherChanged, caller := caller } = 1 + sizeOf producedChanged + sizeOf frozenChanged + sizeOf statusChanged + sizeOf resolvedChanged + sizeOf ownerChanged + sizeOf publisherChanged + sizeOf caller",
+      "typeHash": "8d3fa59b6ac861efb0ecb7eaa090a1db72a8f09dca827db848e51954329c7d37",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {Owner : Type u} → {t : TemperatureKeyFairGroups.Signature Owner} → {Owner' : Type u} → {t' : TemperatureKeyFairGroups.Signature Owner'} → Owner = Owner' → t ≍ t' → TemperatureKeyFairGroups.Signature.noConfusionType P t t'",
+      "typeHash": "e000ca05c87420519dbb84976a54a4714110964aeabc06414722ef6c3851e4f0",
+      "valueHash": "cde91542b3910fa754f12fd97f4b4f8daf9d5068e743204aaf08921cfb0c8a73"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → {Owner' : Type u} → TemperatureKeyFairGroups.Signature Owner' → Sort u_1",
+      "typeHash": "3461a78ba1079827fdf5c25ceffd835872edf153041a4d7d81ad972791682821",
+      "valueHash": "3d30f3c72d9c9620811291a5c533088a81f5d63559c183229008c0a69d7a072f"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.ownerChanged",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Option Owner",
+      "typeHash": "26278a94c3a63726fd85cafb0fa321eb8048a100977dc200c1a9f1e23671ad28",
+      "valueHash": "ae943f9f257c77e5777910f2c05f7e60132f2f32e5f2284771ccaedeef4a15a1"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.producedChanged",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "9ea3adeeeb6dff5bbf55813743040289d35e0c2d1ed0906d380fa891533d8ee5",
+      "valueHash": "47e4beff463b1c8f42570c64196cbcae85e66efb3cbb33280674e1f002eb8710"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.publisherChanged",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "9ea3adeeeb6dff5bbf55813743040289d35e0c2d1ed0906d380fa891533d8ee5",
+      "valueHash": "2a0775adc440d092b240467b949cf12e825c54231ae20784d846b166f1b238bc"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.rec",
+      "kind": "recursor",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.Signature Owner → Sort u_1} → ((producedChanged frozenChanged statusChanged resolvedChanged : Bool) → (ownerChanged : Option Owner) → (publisherChanged : Bool) → (caller : TemperatureKeyFairGroups.CallerChange) → motive { producedChanged := producedChanged, frozenChanged := frozenChanged, statusChanged := statusChanged, resolvedChanged := resolvedChanged, ownerChanged := ownerChanged, publisherChanged := publisherChanged, caller := caller }) → (t : TemperatureKeyFairGroups.Signature Owner) → motive t",
+      "typeHash": "f77a941806d4ec169435788a9121a9bb29aa8ab86c6ca1055725a691512281a6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.recOn",
+      "kind": "definition",
+      "type": "{Owner : Type u} → {motive : TemperatureKeyFairGroups.Signature Owner → Sort u_1} → (t : TemperatureKeyFairGroups.Signature Owner) → ((producedChanged frozenChanged statusChanged resolvedChanged : Bool) → (ownerChanged : Option Owner) → (publisherChanged : Bool) → (caller : TemperatureKeyFairGroups.CallerChange) → motive { producedChanged := producedChanged, frozenChanged := frozenChanged, statusChanged := statusChanged, resolvedChanged := resolvedChanged, ownerChanged := ownerChanged, publisherChanged := publisherChanged, caller := caller }) → motive t",
+      "typeHash": "2b72b2701e84df4f2974ae36890738be5c17254bc3364da5ce8f002851806f15",
+      "valueHash": "4da66ccfe24c3fb0e7c6071f4bff0037e3460298a84050c2139cb494fe78362f"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.resolvedChanged",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "9ea3adeeeb6dff5bbf55813743040289d35e0c2d1ed0906d380fa891533d8ee5",
+      "valueHash": "ade311c22b52673b20200b30d7d5f0302b473be1b42d0a1aff57ae0b654bad82"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.Signature.statusChanged",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "9ea3adeeeb6dff5bbf55813743040289d35e0c2d1ed0906d380fa891533d8ee5",
+      "valueHash": "133672ac861179a78c2b00ce5f7d4920bb4f51fc88feb0b91f350630d58607d7"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.admissionFrames",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "7ddeb4cbded63942da9b91405e165aab47838228a54af341fddf8a595609b86a",
+      "valueHash": "5ebd379ab92db81dda41c60ff7db5806d46f06ad19173ed4906179c7e9fb18ae"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.all_labels_on_lifted_pair",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : DecidableEq Owner] {Key : Type v} (edge : TemperatureKeyFairGroups.Move Owner → Key → Key → Prop) (delta : Key → Key → TemperatureKeyFairGroups.Signature Owner), (∀ (move : TemperatureKeyFairGroups.Move Owner) (before after : Key), edge move before after → TemperatureKeyFairGroups.fits move (delta before after) = true) → ∀ {before after : Key} {move : TemperatureKeyFairGroups.Move Owner}, edge move before after → ∀ (group : TemperatureKeyFairGroups.FairGroup Owner), (∃ witness, edge witness before after ∧ TemperatureKeyFairGroups.groupOf witness = some group) ↔ TemperatureKeyFairGroups.groupOf move = some group",
+      "typeHash": "22aeb3144449c8bacdde8fe8942c3b7abaaf75c6df4c85a5e5ac93cb438156bf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.booleans",
+      "kind": "definition",
+      "type": "List Bool",
+      "typeHash": "42f0537e0978a7f01e5b11d68589707594dd57acf16301381fd6228a3e28c115",
+      "valueHash": "1a7bddd19dd49c494491ea39178a9a4cfa311f2c1cb59595a9828066f14dfb0d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.callerFrames",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "7ddeb4cbded63942da9b91405e165aab47838228a54af341fddf8a595609b86a",
+      "valueHash": "f0db9592ea664bc7167137caf9b17bb42c4cc3362cfced33a3f25f5591e46009"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fits",
+      "kind": "definition",
+      "type": "{Owner : Type u} → [DecidableEq Owner] → TemperatureKeyFairGroups.Move Owner → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "e44b126a08626db8074157bcd353312c9ae19b8030f8b12376980b121f72939c",
+      "valueHash": "aafe8c70de546b4b942fbb4ddc5a9ddd8ff949b2d35ad9410d11e01ef47e98f7"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureCallers",
+      "kind": "definition",
+      "type": "List TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "6e89e3f00b858740bd7d8f1117e63fa4a37d32bdebc9ad6416ff4bcd5786b7a0",
+      "valueHash": "471a3b906f89fe28d7837d543eb926df05e398ec957b9bd16fa68cd176f32abc"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureDeltas",
+      "kind": "definition",
+      "type": "List (TemperatureKeyFairGroups.Signature (Fin 3))",
+      "typeHash": "d49bdc93ceefd78d0e918bf8740773d6e947e18f67bcf1e5c8e8ec319799cfa6",
+      "valueHash": "2f6a8606fe3c17ea5a4e1f8b7c7e7ee93c75fbbbd9cd7906d1dd73d367fb0ab7"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureDisagreements",
+      "kind": "definition",
+      "type": "List (TemperatureKeyFairGroups.Move (Fin 3) × TemperatureKeyFairGroups.Signature (Fin 3))",
+      "typeHash": "a11793bd1ea3534a4b4cab22e84e30aa606981dff07cef15825cf3a47a1e1e4d",
+      "valueHash": "da83cbf2a6003e00cba89e4acf793bd68b6086bc45765fb53fed769bce2ae058"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureMatches",
+      "kind": "definition",
+      "type": "List (TemperatureKeyFairGroups.Move (Fin 3) × TemperatureKeyFairGroups.Signature (Fin 3))",
+      "typeHash": "a11793bd1ea3534a4b4cab22e84e30aa606981dff07cef15825cf3a47a1e1e4d",
+      "valueHash": "49975236477dff10fd0393ba8b7c8add09c04d8b0bd80d41c447ad5672ec7e42"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureMotions",
+      "kind": "definition",
+      "type": "List (TemperatureKeyFairGroups.Move (Fin 3))",
+      "typeHash": "9eebf235393f143d22c5f1eae0ed889d28a53e582d61cba2032e99b3c4ad6e63",
+      "valueHash": "53c55451e835a1f384da25b4679a4d1fc9f011b7f0eccbb7d68011ed0a4a6ccd"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureNonempty",
+      "kind": "definition",
+      "type": "Bool",
+      "typeHash": "baa8d75c2711bbb8e8b1aac110ac95b1c490e21747108e5d30c85fe2cb44a818",
+      "valueHash": "99d5279a3b37b7461d6d3cda7955da6969d7c77ea6f201c0a64384123041c143"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureNonempty.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureKeyFairGroups.Move (Fin 3) × TemperatureKeyFairGroups.Signature (Fin 3) → Sort u_1) → (x : TemperatureKeyFairGroups.Move (Fin 3) × TemperatureKeyFairGroups.Signature (Fin 3)) → ((chosen : TemperatureKeyFairGroups.Move (Fin 3)) → (snd : TemperatureKeyFairGroups.Signature (Fin 3)) → motive (chosen, snd)) → motive x",
+      "typeHash": "d847c7238dd01f9a7a447ea98b13061808e0ae829063b5643110b66b4c6f44b4",
+      "valueHash": "d56d4764b9407c3e0fe905a3b216d2e52feb8aac4e462b5c6093f2e422376be6"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.fixtureOwners",
+      "kind": "definition",
+      "type": "List (Fin 3)",
+      "typeHash": "8b5b31f96b9c57d95117b8dc875c464e101f5a91fe6fe8930cbc6a902e25d685",
+      "valueHash": "e5b1bc27c98f81a3337b21db1d7163c63c76921103f7421639ffe0d8fb8c369d"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.groupFromSignature",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Option (TemperatureKeyFairGroups.FairGroup Owner)",
+      "typeHash": "58ab3a337e89cfb3325c4304d5a2f8aacd58b3a84b9680e417b4f6c68dbb6f27",
+      "valueHash": "c02bb43a48bf013582d47dd81f178f50bc20deb90ed587953b17955f36b73f90"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.groupFromSignature.match_1",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → (motive : Option Owner → Sort u_2) → (x : Option Owner) → ((owner : Owner) → motive (some owner)) → (Unit → motive none) → motive x",
+      "typeHash": "127ae1c688a5f270483b724d897be93d31ea10d418ea50051f89ee7500b14117",
+      "valueHash": "9c5b3af2416d19e0a38e7402ea02b49b44e013eca971ed2bb082696574ebbd4e"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.groupFromSignature.match_3",
+      "kind": "definition",
+      "type": "(motive : TemperatureKeyFairGroups.CallerChange → Sort u_1) → (x : TemperatureKeyFairGroups.CallerChange) → (Unit → motive TemperatureKeyFairGroups.CallerChange.returns) → (Unit → motive TemperatureKeyFairGroups.CallerChange.requestsClose) → (Unit → motive TemperatureKeyFairGroups.CallerChange.other) → (Unit → motive TemperatureKeyFairGroups.CallerChange.stable) → motive x",
+      "typeHash": "00a1c54dbada72e16ba2cd460f00ba30c472c389616471185e25994ac92d808a",
+      "valueHash": "15a9b1067cfc870677bec5de2fd564389cf851ba063c4d3558e163ee72a0662b"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.groupOf",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Move Owner → Option (TemperatureKeyFairGroups.FairGroup Owner)",
+      "typeHash": "08ac78a57b81b6b9d2d0814a1db1b9f90d195408e3629665f7f1ad02210198ba",
+      "valueHash": "dc3117f83d6e12ae205934444c817634bd422cbb77049b25d2e37c4e98c073e7"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.groupOf.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.RetainedAction → Sort u_1) → (x : TemperatureWakeReplay.RetainedAction) → (Unit → motive TemperatureWakeReplay.RetainedAction.produce) → (Unit → motive TemperatureWakeReplay.RetainedAction.freeze) → (Unit → motive TemperatureWakeReplay.RetainedAction.accept) → (Unit → motive TemperatureWakeReplay.RetainedAction.reject) → (Unit → motive TemperatureWakeReplay.RetainedAction.resolve) → (Unit → motive TemperatureWakeReplay.RetainedAction.take) → (Unit → motive TemperatureWakeReplay.RetainedAction.data) → (Unit → motive TemperatureWakeReplay.RetainedAction.recover) → (Unit → motive TemperatureWakeReplay.RetainedAction.recoverBeforeData) → (Unit → motive TemperatureWakeReplay.RetainedAction.recoveredData) → (Unit → motive TemperatureWakeReplay.RetainedAction.publish) → (Unit → motive TemperatureWakeReplay.RetainedAction.release) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.initFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.nativeDeath) → (Unit → motive TemperatureWakeReplay.RetainedAction.countNativeFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeNativeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.turnStart) → (Unit → motive TemperatureWakeReplay.RetainedAction.acknowledge) → (Unit → motive TemperatureWakeReplay.RetainedAction.flushFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.flushSuccess) → (Unit → motive TemperatureWakeReplay.RetainedAction.flushEmpty) → (Unit → motive TemperatureWakeReplay.RetainedAction.terminal) → (Unit → motive TemperatureWakeReplay.RetainedAction.stopAppend) → (Unit → motive TemperatureWakeReplay.RetainedAction.stopExisting) → (Unit → motive TemperatureWakeReplay.RetainedAction.stopRefuse) → (Unit → motive TemperatureWakeReplay.RetainedAction.summaryAppend) → (Unit → motive TemperatureWakeReplay.RetainedAction.summaryExisting) → (Unit → motive TemperatureWakeReplay.RetainedAction.summaryRefuse) → (Unit → motive TemperatureWakeReplay.RetainedAction.confirm) → (Unit → motive TemperatureWakeReplay.RetainedAction.callerReturn) → (Unit → motive TemperatureWakeReplay.RetainedAction.callClose) → (Unit → motive TemperatureWakeReplay.RetainedAction.done) → motive x",
+      "typeHash": "2be3a29da6c88e10c21231dfd926c8ca7f7dcf5c09a450e2210a35f00856989d",
+      "valueHash": "fae7c5e22e6a026b8b9c9d61cfec33f4e77217d341f1159005bbc06025f9ac73"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.group_of_fitting_action",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : DecidableEq Owner] {move : TemperatureKeyFairGroups.Move Owner} {d : TemperatureKeyFairGroups.Signature Owner}, TemperatureKeyFairGroups.fits move d = true → TemperatureKeyFairGroups.groupOf move = TemperatureKeyFairGroups.groupFromSignature d",
+      "typeHash": "b70398e219fe62573f70f4728058b15883f5f4f84b1c2fb0b9478b2d413be715",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instDecidableEqCallerChange",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "0871a4814c7510d012fad60c127cd212da0c619e5233e1d030ed5190175ede11",
+      "valueHash": "0aa1c01d7c99b77b242ee05981c1fdb66fa195ad09a9a805c2f927e13c7e42db"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instDecidableEqFairGroup",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [DecidableEq Owner] → DecidableEq (TemperatureKeyFairGroups.FairGroup Owner)",
+      "typeHash": "9caf7c10e3583ab6a7b15b5314639d2c788462313ea1e7df5933c42594d1cbae",
+      "valueHash": "59f1344ee9e4fcc3dbb78f3d0b566f23834476dd89b0d57d12a9572eab704b62"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instDecidableEqFairGroup.decEq",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [DecidableEq Owner] → (x x_1 : TemperatureKeyFairGroups.FairGroup Owner) → Decidable (x = x_1)",
+      "typeHash": "3121bf0b28a5a4d53ca308ad639cba9d764db9111566d726fec39166aee69a28",
+      "valueHash": "718544032288ea1fa624259ecd21948f17d02ca69f5840980b0d17cd1e12b38e"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instDecidableEqFairGroup.decEq.match_1",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → (motive : TemperatureKeyFairGroups.FairGroup Owner → TemperatureKeyFairGroups.FairGroup Owner → Sort u_2) → (x x_1 : TemperatureKeyFairGroups.FairGroup Owner) → (Unit → motive TemperatureKeyFairGroups.FairGroup.producer TemperatureKeyFairGroups.FairGroup.producer) → (Unit → motive TemperatureKeyFairGroups.FairGroup.producer TemperatureKeyFairGroups.FairGroup.admission) → (Unit → motive TemperatureKeyFairGroups.FairGroup.producer TemperatureKeyFairGroups.FairGroup.callback) → ((owner : Owner) → motive TemperatureKeyFairGroups.FairGroup.producer (TemperatureKeyFairGroups.FairGroup.file owner)) → (Unit → motive TemperatureKeyFairGroups.FairGroup.producer TemperatureKeyFairGroups.FairGroup.publisher) → (Unit → motive TemperatureKeyFairGroups.FairGroup.producer TemperatureKeyFairGroups.FairGroup.callerReturn) → (Unit → motive TemperatureKeyFairGroups.FairGroup.admission TemperatureKeyFairGroups.FairGroup.producer) → (Unit → motive TemperatureKeyFairGroups.FairGroup.admission TemperatureKeyFairGroups.FairGroup.admission) → (Unit → motive TemperatureKeyFairGroups.FairGroup.admission TemperatureKeyFairGroups.FairGroup.callback) → ((owner : Owner) → motive TemperatureKeyFairGroups.FairGroup.admission (TemperatureKeyFairGroups.FairGroup.file owner)) → (Unit → motive TemperatureKeyFairGroups.FairGroup.admission TemperatureKeyFairGroups.FairGroup.publisher) → (Unit → motive TemperatureKeyFairGroups.FairGroup.admission TemperatureKeyFairGroups.FairGroup.callerReturn) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callback TemperatureKeyFairGroups.FairGroup.producer) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callback TemperatureKeyFairGroups.FairGroup.admission) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callback TemperatureKeyFairGroups.FairGroup.callback) → ((owner : Owner) → motive TemperatureKeyFairGroups.FairGroup.callback (TemperatureKeyFairGroups.FairGroup.file owner)) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callback TemperatureKeyFairGroups.FairGroup.publisher) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callback TemperatureKeyFairGroups.FairGroup.callerReturn) → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner) TemperatureKeyFairGroups.FairGroup.producer) → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner) TemperatureKeyFairGroups.FairGroup.admission) → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner) TemperatureKeyFairGroups.FairGroup.callback) → ((a b : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file a) (TemperatureKeyFairGroups.FairGroup.file b)) → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner) TemperatureKeyFairGroups.FairGroup.publisher) → ((owner : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file owner) TemperatureKeyFairGroups.FairGroup.callerReturn) → (Unit → motive TemperatureKeyFairGroups.FairGroup.publisher TemperatureKeyFairGroups.FairGroup.producer) → (Unit → motive TemperatureKeyFairGroups.FairGroup.publisher TemperatureKeyFairGroups.FairGroup.admission) → (Unit → motive TemperatureKeyFairGroups.FairGroup.publisher TemperatureKeyFairGroups.FairGroup.callback) → ((owner : Owner) → motive TemperatureKeyFairGroups.FairGroup.publisher (TemperatureKeyFairGroups.FairGroup.file owner)) → (Unit → motive TemperatureKeyFairGroups.FairGroup.publisher TemperatureKeyFairGroups.FairGroup.publisher) → (Unit → motive TemperatureKeyFairGroups.FairGroup.publisher TemperatureKeyFairGroups.FairGroup.callerReturn) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callerReturn TemperatureKeyFairGroups.FairGroup.producer) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callerReturn TemperatureKeyFairGroups.FairGroup.admission) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callerReturn TemperatureKeyFairGroups.FairGroup.callback) → ((owner : Owner) → motive TemperatureKeyFairGroups.FairGroup.callerReturn (TemperatureKeyFairGroups.FairGroup.file owner)) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callerReturn TemperatureKeyFairGroups.FairGroup.publisher) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callerReturn TemperatureKeyFairGroups.FairGroup.callerReturn) → motive x x_1",
+      "typeHash": "5d5ac606f50633a47da52ad6d366725413429aa93812551c82b16e1035074b3f",
+      "valueHash": "2cf02aa1f60298c7cbb8e7962938c156010950f3934234e53926027a402c55d6"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprCallerChange",
+      "kind": "definition",
+      "type": "Repr TemperatureKeyFairGroups.CallerChange",
+      "typeHash": "326bb288eb3550ed31d12fb1ead02a52687b464fb009b0413319b052dc379f92",
+      "valueHash": "f443ac9d09ebd79a8ed285178be15708ed02d26fe42434532a25af1418da3ae4"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprCallerChange.repr",
+      "kind": "definition",
+      "type": "TemperatureKeyFairGroups.CallerChange → Nat → Format",
+      "typeHash": "34354016c5790fd79e83cc69151821384b7a1be3e83fca5659cfbd6736ad5e52",
+      "valueHash": "22b8e555fff642065b3a2acf11cd9f41f44315333ba68fc6fd8540c4f618a1f9"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprCallerChange.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureKeyFairGroups.CallerChange → Sort u_1) → (x : TemperatureKeyFairGroups.CallerChange) → (Unit → motive TemperatureKeyFairGroups.CallerChange.stable) → (Unit → motive TemperatureKeyFairGroups.CallerChange.requestsClose) → (Unit → motive TemperatureKeyFairGroups.CallerChange.returns) → (Unit → motive TemperatureKeyFairGroups.CallerChange.other) → motive x",
+      "typeHash": "d58b11fddf99e0226d3d86a9ed200a6c1ba876974288d78da465851235c1f4ae",
+      "valueHash": "0070e2edeb4b52d3364b234acee65cb09d5c35394d619a659775a811781cc262"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprFairGroup",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [Repr Owner] → Repr (TemperatureKeyFairGroups.FairGroup Owner)",
+      "typeHash": "5dfb8958e926e5782409936d4579feb107dc104da0b595666bc6446e31c17fd6",
+      "valueHash": "e324cf2a2f2e281a5bf80754d95ea2d84c3b5a0538ae0b0d7be1a66ead03eded"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprFairGroup.repr",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [Repr Owner] → TemperatureKeyFairGroups.FairGroup Owner → Nat → Format",
+      "typeHash": "c032cd380388edb15fe35d3f3b5a738d2e7b31ea5ee695c740ca9948b5e69ab3",
+      "valueHash": "8fc8aa275e7a50f3138c4b16b0914fd150e8cd3d3cb83b7b975e7eedd28d7842"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprFairGroup.repr.match_1",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → (motive : TemperatureKeyFairGroups.FairGroup Owner → Sort u_2) → (x : TemperatureKeyFairGroups.FairGroup Owner) → (Unit → motive TemperatureKeyFairGroups.FairGroup.producer) → (Unit → motive TemperatureKeyFairGroups.FairGroup.admission) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callback) → ((a : Owner) → motive (TemperatureKeyFairGroups.FairGroup.file a)) → (Unit → motive TemperatureKeyFairGroups.FairGroup.publisher) → (Unit → motive TemperatureKeyFairGroups.FairGroup.callerReturn) → motive x",
+      "typeHash": "116ad5b84f682f060e8158dc431a5485afdc9e639727ceeeae11e25c85e828c4",
+      "valueHash": "d2ef597fb76e12069a5f40cb310dfee4e06b9b4c5fb19ed8310ca3e1693189d9"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprMove",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [Repr Owner] → Repr (TemperatureKeyFairGroups.Move Owner)",
+      "typeHash": "b586d2000bdbdc3147de4961bde144d214867d4480a680d436d5219ff91b5d33",
+      "valueHash": "f796ee6bb7383bc7b33b65ebefae55f1fbb6f8334a2d42983972857031d86e7a"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprMove.repr",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [Repr Owner] → TemperatureKeyFairGroups.Move Owner → Nat → Format",
+      "typeHash": "4f108995a43a54fb94e350698944750bd12f18f28bfa913fc747f1a5966209e2",
+      "valueHash": "6e4b6ce1a1b857625f9e1d29773d778b7fdeb91fbb5be6c6c38d14bcfd92da2c"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprSignature",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [Repr Owner] → Repr (TemperatureKeyFairGroups.Signature Owner)",
+      "typeHash": "41a9447938f4893f49cdf6d468b35c9b9484815a8d811cd52105141d417fb1a5",
+      "valueHash": "60bd2bc72967984b3ced7ab239b12ffba3aefabc7f9d1cc610d75cda57f24411"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.instReprSignature.repr",
+      "kind": "definition",
+      "type": "{Owner : Type u_1} → [Repr Owner] → TemperatureKeyFairGroups.Signature Owner → Nat → Format",
+      "typeHash": "999837739bb17f06f71495ee1ee2909dbc67cfaa027248843c5d9f91b4786075",
+      "valueHash": "4a06443e7b9a1baea2bc8e147078a2a4b10f46cfabc836416ecf80d391a5d9c6"
+    },
+    {
+      "name": "TemperatureKeyFairGroups.matched_groups_equal",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type u} [inst : DecidableEq Owner] {left right : TemperatureKeyFairGroups.Move Owner} {delta : TemperatureKeyFairGroups.Signature Owner}, TemperatureKeyFairGroups.fits left delta = true → TemperatureKeyFairGroups.fits right delta = true → TemperatureKeyFairGroups.groupOf left = TemperatureKeyFairGroups.groupOf right",
+      "typeHash": "8b7a22b461c0e0aa4186870feb96f5c97159e2c29a261d56c9b35167a1af926f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureKeyFairGroups.workersFrame",
+      "kind": "definition",
+      "type": "{Owner : Type u} → TemperatureKeyFairGroups.Signature Owner → Bool",
+      "typeHash": "7ddeb4cbded63942da9b91405e165aab47838228a54af341fddf8a595609b86a",
+      "valueHash": "449c81f5799a9c0572774b83090119f946cf6c4d875c4544e2547df4fbf92cb1"
+    }
+  ]
+}

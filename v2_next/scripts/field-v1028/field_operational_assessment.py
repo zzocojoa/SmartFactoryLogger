@@ -12,6 +12,13 @@ def numeric(value):
     return type(value) in (int, float) and math.isfinite(value) and value >= 0
 
 
+def recorded_response_failure(row):
+    status = row.get('status')
+    return (type(status) is int and 100 <= status <= 599 and status != 200
+            or row.get('body_complete') is False or row.get('decode_complete') is False
+            or bool(row.get('error_type')))
+
+
 def assess_channel(endpoint, records, expected_slots, *, legacy_summary=None):
     # Local import keeps the legacy sampler usable without a circular import.
     from field_http_sampling import summarize_channel
@@ -26,6 +33,7 @@ def assess_channel(endpoint, records, expected_slots, *, legacy_summary=None):
     previous_finish = None
     previous_sequence = None
     last_ms = None
+    inconsistent_successes = 0
     for row in records:
         if not isinstance(row, dict):
             run, run_start, previous_success, previous_sequence = 0, None, None, None
@@ -51,7 +59,11 @@ def assess_channel(endpoint, records, expected_slots, *, legacy_summary=None):
                                             rel_tol=1e-9, abs_tol=1e-6))
         invalid_clock += not valid_clock
         previous_finish = finish if valid_clock else previous_finish
-        success = row.get('request_success') is True and row.get('timeout') is False
+        reported_success = row.get('request_success') is True
+        response_failed = recorded_response_failure(row)
+        if reported_success and response_failed:
+            inconsistent_successes += 1
+        success = reported_success and row.get('timeout') is False and not response_failed
         over = (success and numeric(latency) and endpoint.failure_ms is not None
                 and latency > endpoint.failure_ms and valid_clock)
         if over:
@@ -69,7 +81,8 @@ def assess_channel(endpoint, records, expected_slots, *, legacy_summary=None):
         elif not valid_clock:
             previous_success = None
     complete = legacy['schedule_complete'] and invalid_clock == 0
-    errors = legacy['request_errors'] or legacy['timeouts']
+    request_errors = legacy['request_errors'] + inconsistent_successes
+    errors = request_errors or legacy['timeouts']
     return {
         'policy': POLICY,
         'measurement_status': 'COMPLETE' if complete else 'INCOMPLETE',
@@ -79,7 +92,7 @@ def assess_channel(endpoint, records, expected_slots, *, legacy_summary=None):
         'unaccounted_slots': legacy['unaccounted_slots'],
         'invalid_record_count': legacy['invalid_record_count'],
         'invalid_clock_records': invalid_clock,
-        'request_errors': legacy['request_errors'], 'timeouts': legacy['timeouts'],
+        'request_errors': request_errors, 'timeouts': legacy['timeouts'],
         'diagnostic_reference_ms': endpoint.failure_ms,
         'reference_exceedances': legacy['threshold_failures'],
         'first_ms': legacy['first_ms'], 'last_ms': last_ms, 'max_ms': legacy['max_ms'],

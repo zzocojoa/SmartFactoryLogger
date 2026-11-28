@@ -1,0 +1,25 @@
+# Bounded hand-written protocol model; NOT the whole verifier or JVM heap model.
+# 120s/run and 1200s/aggregate are intended execution budgets, supplied via the
+# matrix runner's environment. One serialized owner; no artificial IO unlocks.
+# "any" explores arbitrary requests at each call; "transfer" adds five calls
+# across both stores, full/partial pages, writeback and a later reload.
+spec IndexBufferTransfer.tla
+check INVARIANTS TypeOK MonitorHeld OneBufferOwner CapacityBound DirectTransfer DurableBeforeRebind PublishedPrefix ReadWindow DeliveryCorrect NoSuccessAfterFailure EmptyAfterCleanup
+check PROPERTIES Terminates
+reach EmptyCacheReached | empty
+reach CacheFull | capacity=3
+reach DirtyVictim | capacity=1
+reach PartialToFullTransfer | capacity=1
+reach DistinctStoresSamePage | capacity=2
+reach IncompleteRead | single
+reach ReadFailure | failures
+reach DirtyFlushFailure | failures
+reach CompletedEmpty | empty
+reach RetiredEmpty | five-transfer
+run empty | Capacity=1 Calls=0 Cleanup="clear" Plan="any" FailAt={}
+run single | Capacity=1 Calls=1 Cleanup="clear" Plan="any" FailAt={}
+run capacity=1 calls=3 | Capacity=1 Calls=3 Cleanup="clear" Plan="any" FailAt={}
+run capacity=2 calls=3 | Capacity=2 Calls=3 Cleanup="clear" Plan="any" FailAt={}
+run capacity=3 calls=4 | Capacity=3 Calls=4 Cleanup="clear" Plan="any" FailAt={}
+run five-transfer retirement | Capacity=2 Calls=5 Cleanup="retire" Plan="transfer" FailAt={}
+run failures capacity=1 | Capacity=1 Calls=3 Cleanup="clear" Plan="any" FailAt={"flush","read"}

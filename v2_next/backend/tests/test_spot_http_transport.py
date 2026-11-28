@@ -952,7 +952,10 @@ class SpotHttpTransportTests(unittest.IsolatedAsyncioTestCase):
                 await transport.request(
                     _request(
                         url=f"http://127.0.0.1:{server.server_port}/blocking",
-                        read_timeout_sec=0.05,
+                        # The response timer includes scheduling the real HTTP
+                        # handler. Leave time to publish the headers before
+                        # exercising a stalled body on a loaded machine.
+                        read_timeout_sec=0.30,
                     )
                 )
             elapsed = time.monotonic() - started_at

@@ -52,7 +52,7 @@ def percentile(values, fraction):
 
 
 def assess_http(endpoint, records, expected_slots, policy, *, boundary_records=None):
-    from field_operational_assessment import assess_channel
+    from field_operational_assessment import assess_channel, recorded_response_failure
     summary = assess_channel(endpoint, records, expected_slots)
     key = {'health': 'health_latency_p99_ms_inclusive',
            'data': 'data_latency_p99_ms_inclusive'}[endpoint.name]
@@ -69,7 +69,7 @@ def assess_http(endpoint, records, expected_slots, policy, *, boundary_records=N
         if not isinstance(row, dict):
             boundary_valid = False
             continue
-        if row.get('request_success') is False or row.get('timeout') is True or row.get('error_type'):
+        if row.get('request_success') is False or row.get('timeout') is True or recorded_response_failure(row):
             failures.append('boundary-request-error-or-timeout')
         start, response, end = [row.get(k) for k in ('started_ns', 'response_finished_ns', 'finished_ns')]
         latency = row.get('client_request_and_body_ms')
@@ -94,7 +94,7 @@ def assess_http(endpoint, records, expected_slots, policy, *, boundary_records=N
         if p99 > limit:
             failures.append('p99-latency-exceeded')
     return {'status': 'FAIL' if failures else 'PASS' if complete else 'INCOMPLETE',
-            'scope': endpoint.name + '_HTTP_ONLY', 'policy_id': POLICY_ID,
+            'scope': endpoint.name + '_HTTP_ONLY', 'policy_id': policy.get('policy_id', POLICY_ID),
             'p99_ms': p99, 'limit_ms_inclusive': limit,
             'boundary_count': len(boundaries) if isinstance(boundaries, list) else 0,
             'boundaries_valid': boundary_valid,

@@ -1,0 +1,11 @@
+mutation write another arena instead of the same record
+-   { s with disk := fun q => if q = r then value else s.disk q }
++   { s with disk := fun q => if q = (r.1 + 1, r.2) then value else s.disk q }
+
+mutation append retains the old binding
+-   { writeAlias s fresh value with current := fun k => if k = key then fresh else s.current k }
++   { writeAlias s fresh value with current := fun k => s.current k }
+
+mutation grow discards the alias payload
+- def grow (s : State) : State := s
++ def grow (s : State) : State := { s with disk := fun _ => 0 }

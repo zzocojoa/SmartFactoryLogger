@@ -1,0 +1,11 @@
+mutation allow a second refusal of the stop record
+-         (if s.stopRefused then [] else [{ s with phase := .terminalFlush, stopRefused := true }])
++         [{ s with phase := .terminalFlush, stopRefused := true }]
+
+mutation leave retained records unwritten at the terminal flush
+-   | .terminalFlush => [flushControl s .confirm]
++   | .terminalFlush => [{ s with phase := .confirm }]
+
+mutation declare terminal success with only a stop record
+-       { s with phase := .summaryAppend, stop := .retained } ::
++       { s with phase := .closed, stop := .retained } ::

@@ -1,0 +1,41 @@
+mutation overflowing a native write counter
+detects TypeOK
+only one-write
+- /\ writes' = writes + 1
++ /\ writes' = writes + 2
+
+mutation staging while a worker can still append
+detects AfterDrain
+only two-path
+- /\ Drained /\ staged.path = 0 /\ snapshots[path] # Empty
++ /\ phase # "open" /\ staged.path = 0 /\ snapshots[path] # Empty
+
+mutation allowing the prior shutdown to publish in a new epoch
+detects CurrentEpoch
+only one-write
+- /\ staged.epoch = ActiveEpoch
++ /\ TRUE
+
+mutation serializing a different path after checking the correct one
+detects LatestDestination
+only revisit
+- request |-> staged, epoch |-> ActiveEpoch,
++ request |-> [staged EXCEPT !.stamp = snapshots[3 - staged.path]], epoch |-> ActiveEpoch,
+
+mutation allowing publication after external file replacement
+detects CurrentFile
+only one-write
+- /\ staged.stamp = files[staged.path]
++ /\ TRUE
+
+mutation the stopped owner never joins after drain
+detects DrainCompletes
+only one-write
+- /\ phase = "stopping" /\ pending = 0
++ /\ FALSE /\ phase = "stopping" /\ pending = 0
+
+mutation a staged write is never committed or rejected
+detects PublishReturns
+only one-write
+- /\ staged.path # 0
++ /\ FALSE /\ staged.path # 0

@@ -4,7 +4,7 @@ import time
 import unittest
 
 from backend.FacilityData.persistence_pressure import (
-    StoragePressureController, StoragePressureMonitor, StoragePressureSample,
+    StoragePressureController, StoragePressureMonitor, StoragePressureSample, storage_pressure_report,
 )
 
 
@@ -13,6 +13,22 @@ class StoragePressureTests(unittest.TestCase):
         baseline = StoragePressureSample("image_jpeg", 1, "destination-A", True, "available",
                                          count_limit=128, byte_limit=128 * 1024**2, spool_limit=64 * 1024**2)
         return replace(baseline, **changes)
+
+    def test_public_report_retains_blocked_previous_destination_and_stage_deadline(self):
+        previous = self.sample(config_generation=1, destination_key="a" * 64, enabled=False, availability="blocked",
+                               pending_recovery=2, oldest_pending_monotonic=90., stage_due_monotonic=95.,
+                               probe_status="available", probe_checked_monotonic=99., last_error_code="PermissionError")
+        current = self.sample(config_generation=2, destination_key="b" * 64, probe_status="unknown")
+        report = storage_pressure_report(samples=(previous, current), age=0.1, now=100.)
+        self.assertEqual(report["current_storage_availability"], "blocked")
+        self.assertEqual(report["pending_recovery"], 2)
+        old, new = report["destinations"]
+        self.assertEqual((old["config_generation"], old["destination_key"], old["stage_overdue_seconds"]), (1, "a" * 64, 5.))
+        self.assertFalse(old["required_for_new_writes"])
+        self.assertEqual(old["probe_status"], "available")
+        self.assertEqual(old["last_error_code"], "PermissionError")
+        self.assertIsNone(new["stage_due_monotonic"])
+        self.assertEqual(storage_pressure_report()["current_storage_availability"], "unknown")
 
     def test_unbound_required_destination_cannot_be_healthy(self):
         for changes in ({"config_generation": None}, {"config_generation": -1},
@@ -264,6 +280,10 @@ class StoragePressureTests(unittest.TestCase):
             self.assertEqual(monitor.snapshot().state, "PERSISTENCE_BLOCKED",
                              "stalled sampler retained a stale NORMAL decision")
             self.assertIn("sampling_stale", monitor.snapshot().reasons)
+            report = monitor.report()
+            self.assertEqual(report["current_storage_availability"], "unknown")
+            self.assertIsNone(report["pending_recovery"])
+            self.assertEqual(report["destinations"], [])
             self.assertFalse(monitor.start())
             # Let the blocked call itself exceed two controller intervals.
             time.sleep(max(0.0, deadline - time.monotonic()))

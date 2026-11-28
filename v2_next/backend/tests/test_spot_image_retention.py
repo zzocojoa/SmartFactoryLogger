@@ -233,7 +233,9 @@ class SpotImageRetentionTests(unittest.TestCase):
         pending = queue.Queue()
         stop = threading.Event()
         signature = (writer.log_path, writer.capture_root, writer.retention_days, writer.link_stale_threshold_ms)
+        # Keep the native worker summaries local to this retention test.
         with patch.multiple(spot_api, _SPOT_IMAGE_CAPTURE_QUEUE=pending, _SPOT_IMAGE_CAPTURE_STOP=stop,
+                            _spot_image_manifest_snapshots={},
                             _spot_image_capture_writer=writer, _spot_image_capture_writer_signature=signature,
                             _get_spot_image_capture_writer=Mock(return_value=writer),
                             _spot_image_capture_config_signature=Mock(return_value=signature),

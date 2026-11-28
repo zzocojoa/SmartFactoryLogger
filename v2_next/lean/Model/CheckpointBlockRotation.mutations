@@ -1,0 +1,52 @@
+# Applied only to temporary copies. Every arithmetic guarantee has a relevant
+# deliberate defect: translations/inverse/injectivity/range -> shift or boundary;
+# prefix/suffix unchanged -> outside edits; length -> dropped byte; frames -> +1;
+# concrete mapping/branch -> checkpoint constants. Reach guard -> search truncation.
+
+mutation move the left block one byte too far
+-   else if p < a + r then p + s
++   else if p < a + r then p + s + 1
+
+mutation move the right block one byte too far left
+-   else if p < a + r + s then p - r
++   else if p < a + r + s then p - (r + 1)
+
+mutation include the first byte of the right block in the left block
+-   else if p < a + r then p + s
++   else if p ≤ a + r then p + s
+
+mutation move the first suffix byte as part of the right block
+-   else if p < a + r + s then p - r
++   else if p ≤ a + r + s then p - r
+
+mutation shift bytes before the rotation
+-   if p < a then p
++   if p < a then p + 1
+
+mutation shift bytes after the rotation
+-   else p
++   else p + 1
+
+mutation inverse forgets to exchange the two lengths
+- def unrotate (a r s p : Nat) : Nat := rotate a s r p
++ def unrotate (a r s p : Nat) : Nat := rotate a r s p
+
+mutation rotated Code gains a byte
+- def rotatedCodeLength (pre r s suffix : Nat) : Nat := pre + s + r + suffix
++ def rotatedCodeLength (pre r s suffix : Nat) : Nat := pre + s + r + suffix + 1
+
+mutation frame delta forgets the implicit following byte
+- def frameDelta (previous next : Nat) : Nat := next - previous - 1
++ def frameDelta (previous next : Nat) : Nat := next - previous
+
+mutation pinned second block loses a byte
+- def checkpointMap (p : Nat) : Nat := rotate 33 9 26 p
++ def checkpointMap (p : Nat) : Nat := rotate 33 9 25 p
+
+mutation new branch misses the resume entry by one byte
+- def checkpointBranchTarget : Nat := checkpointMap 56 + 12
++ def checkpointBranchTarget : Nat := checkpointMap 56 + 11
+
+mutation bounded search misses the Code endpoint and beyond
+-   (List.range 130).map fun p => (33, 9, 26, 124, p)
++   (List.range 124).map fun p => (33, 9, 26, 124, p)

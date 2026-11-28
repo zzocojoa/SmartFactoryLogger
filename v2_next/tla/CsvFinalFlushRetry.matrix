@@ -1,0 +1,19 @@
+# One writer. Prefix/suffix stand for established and still-pending rows.
+spec CsvFinalFlushRetry.tla
+check INVARIANTS TypeOK OneGuardedRetry NoDuplicateOrForeignWrite ReceiptAndTailAreSafe FailedRemainsFailed
+check PROPERTIES Terminates RecoveredWhenSafe
+reach Clean | small
+reach RetriedAbsent | staged
+reach KeptWhole | staged
+reach BlockedPartial | faults
+reach BlockedBadDigest | faults
+reach BlockedReplaced | faults
+reach StoppedAfterSecondFault | faults
+reach BlockedUncertainFirst | faults
+reach BlockedDuringPreflight | faults
+reach BlockedChangedReceipt | faults
+reach BlockedRemovedCompleted | faults
+reach BlockedLateChange | faults
+run small | PrefixRows=0 SuffixRows=0 Cases={0,1,2}
+run staged | PrefixRows=7 SuffixRows=2 Cases={1,2}
+run faults | PrefixRows=7 SuffixRows=2 Cases={3,4,5,6,7,8,9,10,11,12,13,14,15,16,17}

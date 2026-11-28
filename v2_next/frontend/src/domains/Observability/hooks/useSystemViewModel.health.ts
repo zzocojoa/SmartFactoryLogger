@@ -1,4 +1,5 @@
 import type { HealthReceiptTiming, HealthSnapshot } from '../../../shared/types';
+import { parseStoragePersistenceStatus } from '../../../shared/api/storagePersistence';
 
 export interface HealthState {
   health: HealthSnapshot | null;
@@ -92,6 +93,9 @@ export const mergeHealthSnapshot = (
   receipt: HealthReceiptTiming,
   { accepted, sameObservation, observation }: SpotObservationDecision,
 ): HealthState => {
+  if (snapshot.storage_persistence !== undefined) {
+    snapshot = { ...snapshot, storage_persistence: parseStoragePersistenceStatus(snapshot.storage_persistence) };
+  }
   if (!accepted) return {
     ...previous,
     health: {

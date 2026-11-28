@@ -408,7 +408,7 @@
         "description": "CSV·온도 fact·이미지의 생산 범위/정책 제외/거절/접수와 required 출력별 상태·실제 파일·종료를 ID로 대조한다.",
         "details": "repository.py, spot_observation_queue.py, spot_api.py, persistence_trace.py/persistence_validation.py 및 기존 CSV/image 검증기; 계획2·4단계/RV02–RV05/RV09/RR-T03.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "생산=제외+접수+최종거절. required sink별 상호배타 상태. 첫/중간/마지막 누락, JPEG만 존재, 같은hash 별도취득, 추적 실패/4096범위초과/legacy에서 전체PASS 과장 금지.",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [
           "1",
           "2",
@@ -448,53 +448,56 @@
             "id": 3,
             "title": "required 출력별 상태와 evidence pending 연결",
             "description": "데이터 성공/증거대기/복구대기/uncertain/대기/최종실패를 상호배타 상태로 집계한다.",
-            "details": "코드/근거: repository.py trace contract, fact/JPEG writers, persistence_trace.py.\n검증·완료 조건: v1성공/v2실패·JPEG성공/fact실패·data성공/trace실패가 전체success가 아니며 재쓰기중복0.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "in-progress",
+            "details": "코드/근거: repository.py trace contract, fact/JPEG writers, persistence_trace.py.\n검증·완료 조건: v1성공/v2실패·JPEG성공/fact실패·data성공/trace실패가 전체success가 아니며 재쓰기중복0.\n2026-11-27 사용자 승인으로 직접 검증 범위에서 판정한다. 현재 소스의 회귀 11개·skip 0·exit 0, 명령과 소스·원문 SHA256 검산: Z:/SmartFactory_v2_next/verification/20261127/U04_8_3_DIRECT_20261127/verified-records.json. 기존 전체 모델은 11.2 출시 조건에서 NOT_VERIFIED로 관리한다.",
+            "status": "done",
             "dependencies": [
               2
             ],
             "parentTaskId": 8,
             "parentId": "undefined",
-            "updatedAt": "2026-11-04T09:59:42.729Z"
+            "updatedAt": "2026-11-27T02:41:00.392Z"
           },
           {
             "id": 4,
             "title": "독립 validator에서 실제 파일·ID·내용 대조",
             "description": "CSV validator와 이미지파일 검사를 확장해 전체생산 경계와 실제fact/JPEG를 읽기전용 대조한다.",
             "details": "코드/근거: persistence_validation.py, validate_csv_v2_shadow.py, validate_spot_image_files.py.\n검증·완료 조건: JPEG만있음/fact만있음/누락·중복·손상·같은ID다른내용·세대불일치 검출; 입력파일hash불변.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               3
             ],
             "parentTaskId": 8,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T03:21:48.758Z"
           },
           {
             "id": 5,
             "title": "종료 경계·drain·세대별 manifest 대조",
             "description": "생산중지→접수마감→전체required대조→manifest 순서를 실제 서비스 종료에 연결한다.",
             "details": "코드/근거: spot_api.py/app.py closeout, repository.py, terminal integration fixture.\n검증·완료 조건: enqueue/종료경쟁·이전세대pending·실패이력·잔량을보존, 미종료/미확정을clean으로승격0.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               4
             ],
             "parentTaskId": 8,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T05:15:47.550Z"
           },
           {
             "id": 6,
             "title": "추적 한도·legacy·증거 부족의 정직한 판정",
             "description": "4096범위/segment한도와누락된 새 계약에서 상세범위와 전체판정을 제한한다.",
             "details": "코드/근거: admission ledger/persistence_validation.py 및 검증 도구 CLI.\n검증·완료 조건: 집계유지+상세INCOMPLETE, legacy/비활성/누락은unknown/NOT_EVALUATED, 실제오류는FAIL. 예전증거재작성0.\n실행: 한 행동씩 실패 재현→최소 수정→관련 회귀. 실제 명령/소스 commit/exit code/전체 로그를 기록하고 미평가 범위를 PASS로 채우지 않는다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               5
             ],
             "parentTaskId": 8,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T05:31:21.624Z"
           }
         ],
-        "updatedAt": "2026-11-04T09:59:42.729Z"
+        "updatedAt": "2026-11-27T05:31:21.624Z"
       },
       {
         "id": "9",
@@ -502,7 +505,7 @@
         "description": "freshness와 저장 상태를 구분하고 API/화면/manifest/validator에서 설정·버전·운영 budget 계약을 일치시킨다.",
         "details": "service.py, SpotWidget, spotService DTO/mapper, useSpotViewModelEffects, field_operational_assessment.py; 계획6·7단계/RR04/FR02/IC02–IC04.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "서로 다른 poll 같은온도10건=관측10; 같은poll 참조10행=관측1+참조10. budget 없음/flags off/build불명/계약불일치·필드누락은 unknown/NOT_EVALUATED. 실제HTTP/저장실패는 실패 유지.",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "8"
         ],
@@ -513,60 +516,66 @@
             "title": "설정·build·도구 식별과 공개 계약 정의",
             "description": "허용목록 fingerprint와 계약 버전을 API/manifest/validator에 일치시킨다.",
             "details": "코드/근거: service.py, schemas/DTO/validator.\n검증·완료 조건: 비밀/원본센서URL노출0, build/설정출처·도구hash결합, missing필드를성공으로채우지않음.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 9,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T06:33:23.126Z"
           },
           {
             "id": 2,
             "title": "현재 가용성·복구·과거 무결성 API/소비부 연결",
             "description": "내부 sample 상태와 generation/output/stage/dispatch 의미를 공개 필드와 parser에 전달한다.",
             "details": "코드/근거: service.py, spotService types/mapper, health 소비부.\n검증·완료 조건: unknown/blocked/available과과거failure독립, cache200/pressure503·미발송/발송구분, IC02복원/실패분류일치.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 9,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T06:54:55.972Z"
           },
           {
             "id": 3,
             "title": "화면에서 freshness와 저장 실패 구분",
             "description": "최신 온도·이미지가 표시돼도 저장 문제가 드러나도록 기존 화면흐름을 보완한다.",
             "details": "코드/근거: SpotWidget/health UI, useSpotViewModelEffects.\n검증·완료 조건: 최신값+저장실패 조합 표시, stale값을새관측으로표시0, 실제effect timer/URL수명 회귀유지.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               2
             ],
             "parentTaskId": 9,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T07:07:46.295Z"
           },
           {
             "id": 4,
             "title": "새 관측과 반복 참조의 10대10 계약 검증",
             "description": "기존poll ID/시각을 유지하며 원시관측과 통합행참조를 소비부·검증기에서 구분한다.",
             "details": "코드/근거: spot observation/fact/CSV reference fields, frontend consumers.\n검증·완료 조건: 같은값서로다른poll10=관측10; 같은poll참조10=관측1/참조10; API재조회관측시각갱신0.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               3
             ],
             "parentTaskId": 9,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T07:12:36.202Z"
           },
           {
             "id": 5,
             "title": "진단 참고값과 운영 budget의 호환 판정",
             "description": "기존200/500ms legacy필드를보존하고새budget/완전성상태와구분한다.",
             "details": "코드/근거: field_operational_assessment.py, 신규 validator/API계약.\n검증·완료 조건: budget없음·flags off·build불명·계약불일치=NOT_EVALUATED/unknown; HTTP오류·저장거절·파일불일치는실패 유지.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               4
             ],
             "parentTaskId": 9,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T07:33:10.886Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-11-27T07:33:10.886Z"
       },
       {
         "id": "10",
@@ -574,7 +583,7 @@
         "description": "17개 명세의 각 기대 결과를 실제 코드·시험·로그·exit에 연결하고 필요한 경계만 보완한다.",
         "details": "RV01–RV09/RR-T01–RR-T04/FR-T01–FR-T04 및 R01–R06/RR01–RR04/FR01–FR03/IC01–IC04.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "모든 입력/장애/기대 결과에 소스 버전·증거·재사용/누락 근거. 작은 경계시험 개수로 전체통과 대체금지. RR-T04/FR-T04 중복계산 금지, 실제effect와mock 구분.",
-        "status": "pending",
+        "status": "done",
         "dependencies": [
           "6",
           "7",
@@ -588,36 +597,40 @@
             "title": "17개 명세의 기대 결과별 증거 대응표 작성",
             "description": "명세ID→입력/장애/기대→실제시험/로그/commit→재사용/누락을 매핑한다.",
             "details": "코드/근거: r4 plan, 기존 backend/frontend/scripts 테스트와실행기록.\n검증·완료 조건: 17ID와R/RR/FR/IC별 누락이 드러나며 작은시험통과를전체PASS로확대0.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 10,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T07:39:26.907Z"
           },
           {
             "id": 2,
             "title": "미충족 경계만 하나씩 보완",
             "description": "기존통과증거를재사용하고증거가없는조건만재현·수정·회귀한다.",
             "details": "코드/근거: 10.1 대응표에서 확인된 실제fixture.\n검증·완료 조건: 전체17명세충족또는명시적미완료, RR-T04/FR-T04동일fixture중복집계0. 미해결핵심은done금지.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               1
             ],
             "parentTaskId": 10,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T10:15:43.775Z"
           },
           {
             "id": 3,
             "title": "계약·상태 전파·민감정보 최종 검토",
             "description": "검증범위와실제소비부/복원/이전세대/legacy를재대조하고잔여이슈를판정한다.",
             "details": "코드/근거: 전체변경diff와증거대응표.\n검증·완료 조건: API/화면/validator상태일치, 비밀노출0, 원문/기존FAIL/INCOMPLETE보존, 후속검사대상확정.\n실행: 기존 확인 결과를 재사용하고 부족한 계약만 검증·수정한다. 실제 명령/소스 commit/exit code/전체 로그와 명세 대응을 남긴다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [
               2
             ],
             "parentTaskId": 10,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T10:30:23.225Z"
           }
-        ]
+        ],
+        "updatedAt": "2026-11-27T10:30:23.225Z"
       },
       {
         "id": "11",
@@ -625,7 +638,7 @@
         "description": "최종 health·변경 도구 검사·새 installer·격리 설치/기동/종료를 같은 소스로 결합한다.",
         "details": "package.json health/dist, frontend build, scripts/deploy.ps1 PyInstaller 및 기존 격리 설치/복구 절차.\n근거: .taskmaster/docs/remaining-work.prd.md 및 docs/04-report/http-persistence-integrity-remaining-20261028.report.md. 기존 구성요소와 시험을 재사용하고 TDD 한 행동씩 진행한다. source commit, 실제 명령, 종료 코드, 전체 로그, 완료 조건 근거를 기록한다. 현재 pending이며 운영 서버/장비 변경·배포·전체 백업은 제외한다.",
         "testStrategy": "최종 npm run health와 변경 도구 pytest/PowerShell 전체로그/exit0, F01포함·skip근거, bundle/installer SHA256·buildcommit, 격리 설치/기동/데이터보존/종료 잔량0. portable/ZIP과NSIS 구분, 운영서버/120분 자동재시험 금지.",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [
           "10"
         ],
@@ -636,22 +649,24 @@
             "title": "최종 소스의 전체 health 실행",
             "description": "저장소에정의된 npm run health를실행해전체결과를같은commit에결합한다.",
             "details": "코드/근거: package.json scripts, 기존F01환경.\n검증·완료 조건: 모든 health 구성 exit0·전체로그·소스hash, F01포함/skip이유확인. 이전1226통과만으로대체금지.\n실행: 선행 작업의 실제 완료 근거를 확인한 후 순차 수행한다. 최종 tree/실행 명령/exit code/전체 로그/산출물 식별자를 기록하며 현재 운영본과 구분한다. 서버 설치는 이 작업의 자동 후속 절차가 아니다.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 11,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T12:47:57.775Z"
           },
           {
             "id": 2,
             "title": "변경 검증 도구의 독립 검사 실행",
             "description": "health 밖에있는 실제변경 Python/PowerShell 도구검사를파일별로확정해실행한다.",
-            "details": "코드/근거: 변경된scripts의 pytest/PowerShell 절차와기존fixtures.\n검증·완료 조건: 대상누락0·명령/exit/로그기록, 실패/건너뜀의진짜이유와미완료표시.\n실행: 선행 작업의 실제 완료 근거를 확인한 후 순차 수행한다. 최종 tree/실행 명령/exit code/전체 로그/산출물 식별자를 기록하며 현재 운영본과 구분한다. 서버 설치는 이 작업의 자동 후속 절차가 아니다.",
-            "status": "pending",
+            "details": "코드/근거: 변경된scripts의 pytest/PowerShell 절차와기존fixtures.\n검증·완료 조건: 대상누락0·명령/exit/로그기록, 실패/건너뜀의진짜이유와미완료표시.\n2026-11-27 사용자 승인으로 이전 8.3의 전체 모델을 출시 필수 조건으로 이관한다. 원래 불변식 16개와 DrainTerminates·CallerReturns의 시간 속성, Windows·Linux 독립 대조 및 최종 소스·커밋 결합이 필요하다. 현재 NOT_VERIFIED이며 원래 중단 기록과 실행 증거를 보존한다.\n실행: 선행 작업의 실제 완료 근거를 확인한 후 순차 수행한다. 최종 tree/실행 명령/exit code/전체 로그/산출물 식별자를 기록하며 현재 운영본과 구분한다. 서버 설치는 이 작업의 자동 후속 절차가 아니다.",
+            "status": "in-progress",
             "dependencies": [
               1
             ],
             "parentTaskId": 11,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-11-27T12:48:18.834Z"
           },
           {
             "id": 3,
@@ -677,7 +692,8 @@
             "parentTaskId": 11,
             "parentId": "undefined"
           }
-        ]
+        ],
+        "updatedAt": "2026-11-27T12:48:18.834Z"
       },
       {
         "id": "12",
@@ -730,9 +746,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-11-04T09:59:42.729Z",
+      "lastModified": "2026-11-27T12:48:18.834Z",
       "taskCount": 12,
-      "completedCount": 7,
+      "completedCount": 10,
       "tags": [
         "master"
       ]

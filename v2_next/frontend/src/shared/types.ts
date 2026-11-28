@@ -94,6 +94,129 @@ export interface OperatorMetadataPayload {
   operator_mold_no: string;
 }
 
+export interface CsvSettingsIdentity {
+  contract_version: 'CSV_PERSISTENCE_IDENTITY_V1';
+  settings_source: 'applied_csv_writer_config';
+  producer_instance_id: string;
+  config_generation: number;
+  build_git_commit: string | null;
+  settings_fingerprint_sha256: string;
+  settings: {
+    auto_save: boolean;
+    required_sinks: ('csv_v1' | 'csv_v2')[];
+    sidecar_enabled: boolean;
+    v1_header_sha256: string | null;
+    v2_schema_version: string | null;
+    v2_column_sha256: string | null;
+    v2_operational_fields_enabled: boolean | null;
+    v2_temperature_hardening_enabled: boolean | null;
+    flush_interval_ms: number;
+  };
+}
+
+export interface TemperatureSettingsIdentity {
+  contract_version: 'SPOT_TEMPERATURE_PERSISTENCE_IDENTITY_V1';
+  settings_source: 'applied_temperature_observation_config';
+  build_git_commit: string | null;
+  observation_key: string;
+  settings_fingerprint_sha256: string;
+  settings: {
+    low_signal_alarm_enabled: boolean;
+    low_signal_comparator_verified: boolean;
+    low_signal_threshold_pc: number | null;
+    low_signal_comparator: 'lt' | 'lte' | null;
+    spot_range_min_c: number | null;
+    spot_range_max_c: number | null;
+  };
+}
+
+export interface ImageSettingsIdentity {
+  contract_version: 'SPOT_IMAGE_PERSISTENCE_IDENTITY_V1';
+  settings_source: 'applied_image_capture_config';
+  capture_id: string;
+  config_generation: number;
+  build_git_commit: string | null;
+  settings_fingerprint_sha256: string;
+  settings: {
+    mode: 'all' | 'event' | 'interval';
+    max_bytes: number;
+    min_interval_sec: number;
+    retention_days: number;
+    link_to_observation: boolean;
+    link_stale_threshold_ms: number;
+  };
+}
+
+export type StorageAvailability = 'available' | 'blocked' | 'unknown';
+export type SpotImageUpstreamDispatch = 'dispatched' | 'coalesced' | 'not_dispatched';
+
+export interface SpotImageStorageDecision {
+  image_upstream_dispatch?: SpotImageUpstreamDispatch | null;
+  image_upstream_suppressed?: boolean | null;
+  suppression_reason?: 'storage_pressure' | null;
+  retry_after_sec?: number | null;
+}
+
+export interface SpotDiagnosticJournalSummary {
+  schema_version: 'spot-diagnostic-request-journal-v1' | 'spot-diagnostic-request-journal-v2';
+  pre_dispatch_suppressed_count: number | null;
+  failure_count_total: number | null;
+  recovered_event_count: number | null;
+  recovered_failure_count: number | null;
+  active_request_count: number | null;
+  outcome_counts: Record<string, number | null>;
+}
+
+export type SpotDiagnosticFieldStatus = 'success' | 'missing' | 'http_error' | 'timeout'
+  | 'parse_error' | 'not_requested' | 'storage_pressure';
+
+export interface SpotPublicImageDiagnostics extends SpotImageStorageDecision {
+  diagnostic_request_journal?: SpotDiagnosticJournalSummary | null;
+  latest_diagnostic_sweep?: {
+    capture_status: 'same_response' | 'async_complete' | 'async_partial' | 'missing' | 'error' | null;
+    field_status: Record<string, SpotDiagnosticFieldStatus>;
+  } | null;
+}
+
+export interface StorageDestinationStatus {
+  sink_id: string;
+  config_generation: number | null;
+  destination_key: string | null;
+  required_for_new_writes: boolean | null;
+  current_storage_availability: StorageAvailability;
+  pending_recovery: number | null;
+  manual_recovery_required: boolean | null;
+  pending_count: number | null;
+  pending_bytes: number | null;
+  probe_status: StorageAvailability;
+  probe_checked_monotonic: number | null;
+  last_probe_success_monotonic: number | null;
+  last_error_code: string | null;
+  clock_domain: string | null;
+  stage_due_monotonic: number | null;
+  stage_overdue_seconds: number | null;
+  output_states: {
+    contract_version: 'REQUIRED_SINK_CURRENT_STATES_V1';
+    scope: 'runtime_sink' | 'owner_generation';
+    counts_reconciled: boolean | null;
+    counts: Record<'COMMITTED' | 'DATA_WRITTEN_EVIDENCE_PENDING' | 'RECOVERY_PENDING' | 'UNCERTAIN' | 'PENDING' | 'FAILED', number>;
+  } | null;
+}
+
+export interface StoragePersistenceStatus {
+  contract_version: 'STORAGE_PERSISTENCE_STATUS_V1';
+  current_storage_availability: StorageAvailability;
+  pressure_state: 'NORMAL' | 'PRESSURED' | 'PERSISTENCE_BLOCKED' | null;
+  sample_age_seconds: number | null;
+  pending_recovery: number | null;
+  destinations: StorageDestinationStatus[];
+  historical_integrity: {
+    scope: 'runtime_failure_counters';
+    status: 'FAILURE_OBSERVED' | 'NOT_EVALUATED';
+    counts: Record<'csv' | 'temperature' | 'images', Record<string, number | null>>;
+  } | null;
+}
+
 export interface SpotConfig {
     image_url: string;
     snapshot_image_url?: string;
@@ -110,6 +233,11 @@ export interface SpotConfig {
     focus_step: number;
     actuator_step: number;
     focus_enabled: boolean;
+    csv_settings_identity?: CsvSettingsIdentity;
+    temperature_settings_identity?: TemperatureSettingsIdentity | null;
+    image_capture?: { settings_identity?: ImageSettingsIdentity | null };
+    image?: SpotPublicImageDiagnostics;
+    storage_persistence?: StoragePersistenceStatus | null;
 }
 
 export type SpotImageCaptureMode = 'off' | 'event' | 'interval' | 'all';
@@ -140,6 +268,9 @@ export interface HealthSnapshot {
   executable_mtime?: string | null;
   comm?: CommMetrics;
   spot_temperature?: SpotTemperatureHealth;
+  csv_settings_identity?: CsvSettingsIdentity;
+  image_settings_identity?: ImageSettingsIdentity | null;
+  storage_persistence?: StoragePersistenceStatus | null;
 }
 
 export interface HealthReceiptTiming {
@@ -149,6 +280,7 @@ export interface HealthReceiptTiming {
 
 export interface SpotTemperatureHealth {
   diagnostics_available?: boolean;
+  settings_identity?: TemperatureSettingsIdentity | null;
   spot_service_instance_id?: string | null;
   spot_poll_seq?: number | null;
   spot_poll_status?: 'success' | 'timeout' | 'connection_error' | 'http_error' | 'config_missing' | 'not_attempted';

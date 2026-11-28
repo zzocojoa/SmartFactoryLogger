@@ -1,0 +1,45 @@
+mutation mark an unrecognizable final verdict
+detects TypeOK
+only small
+- /\ outcome' = [outcome EXCEPT !.verdict = IF outcome.failed THEN "failed" ELSE "clean"]
++ /\ outcome' = [outcome EXCEPT !.verdict = IF outcome.failed THEN "failed" ELSE "unknown"]
+
+mutation known mismatched pathname still passes retry inspection
+detects OneGuardedRetry
+only faults
+- /\ pc' = IF RetryEligible THEN "preflight" ELSE "seal"
++ /\ pc' = IF RetryEligible \/ mode = 5 THEN "preflight" ELSE "seal"
+
+mutation the exact readback is appended a second time
+detects NoDuplicateOrForeignWrite
+only staged
+- ReadExact == /\ pc = "readback" /\ ExactReadback
+-              /\ pc' = "publish"
++ ReadExact == /\ pc = "readback" /\ ExactReadback
++              /\ pc' = "append"
+
+mutation publish evidence despite a changed row receipt
+detects ReceiptAndTailAreSafe
+only faults
+- AbsentReadback == StableReadback /\ stream.shape = "missing" /\ mode # 13
++ AbsentReadback == (StableReadback \/ mode = 12) /\ stream.shape = "missing" /\ mode # 13
+
+mutation successful data recovery hides the original failed shutdown
+detects FailedRemainsFailed
+only staged
+- /\ outcome' = [outcome EXCEPT !.verdict = IF outcome.failed THEN "failed" ELSE "clean"]
++ /\ outcome' = [outcome EXCEPT !.verdict = "clean"]
+
+mutation permanent errors leave the last retry parked
+detects Terminates
+only faults
+- THEN /\ pc' = "seal" /\ UNCHANGED stream
++ THEN /\ pc' = "append" /\ UNCHANGED stream
+
+mutation skip trying to recover a verified missing row
+detects RecoveredWhenSafe
+only staged
+- ReadAbsent == /\ pc = "readback" /\ AbsentReadback
+-               /\ pc' = "append"
++ ReadAbsent == /\ pc = "readback" /\ AbsentReadback
++               /\ pc' = "seal"

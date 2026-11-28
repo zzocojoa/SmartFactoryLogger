@@ -1,0 +1,210 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TableauRecordAlias",
+  "declarations": [
+    {
+      "name": "TableauRecordAlias.Record",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "6def92781923628851a78888c2498a5fb1bc397cd49a33e06576698f394f0a05"
+    },
+    {
+      "name": "TableauRecordAlias.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : TableauRecordAlias.State → Sort u} → (t : TableauRecordAlias.State) → ((disk : TableauRecordAlias.Record → Nat) → (current : Nat → TableauRecordAlias.Record) → motive { disk := disk, current := current }) → motive t",
+      "typeHash": "bfacdd1e1f0cc207e02f84d72403c0cab703ebf795a3433a46c43a40db43cdbd",
+      "valueHash": "51ffe0e9d0f82a0cbd5e669b1bdf8e7ccba795d2082e4e3018bb81f179b09ba3"
+    },
+    {
+      "name": "TableauRecordAlias.State.ctorIdx",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State → Nat",
+      "typeHash": "d8d87b0d633c6465a9bcb2fad7319be09df7e5fe09ffdee8f4b24c1915be2742",
+      "valueHash": "9a3f21fc0ab9f2cdfc51555e654de5bf1d03361c0f4eb44b5d94db051a30db70"
+    },
+    {
+      "name": "TableauRecordAlias.State.current",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State → Nat → TableauRecordAlias.Record",
+      "typeHash": "0ff0857bb400b31c611c036c8eb6948c762252770307841932dd40eb026a4c65",
+      "valueHash": "e975843cabf5a2f115735103eb487d6468bc70e0b5c259b87fa131edffcc5f2a"
+    },
+    {
+      "name": "TableauRecordAlias.State.disk",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State → TableauRecordAlias.Record → Nat",
+      "typeHash": "c026b610d5767e07e83383778db2cd18c5d87cf534035672d50fc1f8f945acf9",
+      "valueHash": "13bf1c0d5390a1254bf14919300f77421fc2e1fc249525ceaf2b9007f283c9c2"
+    },
+    {
+      "name": "TableauRecordAlias.State.mk",
+      "kind": "constructor",
+      "type": "(TableauRecordAlias.Record → Nat) → (Nat → TableauRecordAlias.Record) → TableauRecordAlias.State",
+      "typeHash": "bb763c485e4445529878915d2eed97cb5e994ba1e9305a4b5c75bd6aebe0d6af",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {disk : TableauRecordAlias.Record → Nat} {current : Nat → TableauRecordAlias.Record} {disk_1 : TableauRecordAlias.Record → Nat} {current_1 : Nat → TableauRecordAlias.Record}, { disk := disk, current := current } = { disk := disk_1, current := current_1 } → disk = disk_1 ∧ current = current_1",
+      "typeHash": "d8c97b3766f734617a45d3451ba95a5149d9e97d0de60815d8d6d5e6897f96a3",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (disk : TableauRecordAlias.Record → Nat) (current : Nat → TableauRecordAlias.Record) (disk_1 : TableauRecordAlias.Record → Nat) (current_1 : Nat → TableauRecordAlias.Record), ({ disk := disk, current := current } = { disk := disk_1, current := current_1 }) = (disk = disk_1 ∧ current = current_1)",
+      "typeHash": "be6c43cb6f367c705421c9bf2f90134c98919d38e1b1f4e63492a3ad2381ea58",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {disk : TableauRecordAlias.Record → Nat} → {current : Nat → TableauRecordAlias.Record} → {disk' : TableauRecordAlias.Record → Nat} → {current' : Nat → TableauRecordAlias.Record} → { disk := disk, current := current } = { disk := disk', current := current' } → (disk = disk' → current = current' → P) → P",
+      "typeHash": "77d9e278b3220ec2a9737cfea45cc744277a01e4ffa8ca83609874bab1fb3e57",
+      "valueHash": "e55775f60f9c8313b3a48067cafedaf17619c1b7ccf860491eff43d9111d5f94"
+    },
+    {
+      "name": "TableauRecordAlias.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (disk : TableauRecordAlias.Record → Nat) (current : Nat → TableauRecordAlias.Record), sizeOf { disk := disk, current := current } = 1",
+      "typeHash": "51956ffe5c9d20183b6fe8d562fa3c55d2e0e47f5144098791e2c3272b4b0e73",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TableauRecordAlias.State} → t = t' → TableauRecordAlias.State.noConfusionType P t t'",
+      "typeHash": "fe22b96d4dfec00912857f4912bb8ea141e06210ccbb38ecba6dab35a3c9c6f2",
+      "valueHash": "440e0d7179fc3845e5f600165625589c165f1c49bf953814ccd6e6b588a9256b"
+    },
+    {
+      "name": "TableauRecordAlias.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TableauRecordAlias.State → TableauRecordAlias.State → Sort u",
+      "typeHash": "fffb32917cb0e81c90aceb27f4705261f0cb7163cc09727f637b9dbf241b6f86",
+      "valueHash": "afa26bd3e7e0078eb852cb7a7e4f2362a19b2367ecadc73af7a2c03aa1835f3a"
+    },
+    {
+      "name": "TableauRecordAlias.State.rec",
+      "kind": "recursor",
+      "type": "{motive : TableauRecordAlias.State → Sort u} → ((disk : TableauRecordAlias.Record → Nat) → (current : Nat → TableauRecordAlias.Record) → motive { disk := disk, current := current }) → (t : TableauRecordAlias.State) → motive t",
+      "typeHash": "c349b33aa6a3939306eb602f295697349f2ba6ac1ce722c1b57d517c2277d74e",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.State.recOn",
+      "kind": "definition",
+      "type": "{motive : TableauRecordAlias.State → Sort u} → (t : TableauRecordAlias.State) → ((disk : TableauRecordAlias.Record → Nat) → (current : Nat → TableauRecordAlias.Record) → motive { disk := disk, current := current }) → motive t",
+      "typeHash": "bfacdd1e1f0cc207e02f84d72403c0cab703ebf795a3433a46c43a40db43cdbd",
+      "valueHash": "12e88dc42197f1c419e0a6c30595379971d84fb5c7ef14fdb51256273f2683a6"
+    },
+    {
+      "name": "TableauRecordAlias.append",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State → Nat → TableauRecordAlias.Record → Nat → TableauRecordAlias.State",
+      "typeHash": "4d80e0fa83adc33eb6f9703a2af194aa9b0c78971c509459fcb622f540949abc",
+      "valueHash": "85b99a07d936f2c1302c20c5c71cebd43a3ac13db89f17480c882756344617d9"
+    },
+    {
+      "name": "TableauRecordAlias.append_detaches_old",
+      "kind": "theorem",
+      "type": "∀ (s : TableauRecordAlias.State) (k : Nat) (fresh : TableauRecordAlias.Record) (v later : Nat), s.current k ≠ fresh → TableauRecordAlias.readAlias (TableauRecordAlias.writeAlias (TableauRecordAlias.append s k fresh v) (s.current k) later) fresh = v",
+      "typeHash": "fa5d5295690369e887aca2b9413f63d81a4794657f24a4cb55c736fb70f0c9b0",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.append_selects_fresh",
+      "kind": "theorem",
+      "type": "∀ (s : TableauRecordAlias.State) (k : Nat) (r : TableauRecordAlias.Record) (v : Nat), (TableauRecordAlias.append s k r v).current k = r",
+      "typeHash": "af5ee36ac4f97b8514ea98d175c1def73b9f2d159b505f8197e474d07aec518a",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.bad",
+      "kind": "definition",
+      "type": "List (TableauRecordAlias.Record × TableauRecordAlias.Record × Nat × Nat)",
+      "typeHash": "b3147d36927df7fcfd0254e89cc4e636663b6313a117a641107d61651f2fa7cd",
+      "valueHash": "ff255f25f9220d94836d8841106afae4811edcc2180cb80e586d6df63f46dfa4"
+    },
+    {
+      "name": "TableauRecordAlias.grow",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State → TableauRecordAlias.State",
+      "typeHash": "67c503a3da8fa7510e4d302991eb1ce1d7a63edf4b4db84718f7d3fb23e9c487",
+      "valueHash": "74d498f946cd1c3302f5a1d4f88a180a28c35bfedfb529a8da643ebb417897c5"
+    },
+    {
+      "name": "TableauRecordAlias.grow_preserves_alias",
+      "kind": "theorem",
+      "type": "∀ (s : TableauRecordAlias.State) (r : TableauRecordAlias.Record), TableauRecordAlias.readAlias (TableauRecordAlias.grow s) r = TableauRecordAlias.readAlias s r",
+      "typeHash": "4731e2607655128fef3ca7e647bff365c990249175890ae459193572d0063663",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.grow_preserves_binding",
+      "kind": "theorem",
+      "type": "∀ (s : TableauRecordAlias.State) (k : Nat), (TableauRecordAlias.grow s).current k = s.current k",
+      "typeHash": "f3e17223478606d917ff928a9db2e592a9ab02ca4fad075d90b42f9a74bf9c92",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.initial",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State",
+      "typeHash": "116445876e2872d796827a19cb845672a3632fb603bc0d178354af0b0ecfcdfc",
+      "valueHash": "d0cdb8d8fe6c2f9b1b758a8fa3beb25780af86488de2b02eb22a21f05c3b1df7"
+    },
+    {
+      "name": "TableauRecordAlias.other_record_isolated",
+      "kind": "theorem",
+      "type": "∀ (s : TableauRecordAlias.State) (r q : TableauRecordAlias.Record) (v : Nat), q ≠ r → TableauRecordAlias.readAlias (TableauRecordAlias.writeAlias s r v) q = TableauRecordAlias.readAlias s q",
+      "typeHash": "fd971ba6c95b3201c5b8a399126055e8f2b964d167f8b365ea818548bc8c7dbd",
+      "valueHash": null
+    },
+    {
+      "name": "TableauRecordAlias.readAlias",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State → TableauRecordAlias.Record → Nat",
+      "typeHash": "c0751b01e5b5e4b40b6388f6fd180601f19c1ba1946645e9556638def95dcc51",
+      "valueHash": "9ad804cb89a30f2fdf36f463b06e0aa7a9ce5df801fc5874376ae4e2dd146f96"
+    },
+    {
+      "name": "TableauRecordAlias.records",
+      "kind": "definition",
+      "type": "List TableauRecordAlias.Record",
+      "typeHash": "36024e51a272ff63628a9202a2c16a44202d620ee365956a1d7a369e65a84e3f",
+      "valueHash": "898dcbac5c52f9aaefaf8c993d41660fe4e32bf4cb0732f8c090d89cfc12de57"
+    },
+    {
+      "name": "TableauRecordAlias.vectors",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "6d56a4b01f3d8d3e01715f6ba88f262e9ad92e1813229773c90a369a36bd21c2"
+    },
+    {
+      "name": "TableauRecordAlias.writeAlias",
+      "kind": "definition",
+      "type": "TableauRecordAlias.State → TableauRecordAlias.Record → Nat → TableauRecordAlias.State",
+      "typeHash": "02ea4e58957bf2b020c1200391dc535c36bcd54cd4ebc2f7692088a6d54bace1",
+      "valueHash": "31f5fd26050739f73b2e7b058aa607819f161b75bbf09d7e3fa1bfe14c4ba68b"
+    },
+    {
+      "name": "TableauRecordAlias.write_roundtrip",
+      "kind": "theorem",
+      "type": "∀ (s : TableauRecordAlias.State) (r : TableauRecordAlias.Record) (v : Nat), TableauRecordAlias.readAlias (TableauRecordAlias.writeAlias s r v) r = v",
+      "typeHash": "ef1261cd31cb07ef934b6b9074ff0c82eabfad042b2df24a21f1b36622954596",
+      "valueHash": null
+    }
+  ]
+}

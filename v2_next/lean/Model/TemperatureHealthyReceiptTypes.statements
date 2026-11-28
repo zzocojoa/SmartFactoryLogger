@@ -1,0 +1,224 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureHealthyReceiptTypes",
+  "declarations": [
+    {
+      "name": "TemperatureHealthyReceiptTypes.CheckTailUsed",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Bool",
+      "typeHash": "8612dab755e0de2407d5d4a63bc7476c8f264fe450704d3c9ab391dbc381fc57",
+      "valueHash": "7a7ecb7f3d84a7fed6822a4a28bfb42659d58012a8d668c175bbe77fee2ff357"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.MaxEpochs",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State",
+      "typeHash": "3dc138de26c9a92328fc0a2369f9dabb552c415c1555ec5018786a2faae5676f",
+      "valueHash": "c220943f80a9a7bbc8223b542969405f647e83d15e52ec15cbcb67b2d41549d3"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.NormalizedFieldTypes",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "fd59c65a7636e78bca06d65b6555b281b400acd1d8efa1c5e7291ad68f251d93"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.PendingTokens",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → List Nat",
+      "typeHash": "d61067f8cbf14254a801bff3f13c62a65aae7e478f89818dfcf4d8e0a977d8a8",
+      "valueHash": "2811a98d36733096debbf0ca65c890fe3e92bd94ae07d0a7e0bf253be21e793d"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.Published",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.RecordId → Prop",
+      "typeHash": "4ed52175abe021ab878a32a6664f222d94837638a988ec63843534184a20349e",
+      "valueHash": "0038c584cc6a9bc6e19d24da97c4af6c694fa22d4b68fe54008859fe936ec06e"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.RawMatchingToken",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "05e29d77c3c9b0fc5aad11d5fd4056237020819088e7a9a31c885e12dc7c41ce"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.RawSummaryCommitted",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "2f426c0b085fc7f174ce10a2976f64864a94b82c212e1667d1cea2b28d954f7b"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.RawTerminalDurable",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Bool → Prop",
+      "typeHash": "7f4fe8d94b3efc1ec6249c27dbec1ca50a58ca20a6baacb2822a29433c4a0863",
+      "valueHash": "76bc970ee5a67865d79f48f3da4fea326d7f3f7d8a39ad3d6364b09712d00685"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.ReceiptOwnership",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "1d31aebdc8bbb142889ca389075066976ec5fd3f8fb4021960f4fb9b9e5af000"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.ViewMatchingToken",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "48e464ed90cec7300342fde8f08d8c4375cbaa18acde027c76a9ff4316e3e6e4"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.ViewSummaryCommitted",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "c9b12e4620d02e908086d8f3f2a290dd2e40061549751ebc6422f27d15dbc5b4"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.ViewTerminalDurable",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Bool → Prop",
+      "typeHash": "7f4fe8d94b3efc1ec6249c27dbec1ca50a58ca20a6baacb2822a29433c4a0863",
+      "valueHash": "02432ebd38c9d6569ac7d2c8a78a1cf89cee88b53979020dddbbe5eb0a234cd2"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.ackable_factors",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo ∧ s.tokens.token id ≤ s.tokens.committed ↔ id ∈ s.receipts.fifo ∧ ¬id ∈ s.tokens.pending",
+      "typeHash": "dd96677d3b7582556c444bd876e5fab69f551511a31400e469fdf57a09427efc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.cap_is_published_iff_positive",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ {id : TemperatureReceiptEnvelope.RecordId}, TemperatureReceiptEnvelope.IsData id → (TemperatureHealthyReceiptTypes.Published s id ↔ 0 < s.tokens.token id)",
+      "typeHash": "eaf680b4b3774ab755248e8e58fd073658aeeeef35fd11e02fa735461bc8c460",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.committed_iff_not_pending",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), s.tokens.token id ≤ s.tokens.committed ↔ ¬id ∈ s.tokens.pending",
+      "typeHash": "da5e9e65bbdf3a6f9a26a5de252f3277abd1e1d126d1754fafdaad226189c427",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.instDecidableNormalizedFieldTypes",
+      "kind": "definition",
+      "type": "(s : TemperatureReceiptEnvelope.State) → Decidable (TemperatureHealthyReceiptTypes.NormalizedFieldTypes s)",
+      "typeHash": "0297809a3d69cf28883b311411696b13fd676ea59d11db6f2f67a1304335b200",
+      "valueHash": "7446044656de6ce306054ed5d67db97d7311d4ce69e8604486ae79f5aee49564"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.instDecidableRawMatchingToken",
+      "kind": "definition",
+      "type": "(s : TemperatureReceiptEnvelope.State) → Decidable (TemperatureHealthyReceiptTypes.RawMatchingToken s)",
+      "typeHash": "c30f345edd3d9f4947461256fd3093cff054f452ed433fec4aa47c662fdebd54",
+      "valueHash": "e0f2cf315c8420a35542aead7739e324ada1652519bf1ffc4508c8ef392abba1"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.instDecidableRawTerminalDurable",
+      "kind": "definition",
+      "type": "(s : TemperatureReceiptEnvelope.State) → (terminal : Bool) → Decidable (TemperatureHealthyReceiptTypes.RawTerminalDurable s terminal)",
+      "typeHash": "eccb0dcf365bc540d9e3b586d14883c138771903a3f360c31adcc5d2a259215e",
+      "valueHash": "7f8dda1a7e54325d5b4707032e86c342a6f28dbb99f01a41098022d77f2803fe"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.instDecidableReceiptOwnership",
+      "kind": "definition",
+      "type": "(s : TemperatureReceiptEnvelope.State) → Decidable (TemperatureHealthyReceiptTypes.ReceiptOwnership s)",
+      "typeHash": "eecb2e60b52fd0af00afc4afada1ff3c3927293333abf7fb3a3e0a238b80e49f",
+      "valueHash": "40f71db879ffa940999a55c252f7e85dffdf9c79e236e6c42fa4f554d9e62fa4"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.instDecidableViewMatchingToken",
+      "kind": "definition",
+      "type": "(s : TemperatureReceiptEnvelope.State) → Decidable (TemperatureHealthyReceiptTypes.ViewMatchingToken s)",
+      "typeHash": "664b4a1cf9c3166c5c201e10d75e7ac6ba80dfddaa15526268fc07782d9177cd",
+      "valueHash": "5bec143fe2aebe54f8ef54c41db6e6c12fdd70cbf912fdfd46c0c24b9394bd3a"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.instDecidableViewTerminalDurable",
+      "kind": "definition",
+      "type": "(s : TemperatureReceiptEnvelope.State) → (terminal : Bool) → Decidable (TemperatureHealthyReceiptTypes.ViewTerminalDurable s terminal)",
+      "typeHash": "0a2b6fee2462556ea05ba134dd6ff8e3a0205c7bd9fdccdad7b3c5598ad88925",
+      "valueHash": "23bbe0cc475a773e69cfce7ba6ababf44ffd14e27b681d37b4fab28c27e0e666"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.matching_token_factors",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → (TemperatureHealthyReceiptTypes.RawMatchingToken s ↔ TemperatureHealthyReceiptTypes.ViewMatchingToken s) ∧ TemperatureHealthyReceiptTypes.RawMatchingToken s",
+      "typeHash": "84d54cf6246cb52d59ade49b4a6f2d299667f52553f02f3510047a9819618447",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.normalized_field_types",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → s.tokens.tailUsed ≤ 7 → TemperatureHealthyReceiptTypes.NormalizedFieldTypes s",
+      "typeHash": "1e1198b52ae9ed728288e8faf6b85d3f29394c689cfe6c719a24a19101bc7427",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.pending_token_count",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → (TemperatureHealthyReceiptTypes.PendingTokens s).length ≤ 1",
+      "typeHash": "06672a134b10220393de49bda0409f2b50dcced67e1c45f1a55b6f677237295b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.receipt_ownership",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → TemperatureHealthyReceiptTypes.ReceiptOwnership s",
+      "typeHash": "e9b1a6c6dad9ccc93b5a240cfe8ceece4980d5d7bb36750f55bc4795fdc0e8e4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.receipt_prefix_indices",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ (i j : Nat), i < j → ∀ (iIn : i < s.receipts.fifo.length) (jIn : j < s.receipts.fifo.length), s.tokens.committed < s.tokens.token s.receipts.fifo[i] → s.tokens.committed < s.tokens.token s.receipts.fifo[j]",
+      "typeHash": "8b797660096b0fd955528cad09a775ac40255216c3a5bbe4b8e577c1030710b4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.sample",
+      "kind": "definition",
+      "type": "List TemperatureReceiptEnvelope.State",
+      "typeHash": "c583d3126ac3b4daaa376cb11627527e9595a00c41227fcc51c17f7be69439bb",
+      "valueHash": "ea749f828ff83437380d9acb0d5f76c6e204fe9502b4a62f5e56a8367ba9409a"
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.summary_committed_factors",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → (TemperatureHealthyReceiptTypes.RawSummaryCommitted s ↔ TemperatureHealthyReceiptTypes.ViewSummaryCommitted s)",
+      "typeHash": "87da9228443925a942a99ea28ec32b797812778550d7301c6e4348e2274d1bfb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.tail_used_on_trace",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureReceiptEnvelope.State), run 0 = TemperatureReceiptEnvelope.Init → (∀ (n : Nat), TemperatureReceiptEnvelope.Step (run n) (run (n + 1))) → ∀ (n : Nat), (run n).tokens.tailUsed ≤ 7",
+      "typeHash": "a3142fb9ab5fce2c80c7807eebe6b4ab4e001bd4f95f59438a20aa6b8ab465a6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.tail_used_step",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → s.tokens.tailUsed ≤ 7 → TemperatureReceiptEnvelope.Step s t → TemperatureHealthyReceiptTypes.CheckTailUsed t = true",
+      "typeHash": "7c324eb57a81660cb04f047db8ead2ae6fc8d86214da76e2598a8687fe5054e9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureHealthyReceiptTypes.terminal_durable_factors",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ (terminal : Bool), TemperatureHealthyReceiptTypes.RawTerminalDurable s terminal ↔ TemperatureHealthyReceiptTypes.ViewTerminalDurable s terminal",
+      "typeHash": "76b5fa155bec3733544fc30d54f7404019fc99a09574183cf9032e7ce7edb1c6",
+      "valueHash": null
+    }
+  ]
+}

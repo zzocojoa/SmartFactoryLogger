@@ -1,0 +1,396 @@
+"""Contract/negative tests; synthetic log sizes never count as model completion."""
+from copy import deepcopy
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import sys
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import rehash_contract as k
+import audit_rehash as audit
+import rehash_memory_capture
+import run_rehash as runner
+
+
+def log(name):
+    case = k.CASES[name]
+    distinct = case['distinct'] or 66449979
+    temporal = ('Checking temporal properties for the complete state space with '+str(distinct)+' total distinct states at 00:00:00'
+        if case['branches'] == 1 else 'Checking 2 branches of temporal properties for the complete state space with '+str(case['temporal_distinct'])+' total distinct states at 00:00:00')
+    return '\n'.join([
+        'Running breadth-first search Model-Checking with fp '+str(case['fp'])+' and seed '+case['seed']+' with 8 workers [pid: 123]',
+        'Implied-temporal checking--satisfiability problem has '+str(case['branches'])+' branches.',
+        'Finished computing initial states: 1 distinct state generated.', temporal,
+        'Finished checking temporal properties in 0s', 'Model checking completed. No error has been found.',
+        str(distinct+10)+' states generated, '+str(distinct)+' distinct states found, 0 states left on queue.',
+    ])
+
+
+class CandidateContracts(unittest.TestCase):
+    def test_bounded_joint_completion(self):
+        self.assertEqual(k.final_log(log('fixture'),'fixture'),[5926,5916,0])
+
+    def test_shipped_joint_completion(self):
+        self.assertEqual(audit.model_log(log('shipped-small3'),'shipped-small3',123)[1],36202260)
+
+    def test_each_original_singleton_completion(self):
+        for name in k.c.PROPERTIES:
+            with self.subTest(name=name):
+                self.assertEqual(k.final_log(log(name),name)[1],66449979)
+                self.assertEqual(audit.model_log(log(name),name,123)[1],66449979)
+
+    def test_missing_final_temporal_or_success_is_incomplete(self):
+        for word in ('Finished checking temporal properties','Model checking completed. No error has been found.',
+                     'Finished computing initial states: 1 distinct state'):
+            with self.subTest(marker=word), self.assertRaises(ValueError):
+                k.final_log(log('fixture').replace(word,'MISSING'),'fixture')
+
+    def test_large_progress_count_cannot_substitute_for_terminal_count(self):
+        text = log('DrainTerminates').replace(' distinct states found, 0 states left on queue.',
+                                            ' distinct states found, 1000000 states left on queue.')
+        with self.assertRaises(ValueError):
+            k.final_log(text,'DrainTerminates')
+
+    def test_singleton_temporal_graph_must_cover_complete_bfs(self):
+        text = log('CallerReturns').replace('with 66449979 total distinct','with 1000 total distinct')
+        with self.assertRaises(ValueError):
+            k.final_log(text,'CallerReturns')
+
+    def test_terminal_count_cannot_be_duplicated(self):
+        with self.assertRaises(ValueError):
+            k.final_log(log('fixture')+'\n5926 states generated, 5916 distinct states found, 0 states left on queue.','fixture')
+
+    def test_wrong_joint_cardinality_is_rejected(self):
+        with self.assertRaises(ValueError):
+            k.final_log(log('shipped-small3').replace('36202260 distinct','36202259 distinct'),'shipped-small3')
+
+    def test_shipped_result_is_not_an_original_singleton(self):
+        with self.assertRaises(ValueError):
+            k.final_log(log('shipped-small3'),'DrainTerminates')
+
+    def test_runtime_failure_or_checkpoint_is_never_model_pass(self):
+        for error in ('Starting recovery from checkpoint','OutOfMemoryError','SFL_INDEX_STORAGE_FATAL',
+                      'SFL_TABLEAU_STORAGE_FATAL','Deadlock reached','Parsing or semantic analysis failed','Error: planted',
+                      'java.io.IOException','java.io.EOFException','Exception in thread'):
+            with self.subTest(error=error), self.assertRaises(ValueError):
+                k.final_log(log('fixture')+'\n'+error,'fixture')
+
+    def test_actual_banner_pid_and_seed_worker_fp_are_bound(self):
+        for before,after in (('[pid: 123]','[pid: 9]'),('with 8 workers','with 1 workers'),
+                             ('fp 116','fp 17'),('-8572661684580612463','1'),
+                             ('fp 116','fp 1160'),('-8572661684580612463','-85726616845806124630')):
+            with self.subTest(field=before), self.assertRaises(ValueError):
+                audit.model_log(log('fixture').replace(before,after),'fixture',123)
+
+    def test_joint_and_singleton_branch_counts_are_not_interchangeable(self):
+        for name in ('fixture','shipped-small3','DrainTerminates','CallerReturns'):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                value = log(name).replace('problem has '+str(k.CASES[name]['branches'])+' branches.', 'problem has 9 branches.')
+                k.final_log(value,name)
+
+    def test_joint_temporal_count_missing_zero_reduced_or_duplicated(self):
+        for name in ('fixture','shipped-small3'):
+            text = log(name)
+            original = str(k.CASES[name]['temporal_distinct'])+' total distinct'
+            for replacement in ('0 total distinct','1 total distinct','MISSING total distinct'):
+                with self.subTest(name=name,replacement=replacement):
+                    changed = text.replace(original,replacement)
+                    with self.assertRaises(ValueError):
+                        k.final_log(changed,name)
+                    with self.assertRaises(ValueError):
+                        audit.model_log(changed,name,123)
+            with self.assertRaises(ValueError):
+                k.final_log(text+'\n'+text.splitlines()[3],name)
+
+    def plan(self):
+        return dict(input_directory=str(k.c.DESKTOP/'UNEXECUTED_INPUT'),closed_trees=dict(
+            overlay=dict(root=str(k.c.DESKTOP/'UNEXECUTED_CLASSES'),files={
+                'tlc2\\tool\\liveness\\TableauNodePtrTable.class':'pin1',
+                'tlc2\\tool\\liveness\\TableauDiskGraph.class':'pin2'}),
+            sizing_classes=dict(root='SIZING')))
+
+    def test_full_argv_uses_direct_tlc_and_private_fresh_index(self):
+        plan = self.plan()
+        work = k.c.DESKTOP/'UNEXECUTED_WORK'
+        for name in k.CASES:
+            with self.subTest(name=name):
+                argv = k.arguments(plan,dict(java='JAVA'),work,name)
+                self.assertIn('tlc2.TLC',argv)
+                self.assertNotIn('TlcHeapDiagnostic',argv)
+                self.assertNotIn('-recover',argv)
+                self.assertIn('-Dsfl.index.storageRoot='+str(work/('index-'+name)),argv)
+                self.assertEqual(argv[argv.index('-fp')+1],str(k.CASES[name]['fp']))
+                self.assertEqual(argv[argv.index('-seed')+1],k.CASES[name]['seed'])
+
+    def test_unknown_case_has_no_fallback(self):
+        with self.assertRaises(ValueError):
+            k.arguments(self.plan(),dict(java='JAVA'),Path('UNEXECUTED'),'other')
+
+    def test_configuration_uses_same_qualified_full_jvm(self):
+        for name in ('flags','sizing'):
+            argv = k.arguments(self.plan(),dict(java='JAVA'),Path('UNEXECUTED'),name)
+            self.assertEqual(argv[1:1+len(k.p.JVM)],k.p.JVM)
+
+    def test_two_full_budgets_fit_only_the_pair_parent(self):
+        self.assertLess(2*k.CASES['DrainTerminates']['seconds'],k.ACTIONS['pair']['parent_seconds'])
+        self.assertGreater(2*k.CASES['DrainTerminates']['seconds']+k.CASES['shipped-small3']['seconds'],
+                           k.ACTIONS['pair']['parent_seconds'])
+        self.assertEqual(k.ACTIONS['shipped']['cases'],['shipped-small3'])
+
+    def test_insufficient_parent_budget_rejects_before_phase(self):
+        with self.assertRaises(ValueError):
+            runner.remaining_budget(45000,'pair','CallerReturns')
+
+    def test_exact_parent_finalization_reserve_boundary(self):
+        edge = 87600-43200-20
+        self.assertIsNone(runner.remaining_budget(edge-1,'pair','CallerReturns'))
+        with self.assertRaises(ValueError):
+            runner.remaining_budget(edge,'pair','CallerReturns')
+
+    def test_initial_fixed_phase_budget_is_admissible(self):
+        self.assertIsNone(runner.remaining_budget(3,'pair','DrainTerminates'))
+        self.assertIsNone(runner.remaining_budget(3,'shipped','shipped-small3'))
+
+    def test_policy_does_not_accept_bool_as_integer(self):
+        self.assertFalse(k.typed_equal(dict(x=True),dict(x=1)))
+        self.assertFalse(k.typed_equal(dict(x=1.0),dict(x=1)))
+        self.assertTrue(k.typed_equal(k.POLICY,deepcopy(k.POLICY)))
+
+    def origin_text(self, plan):
+        jar = 'file:/'+(k.c.NATIVE/'tools/tla2tools-v1.7.4.jar').as_posix()
+        origin = 'file:/'+Path(plan['closed_trees']['overlay']['root']).as_posix()+'/'
+        return 'tlc2.TLC source: '+jar+'\n'+'\n'.join(
+            name+' source: '+origin for name in ('tlc2.tool.liveness.TableauNodePtrTable','tlc2.tool.liveness.TableauDiskGraph'))
+
+    def test_actual_overlay_and_stock_jar_origins(self):
+        plan = self.plan()
+        self.assertEqual(len(k.class_origins(self.origin_text(plan),plan,require_tableau=True)),2)
+
+    def test_stock_or_foreign_tableau_class_is_rejected(self):
+        plan = self.plan()
+        with self.assertRaises(ValueError):
+            k.class_origins(self.origin_text(plan).replace('UNEXECUTED_CLASSES','FOREIGN'),plan,require_tableau=True)
+
+    def test_missing_real_tableau_path_is_rejected(self):
+        plan = self.plan()
+        with self.assertRaises(ValueError):
+            k.class_origins(self.origin_text(plan).splitlines()[0],plan,require_tableau=True)
+
+    def test_io_oom_timeout_or_missing_fixture_receipt_cannot_admit_full(self):
+        with self.assertRaises(ValueError):
+            k.admission(Path('UNEXECUTED/contract.json'),'0'*64,dict(works=dict(fixture='WORK')),None)
+
+
+class MemoryEvidence(unittest.TestCase):
+    def record(self):
+        bad = dict(resident_bytes=5000,peak_resident_bytes=4999,private_commit_bytes=6000,peak_commit_bytes=6000,pagefile_usage_commit_bytes=6000)
+        good = dict(bad,peak_resident_bytes=5001)
+        attempts = [dict(index=index,raw_available=True,raw=value,identity_before='PASS',identity_after='PASS',
+            read_error=None,identity_after_error=None,classification=['Owned peak metrics inconsistent'] if index == 0 else [],
+            elapsed_seconds=.001 if index == 0 else .007) for index,value in enumerate((bad,good))]
+        value = dict(schema='sfl-owned-memory-consistency-v1',status='SELECTED',pid=123,created_filetime=100,
+            observation_sequence=1,attempts=attempts,selected_index=1,elapsed_seconds=.008,error=None,timing_error=None,
+            limits=dict(max_reads=3,budget_seconds=.05,max_skew_bytes=4096,retry_delay_seconds=.005),
+            identity_observations=[dict(pid=123,times=dict(created=100,exited=0)) for _ in range(4)])
+        return value,good
+
+    def read_record(self, record, selected, mutate=None):
+        with tempfile.TemporaryDirectory(prefix='IDXTEST_',dir=k.c.DESKTOP) as folder:
+            path = Path(folder).resolve()
+            self.assertEqual(path.parent,k.c.DESKTOP)
+            k.save(path/'memory-requery-1.json',record)
+            row = dict(sequence=1,pid=record['pid'],created_filetime=record['created_filetime'],status='SELECTED',
+                attempt_count=len(record['attempts']),selected_index=len(record['attempts'])-1,
+                raw=record['attempts'][-1]['raw'],identity_observations=record['identity_observations'],
+                retry_file='memory-requery-1.json',retry_sha256=k.sha(path/'memory-requery-1.json'))
+            (path/'memory-observation-ledger.jsonl').write_text(json.dumps(row)+'\n',encoding='utf-8')
+            if mutate:
+                mutate(path)
+            return audit.audit_requeries(path,k.c.load_native(),dict(pid=123,created_filetime=100),[selected],dict(times=dict(exited=200)))
+
+    def test_original_consistent_raw_sample_is_bound(self):
+        record,selected = self.record()
+        self.assertEqual(self.read_record(record,selected),1)
+
+    def test_cap_failure_cannot_be_requeried_away(self):
+        record,selected = self.record()
+        record['attempts'][0]['raw']['private_commit_bytes'] = 9*k.GIB
+        with self.assertRaises(ValueError):
+            self.read_record(record,selected)
+
+    def test_large_peak_inconsistency_is_not_retryable(self):
+        record,selected = self.record()
+        record['attempts'][0]['raw']['peak_resident_bytes'] = 0
+        with self.assertRaises(ValueError):
+            self.read_record(record,selected)
+
+    def test_selected_raw_must_be_the_recorded_native_observation(self):
+        record,selected = self.record()
+        with self.assertRaises(ValueError):
+            self.read_record(record,dict(selected,peak_resident_bytes=5002))
+
+    def test_unmatched_identity_and_observation_sequence_are_rejected(self):
+        source,selected = self.record()
+        for key,value in [('pid',9),('created_filetime',9),('observation_sequence',2),('selected_index',0),('elapsed_seconds',.05)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                changed = deepcopy(source)
+                changed[key] = value
+                self.read_record(changed,selected)
+
+    def test_omitted_actual_identity_reads_are_rejected(self):
+        record,selected = self.record()
+        record['identity_observations'].pop()
+        with self.assertRaises(ValueError):
+            self.read_record(record,selected)
+
+    def test_memory_hook_is_restored_on_failure(self):
+        callback = lambda handle:None
+        native = SimpleNamespace(process_memory_info=callback)
+        with self.assertRaisesRegex(RuntimeError,'planted'):
+            with rehash_memory_capture.MemoryCapture(native,Path('UNEXECUTED')):
+                raise RuntimeError('planted')
+        self.assertIs(native.process_memory_info,callback)
+
+    def test_phase_failure_restores_memory_and_stop_adapters(self):
+        callback = lambda handle:None
+        stopper = lambda process:None
+        native = SimpleNamespace(process_memory_info=callback,stop_own=stopper)
+        with tempfile.TemporaryDirectory(prefix='IDXTEST_',dir=k.c.DESKTOP) as folder:
+            work = Path(folder).resolve()
+            self.assertEqual(work.parent,k.c.DESKTOP)
+            def fail(*args,**kwargs):
+                (work/'flags').mkdir()
+                raise ValueError('planted phase failure')
+            with patch.object(k,'arguments',return_value=['JAVA']), patch.object(k,'closure',return_value={}), \
+                 patch.object(k,'sha',return_value='PIN'), \
+                 patch.object(k.p.native_envelope,'_run_java',side_effect=fail), \
+                 self.assertRaisesRegex(ValueError,'planted phase failure'):
+                rehash_memory_capture.phase(native,dict(files=dict(JAVA='PIN')),work,{},'0'*64,'flags',30,None,None,None)
+        self.assertIs(native.stop_own,stopper)
+        self.assertIs(native.process_memory_info,callback)
+
+    def test_missing_memory_ledger_cannot_mean_zero_retries(self):
+        with tempfile.TemporaryDirectory(prefix='IDXTEST_',dir=k.c.DESKTOP) as folder:
+            path = Path(folder).resolve()
+            self.assertEqual(path.parent,k.c.DESKTOP)
+            with self.assertRaises(FileNotFoundError):
+                audit.audit_requeries(path,k.c.load_native(),dict(pid=123,created_filetime=100),[{}],dict(times=dict(exited=200)))
+
+    def test_missing_required_retry_raw_cannot_be_ignored(self):
+        record,selected = self.record()
+        with self.assertRaises(FileNotFoundError):
+            self.read_record(record,selected,lambda folder:(folder/'memory-requery-1.json').unlink())
+
+    def test_extra_retry_raw_cannot_be_ignored(self):
+        record,selected = self.record()
+        with self.assertRaises(ValueError):
+            self.read_record(record,selected,lambda folder:k.save(folder/'memory-requery-2.json',record))
+
+    def test_negative_attempt_elapsed_is_rejected(self):
+        record,selected = self.record()
+        record['attempts'][0]['elapsed_seconds'] = -.5
+        with self.assertRaises(ValueError):
+            self.read_record(record,selected)
+
+    def test_kernel_exit_identity_cannot_regress_to_live(self):
+        record,selected = self.record()
+        record['identity_observations'][0]['times']['exited'] = 200
+        with self.assertRaises(ValueError):
+            self.read_record(record,selected)
+
+
+class RehashQualification(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.compiled = k.c.read(k.Q2/'compile-readback.json')
+        cls.qualified = k.c.read(k.Q2/'qualify-readback.json')
+        cls.small = k.c.read(k.SMALL/'verification.json')
+
+    def test_actual_new19_overlay_is_bound_to_both_native_and_small_results(self):
+        tree = k.overlay_from_receipts(self.compiled,self.qualified,self.small)
+        self.assertEqual(tree['root'],str(k.c.DESKTOP/'IDXRC_db72d6b6c12a/classes-overlay'))
+        self.assertEqual(len(tree['files']),19)
+
+    def test_old_profile_overlay_cannot_substitute_for_new_overlay(self):
+        changed = deepcopy(self.small)
+        changed['classes'] = k.c.read(k.PROFILE/'contract.json')['closed_trees']['overlay']
+        with self.assertRaises(ValueError):
+            k.overlay_from_receipts(self.compiled,self.qualified,changed)
+
+    def test_missing_native_qualification_cannot_admit_overlay(self):
+        changed = deepcopy(self.qualified)
+        changed['status'] = 'PREPARED'
+        with self.assertRaises(ValueError):
+            k.overlay_from_receipts(self.compiled,changed,self.small)
+
+    def test_compiler_and_runtime_class_bytes_must_agree(self):
+        changed = deepcopy(self.qualified)
+        key = next(iter(changed['class_trees']['overlay']['files']))
+        changed['class_trees']['overlay']['files'][key] = '0'*64
+        with self.assertRaises(ValueError):
+            k.overlay_from_receipts(self.compiled,changed,self.small)
+
+    def test_smaller_or_wrongly_typed_case_coverage_is_rejected(self):
+        for value in (55,True,56.0):
+            changed = deepcopy(self.small)
+            changed['new_actual_gate_cases'] = value
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                k.overlay_from_receipts(self.compiled,self.qualified,changed)
+
+    def test_small_completion_cannot_be_relabelled_full_or_minimum_ram(self):
+        for name,value in (('full_conditions_completed',1),('full_adoption',True),
+                           ('whole8_3_complete',True),('minimum_ram','PASS')):
+            changed = deepcopy(self.small)
+            changed[name] = value
+            with self.subTest(field=name),self.assertRaises(ValueError):
+                k.overlay_from_receipts(self.compiled,self.qualified,changed)
+
+    def test_large_hash_uses_streaming_instead_of_path_read_bytes(self):
+        block = b'a'*1024**2
+        with tempfile.TemporaryDirectory(prefix='IDXTEST_',dir=k.c.DESKTOP) as folder:
+            path = Path(folder)/'large.bin'
+            with path.open('wb') as stream:
+                for _ in range(4):
+                    stream.write(block)
+            expected = hashlib.sha256(block*4).hexdigest()
+            with patch.object(Path,'read_bytes',side_effect=AssertionError('Unbounded read')):
+                self.assertEqual(k.sha(path),expected)
+
+    def test_q2_imports_keep_original_contract_and_memory_module(self):
+        spec = importlib.util.spec_from_file_location('q2_namespace_probe',k.Q2/'package/owner.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        original = k.CODE.with_name('candidate')
+        self.assertEqual(Path(module.k.__file__).resolve(),original/'candidate_contract.py')
+        self.assertEqual(Path(sys.modules[module.MemoryCapture.__module__].__file__).resolve(),original/'memory_capture.py')
+        self.assertEqual(Path(k.__file__).resolve(),k.CODE/'rehash_contract.py')
+        self.assertEqual(Path(rehash_memory_capture.__file__).resolve(),k.CODE/'rehash_memory_capture.py')
+
+    def test_executed_original_seven_sources_remain_byte_identical(self):
+        old = k.c.read(k.c.DESKTOP/'IDXFULL_0a67b4a46bad/contract.json')
+        for filename,expected in old['source_pins'].items():
+            self.assertEqual(k.sha(filename),expected)
+
+    def test_parsed_root_json_cannot_use_a_later_digest(self):
+        with tempfile.TemporaryDirectory(prefix='IDXTEST_',dir=k.c.DESKTOP) as folder:
+            path = Path(folder)/'root.json'
+            path.write_text('{"value":1}',encoding='utf-8')
+            first = k.sha(path)
+            self.assertEqual(audit.frozen_json(path,first),dict(value=1))
+            path.write_text('{"value":2}',encoding='utf-8')
+            with self.assertRaises(ValueError):
+                audit.frozen_json(path,first)
+
+    def test_readback_final_deadline_boundary(self):
+        with patch.object(audit.time,'monotonic',return_value=1799.99):
+            self.assertIsNone(audit.readback_deadline(0))
+        with patch.object(audit.time,'monotonic',return_value=1800),self.assertRaises(ValueError):
+            audit.readback_deadline(0)
+
+
+if __name__ == '__main__':
+    unittest.main()

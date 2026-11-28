@@ -36,7 +36,9 @@ from backend.FacilityData.spot_observation_fact import (
 )
 from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.spot_image_fact import _probe_storage_directory
-from backend.FacilityData.persistence_pressure import StoragePressureSample
+from backend.FacilityData.persistence_pressure import StoragePressureSample, storage_output_counts
+from backend.FacilityData.fact_source_content import FACT_SOURCE_DIGEST_SCRATCH_BYTES, fact_source_payload_digest
+from backend.FacilityData.temperature_output_evidence import TemperatureOutputIntent, TemperatureOutputSource
 
 
 FACT_PENDING_PAYLOAD_BYTE_LIMIT = 16 * 1024**2
@@ -115,6 +117,7 @@ class _FactEvent:
     # A payload-free object stays owned by the registry until removal. An
     # integer id(event) could be recycled after the payload is released.
     reservation_token: object = field(default_factory=object, compare=False, repr=False)
+    output_intent: TemperatureOutputIntent | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass
@@ -124,6 +127,7 @@ class _FactPreparation:
     observation_key: str
     submitted_at: float
     result: Future[FactAdmissionResult]
+    output_intent: TemperatureOutputIntent | None = None
 
 
 def _discard_admission_tracebacks(error: BaseException) -> None:
@@ -333,6 +337,8 @@ class SpotObservationQueue:
         self._storage_directories: dict[Literal["temperature_fact", "temperature_spool"], Path] = {}
         self._storage_probes: dict[str, dict[str, Any]] = {}
         self._processing_stages: dict[str, dict[str, Any]] = {}
+        self._output_source: TemperatureOutputSource | None = None
+        self._output_source_closed = False
         self._state: dict[str, Any] = {
             "owner_instance_id": uuid4().hex,
             "config_generation": config_generation,
@@ -348,6 +354,7 @@ class SpotObservationQueue:
             "spool_timing_status": "unknown", "spool_oldest_pending_monotonic": None,
             "initialization_duration_ms": None, "last_write_duration_ms": None,
             "last_error_code": None, "last_success_at": None, "accepting": True,
+            "native_owner_failed": False,
             "last_queue_residence_ms": None, "existing_fact_hash_ms": None, "existing_fact_index_ms": None,
             "pending_payload_bytes": 0, "pending_source_payload_bytes": 0,
             "processing_payload_bytes": 0, "last_failed_observation_key": None,
@@ -438,6 +445,8 @@ class SpotObservationQueue:
         return self.submit_detailed(snapshot).result()
 
     def _admission_refusal_locked(self, observation_key: str, *, sealed: bool = True) -> FactAdmissionResult | None:
+        if self._state['native_owner_failed']:
+            return self._reject_locked('REJECTED_UNAVAILABLE', 'native_owner_failed', observation_key)
         if (self._state['required_file_manual_recovery'] or self._state['spool_manual_recovery']
                 or self._state['storage_probe_manual_recovery']):
             return self._reject_locked('REJECTED_UNAVAILABLE', 'file_manual_recovery', observation_key)
@@ -449,7 +458,8 @@ class SpotObservationQueue:
             return self._reject_locked('REJECTED_CLOSED', 'persistence_closed', observation_key)
         return None
 
-    def submit_detailed(self, snapshot: Mapping[str, Any]) -> Future[FactAdmissionResult]:
+    def submit_detailed(self, snapshot: Mapping[str, Any], *,
+                        output_intent: TemperatureOutputIntent | None = None) -> Future[FactAdmissionResult]:
         """Own a detached source/count lease before returning to acquisition."""
         future: Future[FactAdmissionResult] = Future()
         observation_key = ""
@@ -472,7 +482,15 @@ class SpotObservationQueue:
         except (TypeError, ValueError, OverflowError):
             future.set_result(self._reject('INVALID', 'snapshot_serialization_failed', observation_key))
             return future
-        preparation = _FactPreparation(source, minimum_characters, observation_key, time.monotonic(), future)
+        if output_intent is not None:
+            try:
+                binding = self.admission_binding
+                output_intent.claim(observation_key, (str(binding.owner_instance_id),
+                                    int(binding.config_generation or 0), str(binding.destination_path)))
+            except ValueError:
+                future.set_result(self._reject('INVALID', 'output_intent_mismatch', observation_key))
+                return future
+        preparation = _FactPreparation(source, minimum_characters, observation_key, time.monotonic(), future, output_intent)
         del source
         with self._lock:
             refusal = self._admission_refusal_locked(observation_key)
@@ -532,16 +550,30 @@ class SpotObservationQueue:
             if len(payload) != payload_size:
                 raise ValueError('JSON payload size changed after reservation')
             event = _FactEvent(payload, text_bytes, observation_key, time.monotonic(), clock_domain_id(),
-                               preparation.submitted_at)
+                               preparation.submitted_at, output_intent=preparation.output_intent)
             admission_duration_ms = (time.monotonic()-preparation.submitted_at)*1000
             prepared = source = None
             preparation.source = None
             with self._lock:
+                # Encoding runs without this lock; the native owner may have
+                # failed after the earlier check. Never publish to its dead queue.
+                refusal = self._admission_refusal_locked(observation_key, sealed=False)
+                if refusal is not None:
+                    return refusal
                 required = 2 * text_bytes
                 if _fact_decode_transfer_total(self._budget.payload_bytes, reservation, payload_size,
                                                required, self._decode_capacity_bytes) > FACT_PENDING_PAYLOAD_BYTE_LIMIT:
                     raise _PayloadBudgetExceeded
+                if event.output_intent is not None:
+                    if self._output_source is None:
+                        self._output_source = event.output_intent.open_source()
+                        if self._output_source_closed:
+                            self._output_source.close()
+                    self._output_source.validate(event.output_intent)
                 self._queue.put_nowait(event)
+                if event.output_intent is not None:
+                    assert self._output_source is not None
+                    self._output_source.accept(event.output_intent)
                 self._pending_enqueued_at.append(event.submitted_at)
                 self._state['accepted_count'] += 1
                 self._state['pending_source_payload_bytes'] += payload_size
@@ -666,8 +698,14 @@ class SpotObservationQueue:
             and not state["spool_manual_recovery"]
             and not state["storage_probe_manual_recovery"]
             and not state['admission_worker_active'] and not state['admission_worker_failed']
+            and not state['native_owner_failed']
             and state['pending_payload_bytes'] == 0
         )
+        source = self._output_source
+        state['temperature_persistence_outcomes'] = source.snapshot() if source is not None else None
+        if source is not None:
+            state['writes_drained'] &= (state['temperature_persistence_outcomes']['outputs_drained']
+                and state['temperature_persistence_outcomes']['expected_output_count'] == state['accepted_count'])
         return state
 
     def storage_pressure_samples(self, *, enabled: bool = True) -> list[StoragePressureSample]:
@@ -687,6 +725,8 @@ class SpotObservationQueue:
             manual = (state["initialization_manual_recovery"] or probe.get("manual_recovery_required", False)
                       or (state["required_file_manual_recovery"] if fact else state["spool_manual_recovery"]))
             statuses = [probe.get("probe_status", "unknown")]
+            if state['native_owner_failed']:
+                statuses.append('blocked')
             if state["initialization_state"] != "ready":
                 statuses.append("blocked" if state["initialization_state"] == "failed" else "unknown")
             if fact:
@@ -720,6 +760,10 @@ class SpotObservationQueue:
                 writer_alive=state["writer_alive"], manual_recovery_required=bool(manual),
                 budget_pending_count=state["budget_pending_count"] if budget_active else 0,
                 budget_pending_bytes=state["budget_pending_bytes"] if budget_active else 0,
+                probe_status=probe.get("probe_status"), probe_checked_monotonic=probe.get("last_probe_monotonic"),
+                last_probe_success_monotonic=probe.get("last_probe_success_monotonic"),
+                last_error_code=(state["required_file_error_type"] if fact else None) or probe.get("probe_error_type"),
+                output_counts=storage_output_counts(state["temperature_persistence_outcomes"], sink_id, scope="owner_generation"),
             ))
         return samples
 
@@ -854,6 +898,11 @@ class SpotObservationQueue:
             owner._thread.join(max(0, deadline - time.monotonic()))
         if admission_thread is not None:
             admission_thread.join(max(0, deadline - time.monotonic()))
+        while time.monotonic() < deadline:
+            sources = [owner._output_source for owner in owners if owner._output_source is not None]
+            if not any(source.snapshot()['pending_evidence_count'] for source in sources):
+                break
+            time.sleep(min(.01, max(0, deadline-time.monotonic())))
         state = self.snapshot()
         return (all(not owner._thread.is_alive() for owner in owners)
                 and (admission_thread is None or not admission_thread.is_alive())
@@ -885,6 +934,7 @@ class SpotObservationQueue:
                 and state["spool_pending_bytes"] == 0 and state["spool_usage_status"] == "measured"
                 and state["spool_cleanup_pending_count"] == 0
                 and state["required_file_availability"] == "available"
+                and (self._output_source is None or self._output_source.snapshot()['outputs_resolved'])
                 and not any(state[key] for key in (
                     "initialization_manual_recovery", "required_file_manual_recovery",
                     "spool_manual_recovery", "storage_probe_manual_recovery")))
@@ -1167,6 +1217,24 @@ class SpotObservationQueue:
                 self._state["initialization_next_retry_monotonic"] = None
 
     def _run(self) -> None:
+        try:
+            self._run_owned()
+        except Exception as error:
+            _discard_admission_tracebacks(error)
+            with self._lock:
+                self._state['native_owner_failed'] = True
+                self._state['accepting'] = False
+            # An idle/probe failure belongs to the owner, not the last stored
+            # observation. Preserve that success while refusing a clean stop.
+            self._record_failure('native_owner_failed', '', worker_failure=True)
+        finally:
+            with self._lock:
+                self._output_source_closed = True
+                source = self._output_source
+            if source is not None:
+                source.close()
+
+    def _run_owned(self) -> None:
         started = time.monotonic()
         try:
             predecessor = self._destination_predecessor
@@ -1192,6 +1260,7 @@ class SpotObservationQueue:
             writer = self._factory()
             self._writer = writer
             writer.payload_reservation = self._reserve_writer_payload
+            writer.spool_output_recovery = self._bind_spool_output_recovery
             self._register_storage_directories(writer)
             if not self._initialize_writer(writer):
                 raise RuntimeError("fact_header_initialization_failed")
@@ -1254,6 +1323,10 @@ class SpotObservationQueue:
             started = time.monotonic()
             decoded = None
             stored = None
+            source_digest = None
+            outcome = None
+            output_finished = False
+            data_attempted = False
             token = event.reservation_token
             with self._lock:
                 self._state["inflight"] = True
@@ -1285,8 +1358,17 @@ class SpotObservationQueue:
                 # recovery owner's backoff. Keep existing terminal queue-drain
                 # behavior for already admitted events after close is requested.
                 deferred = self._state["spool_pending_count"] > 0 and not self._stop.is_set()
-                stored = writer.write_fact(decoded, defer_to_spool=deferred,
-                                           admission=(event.enqueued_at, event.clock_domain))
+                if event.output_intent is not None:
+                    with self._reserve_writer_payload(FACT_SOURCE_DIGEST_SCRATCH_BYTES, 'source_hash_byte_limit'):
+                        source_digest = fact_source_payload_digest(decoded)
+                    data_attempted = True
+                    outcome = writer.write_fact_detailed(decoded, defer_to_spool=deferred,
+                        admission=(event.enqueued_at, event.clock_domain),
+                        output_context=event.output_intent.spool_context(source_digest))
+                    stored = outcome.fact
+                else:
+                    stored = writer.write_fact(decoded, defer_to_spool=deferred,
+                                               admission=(event.enqueued_at, event.clock_domain))
                 if writer.failure_count > failures_before or writer.spool_failure_count > spool_failures_before:
                     self._record_failure("fact_or_spool_write_failed", event.observation_key,
                                          worker_failure=writer.failure_count == failures_before)
@@ -1294,6 +1376,15 @@ class SpotObservationQueue:
                 with self._lock:
                     if stored is not None and writer.failure_count == failures_before:
                         self._state["last_success_at"] = time.time()
+                if event.output_intent is not None:
+                    assert self._output_source is not None and outcome is not None
+                    self._output_source.finish_data(event.output_intent, outcome.state, source_digest,
+                                                    outcome.output_payload_digest, self._required_file_identity)
+                    output_finished = True
+                    # Publication owns compact metadata only. Do not extend a
+                    # rendered fact/decoded body's lifetime through trace retry.
+                    stored = decoded = outcome = source_digest = None
+                    self._publish_output_intent(event.output_intent)
             except _PayloadBudgetExceeded as error:
                 _discard_admission_tracebacks(error)
                 self._record_failure("decode_byte_limit", event.observation_key, worker_failure=True)
@@ -1304,9 +1395,14 @@ class SpotObservationQueue:
                 _discard_admission_tracebacks(error)
                 self._record_failure("writer_state_unavailable", event.observation_key, worker_failure=True)
             finally:
+                if event.output_intent is not None and not output_finished:
+                    assert self._output_source is not None
+                    self._output_source.finish_data(event.output_intent, 'UNCERTAIN' if data_attempted else 'FAILED',
+                                                    source_digest, None, None)
+                    self._publish_output_intent(event.output_intent)
                 payload_size = len(event.payload)
                 # Release the actual references before returning their budget.
-                stored = decoded = None
+                stored = decoded = outcome = source_digest = None
                 del event
                 with self._lock:
                     self._state["inflight"] = False
@@ -1322,6 +1418,35 @@ class SpotObservationQueue:
                     self._sync_decode_capacity_locked()
                     self._state["last_write_duration_ms"] = (time.monotonic()-started)*1000
                 self._queue.task_done()
+
+    def _publish_output_intent(self, intent: TemperatureOutputIntent) -> None:
+        assert self._output_source is not None
+        while True:
+            try:
+                if self._output_source.publish(intent):
+                    return
+            except Exception as error:
+                _discard_admission_tracebacks(error)
+                self._record_failure('output_evidence_append_failed', intent.key, worker_failure=True)
+            # The original native owner keeps this one compact result. Close
+            # timeout cannot abandon it or make a second append of the data.
+            time.sleep(.05)
+
+    def _bind_spool_output_recovery(self, metadata: dict[str, Any]) -> Callable[[Mapping[str, str], bytes], None]:
+        source, writer = self._output_source, self._writer
+        if source is None or writer is None:
+            raise RuntimeError('Original spool output source is not available in this run')
+        intent, source_digest = source.recovery_intent(metadata)
+
+        def recovered(fact: Mapping[str, str], output_digest: bytes) -> None:
+            if fact['spot_observation_key'] != intent.key:
+                raise ValueError('Recovered data does not match original spool output identity')
+            identity = _required_file_identity(writer.output_path.lstat())
+            if identity[2] != writer._manifest_tracked_size or not writer._manifest_state_ready:
+                raise RuntimeError('Recovered data file extent is not confirmed')
+            source.finish_data(intent, 'DATA_WRITTEN', source_digest, output_digest, identity)
+            self._publish_output_intent(intent)
+        return recovered
 
     def _admission_pending(self) -> bool:
         with self._lock:

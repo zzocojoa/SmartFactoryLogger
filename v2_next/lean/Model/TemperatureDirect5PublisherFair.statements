@@ -1,0 +1,854 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureDirect5PublisherFair",
+  "declarations": [
+    {
+      "name": "TemperatureDirect5PublisherFair.Fair",
+      "kind": "definition",
+      "type": "(Nat → TemperatureDirect5PublisherFair.State) → Prop",
+      "typeHash": "acef01f39f6a91d3eee315a12f78255cac5d37a06ac47a53ac06db7aa286a649",
+      "valueHash": "eb3eef00a39d68f5b6f28bbf143f5dc429d140bb797b667c637d1ff0fa84e742"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ack",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ack.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 1 → motive TemperatureDirect5PublisherFair.Phase.ack → motive t",
+      "typeHash": "baf1e0feb5d6ae1cbb45a4d62e553bf2d4357239cfd336f329337041729e26b8",
+      "valueHash": "64d17120c0d786a2ed5af62a817a63a8fb2306c48cfbac90a571904b170aefb4"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ack.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.ack = 1",
+      "typeHash": "2ee6b3a39e4baa392dcf4d2c25bbd96e8c7562d06f3f00d6e874eaba857d2b34",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → motive TemperatureDirect5PublisherFair.Phase.wait → motive TemperatureDirect5PublisherFair.Phase.ack → motive TemperatureDirect5PublisherFair.Phase.flush → motive TemperatureDirect5PublisherFair.Phase.terminal → motive TemperatureDirect5PublisherFair.Phase.stopAppend → motive TemperatureDirect5PublisherFair.Phase.summaryAppend → motive TemperatureDirect5PublisherFair.Phase.terminalFlush → motive TemperatureDirect5PublisherFair.Phase.confirm → motive TemperatureDirect5PublisherFair.Phase.closed → motive t",
+      "typeHash": "c34e97733ae8fd72cdafa44ea7548b3d7488cd8ba16ae6f36340398164b7a21b",
+      "valueHash": "55e165caf5c45b38f9716d381a7fa7cd232a7a113f254f4773856cd996795b55"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.closed",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.closed.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 8 → motive TemperatureDirect5PublisherFair.Phase.closed → motive t",
+      "typeHash": "dba117b1758a81e27ee941f339c97184851dde785d80a32795505bb6a13f8eac",
+      "valueHash": "48bbe0bbcf0a670aab4db2f52d57881603efd8943a0ebf5d5f4d6af049fc3d26"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.closed.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.closed = 1",
+      "typeHash": "a6bb32a94f15b1f4f665fce38b13167508aad20a602226fe261ae2ecb8dd96d7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.confirm",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.confirm.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 7 → motive TemperatureDirect5PublisherFair.Phase.confirm → motive t",
+      "typeHash": "7059d89dfee076752099d3a5452e7caa44292f4f97f1fd581f56613cce80efe1",
+      "valueHash": "770e6f9448fdf087b6b1d2a6ff238de3a30342fcf0faadd2e9b0307975d187bf"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.confirm.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.confirm = 1",
+      "typeHash": "63e47c3f23aaeb7370f9b629952eada11043488e7311a95399010be9f4a8e4ec",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5PublisherFair.Phase) → ctorIdx = t.ctorIdx → TemperatureDirect5PublisherFair.Phase.ctorElimType ctorIdx → motive t",
+      "typeHash": "1a9cb5e4549c7fefce92135b86e27272dddc36348c701b2f695bd73423c740c7",
+      "valueHash": "d28e5b990a764f88bde823f1f8dbed78cbfa640d50785c673e919f64b494d323"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "0cb70a67c5674e93ddb388b9453d4ba7e4e70afb91aecfd7e7a134b7ee5039ae",
+      "valueHash": "aec3b79784995ca9ba2ede8da226e7261a620a0f481d768587218281c1bffc35"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.Phase → Nat",
+      "typeHash": "47f90da79e0482c0cffca3e3bc446c80ddf8ccdf02baf990fb5630014f42f289",
+      "valueHash": "108550df9b63114018d34f30475ec9d9ab12f1df2f9f457104860cb37aa9298f"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.flush",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.flush.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 2 → motive TemperatureDirect5PublisherFair.Phase.flush → motive t",
+      "typeHash": "c421e28cc3815c22d57e624997782725caa67f59f54834f8dd8ae7eb1818364f",
+      "valueHash": "5aecfa28bece00607e0893d830571b67560fd484d9339e9f77364e9fa5a47c4c"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.flush.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.flush = 1",
+      "typeHash": "2ddca1b564b17ebfd6292ee8d3c0d532e8fc863726aef6be61188ce7f2fe620e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5PublisherFair.Phase} → x = y → TemperatureDirect5PublisherFair.Phase.noConfusionType P x y",
+      "typeHash": "4ad8343d136edceda59967adbfa651779bc5624b966b1a8ddf8d094266b67cbf",
+      "valueHash": "e1541d3439557bed2c4c6b9aa3ec3080c7530862a8b8ebd88a419fdeb10afeba"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5PublisherFair.Phase → TemperatureDirect5PublisherFair.Phase → Sort v✝",
+      "typeHash": "590e9221234504f7c57cb46d57fcb2a7055272d29eaa3f5430882be5d19bb9ca",
+      "valueHash": "db9022721fbbeca2486eaf5900e7b5ff200fb5c3d0222668fe9b8b56b7e77e60"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "c37b20890d558523d0c0dbfbf64ca82793e0c0a9f71d6ca6b8f9627b114effad",
+      "valueHash": "d7ec5bdb32d2c8ed258d77acf494793346419c9e31c220ac51eac348c3c74566"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5PublisherFair.Phase), TemperatureDirect5PublisherFair.Phase.ofNat x.ctorIdx = x",
+      "typeHash": "a78eb3f3f051d609c437d16cd87c3dbecb6dedbe7cb8fdf6d67bfe6681e93fe4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → motive TemperatureDirect5PublisherFair.Phase.wait → motive TemperatureDirect5PublisherFair.Phase.ack → motive TemperatureDirect5PublisherFair.Phase.flush → motive TemperatureDirect5PublisherFair.Phase.terminal → motive TemperatureDirect5PublisherFair.Phase.stopAppend → motive TemperatureDirect5PublisherFair.Phase.summaryAppend → motive TemperatureDirect5PublisherFair.Phase.terminalFlush → motive TemperatureDirect5PublisherFair.Phase.confirm → motive TemperatureDirect5PublisherFair.Phase.closed → (t : TemperatureDirect5PublisherFair.Phase) → motive t",
+      "typeHash": "45e37018879a7776ce143c63ce949cef0d9c989a9c5f142adab6fb9d737a2db6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → motive TemperatureDirect5PublisherFair.Phase.wait → motive TemperatureDirect5PublisherFair.Phase.ack → motive TemperatureDirect5PublisherFair.Phase.flush → motive TemperatureDirect5PublisherFair.Phase.terminal → motive TemperatureDirect5PublisherFair.Phase.stopAppend → motive TemperatureDirect5PublisherFair.Phase.summaryAppend → motive TemperatureDirect5PublisherFair.Phase.terminalFlush → motive TemperatureDirect5PublisherFair.Phase.confirm → motive TemperatureDirect5PublisherFair.Phase.closed → motive t",
+      "typeHash": "c34e97733ae8fd72cdafa44ea7548b3d7488cd8ba16ae6f36340398164b7a21b",
+      "valueHash": "55e165caf5c45b38f9716d381a7fa7cd232a7a113f254f4773856cd996795b55"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.stopAppend",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.stopAppend.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 4 → motive TemperatureDirect5PublisherFair.Phase.stopAppend → motive t",
+      "typeHash": "3aab8f136dc4c78fcef3efb20f55a8db985f0bd18fdb10e03608a03cdf8a469f",
+      "valueHash": "3472e5433a4b142e7d2dda01ab1a77387386b07e4bbc6f967314fe56a98b8ba0"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.stopAppend.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.stopAppend = 1",
+      "typeHash": "f26d624555744d221b09fdb529bcfec502edca4036a407f12f023246510b8418",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.summaryAppend",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.summaryAppend.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 5 → motive TemperatureDirect5PublisherFair.Phase.summaryAppend → motive t",
+      "typeHash": "5c832e5252d44240f1eb28ad4dc99d2272cc4c83350edd467a1dd723b9619b50",
+      "valueHash": "594164b621ff30e6730b45dcd9a93c97acaae9bbca1178a06243c7a6b904a0ff"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.summaryAppend.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.summaryAppend = 1",
+      "typeHash": "398d873c7dc7d86ba0ec2653be1839b1ca2780aabfde002be8ee5485cbe1a5e2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.terminal",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.terminal.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 3 → motive TemperatureDirect5PublisherFair.Phase.terminal → motive t",
+      "typeHash": "6e1bc988bee332ad3f9eac747e3a63ff93a391e7f69b1b54ea0cde2d762b0267",
+      "valueHash": "5a998287f95a9e2c2eb7d365267f680c450f04ceb284af5a1b946b3986954487"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.terminal.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.terminal = 1",
+      "typeHash": "47b5f2e73d6adbd9193b34f786fa40f4d43df15b0c37384ea7fba8c770394e42",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.terminalFlush",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.terminalFlush.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 6 → motive TemperatureDirect5PublisherFair.Phase.terminalFlush → motive t",
+      "typeHash": "d2c845ccf219164521c1c2c199b3ea0a4162d78618a76c5a740d8033d542d7c4",
+      "valueHash": "12b6d0a86ba271d3fd81bd1b5dee0e6dfbd3047d2972c2310a4b26e375bd27a6"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.terminalFlush.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.terminalFlush = 1",
+      "typeHash": "27b55a4f5adb828860aa08ca618d6d617bc0b7d2d69bdef2ab585ccead796e10",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.wait",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "8ead99283aed73e3cc980d01d8a049b4000ef69a69324d620adf6f7d82dbb29c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.wait.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.Phase → Sort u} → (t : TemperatureDirect5PublisherFair.Phase) → t.ctorIdx = 0 → motive TemperatureDirect5PublisherFair.Phase.wait → motive t",
+      "typeHash": "47a37a99aaf4fb8c180e828678fb135cc679354aa7c1030efdf6ce23179a08cf",
+      "valueHash": "19499db00a7355a0c503792adc054fcfc0b5aadac8d7c2e792eb4d6942edc972"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.Phase.wait.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.Phase.wait = 1",
+      "typeHash": "bc329f9d01bf81811915651de7b891ca3ac6f960c934613f84fed9878183fad2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.ProjectedRun",
+      "kind": "definition",
+      "type": "(Nat → TemperatureDirect5PublisherFair.State) → Prop",
+      "typeHash": "acef01f39f6a91d3eee315a12f78255cac5d37a06ac47a53ac06db7aa286a649",
+      "valueHash": "7d636b716f28aace0a2ea88f73fb48dd38a6a2982a81688902e8295dab340dac"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.absent",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "03e8f06236213ea59853dbd46861d1ea841f7253076ecdb053e18ed233f4e4d9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.absent.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → (t : TemperatureDirect5PublisherFair.RecordState) → t.ctorIdx = 0 → motive TemperatureDirect5PublisherFair.RecordState.absent → motive t",
+      "typeHash": "4eb61873a4028e9a96b3af3df045c03739761fe2087a858e355446857f7232e6",
+      "valueHash": "9c8fd4680005d741c4a5214127aaf6500106209739e9905ac4c1ceb1ddcf06eb"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.absent.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.RecordState.absent = 1",
+      "typeHash": "b8c9480f16ee80cf1bb15d9996954c0be93062bb1089e9d5a21022cda688772c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → (t : TemperatureDirect5PublisherFair.RecordState) → motive TemperatureDirect5PublisherFair.RecordState.absent → motive TemperatureDirect5PublisherFair.RecordState.retained → motive TemperatureDirect5PublisherFair.RecordState.durable → motive t",
+      "typeHash": "97764caeaa711ae7aa291ba8d02dde92ef9c350d6ad88bb069e7eee5b0ec4a6e",
+      "valueHash": "b962d8cf73928f33281f1df93f2ba29475aaaa0c479d07f29cea6636076a90ac"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5PublisherFair.RecordState) → ctorIdx = t.ctorIdx → TemperatureDirect5PublisherFair.RecordState.ctorElimType ctorIdx → motive t",
+      "typeHash": "bb8a45d5d8343a324f25e44417665a7b29e603e10494d8c1fcbff50b87798e69",
+      "valueHash": "5e0481c06932b80f21cb9492da5f5cc47528309239592db7b69c72537a563ca4"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "42b411c36fbe395254ca69b312211cbf9e16551083f11e947977570517b820e3",
+      "valueHash": "4c06117ebf60d98317194d1c539531703e5be1117215e142910c4439bc642181"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.RecordState → Nat",
+      "typeHash": "e363c6592c84d4996d990a240181ca7796ab19af6c701effc5c4b53f3f281447",
+      "valueHash": "854f389065a52d5f210cfae027f12fcef427e8576723e9edd7d0ceaca4fda2cd"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.durable",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "03e8f06236213ea59853dbd46861d1ea841f7253076ecdb053e18ed233f4e4d9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.durable.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → (t : TemperatureDirect5PublisherFair.RecordState) → t.ctorIdx = 2 → motive TemperatureDirect5PublisherFair.RecordState.durable → motive t",
+      "typeHash": "12f61e38f7c9a0dfab8eb3709c7a048c8082481e8c2f89600f84d57858b2bf89",
+      "valueHash": "55232c7b6f2fec178ac12beaf5e0bcb1602faa96a76aba903fa3bfffb14d8e13"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.durable.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.RecordState.durable = 1",
+      "typeHash": "e675b841a1d64568ce5a7a58827071edd790454d1f391fed4f47d8ae402d94aa",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5PublisherFair.RecordState} → x = y → TemperatureDirect5PublisherFair.RecordState.noConfusionType P x y",
+      "typeHash": "5bbcd26d3ec7fcc81a714be92cf20fe3596dd33d762ca181664fa9936949a1df",
+      "valueHash": "d78a86d43276fa011f6e039598638512255bf671e23244dc696af32b45a26764"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5PublisherFair.RecordState → TemperatureDirect5PublisherFair.RecordState → Sort v✝",
+      "typeHash": "ec08f3b40e99b315047fc0fa077b857c167a0fb7aa4a6dc8fadcae610b07abd8",
+      "valueHash": "175faca24b2f5a3ece173f08750a598db662a788a8a073c4a7afa1dacb7300ef"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "822cbf84d34047942884a6865329d8393b0b7883445a1478fba837e17b3eb5f6",
+      "valueHash": "0fbff0ab73c894fa3b628aa9bb89505524044d3ac2ef358b8f87b30821b43b8f"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5PublisherFair.RecordState), TemperatureDirect5PublisherFair.RecordState.ofNat x.ctorIdx = x",
+      "typeHash": "adc2b3673db36182f85beed3aee4eb4e8a5e9daf93605839e0748a3ebd482609",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → motive TemperatureDirect5PublisherFair.RecordState.absent → motive TemperatureDirect5PublisherFair.RecordState.retained → motive TemperatureDirect5PublisherFair.RecordState.durable → (t : TemperatureDirect5PublisherFair.RecordState) → motive t",
+      "typeHash": "78d166b18d0cf61fa1d103035004c2c97bce4ba2863420bb6743ea063538ed2e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → (t : TemperatureDirect5PublisherFair.RecordState) → motive TemperatureDirect5PublisherFair.RecordState.absent → motive TemperatureDirect5PublisherFair.RecordState.retained → motive TemperatureDirect5PublisherFair.RecordState.durable → motive t",
+      "typeHash": "97764caeaa711ae7aa291ba8d02dde92ef9c350d6ad88bb069e7eee5b0ec4a6e",
+      "valueHash": "b962d8cf73928f33281f1df93f2ba29475aaaa0c479d07f29cea6636076a90ac"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.retained",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "03e8f06236213ea59853dbd46861d1ea841f7253076ecdb053e18ed233f4e4d9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.retained.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.RecordState → Sort u} → (t : TemperatureDirect5PublisherFair.RecordState) → t.ctorIdx = 1 → motive TemperatureDirect5PublisherFair.RecordState.retained → motive t",
+      "typeHash": "f467d2ba06d2d810719c25fb17e2abbdf774eb4f7f6026dfae672e0ab69de7ad",
+      "valueHash": "4005d2462e423b42c4f3c8bf68f297d8078d035760b28fb0364b4f8eb26f8ca7"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.RecordState.retained.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5PublisherFair.RecordState.retained = 1",
+      "typeHash": "41d68bc041038c4e8d6c21250bf9cfa4765d40865d265b6df1c1496616ae841b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.State → Sort u} → (t : TemperatureDirect5PublisherFair.State) → ((phase : TemperatureDirect5PublisherFair.Phase) → (stop summary : TemperatureDirect5PublisherFair.RecordState) → (stopRefused summaryRefused : Bool) → motive { phase := phase, stop := stop, summary := summary, stopRefused := stopRefused, summaryRefused := summaryRefused }) → motive t",
+      "typeHash": "1a0b6dd162ca3d410eb07b89f120e728c394ad7535315965b6c5807614be64a0",
+      "valueHash": "486ec74939fb1df27e00c049b91bb930f5db0fe6d9611233ab41cb7abe2127be"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Nat",
+      "typeHash": "481823394032de4d12da12e2cdd746dc61b323fcaeaeff59e52bbfb746b09f09",
+      "valueHash": "22a8f8ab3bf3f667e266b4c09f93acc4e6a32eb4ab3e20dbbb04edc93b9462ee"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.mk",
+      "kind": "constructor",
+      "type": "TemperatureDirect5PublisherFair.Phase → TemperatureDirect5PublisherFair.RecordState → TemperatureDirect5PublisherFair.RecordState → Bool → Bool → TemperatureDirect5PublisherFair.State",
+      "typeHash": "898441a3bb3ca5aa6bf284b01b9c010404544259ae8641be3f607aa051347f2d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {phase : TemperatureDirect5PublisherFair.Phase} {stop summary : TemperatureDirect5PublisherFair.RecordState} {stopRefused summaryRefused : Bool} {phase_1 : TemperatureDirect5PublisherFair.Phase} {stop_1 summary_1 : TemperatureDirect5PublisherFair.RecordState} {stopRefused_1 summaryRefused_1 : Bool}, { phase := phase, stop := stop, summary := summary, stopRefused := stopRefused, summaryRefused := summaryRefused } = { phase := phase_1, stop := stop_1, summary := summary_1, stopRefused := stopRefused_1, summaryRefused := summaryRefused_1 } → phase = phase_1 ∧ stop = stop_1 ∧ summary = summary_1 ∧ stopRefused = stopRefused_1 ∧ summaryRefused = summaryRefused_1",
+      "typeHash": "77f89cc316f2f0b8afcc69a21125f0e8c850e26ab7637843e2766b7376135f6c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (phase : TemperatureDirect5PublisherFair.Phase) (stop summary : TemperatureDirect5PublisherFair.RecordState) (stopRefused summaryRefused : Bool) (phase_1 : TemperatureDirect5PublisherFair.Phase) (stop_1 summary_1 : TemperatureDirect5PublisherFair.RecordState) (stopRefused_1 summaryRefused_1 : Bool), ({ phase := phase, stop := stop, summary := summary, stopRefused := stopRefused, summaryRefused := summaryRefused } = { phase := phase_1, stop := stop_1, summary := summary_1, stopRefused := stopRefused_1, summaryRefused := summaryRefused_1 }) = (phase = phase_1 ∧ stop = stop_1 ∧ summary = summary_1 ∧ stopRefused = stopRefused_1 ∧ summaryRefused = summaryRefused_1)",
+      "typeHash": "d12325e3aeee628f09f675c9787ffa885ab5614d15d3332da96bcdf8d0beff74",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {phase : TemperatureDirect5PublisherFair.Phase} → {stop summary : TemperatureDirect5PublisherFair.RecordState} → {stopRefused summaryRefused : Bool} → {phase' : TemperatureDirect5PublisherFair.Phase} → {stop' summary' : TemperatureDirect5PublisherFair.RecordState} → {stopRefused' summaryRefused' : Bool} → { phase := phase, stop := stop, summary := summary, stopRefused := stopRefused, summaryRefused := summaryRefused } = { phase := phase', stop := stop', summary := summary', stopRefused := stopRefused', summaryRefused := summaryRefused' } → (phase = phase' → stop = stop' → summary = summary' → stopRefused = stopRefused' → summaryRefused = summaryRefused' → P) → P",
+      "typeHash": "c024dadc1daea226ba9642d65ea3b22c173894aad0c9104f4e8ff6eff884d24c",
+      "valueHash": "93bbc10af30c90e5920f594c6eaf475c0b783de16896382a2922151f86c3a9af"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (phase : TemperatureDirect5PublisherFair.Phase) (stop summary : TemperatureDirect5PublisherFair.RecordState) (stopRefused summaryRefused : Bool), sizeOf { phase := phase, stop := stop, summary := summary, stopRefused := stopRefused, summaryRefused := summaryRefused } = 1 + sizeOf phase + sizeOf stop + sizeOf summary + sizeOf stopRefused + sizeOf summaryRefused",
+      "typeHash": "0438a0f362b760d54ce4ba3f3ab2d59f4e970d937c6dbba9a383c91887174ca0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureDirect5PublisherFair.State} → t = t' → TemperatureDirect5PublisherFair.State.noConfusionType P t t'",
+      "typeHash": "dc7d7079e65c2169265f78a2b4b1d9d3573590261b28f8788533d1aa265d5c7b",
+      "valueHash": "1d99a8e5edd332b390e77debd955a84acea930de7891689af0810a4192b84a4a"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.State → Sort u",
+      "typeHash": "e9a010c49e071a65072f1ad5216b0cf8ac7af6a49bbec3833f83536e08d93e45",
+      "valueHash": "19d2166924474f0bffe730b4c971c6deb16c5f9c3a5e875f6eb5c2259dc68add"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.phase",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "6097e0220dc4bca3695de36f89e0588604a6bb630b47c9896c19504478f993fa",
+      "valueHash": "9703a70263a1ad7cf2af624bd467b4d835f984bcbd25414af449d56b8f1203aa"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5PublisherFair.State → Sort u} → ((phase : TemperatureDirect5PublisherFair.Phase) → (stop summary : TemperatureDirect5PublisherFair.RecordState) → (stopRefused summaryRefused : Bool) → motive { phase := phase, stop := stop, summary := summary, stopRefused := stopRefused, summaryRefused := summaryRefused }) → (t : TemperatureDirect5PublisherFair.State) → motive t",
+      "typeHash": "0c0cfb2fc82a5096aa8c7e8c395e0d1ffac63166e43cb884623c0f50a7f814d1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5PublisherFair.State → Sort u} → (t : TemperatureDirect5PublisherFair.State) → ((phase : TemperatureDirect5PublisherFair.Phase) → (stop summary : TemperatureDirect5PublisherFair.RecordState) → (stopRefused summaryRefused : Bool) → motive { phase := phase, stop := stop, summary := summary, stopRefused := stopRefused, summaryRefused := summaryRefused }) → motive t",
+      "typeHash": "1a0b6dd162ca3d410eb07b89f120e728c394ad7535315965b6c5807614be64a0",
+      "valueHash": "89004f19e2518cb4dacd986b915a0a13938b0a8139d164d0184399ceeb2539ed"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.stop",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "887c51a5078a63d72a6b391c9932a6e7481e727858359bd437c37d07bd03baae",
+      "valueHash": "cada446344cd58ef319a4fe762f715e007334b51740457597225325b5fc46f74"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.stopRefused",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Bool",
+      "typeHash": "89972a04956354ddd73b4a4dd5e1175b3a85ea566422ac1ad922eeb3aae4f7d9",
+      "valueHash": "59edee5cf8d087c01e9d0d6215c13d39108b22712012957aefcc8f1d5481cd47"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.summary",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "887c51a5078a63d72a6b391c9932a6e7481e727858359bd437c37d07bd03baae",
+      "valueHash": "91a08547a0bc85c92f5be156b383865212843190ec30a57c5ab923b12a778ab0"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.State.summaryRefused",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Bool",
+      "typeHash": "89972a04956354ddd73b4a4dd5e1175b3a85ea566422ac1ad922eeb3aae4f7d9",
+      "valueHash": "d66cca62a9ec0c9cbdeb1327240b0df77c6c2fa3991b1aca21bdc6b8961feb5c"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.certificate",
+      "kind": "definition",
+      "type": "Bool",
+      "typeHash": "baa8d75c2711bbb8e8b1aac110ac95b1c490e21747108e5d30c85fe2cb44a818",
+      "valueHash": "552cd0566d874c1d4f6a43b136ab41b39f7433b81c44f0a221d2620d505eea22"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.closes_after_boundary",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureDirect5PublisherFair.State), TemperatureDirect5PublisherFair.ProjectedRun run → TemperatureDirect5PublisherFair.Fair run → ∃ n, (run n).phase = TemperatureDirect5PublisherFair.Phase.closed ∧ (run n).stop = TemperatureDirect5PublisherFair.RecordState.durable ∧ (run n).summary = TemperatureDirect5PublisherFair.RecordState.durable",
+      "typeHash": "c45f2a05b3e9c0a99abb691568a34dd20cbd72695fb437ba306860bba0d16ad2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.edge_progress",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureDirect5PublisherFair.State}, s ∈ TemperatureDirect5PublisherFair.reachable → t ∈ TemperatureDirect5PublisherFair.publisherNext s → TemperatureDirect5PublisherFair.rank t < TemperatureDirect5PublisherFair.rank s ∧ t ∈ TemperatureDirect5PublisherFair.reachable",
+      "typeHash": "713693e9bcfddf762a4fb99378af4a12f7789af7a0634d602c99318601a5e58e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.entry",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State",
+      "typeHash": "753454bbe1b40fde0e6d7249f00483cbd612fd6123da23a7755e343e01479201",
+      "valueHash": "17ba81efc3956e0df0f4a628acfaaecf52aff597a6f2fe78cc7e7bed5209ef57"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.flushControl",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.Phase → TemperatureDirect5PublisherFair.State",
+      "typeHash": "5d1fb3f854669b470183e11f9592eef313316a002968ee2a7b34fa000d71dd28",
+      "valueHash": "cc6e909ded21c3d76a992c5db8f8e385243cf620d2d744a778b85be49b09f3b3"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.goodEdges",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Bool",
+      "typeHash": "83d5435eb85e53344e67471402f95ce4409e22d759ede9649142a7e1c2902fd5",
+      "valueHash": "cf7119c146deeb78854247301655a0e213760f325b81a7fb0fdc41acd06e30d6"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.goodState",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Bool",
+      "typeHash": "83d5435eb85e53344e67471402f95ce4409e22d759ede9649142a7e1c2902fd5",
+      "valueHash": "97fd0c183c2d16806c36efb5279175b2e912d186e0ebb73290862d9a8306b931"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.goodState.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublisherFair.Phase → Sort u_1) → (x : TemperatureDirect5PublisherFair.Phase) → (Unit → motive TemperatureDirect5PublisherFair.Phase.closed) → ((x : TemperatureDirect5PublisherFair.Phase) → motive x) → motive x",
+      "typeHash": "646d171d110f3401b7e928c992f999d6cc84cc249de4b1e36c7d4ac2c572929b",
+      "valueHash": "27445a1b335e41b9403e2917ce26a8e406a53d0a84988cfe9df7a1f3df8b6695"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instBEqPhase",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "48bf10a8f6a6993e2426542e43a092e357b85072e1b651d422cf7f5b68bf3ec4",
+      "valueHash": "7683ffa175a50eece261d7546b12fee4c4307434c135a07a9d1d01ec6c5f048d"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instBEqPhase.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.Phase → TemperatureDirect5PublisherFair.Phase → Bool",
+      "typeHash": "b099b079c7c40ee60290db7cc2c93eeaefa865666b07c2227c1646c060ba79b9",
+      "valueHash": "5540593472de9d796b5f073300a86e462bafb95ce7ffbee07e049a3003a2f00d"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instBEqRecordState",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "6eb6b19395f26d11e83071f5591c4f97c11831004ba64e31ccd1a7e21401464f",
+      "valueHash": "ebe1cdd522aebb55190348043fba227184f0527365e2e1b0617be9b907df0862"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instBEqRecordState.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.RecordState → TemperatureDirect5PublisherFair.RecordState → Bool",
+      "typeHash": "d56c7e7f20e515105d9a0bd6a5649f35865ed891595be90f1d1b42854bbddde7",
+      "valueHash": "53eba1a302cf0bcd45c46eaa21492b87d879e6af14a6965931ea987877b02ba8"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instBEqState",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5PublisherFair.State",
+      "typeHash": "6eea1a3d5658251d3326ccdae384964de6431b5d3f613796d9de6d8ce9045ab9",
+      "valueHash": "b35af6989d0aca6fdc8c0e822d21b641f5efc98a683be42f82ae64b76be5d424"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instBEqState.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.State → Bool",
+      "typeHash": "03f8316d5963b96778d4beb94de08e5071d6664be9a765adec1dbf375af67c2c",
+      "valueHash": "caf6678da88e10738302482d092735991f941217e5c5d8d8111bee1ad5f42da9"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instBEqState.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.State → Sort u_1) → (x x_1 : TemperatureDirect5PublisherFair.State) → ((a : TemperatureDirect5PublisherFair.Phase) → (a_1 a_2 : TemperatureDirect5PublisherFair.RecordState) → (a_3 a_4 : Bool) → (b : TemperatureDirect5PublisherFair.Phase) → (b_1 b_2 : TemperatureDirect5PublisherFair.RecordState) → (b_3 b_4 : Bool) → motive { phase := a, stop := a_1, summary := a_2, stopRefused := a_3, summaryRefused := a_4 } { phase := b, stop := b_1, summary := b_2, stopRefused := b_3, summaryRefused := b_4 }) → ((x x_2 : TemperatureDirect5PublisherFair.State) → motive x x_2) → motive x x_1",
+      "typeHash": "496afc49dec85f25d2c2d34dbaec01bccce5bc18b50204fda350262c17a162ba",
+      "valueHash": "4184e662bc12e525ea11e507d716ee17531d2570462f9c2114d87bc3bb83bd56"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instDecidableEqPhase",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "4cfdc6aa477f5de5387a893926940c92ace794a1409bd51f4715c7d5f11b7009",
+      "valueHash": "2d6c8fa50cd6ba4b2c2e17b73788cd64d4495c98ca7f376e158731d2caea9f6d"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instDecidableEqRecordState",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "34b7faab840bfec8d8304f8ab33d47556731a3b6714b6359166ba47fe9b0d99d",
+      "valueHash": "b61f639c6bff978a39039bf9fea080bbce70f0ebbf9d750a79b6ee25e6875af5"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instDecidableEqState",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5PublisherFair.State",
+      "typeHash": "581f6d6546c0024ba979dfe9778cc2e262553bd1b49c27954fe0eb52e03f0221",
+      "valueHash": "ead6c8595a5ac4bd745384961745328db525abcb4ba5bfe4cd5a7253100715a7"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instDecidableEqState.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureDirect5PublisherFair.State) → Decidable (x = x_1)",
+      "typeHash": "192dc012469ed23e6048eda2e5de2069e5c1824d6896691a45795b9989ae9961",
+      "valueHash": "7601516478e18dfc105d0a1c0fcdd22782e394bb78ebba261362474fcee6141f"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instDecidableEqState.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublisherFair.State → TemperatureDirect5PublisherFair.State → Sort u_1) → (x x_1 : TemperatureDirect5PublisherFair.State) → ((a : TemperatureDirect5PublisherFair.Phase) → (a_1 a_2 : TemperatureDirect5PublisherFair.RecordState) → (a_3 a_4 : Bool) → (b : TemperatureDirect5PublisherFair.Phase) → (b_1 b_2 : TemperatureDirect5PublisherFair.RecordState) → (b_3 b_4 : Bool) → motive { phase := a, stop := a_1, summary := a_2, stopRefused := a_3, summaryRefused := a_4 } { phase := b, stop := b_1, summary := b_2, stopRefused := b_3, summaryRefused := b_4 }) → motive x x_1",
+      "typeHash": "3928d09474a21dec782f0e68b3eea9f66413eed7efaa9f32608ef36de3bf52f1",
+      "valueHash": "d92c65d4ecef42a2a3b630502df7c5842870c77ea3826b6de4ef4047d5b6d78d"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprPhase",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5PublisherFair.Phase",
+      "typeHash": "f7256563cca680ef5aa725df043e65bfe603347b6b7e00f202cbbfc83151fb33",
+      "valueHash": "f6348370434b0e0aac0b069416ad9560d460d64670ea1d3094490ee59a268331"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprPhase.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.Phase → Nat → Format",
+      "typeHash": "808b9a1522d5d8394a13b04e224532375eaa76c5ba8b0aaecc26cbb6806ca443",
+      "valueHash": "22276728cc206a23013872b1faa61f9791451ec05170e327a7eca3a57acd1955"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprPhase.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublisherFair.Phase → Sort u_1) → (x : TemperatureDirect5PublisherFair.Phase) → (Unit → motive TemperatureDirect5PublisherFair.Phase.wait) → (Unit → motive TemperatureDirect5PublisherFair.Phase.ack) → (Unit → motive TemperatureDirect5PublisherFair.Phase.flush) → (Unit → motive TemperatureDirect5PublisherFair.Phase.terminal) → (Unit → motive TemperatureDirect5PublisherFair.Phase.stopAppend) → (Unit → motive TemperatureDirect5PublisherFair.Phase.summaryAppend) → (Unit → motive TemperatureDirect5PublisherFair.Phase.terminalFlush) → (Unit → motive TemperatureDirect5PublisherFair.Phase.confirm) → (Unit → motive TemperatureDirect5PublisherFair.Phase.closed) → motive x",
+      "typeHash": "8af75b2c3d9eb5f1c489987cfcd8ff6675bee029c38d7178eaa39ccf978645bf",
+      "valueHash": "a7f0264f1ef0829174143ac7a54a32c6ce7e32ba9f470273536ae4f66979e233"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprRecordState",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "59ff026e82ab367aea470244c3be6b824127152cc87849338aca4d52c437b095",
+      "valueHash": "fc07448c335039be49138d44a329cc0969ae4a590c1ec6b3e59ca3ff48199ee2"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprRecordState.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.RecordState → Nat → Format",
+      "typeHash": "5a0a60ef038600c71867e4be828d77e12879d4bdaa8bbdc8a74cd2e3562a5de8",
+      "valueHash": "4190cca51ff3a8270cfb2740db7ac4eb064798c46061d10ffad3b2c231d9e823"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprRecordState.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublisherFair.RecordState → Sort u_1) → (x : TemperatureDirect5PublisherFair.RecordState) → (Unit → motive TemperatureDirect5PublisherFair.RecordState.absent) → (Unit → motive TemperatureDirect5PublisherFair.RecordState.retained) → (Unit → motive TemperatureDirect5PublisherFair.RecordState.durable) → motive x",
+      "typeHash": "2f328ff9e3bc7ff08ebccd7362ee7d7383d3599a029a044774dfc117db4c298c",
+      "valueHash": "87708f4f539c6aaf2a14de09bb7112d1e74f852b6dae706223842f8d95ac6303"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprState",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5PublisherFair.State",
+      "typeHash": "35c37e59aaf0c28230d60df0ab692b98d740c4e533336e8b8b7481f46f4dd503",
+      "valueHash": "b085dbb3dac721e1f9b138e44b6e65f6efb126553ff5a8aba30fa8c9d67c3d0f"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.instReprState.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Nat → Format",
+      "typeHash": "a179fdce8772786007b19de8013f2b9f8e5776e2f5953288c93f257e146f2410",
+      "valueHash": "9de48285cf159fc721339b7f80954acbd2c1c32c9f52787f516006b251287c6b"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.makeDurable",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.RecordState → TemperatureDirect5PublisherFair.RecordState",
+      "typeHash": "d960e4ca65ee5b7733c70db7ee421d79db5e11a4bdd6c6b6c2abd08827502231",
+      "valueHash": "babb3148c6568126bc4949cedf2e65a869fd3ade8e1df30f6969272ff493fd85"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.makeDurable.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublisherFair.RecordState → Sort u_1) → (x : TemperatureDirect5PublisherFair.RecordState) → (Unit → motive TemperatureDirect5PublisherFair.RecordState.retained) → ((other : TemperatureDirect5PublisherFair.RecordState) → motive other) → motive x",
+      "typeHash": "9f1faa43146e6c91d29460596eef75ba7c0336c3943bb4a09d6af103ef994966",
+      "valueHash": "93e5681b0a4fc1ee305e96dc8a4eb34426a2cd4500d505f20143abe47f27b150"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.phaseCost",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Nat",
+      "typeHash": "05f505d6d41ad5f017d444c193f02b3c28901c0647c6ac4a8e80b82a10322c33",
+      "valueHash": "f19b25843a2c119644f3de08087774df93b97352e17c82404ab852736d224cc4"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.phaseLabel",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.Phase → String",
+      "typeHash": "b5dc7b8cbcf0397cc72dc80dc628f4c38e8c6d34ccf56c00645e2b04ce040181",
+      "valueHash": "38736ef99f923a036ab206c9c607f76589ba77dbaa6e47e01d2b06d4e935f581"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.phaseLabel.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5PublisherFair.Phase → Sort u_1) → (x : TemperatureDirect5PublisherFair.Phase) → (Unit → motive TemperatureDirect5PublisherFair.Phase.stopAppend) → (Unit → motive TemperatureDirect5PublisherFair.Phase.summaryAppend) → (Unit → motive TemperatureDirect5PublisherFair.Phase.terminalFlush) → ((phase : TemperatureDirect5PublisherFair.Phase) → motive phase) → motive x",
+      "typeHash": "208ac39f353235d72418057dea5c73ad13048b97f4969ac4d268495f97da5a31",
+      "valueHash": "523b4dc981afeac67a7dd80ad0f0ce94a85d4816dddfb1cb099268b210820fba"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.publisherNext",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → List TemperatureDirect5PublisherFair.State",
+      "typeHash": "0adfae135e3e0eedf1cadc260dd138bacd0138a29a39d1ae53acb3cd2d7b7999",
+      "valueHash": "efbe605609ae36120f83538b58ef8edb13937a69ce13956726da611efa469f68"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.rank",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → Nat",
+      "typeHash": "05f505d6d41ad5f017d444c193f02b3c28901c0647c6ac4a8e80b82a10322c33",
+      "valueHash": "ec26ae3ace52a8a7cc13d00d072e9ed9c347bc180548cbde339759b7bea0177c"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.rank_nonincreasing",
+      "kind": "theorem",
+      "type": "∀ {run : Nat → TemperatureDirect5PublisherFair.State}, TemperatureDirect5PublisherFair.ProjectedRun run → ∀ {i j : Nat}, i ≤ j → TemperatureDirect5PublisherFair.rank (run j) ≤ TemperatureDirect5PublisherFair.rank (run i)",
+      "typeHash": "a7b26201b32fa16344436c5e345212abddb6f9f0c5455f1220d2549842c1068e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.reachCases",
+      "kind": "definition",
+      "type": "List TemperatureDirect5PublisherFair.State",
+      "typeHash": "3f79fc3d186501d7b47907c40e1b29d011053a1aace3196cf05138a6a2bf025e",
+      "valueHash": "ba69faed1bc4e60cb4852cc20571ab1b9185eab54c6a7bbe0022da18a59fa363"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.reachable",
+      "kind": "definition",
+      "type": "List TemperatureDirect5PublisherFair.State",
+      "typeHash": "3f79fc3d186501d7b47907c40e1b29d011053a1aace3196cf05138a6a2bf025e",
+      "valueHash": "6c56cae0a222d7cb8a11daf9eb684c0d92ebb9805c0c7995a05c22a99b227914"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.reachable_at",
+      "kind": "theorem",
+      "type": "∀ {run : Nat → TemperatureDirect5PublisherFair.State}, TemperatureDirect5PublisherFair.ProjectedRun run → ∀ (n : Nat), run n ∈ TemperatureDirect5PublisherFair.reachable",
+      "typeHash": "39b5f5c625f147bafb62e18cd959d61fef4688732ce5308b6fed93b1aa546aaf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.recordLabel",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.RecordState → String",
+      "typeHash": "0525372a40828337abc05a06b1f2fac1c8f758bab2cd6efda643d1f1e4f33715",
+      "valueHash": "9f2babd4869ee99626e0aad700b22549865a17cbea565d1afddf7b31ba8a8dea"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.state_enabled_or_durable",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5PublisherFair.State}, s ∈ TemperatureDirect5PublisherFair.reachable → (s.phase ≠ TemperatureDirect5PublisherFair.Phase.closed → TemperatureDirect5PublisherFair.publisherNext s ≠ []) ∧ (s.phase = TemperatureDirect5PublisherFair.Phase.closed → s.stop = TemperatureDirect5PublisherFair.RecordState.durable ∧ s.summary = TemperatureDirect5PublisherFair.RecordState.durable)",
+      "typeHash": "cabd173303deb2180e0602e1eba8bcd9e71e2cf7ef9c63bcbd125c072957e12a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.statesUntil",
+      "kind": "definition",
+      "type": "Nat → List TemperatureDirect5PublisherFair.State",
+      "typeHash": "90037010ba649916b0cbafebcdca383f3474c922beb53cfc1556c046f13e3306",
+      "valueHash": "5abf0720f7036c7d98a44af0cec9f8eb918667a8c6287f8e7cf6ba2302775683"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.statesUntil.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (n : Nat) → (Unit → motive 0) → ((n : Nat) → motive n.succ) → motive n",
+      "typeHash": "31738ab792299c733abc31a7956e82d2b57da079a8efe7aa8ffac03d4f3c862d",
+      "valueHash": "f7f958d41072aa794274e82f883f8e2c8ecfb71ad2b17732116a5b5a0e895efd"
+    },
+    {
+      "name": "TemperatureDirect5PublisherFair.vector",
+      "kind": "definition",
+      "type": "TemperatureDirect5PublisherFair.State → String",
+      "typeHash": "49d7f6c41993c9618a5513d2c0596288408be78a5e78f9ed6ec077274d381e25",
+      "valueHash": "5cd54791724e7ec11c7f2660c00c1d2143e12538e8aaddd98080d2a5e0eee2cf"
+    }
+  ]
+}

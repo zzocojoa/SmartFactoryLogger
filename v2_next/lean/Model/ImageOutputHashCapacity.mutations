@@ -1,0 +1,34 @@
+# Deliberate bugs in temporary copies only. Each must fail real theorems and
+# the bounded bad-input #guard, rather than a deliberately broken definition.
+
+mutation halve the legacy decoder peak in the new demand
+-   2 * text_bytes + hash_scratch_bytes
++   1 * text_bytes + hash_scratch_bytes
+
+mutation omit hash scratch from the new demand
+-   2 * text_bytes + hash_scratch_bytes
++   2 * text_bytes + 0
+
+mutation add one byte and lose the exact no-snapshot minimum
+-   2 * text_bytes + hash_scratch_bytes
++   2 * text_bytes + hash_scratch_bytes + 1
+
+mutation silently strengthen retained acceptance from 2T to T
+-   decide (retained <= 2 * text_bytes)
++   decide (retained <= text_bytes)
+
+mutation reject the valid full-retained boundary
+-   decide (retained <= 2 * text_bytes)
++   decide (retained < 2 * text_bytes)
+
+mutation take the larger requested and available scratch loan
+-   min (hash_scratch_bytes - borrowed)
++   max (hash_scratch_bytes - borrowed)
+
+mutation subtract retained strings twice from available loan capacity
+-     (image_output_decode_requirement text_bytes - retained - borrowed)
++     (image_output_decode_requirement text_bytes - retained - retained - borrowed)
+
+mutation request full scratch again despite existing borrowing
+-   min (hash_scratch_bytes - borrowed)
++   min hash_scratch_bytes

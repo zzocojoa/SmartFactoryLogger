@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.ImageOutputHashCapacity",
+  "declarations": [
+    {
+      "name": "ImageOutputHashCapacity.CapacityInvariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Prop",
+      "typeHash": "fd677c4b3a08ec661f4a6fb90f02802112d6231a85b63b96d0098f2554959fc0",
+      "valueHash": "cddafbbcd250cbf6c00974ebf586aab5f32cbd4bc8045d708fd62e9abe43f6c7"
+    },
+    {
+      "name": "ImageOutputHashCapacity.bad_inputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "209b834598aa9bc2825f59f534941f4312a6ae6fe781b5bb36fe62eb7bf3ac09"
+    },
+    {
+      "name": "ImageOutputHashCapacity.bad_inputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((t r b : Nat) → motive (t, r, b)) → motive x",
+      "typeHash": "59804f2bd8efc09c6bd2e38812678c4b8017f39079154892d9a270f0344df3f0",
+      "valueHash": "04757d4f6d7e3734e2013dcc0ae3b37d3b80419b85d124ee67d4d2ca5d893c7e"
+    },
+    {
+      "name": "ImageOutputHashCapacity.borrowed_remaining_scratch",
+      "kind": "theorem",
+      "type": "∀ (text_bytes retained borrowed : Nat), retained ≤ 2 * text_bytes → borrowed ≤ ImageOutputHashCapacity.hash_scratch_bytes → ImageOutputHashCapacity.scratch_loan text_bytes retained borrowed = ImageOutputHashCapacity.hash_scratch_bytes - borrowed ∧ retained + borrowed + ImageOutputHashCapacity.scratch_loan text_bytes retained borrowed ≤ ImageOutputHashCapacity.image_output_decode_requirement text_bytes",
+      "typeHash": "0d6a207cd847f8ec471bcf3bf7f5f248e16644f6951087904329d3f2607b0bc5",
+      "valueHash": null
+    },
+    {
+      "name": "ImageOutputHashCapacity.boundary_text_bytes",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "56e752f0838410af3af4745d377e2c5e1f88f42c88940c9ce7bc3e8c99705244"
+    },
+    {
+      "name": "ImageOutputHashCapacity.bounded_inputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "66941f91e919205051f0331cdb4801f0ba8dff67046319ed9170d8909fce7b56"
+    },
+    {
+      "name": "ImageOutputHashCapacity.differential_inputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "b2ec626bb27092907428b8839d3c72d2c4c283f0f3fc45fc5f0dffefb9d67938"
+    },
+    {
+      "name": "ImageOutputHashCapacity.full_retained_guard_and_scratch",
+      "kind": "theorem",
+      "type": "∀ (text_bytes retained : Nat), (ImageOutputHashCapacity.legacy_retained_allowed text_bytes retained = true ↔ retained ≤ 2 * text_bytes) ∧ (retained ≤ 2 * text_bytes → ImageOutputHashCapacity.hash_scratch_bytes ≤ ImageOutputHashCapacity.image_output_decode_requirement text_bytes - retained)",
+      "typeHash": "ef48d69501bb214a6ce4d2ee2bcc97f89f18e6d2673aee16c3b74a8979984a51",
+      "valueHash": null
+    },
+    {
+      "name": "ImageOutputHashCapacity.hash_scratch_bytes",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "e90454311a978663d65f6b868cca6ca8f61772cf60a48fa5dfdbebf6a127666b"
+    },
+    {
+      "name": "ImageOutputHashCapacity.image_output_decode_requirement",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "57f7f75d5a952f3646c7e784938420891bf1fe08e8519765a4486d325799cfe7",
+      "valueHash": "93542c5e64ca080f422ba048d78dc32ef8a4c0fc0d96fc26b012e1b5ea79b855"
+    },
+    {
+      "name": "ImageOutputHashCapacity.instDecidableCapacityInvariant",
+      "kind": "definition",
+      "type": "(t r b : Nat) → Decidable (ImageOutputHashCapacity.CapacityInvariant t r b)",
+      "typeHash": "f70a6f9b73f0f09a8f180292e8094eef647a1b4c51ba103ef44ee8cb963985ea",
+      "valueHash": "e6ff5640118a5dee3dc1143029b34df43ec3ce5019d329886289dfdafa9fe733"
+    },
+    {
+      "name": "ImageOutputHashCapacity.legacy_decode_peak_covered",
+      "kind": "theorem",
+      "type": "∀ (text_bytes : Nat), 2 * text_bytes ≤ ImageOutputHashCapacity.image_output_decode_requirement text_bytes",
+      "typeHash": "3909ceed7e34d27c0488850a08c784861fc52683e48ac624e31954d3dfeea76b",
+      "valueHash": null
+    },
+    {
+      "name": "ImageOutputHashCapacity.legacy_retained_allowed",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "df479bf86ccc1fbc521b784deb19140f24c85a130ddc726f77128d04b3800389",
+      "valueHash": "97c6d68c8937cf8923c3590a01c4ed6200aa71b48b3fb1227649f2953b24e182"
+    },
+    {
+      "name": "ImageOutputHashCapacity.minimum_boundary",
+      "kind": "theorem",
+      "type": "∀ (text_bytes : Nat), ImageOutputHashCapacity.hash_scratch_bytes ≤ ImageOutputHashCapacity.image_output_decode_requirement text_bytes ∧ (ImageOutputHashCapacity.image_output_decode_requirement text_bytes = ImageOutputHashCapacity.hash_scratch_bytes ↔ text_bytes = 0)",
+      "typeHash": "f054cca030f545795527bb05e31f5e05bab7f2ea6c61df835e4cd7942f0adb84",
+      "valueHash": null
+    },
+    {
+      "name": "ImageOutputHashCapacity.no_snapshot_exact",
+      "kind": "theorem",
+      "type": "ImageOutputHashCapacity.image_output_decode_requirement 0 = ImageOutputHashCapacity.hash_scratch_bytes",
+      "typeHash": "ec6a905a98e498d7c6f5fff2c31f2b965321cfba04217b43e253061d38e3ca9b",
+      "valueHash": null
+    },
+    {
+      "name": "ImageOutputHashCapacity.scratch_loan",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "108a7995eed997d5f01d8392d80c2174cd00e5247a0ccac44fff2d14266ca300",
+      "valueHash": "14f099a392f32f9be730193719fd8e825760fbb95df04ec356d1fe9db0a42f02"
+    }
+  ]
+}

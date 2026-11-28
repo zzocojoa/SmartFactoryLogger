@@ -18,6 +18,8 @@ from typing import Any, Callable, ContextManager, Generator, Mapping, Optional, 
 
 from backend.FacilityData.spot_observation_fact import build_spot_observation_key
 from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, csv_parser_field_limit, csv_record_sizes
+from backend.FacilityData.image_output_content import IMAGE_OUTPUT_DIGEST_SCRATCH_BYTES, image_fact_payload_digest
+from backend.FacilityData.persistence_identity import ImagePersistenceIdentity
 
 
 SPOT_IMAGE_FACT_COLUMNS = [
@@ -148,6 +150,22 @@ def _bounded_fact_rows(
             yield row
 
 
+@dataclass(frozen=True, slots=True)
+class SpotImageManifestSnapshot:
+    fact_path: Path
+    capture_root: Path
+    mode: str
+    row_count: int
+    sha256: str | None
+    identity: tuple[int, int, int, int] | None
+    settings_identity: ImagePersistenceIdentity | None = None
+
+    def matches_file(self) -> bool:
+        info = self.fact_path.lstat()
+        return stat.S_ISREG(info.st_mode) and self.identity == (
+            info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+
+
 @dataclass
 class SpotImageCaptureWriter:
     log_path: Path
@@ -256,6 +274,12 @@ class SpotImageCaptureWriter:
         with self._destination_probe_lock:
             previous = {(item["sink_id"], item["destination_path"]): item["current_storage_availability"]
                         for item in self._destination_probe_results}
+            previous_success = {(item["config_generation"], item["sink_id"], item["destination_path"]):
+                                item.get("last_probe_success_monotonic") for item in self._destination_probe_results}
+            for item in results:
+                key = item["config_generation"], item["sink_id"], item["destination_path"]
+                item["last_probe_success_monotonic"] = (item["probe_checked_monotonic"]
+                                                        if item["probe_status"] == "available" else previous_success.get(key))
             if any(item["current_storage_availability"] == "blocked" for item in results):
                 self._destination_probe_failure_count += 1
                 progress = any(item["current_storage_availability"] == "available"
@@ -371,6 +395,15 @@ class SpotImageCaptureWriter:
         finally:
             _SPOT_IMAGE_FACT_FILE_LOCK.release()
 
+    def manifest_snapshot(self, mode: str) -> SpotImageManifestSnapshot:
+        """Capture the append's retained manifest state without opening the fact."""
+        with _SPOT_IMAGE_FACT_FILE_LOCK:
+            ready = self._manifest_state_ready and self._fact_has_content and self._fact_identity_known
+            return SpotImageManifestSnapshot(
+                self.fact_path.absolute(), self.capture_root.absolute(), mode, int(self._fact_row_count or 0),
+                self._fact_digest.copy().hexdigest() if ready else None, self._fact_identity if ready else None,
+            )
+
     def write_capture(
         self,
         *,
@@ -382,6 +415,7 @@ class SpotImageCaptureWriter:
         link_checked_at: Optional[float],
         observation_snapshot: Optional[Mapping[str, Any]],
         capture_id: Optional[str] = None,
+        on_output: Callable[[str, str, bytes, tuple[int, int, int, int]], None] | None = None,
     ) -> dict[str, str]:
         if self.probe_manual_recovery_required():
             raise RuntimeError("SPOT image probe requires manual recovery")
@@ -429,19 +463,68 @@ class SpotImageCaptureWriter:
             raise RuntimeError("SPOT image capture identity conflicts with stored fact")
 
         output_path.mkdir(parents=True, exist_ok=True)
-        if not self._reuse_capture_file(image_path, image_bytes):
+        expected_image_identity = None
+        if on_output is not None:
+            try:
+                original = image_path.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                expected_image_identity = (original.st_dev, original.st_ino, original.st_size, original.st_mtime_ns)
+        reused_image = self._reuse_capture_file(image_path, image_bytes)
+        if not reused_image:
             tmp_path = image_path.with_suffix(f"{image_path.suffix}.tmp")
-            tmp_path.write_bytes(image_bytes)
+            if tmp_path.write_bytes(image_bytes) != len(image_bytes):
+                raise OSError("SPOT image capture temporary write is incomplete")
+            if on_output is not None:
+                original = tmp_path.lstat()
+                expected_image_identity = (original.st_dev, original.st_ino, original.st_size, original.st_mtime_ns)
             tmp_path.replace(image_path)
+        if on_output is not None:
+            closed = image_path.lstat()
+            closed_identity = closed.st_dev, closed.st_ino, closed.st_size, closed.st_mtime_ns
+            if (not stat.S_ISREG(closed.st_mode) or not closed.st_ino or closed.st_size != len(image_bytes)
+                    or closed_identity != expected_image_identity):
+                raise RuntimeError('SPOT image closed output identity is unavailable')
+            on_output('image_jpeg', 'ALREADY_COMMITTED' if reused_image else 'DATA_WRITTEN',
+                      bytes.fromhex(sha256), closed_identity)
         if existing_fact is not None:
+            if on_output is not None:
+                self._observe_fact_output(existing_fact, 'ALREADY_COMMITTED', on_output)
             return dict(existing_fact)
 
         self._append_fact(fact)
+        if on_output is not None:
+            self._observe_fact_output(fact, 'DATA_WRITTEN', on_output)
         self._remember_fact(fact)
         self._latest_recorded_capture_at = max(captured_at, self._latest_recorded_capture_at or captured_at)
         self.written_count += 1
         self._cleanup_retention(time.time())
         return fact
+
+    def _observe_fact_output(
+        self, fact: Mapping[str, str], result: str,
+        observer: Callable[[str, str, bytes, tuple[int, int, int, int]], None],
+    ) -> None:
+        identity = self._fact_identity_snapshot()
+        if (not self._fact_identity_known or not self._manifest_state_ready or identity is None
+                or identity != self._fact_identity or self._fact_append_is_uncertain()):
+            raise RuntimeError('SPOT image fact closed output identity is unavailable')
+        reservation = (self.payload_reservation(IMAGE_OUTPUT_DIGEST_SCRATCH_BYTES,
+            'image_fact_output_hash_byte_limit', 'image_fact', self.fact_path, self.config_generation)
+            if self.payload_reservation is not None else nullcontext())
+        with reservation:
+            # Only fixed-column aliases and bounded JSON fragments are built.
+            # The observer is an in-memory phase update, not trace/file I/O.
+            digest = image_fact_payload_digest(SPOT_IMAGE_FACT_COLUMNS, fact)
+            try:
+                unchanged = self._fact_identity_snapshot() == identity
+            except OSError:
+                unchanged = False
+            if not unchanged:
+                self._mark_fact_append_uncertain()
+                raise RuntimeError('SPOT image fact changed during output hash')
+            observer('image_fact', result, digest, identity)
 
     def _reuse_capture_file(self, path: Path, expected: bytes) -> bool:
         try:

@@ -1,0 +1,23 @@
+# Compile-valid definition mutations. Official mutate.py checks theorem/guard failures;
+# lean-check.sh independently enforces the frozen .statements definitions.
+
+mutation accept duplicate required names
+-     (names == ["DrainTerminates", "CallerReturns"] || names == ["CallerReturns", "DrainTerminates"])
++     names.all (fun name => name == "DrainTerminates" || name == "CallerReturns")
+
+mutation accept a missing property
+-   if names.length != 2 then false else
+-     (names == ["DrainTerminates", "CallerReturns"] || names == ["CallerReturns", "DrainTerminates"])
++   names.contains "DrainTerminates"
+
+mutation accept an unknown property name
+-     (names == ["DrainTerminates", "CallerReturns"] || names == ["CallerReturns", "DrainTerminates"])
++     (names == ["DrainTerminates", "CallerReturns"] || names == ["CallerReturns", "DrainTerminates"] || names.contains "Other")
+
+mutation omit CallerReturns logical obligation
+-   (∀ behavior, Spec behavior → P behavior) ∧ (∀ behavior, Spec behavior → Q behavior)
++   (∀ behavior, Spec behavior → P behavior) ∧ True
+
+mutation omit DrainTerminates logical obligation
+-   (∀ behavior, Spec behavior → P behavior) ∧ (∀ behavior, Spec behavior → Q behavior)
++   True ∧ (∀ behavior, Spec behavior → Q behavior)

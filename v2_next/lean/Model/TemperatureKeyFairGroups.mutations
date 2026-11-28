@@ -1,0 +1,16 @@
+mutation assign a producer fairness label when an external caller requests close
+-   | .callClose | .done => none
++   | .callClose => some .producer
++   | .done => none
+
+mutation assign callback resolution to the admission fairness group
+-   | .resolve => some .callback
++   | .resolve => some .admission
+
+mutation assign an owner PC update to the publisher fairness group
+-     | some owner => some (.file owner)
++     | some _ => some .publisher
+
+mutation overlook a producer step that also resolves a rejected item
+-       if d.producedChanged || d.frozenChanged then some .producer
++       if (d.producedChanged || d.frozenChanged) && !d.resolvedChanged then some .producer

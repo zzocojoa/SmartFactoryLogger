@@ -1,0 +1,274 @@
+# PREPARED_NOT_EXECUTED. These intended mutations have not been checked.
+# Every configured invariant/property has at least one intended mutation.
+# Root must retain MISSED/UNCOVERED/timeout failures; static coverage is not detection.
+
+mutation advance source interval past its configured domain
+detects TypeOK
+only normal-one
+- !.pc = "starting", !.interval = @ + 1,
++ !.pc = "starting", !.interval = @ + 2,
+
+mutation rebind an admitted original to the later configuration
+detects OriginalBinding
+only normal-one
+- !.target[i] = prod.bound[i]
++ !.target[i] = prod.config
+
+mutation create two pending obligations in each sink for one acceptance
+detects ObligationConservation
+only normal-one
+- out.counts[s][st] + IF st = "PENDING" THEN 1 ELSE 0
++ out.counts[s][st] + IF st = "PENDING" THEN 2 ELSE 0
+
+mutation publish to queue without incrementing native accepted accounting
+detects NativeAccounting
+only normal-one
+- !.enqueued = @ + 1, !.unfinished = @ + 1]
++ !.enqueued = @, !.unfinished = @ + 1]
+
+mutation return the body but retain its active byte lease
+detects BodyOwnership
+only normal-one
+- !.lease = IF retry THEN @ ELSE @ \ {i}
++ !.lease = @
+
+mutation drop the exact untransferred result on fatal native exit
+detects ResultOwnership
+only fatal-metadata
+- LatchNativeFailure ==
+-   /\ native.pc = "fail-latch"
+-   /\ native' = [native EXCEPT !.pc = "retention", !.ownerFailed = TRUE, !.ownerFailureEver = TRUE]
+-   /\ out' = [out EXCEPT !.failed = TRUE]
++ LatchNativeFailure ==
++   /\ native.pc = "fail-latch"
++   /\ native' = [native EXCEPT !.pc = "retention", !.ownerFailed = TRUE, !.ownerFailureEver = TRUE]
++   /\ out' = [out EXCEPT !.failed = TRUE, !.held = NoResult]
+
+mutation admit a metadata receipt at the already full bound
+detects CapacityBounds
+only partial-one
+- Len(out.acks) + out.oldAcks < ReceiptCapacity
++ Len(out.acks) + out.oldAcks <= ReceiptCapacity
+
+mutation rewrite a JPEG on every original retry
+detects NoDoubleDataWrite
+only partial-one
+- !.writes[i]["jpeg"] = IF @ = 0 THEN 1 ELSE @
++ !.writes[i]["jpeg"] = @ + 1
+
+mutation advance revision while acknowledging an older receipt
+detects NoStaleCommit
+only normal-one
+- !.acks = SubSeq(@, AckCount + 1, Len(@)),
++ !.acks = SubSeq(@, AckCount + 1, Len(@)),
++        !.version = [i \in Ids |-> [s \in Sinks |-> out.version[i][s] + IF <<i, s>> \in CommitPairs THEN 1 ELSE 0]],
+
+mutation acknowledge a segment before its own durable commit
+detects OwnDurableAck
+only normal-one
+- out.acks[k].segment <= trace.durable
++ out.acks[k].segment <= trace.durable + 1
+
+mutation leave the native source open after retention cleanup
+detects SourceOwnership
+only normal-one
+- native' = [native EXCEPT !.pc = "physicalreturn", !.source = FALSE,
++ native' = [native EXCEPT !.pc = "physicalreturn", !.source = TRUE,
+
+mutation claim terminal evidence before the summary token is durable
+detects TerminalSourceSettled
+only empty-off
+- /\ trace.summaryToken > 0 /\ trace.durable >= trace.summaryToken
++ /\ trace.summaryToken > 0
+
+mutation accept any terminal record as a clean close
+detects NoFalseClean
+only trace-once
+- ReturnClean ==
+-   /\ caller.pc = "waiting" /\ CompleteClose
++ ReturnClean ==
++   /\ caller.pc = "waiting" /\ trace.terminal
+
+mutation erase a known trace publication failure after recovery
+detects FailureHistory
+only trace-once
+- CompleteTraceWrite ==
+-   /\ trace.pc = "writing" /\ ~TraceMustFail
+-   /\ trace' = [trace EXCEPT !.pc = "idle", !.durable = trace.head,
++ CompleteTraceWrite ==
++   /\ trace.pc = "writing" /\ ~TraceMustFail
++   /\ trace' = [trace EXCEPT !.historicalFailure = FALSE, !.pc = "idle", !.durable = trace.head,
+
+mutation permit replacement just because the caller timed out
+detects ReplacementSafe
+only permanent-metadata-refusal
+- /\ caller.returned /\ ~native.replacementStarted /\ CompleteClose
++ /\ caller.returned /\ ~native.replacementStarted
+
+mutation remove the bounded caller timeout return
+detects CallerReturns
+only permanent-metadata-refusal
+- ReturnTimeout ==
+-   /\ caller.pc = "waiting" /\ caller.deadline
++ ReturnTimeout ==
++   /\ caller.pc = "waiting" /\ FALSE
+
+mutation never append the terminal summary after its stop marker
+detects DrainTerminates
+only normal-one
+- AppendSummaryMarker ==
+-   /\ trace.pc = "idle" /\ TerminalSourcesSettled /\ CanAppendTrace
++ AppendSummaryMarker ==
++   /\ FALSE /\ trace.pc = "idle" /\ TerminalSourcesSettled /\ CanAppendTrace
+
+mutation lose the native work notification
+detects OpenRunEventuallyCommits
+only normal-one
+- WakeNative ==
+-   /\ native.pc = "idlewait"
++ WakeNative ==
++   /\ caller.request /\ native.pc = "idlewait"
+
+mutation commit any old successful sink over newer uncertainty
+detects ObligationConservation
+only stale-uncertain
+- Matching(i, s) == {k \in Ackable :
+-                    out.acks[k].id = i /\ out.acks[k].versions[s] = out.version[i][s]
+-                    /\ out.acks[k].states[s] = DP}
+- CommitPairs == {pair \in Pairs : pair[1] \in out.accepted
+-                   /\ out.state[pair[1]][pair[2]] = DP
+-                   /\ Matching(pair[1], pair[2]) # {}}
++ Matching(i, s) == {k \in Ackable :
++                    out.acks[k].id = i /\ out.acks[k].states[s] = DP}
++ CommitPairs == {pair \in Pairs : pair[1] \in out.accepted
++                   /\ out.state[pair[1]][pair[2]] # "COMMITTED"
++                   /\ Matching(pair[1], pair[2]) # {}}
+
+mutation accept the129th task when the shipped128-task bound is full
+detects CapacityBounds
+only shipped-tasks-full
+- data.unfinished + data.oldTasks < QueueCapacity
++ data.unfinished + data.oldTasks <= QueueCapacity
+
+mutation count both sinks again when the same original retries
+detects ObligationConservation
+only partial-two
+- !.reportedCount = @ + IF r.id \in out.reported THEN 0 ELSE 2,
++ !.reportedCount = @ + 2,
+
+mutation stop an unstarted owner while original queued tasks still need draining
+detects CleanDataDrain
+only shipped-tasks-full
+- \/ (native.pc = "off" /\ (native.recovery # 0 \/ native.initFailure \/ native.ownerFailed
+-              \/ (Len(data.queue) = 0 /\ data.oldTasks = 0 /\ ~native.warmPending))))
++ \/ native.pc = "off")
+
+mutation start metadata publication before dropping decoded workspace and body ownership
+detects MetadataHasNoDecodedBody
+only normal-one
+- IN /\ native' = [native EXCEPT !.pc = "account"]
++ IN /\ native' = [native EXCEPT !.pc = "metadata"]
+
+
+mutation adopt a source onto an already closed physical interval
+detects IntervalBoxOwnership
+only warm-adoption-init-error
+-   /\ native.alive /\ ~native.boxClosed /\ ~native.source
++   /\ native.alive /\ ~native.source
+
+mutation settle original preparation before the native start helper returned
+detects PreparationSettledAfterKick
+only normal-one
+-   /\ prod.pc = "settle" /\ NativeKickReturned /\ AccountAvailable
++   /\ prod.pc = "settle" /\ AccountAvailable
+
+mutation close a current global logical source even when this box captured none
+detects SourceOwnership
+only warm-adoption-init-error
+- !.closed = IF native.extracted > 0 THEN @ \cup {native.extracted} ELSE @,
++ !.closed = @ \cup {native.interval},
+
+mutation lose a previously adopted source when closing the physical interval
+detects IntervalBoxOwnership
+only warm-adoption-one
+- !.extracted = IF native.attached THEN native.interval ELSE 0,
++ !.extracted = 0,
+
+mutation require initializer IO to finish before original source adoption
+detects reach:OfficialReadyWhileWarmIO
+only warm-adoption-one
+-   /\ AccountAvailable /\ prod.installed /\ prod.startPhase = "activate"
++   /\ AccountAvailable /\ prod.installed /\ prod.startPhase = "activate" /\ native.pc # "warmio"
+
+mutation retain the extracted source while claiming its physical thread returned
+detects SourceOwnership
+only warm-adoption-one
+-   /\ native.pc = "physicalreturn" /\ ~native.source
++   /\ native.pc = "sourceclose"
+
+mutation release the account lock before Thread.start returns
+detects IntervalBoxOwnership
+only thread-start-failure
+- !.physical = @ + 1, !.startingLock = TRUE, !.boxClosed = FALSE, !.attached = TRUE,
++ !.physical = @ + 1, !.startingLock = FALSE, !.boxClosed = FALSE, !.attached = TRUE,
+
+mutation deliver the newest queued original before its FIFO predecessor
+detects FifoDeliveryOrder
+only normal-five
+-   /\ LET i == Head(data.queue) IN
++   /\ LET i == data.queue[Len(data.queue)] IN
+
+mutation dequeue a queued successor before the retained recovery original
+detects RecoveryAndHandoverOrder
+only three-source-intervals
+-   /\ native.pc = "idle" /\ native.recovery = 0 /\ data.oldTasks = 0 /\ Len(data.queue) > 0
++   /\ native.pc = "idle" /\ data.oldTasks = 0 /\ Len(data.queue) > 0
+
+mutation start the next native event without relinquishing the old compact result
+detects RecoveryAndHandoverOrder
+only normal-five
+- MetadataRefused ==
+-   /\ native.pc = "metadata" /\ ~ShouldFatal /\ out.held # NoResult /\ ~CanTransfer
+-   /\ native' = [native EXCEPT !.pc = "metadatawait"]
++ MetadataRefused ==
++   /\ native.pc = "metadata" /\ ~ShouldFatal /\ out.held # NoResult /\ ~CanTransfer
++   /\ native' = [native EXCEPT !.pc = "idle"]
+
+mutation restart original data retry after shutdown requested stop
+detects ErrorBoundaryOrder
+only partial-one
+-   /\ native.pc = "retrywait" /\ native.recovery # 0 /\ ~native.stop
++   /\ native.pc = "retrywait" /\ native.recovery # 0
+
+mutation open a new output attempt after the original publisher failed
+detects ErrorBoundaryOrder
+only trace-fatal-before-attempt
+-   /\ native.pc = "attempt" /\ ~out.failed /\ ~out.sealed
++   /\ native.pc = "attempt" /\ ~out.sealed
+
+mutation accept a later original after the publisher failure barrier
+detects ErrorBoundaryOrder
+only error-order-three
+- CanAccept(i) == /\ ~native.stop /\ ~native.ownerFailed /\ ~out.failed /\ ~out.sealed
++ CanAccept(i) == /\ ~native.stop /\ ~native.ownerFailed /\ ~out.sealed
+
+mutation lose the caught source-open failure return after original queue acceptance
+detects reach:AcceptedSourceOpenRefusal
+only trace-fatal-before-attempt
+- FailSourceRegistration ==
+-   /\ AccountAvailable /\ prod.installed /\ prod.pc = "settle"
++ FailSourceRegistration ==
++   /\ FALSE /\ AccountAvailable /\ prod.installed /\ prod.pc = "settle"
+
+mutation bypass eligible durable ACK work at the next trace turn entry
+detects OpenRunEventuallyCommits
+only normal-one
+-   /\ ~AckWorkReady
++   /\ TRUE
+
+mutation omit the restarted original recovery stop exit while warm work is pending
+detects DrainTerminates
+only original-init-restart
+-   /\ (native.pc = "retrywait"
+-        \/ (native.pc = "idle" /\ native.recovery # 0)
++   /\ (native.pc = "retrywait"

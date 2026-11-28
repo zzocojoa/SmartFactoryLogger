@@ -131,6 +131,13 @@ class ApprovedReleaseAssessmentTests(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(result['boundary_count'], 2)
         self.assertNotIn('sequence', boundaries[0])
+        for attempted, boundary in ((dict(records[0], status=503), boundaries),
+                                    (records[0], [boundaries[0], dict(boundaries[1], status=503)])):
+            with self.subTest(status=attempted['status'], boundary_status=boundary[1]['status']):
+                failed = assessment.assess_http(ENDPOINTS[0], [attempted], 1, self.policy,
+                                                boundary_records=boundary)
+                self.assertEqual(failed['status'], 'FAIL')
+                self.assertFalse(failed['promotion_allowed'])
         boundaries[-1] = request(2000000000, 201)
         self.assertEqual(assessment.assess_http(ENDPOINTS[0], records, 1, self.policy,
             boundary_records=boundaries)['status'], 'FAIL')

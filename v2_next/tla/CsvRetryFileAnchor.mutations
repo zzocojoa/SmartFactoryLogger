@@ -1,0 +1,55 @@
+mutation recomputing the name of the file from the buffered row time
+detects NoFalseRecovery
+only original-v1
+- LET chosen == IF files[s].anchor # 0 THEN files[s].anchor ELSE PendingSuffix(s)
++ LET chosen == PendingSuffix(s)
+
+mutation clearing the retained sink anchor on recoverable I/O failure
+detects NoFalseRecovery
+only both-owners
+- !.anchor = IF files[s].pending THEN @ ELSE 0
++ !.anchor = 0
+
+mutation retaining an anchor for a sink without any pending rows
+detects IdleSinkReleasesAnchor
+only empty-v2
+- !.anchor = IF files[s].pending THEN @ ELSE 0
++ !.anchor = @
+
+mutation allocating an anchor for a failed initial file open
+detects FailedOpenHasNoAnchor
+only asymmetric-open
+- ELSE files[s]]
++ ELSE [files[s] EXCEPT !.anchor = SeedSuffix(s)]]
+
+mutation adopting a different partition before the retained outputs drain
+detects DrainsBeforeHandoff
+only both-owners
+- AdoptNext == /\ pc = "drain" /\ route # 3 /\ Drained
++ AdoptNext == /\ pc = "drain" /\ route # 3
+
+mutation carrying the old suffix into the new partition
+detects NewScopeGetsNewFile
+only both-owners
+- IF UsesNewPartition THEN [s \in Sinks |-> [files[s] EXCEPT !.anchor = 0, !.handle = 0]]
++ IF UsesNewPartition THEN [s \in Sinks |-> [files[s] EXCEPT !.handle = 0]]
+
+mutation retaining handles after shutdown
+detects ShutdownClosesHandles
+only both-owners
+- Stop == /\ pc = "drain" /\ route = 3 /\ Drained
+-         /\ files' = [s \in Sinks |-> [files[s] EXCEPT !.anchor = 0, !.handle = 0]]
++ Stop == /\ pc = "drain" /\ route = 3 /\ Drained
++         /\ UNCHANGED files
+
+mutation storing an invalid file suffix
+detects TypeOK
+only original-v1
+- THEN [files[s] EXCEPT !.anchor = SeedSuffix(s), !.handle = SeedSuffix(s)]
++ THEN [files[s] EXCEPT !.anchor = -1, !.handle = SeedSuffix(s)]
+
+mutation repeated flush never releases the retained row
+detects EventuallyDecides
+only original-v1
+- ![s].pending = FALSE, ![s].saved = currentName
++ ![s].pending = TRUE, ![s].saved = currentName

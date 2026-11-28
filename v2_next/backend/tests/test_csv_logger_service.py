@@ -20,6 +20,7 @@ from uuid import uuid4
 from unittest.mock import patch
 from starlette.requests import Request
 from starlette.responses import Response
+from backend.FacilityData.persistence_identity import CSV_PERSISTENCE_IDENTITY_WORKSPACE
 from backend.FacilityData.persistence_validation import validate_csv_persistence_trace
 from backend.FacilityData.persistence_pressure import StoragePressureController
 from backend.FacilityData.metadata_publication import MetadataFile
@@ -426,9 +427,12 @@ class CSVLoggerServiceTests(unittest.TestCase):
             self.assertEqual(set(root.glob("*.csv")), {path, saved})
 
     def test_manifest_csv_reader_mixed_width_rows_keep_independent_storage_bounds(self) -> None:
-        for wide_fields in (["é😀"], ["😀" * (3 * 1024**2 // 4)] * 2):
-            with self.subTest(wide_characters=sum(map(len, wide_fields))):
-                self._assert_manifest_mixed_width_contents(wide_fields)
+        # Flush while processing the same event instead of relying on the
+        # scheduler to let formatting cross the regular flush deadline.
+        with patch("backend.FacilityData.repository.CSV_FLUSH_INTERVAL_SECONDS", 0.0):
+            for wide_fields in (["é😀"], ["😀" * (3 * 1024**2 // 4)] * 2):
+                with self.subTest(wide_characters=sum(map(len, wide_fields))):
+                    self._assert_manifest_mixed_width_contents(wide_fields)
 
     def _assert_manifest_mixed_width_contents(self, wide_fields) -> None:
         from backend.FacilityData.persistence_payload import csv_parser_field_limit
@@ -1948,7 +1952,8 @@ class CSVLoggerServiceTests(unittest.TestCase):
             image_credit = _image_manifest_content_capacity(
                 tmp_dir, str(getattr(config, "SPOT_IMAGE_CAPTURE_PATH", "spot_images") or "spot_images")
             )
-            self.assertEqual(renders, [40 + 42 + runtime_credit + snapshot_credit + manifest_credit + image_credit],
+            self.assertEqual(renders, [40 + 42 + CSV_PERSISTENCE_IDENTITY_WORKSPACE + runtime_credit
+                                       + snapshot_credit + manifest_credit + image_credit],
                              "returned content lost its reservation before metadata serialization")
             self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0)
             self.assertFalse(csv_path.with_suffix(".metadata.json").exists())
@@ -2033,9 +2038,9 @@ class CSVLoggerServiceTests(unittest.TestCase):
             from backend.FacilityData.spot_config_provenance import _snapshot_content_capacity
             snapshot_credit = _snapshot_content_capacity(config, "not_supported", None, None)[1]
             runtime_credit = backend_version._runtime_info_content_capacity(Path(sys.executable).resolve())
-            # Keep the read exactly at the limit after the caller's timestamp
-            # and runtime content reservations; parser admission must still fail.
-            pressure = limit - 5 * (len(original) + 1) - snapshot_credit - 42 - runtime_credit
+            # Keep the source read exactly at the limit after the caller's timestamp,
+            # settings identity and runtime content reservations.
+            pressure = limit - 5 * (len(original) + 1) - snapshot_credit - 42 - runtime_credit - CSV_PERSISTENCE_IDENTITY_WORKSPACE
             try:
                 sys.setprofile(observe_parse)
                 # Use a real missing bundled provenance file so this test
@@ -2784,8 +2789,7 @@ class CSVLoggerServiceTests(unittest.TestCase):
                 self._assert_metadata_decode_failure_credit(operation=operation, registered=registered)
 
     def _assert_metadata_decode_failure_credit(self, *, operation: str, registered: bool) -> None:
-        import logging
-        from logging.handlers import QueueHandler
+        from logging.handlers import BufferingHandler, QueueHandler
         import weakref
         from backend.FacilityData.persistence_payload import decoded_string_bytes
 
@@ -2813,14 +2817,12 @@ class CSVLoggerServiceTests(unittest.TestCase):
             metadata.write_bytes(corrupted)
             observations, errors, releases = [], [], []
             original_reserve = service._reserve_csv_output
+            original_format = json.JSONDecodeError.__str__
 
-            class ObserveError(logging.Handler):
-                def emit(self, record):
-                    if isinstance(record.args, tuple) and record.args and isinstance(record.args[0], json.JSONDecodeError):
-                        error = record.args[0]
-                        errors.append(weakref.ref(error))
-                        observations.append((decoded_string_bytes(error.doc),
-                                             service.get_runtime_state()["pending_payload_bytes"]))
+            def observe_format(error):
+                errors.append(weakref.ref(error))
+                observations.append((decoded_string_bytes(error.doc), service.get_runtime_state()["pending_payload_bytes"]))
+                return original_format(error)
 
             @contextmanager
             def observe_release(size):
@@ -2830,20 +2832,22 @@ class CSVLoggerServiceTests(unittest.TestCase):
                     finally:
                         releases.append(any(reference() is not None for reference in errors))
 
-            handler = ObserveError()
+            retaining_handler = BufferingHandler(8)
             log_queue = queue.Queue()
             queued_handler = QueueHandler(log_queue)
-            service.logger.addHandler(handler)
+            service.logger.addHandler(retaining_handler)
             service.logger.addHandler(queued_handler)
             try:
-                with patch.object(service, "_reserve_csv_output", observe_release):
+                with (patch.object(service, "_reserve_csv_output", observe_release),
+                      patch.object(json.JSONDecodeError, "__str__", observe_format)):
                     update = (service.refresh_spot_observation_fact_manifest_for_csv if operation == "refresh"
                               else service._suppress_spot_observation_fact_manifest_for_csv)
                     result = update(csv_path)
+                retained, = retaining_handler.buffer
             finally:
-                service.logger.removeHandler(handler)
+                service.logger.removeHandler(retaining_handler)
                 service.logger.removeHandler(queued_handler)
-                handler.close()
+                retaining_handler.close()
                 queued_handler.close()
             self.assertIsNone(result)
             self.assertEqual(len(observations), 1)
@@ -2853,11 +2857,12 @@ class CSVLoggerServiceTests(unittest.TestCase):
                                     "metadata decode error outlived its read reservation")
             self.assertEqual(releases, [False], "Read credit returned while the decode error still held its source")
             self.assertTrue(all(reference() is None for reference in errors))
-            # The application's QueueHandler formats before queueing; its
-            # retained record must not keep the raw error/traceback alive.
+            self.assertIsInstance(retained.args[0], str)
+            self.assertIsNone(retained.exc_info)
             queued = log_queue.get_nowait()
             self.assertIsNone(queued.args)
             self.assertIsNone(queued.exc_info)
+            self.assertEqual(retained.getMessage(), queued.getMessage())
             self.assertIn("line", queued.getMessage())
             self.assertTrue(log_queue.empty())
             if registered:
@@ -4965,7 +4970,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                     recovered = wait_for(lambda state: not state["csv_sidecar_pending"],
                                          "Metadata stayed pending after budget recovered")
                     self.assertGreaterEqual(len(reads), 1)
-                    self.assertEqual(recovered["pending_payload_bytes"], initial["pending_payload_bytes"])
+                    self.assertEqual(recovered["pending_payload_bytes"] - recovered["csv_probe_workspace_bytes"],
+                                     initial["pending_payload_bytes"], "Metadata recovery retained payload credit")
                     self.assertGreaterEqual(recovered["csv_sidecar_write_failure_count"],
                                             failed["csv_sidecar_write_failure_count"])
                     wait_for(lambda state: StoragePressureController().evaluate(
@@ -5310,7 +5316,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                             else:
                                 expected = raw
                         self.assertEqual(staged.read_bytes(), expected)
-                        self.assertEqual(state["pending_payload_bytes"], pending["recovery_payload_bytes"])
+                        self.assertEqual(state["pending_payload_bytes"] - state["csv_probe_workspace_bytes"],
+                                         pending["recovery_payload_bytes"])
                     self.assertFalse(service.stop(timeout_sec=5))
                     self.assertEqual(len(writers), 1, "uncertain staging was automatically reopened")
                     self.assertEqual(writer.close_calls, 1)
@@ -6048,13 +6055,14 @@ raise AssertionError('The actual retirement boundary was not reached')
                     self.assertTrue(service.enqueue_detailed(
                         self.create_data("2026-03-09T07:20:25.000", 30.0))["status"] == "ACCEPTED")
                     self.assertTrue(denied.wait(3))
-                    deadline = time.perf_counter() + 3
+                    deadline = time.perf_counter() + 6
                     while time.perf_counter() < deadline:
                         state = service.get_runtime_state()
                         if state["pending_event_count"] == 0 and state["csv_sidecar_pending"]:
                             break
                         time.sleep(.01)
                     self.assertEqual(state["pending_event_count"], 0)
+                    self.assertTrue(state["csv_sidecar_pending"])
                     csv_path, = tmp_dir.glob("Factory_Integrated_Log*.csv")
                     csv_content = csv_path.read_bytes()
                     metadata_path = csv_path.with_suffix(".metadata.json")
@@ -6368,6 +6376,18 @@ raise AssertionError('The actual retirement boundary was not reached')
                 self.assertEqual(result["data_integrity_status"], "NOT_EVALUATED")
                 if not reject_input:
                     self.assertEqual(validate_csv_persistence_trace(paths)["csv_integrity_status"], "NOT_EVALUATED")
+                else:
+                    with self.create_temp_dir() as audit_dir:
+                        command = [sys.executable, str(_TEST_ROOT / "scripts/validate_persistence_outputs.py"),
+                                   "--csv-root", str(tmp_dir), "--output-dir", str(audit_dir / "result")]
+                        for path in paths:
+                            command.extend(("--csv-trace", str(path)))
+                        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=30)
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        report = json.loads((audit_dir / "result/summary.json").read_text(encoding="utf-8"))
+                        self.assertEqual(report["status"], "FAIL")
+                        self.assertEqual(report["gates"]["csv"], "FAIL")
+                        self.assertIn("csv_admissions_rejected", report["csv"]["csv_integrity_issues"])
 
     def test_validator_rejects_metadata_bytes_changed_after_close(self) -> None:
         with self.create_temp_dir() as tmp_dir:
@@ -6391,6 +6411,26 @@ raise AssertionError('The actual retirement boundary was not reached')
                           "metadata bytes no longer match the runtime closeout proof")
             self.assertEqual(result["metadata_bytes_status"], "INCOMPLETE")
             self.assertEqual(metadata_path.read_bytes(), amended)
+            with self.create_temp_dir() as audit_dir:
+                command = [sys.executable, str(_TEST_ROOT / "scripts/validate_persistence_outputs.py"),
+                           "--csv-root", str(tmp_dir), "--output-dir", str(audit_dir / "result")]
+                for path in paths:
+                    command.extend(("--csv-trace", str(path)))
+                compared = subprocess.run(command, capture_output=True, text=True, check=False, timeout=30)
+                self.assertEqual(compared.returncode, 1, compared.stderr)
+                storage_report = audit_dir / "result/summary.json"
+                summary = json.loads(storage_report.read_bytes())
+                self.assertEqual(summary["status"], "FAIL")
+                self.assertEqual(summary["gates"]["csv"], "FAIL")
+                assessment = subprocess.run([
+                    sys.executable, str(_TEST_ROOT / "scripts/field-v1028/assess_persistence_operation.py"),
+                    "--storage-audit", str(storage_report), "--storage-audit-sha256",
+                    hashlib.sha256(storage_report.read_bytes()).hexdigest(), "--out", str(audit_dir / "assessment.json"),
+                ], capture_output=True, text=True, check=False, timeout=30)
+                self.assertEqual(assessment.returncode, 1, assessment.stderr)
+                assessed = json.loads((audit_dir / "assessment.json").read_bytes())
+                self.assertEqual((assessed["operational_performance"], assessed["storage_gates"]["csv"]),
+                                 ("NOT_EVALUATED", "FAIL"))
             metadata_path.write_bytes(original)
             result = validate_csv_persistence_trace(paths, data_roots=[tmp_dir])
             self.assertEqual(result["issues"], [])
@@ -7928,9 +7968,116 @@ raise AssertionError('The actual retirement boundary was not reached')
                         self.assertEqual(row["config_generation"], admission["config_generation"])
                     self.assertEqual(result["data_integrity_status"], "NOT_EVALUATED")
 
+    def test_csv_settings_identity_matches_public_response_and_recorded_generation(self) -> None:
+        from starlette.testclient import TestClient
+        from backend import app as backend_app
+        from backend.FacilityData import service as plc_service_module
+        from backend.FacilityData.drivers import spot_api
+
+        with self.create_temp_dir() as tmp_dir, patch.object(spot_api, "_SPOT_RUNTIME_GIT_COMMIT", "a" * 40):
+            root = tmp_dir / "data"
+            next_root = tmp_dir / "changed-data"
+            service = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            service.start()
+            responses = []
+            try:
+                with (patch.object(backend_app, "logger_service", service),
+                      patch.object(plc_service_module, "logger_service", service)):
+                    client = TestClient(backend_app.app)
+                    try:
+                        for index in range(2):
+                            if index:
+                                self.assertTrue(service.apply_config(log_path=next_root, csv_v1_enabled=True))
+                            config_response = client.get("/api/spot/config")
+                            health_response = client.get("/health")
+                            self.assertEqual(config_response.status_code, 200)
+                            self.assertEqual(health_response.status_code, 200)
+                            identity = config_response.json()["csv_settings_identity"]
+                            self.assertEqual(identity, health_response.json()["csv_settings_identity"])
+                            responses.append(identity)
+                            receipt = service.enqueue_detailed(self.create_data(f"2026-03-09T07:20:{25 + index}.000", 30.0))
+                            self.assertEqual(receipt["status"], "ACCEPTED")
+                    finally:
+                        client.close()
+            finally:
+                self.assertTrue(service.stop(timeout_sec=6))
+            roots = [root, next_root]
+            for destination, response in zip(roots, responses, strict=True):
+                [metadata] = list(destination.glob("*.metadata.json"))
+                recorded = json.loads(metadata.read_text(encoding="utf-8-sig"))["csv_settings_identity"]
+                self.assertEqual(response, recorded)
+            first, latest = responses
+            self.assertLess(first["config_generation"], latest["config_generation"])
+            self.assertNotEqual(first["settings_fingerprint_sha256"], latest["settings_fingerprint_sha256"])
+            traces = sorted(tmp_dir.rglob("*.trace.jsonl"))
+            result = validate_csv_persistence_trace(traces, data_roots=roots)["csv_settings_identity"]
+            self.assertEqual(result, {"status": "VERIFIED", "latest": latest, "issues": []})
+            audit_dir = tmp_dir / "audit"
+            audit_script = _TEST_ROOT / "scripts" / "validate_persistence_outputs.py"
+            command = [sys.executable, str(audit_script), "--output-dir", str(audit_dir)]
+            for root in roots:
+                command.extend(("--csv-root", str(root)))
+            for trace in traces:
+                command.extend(("--csv-trace", str(trace)))
+            audit = subprocess.run(command, capture_output=True, check=False, timeout=30)
+            self.assertEqual(audit.returncode, 1, audit.stderr)
+            report = json.loads((audit_dir / "summary.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "INCOMPLETE")
+            self.assertEqual(report["csv_settings_identity"], result)
+            self.assertEqual(report["settings_identity"], {"status": "INCOMPLETE", "gates": {
+                "csv": "VERIFIED", "temperature": "NOT_EVALUATED", "images": "NOT_EVALUATED"}})
+            self.assertEqual(report["contract_version"], "PERSISTENCE_OUTPUT_AUDIT_V1")
+            self.assertEqual(report["tool_sha256"], hashlib.sha256(audit_script.read_bytes()).hexdigest())
+
+            for scenario in ("wrong_build", "legacy_missing"):
+                with self.subTest(scenario=scenario):
+                    copy_dir = tmp_dir / scenario
+                    copy_dir.mkdir()
+                    copies = []
+                    modified = 0
+                    for number, source in enumerate(traces):
+                        copy_path = copy_dir / f"{number}-{source.name}"
+                        lines = [json.loads(line) for line in source.read_text(encoding="utf-8").splitlines()]
+                        for line in lines:
+                            if line.get("kind") == "config_activated":
+                                if scenario == "wrong_build":
+                                    line["csv_settings_identity"]["build_git_commit"] = "b" * 40
+                                else:
+                                    del line["csv_settings_identity"]
+                                modified += 1
+                        copy_path.write_bytes(b"".join(json.dumps(line).encode("utf-8") + b"\n" for line in lines))
+                        copies.append(copy_path)
+                    self.assertEqual(modified, 2)
+                    result = validate_csv_persistence_trace(copies, data_roots=roots)["csv_settings_identity"]
+                    self.assertEqual(result["status"], "FAIL" if scenario == "wrong_build" else "NOT_EVALUATED")
+                    if scenario == "wrong_build":
+                        self.assertIn("csv_settings_identity_manifest_mismatch", result["issues"])
+
+    def test_csv_settings_identity_without_build_stays_not_evaluated(self) -> None:
+        from backend.FacilityData.drivers import spot_api
+
+        with self.create_temp_dir() as root, patch.object(spot_api, "_SPOT_RUNTIME_GIT_COMMIT", None):
+            service = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True)
+            service.start()
+            try:
+                receipt = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
+                self.assertEqual(receipt["status"], "ACCEPTED")
+            finally:
+                self.assertTrue(service.stop(timeout_sec=6))
+            identity = service.get_csv_settings_identity()
+            self.assertIsNone(identity["build_git_commit"])
+            result = validate_csv_persistence_trace(sorted(root.rglob("*.trace.jsonl")), data_roots=[root])
+            self.assertEqual(result["metadata_contract_status"], "VERIFIED")
+            self.assertEqual(result["csv_settings_identity"], {"status": "NOT_EVALUATED", "latest": identity, "issues": []})
+
     def test_optional_sidecar_runtime_success_is_not_metadata_verification(self) -> None:
+        from backend.FacilityData.drivers import spot_api
+
         for v2 in (False, True):
-            with self.subTest(v2=v2), self.create_temp_dir() as tmp_dir:
+            with (self.subTest(v2=v2), self.create_temp_dir() as tmp_dir,
+                  patch.object(spot_api, "_SPOT_RUNTIME_GIT_COMMIT", "a" * 40)):
                 service = self.create_service(tmp_dir, True, csv_v1_enabled=not v2, csv_v2_enabled=v2)
                 service.apply_config(csv_v2_sidecar_enabled=False)
                 service.start()
@@ -7959,6 +8106,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                 self.assertEqual(result["checked_csv_rows"], 1)
                 self.assertEqual(result["row_bytes_status"], "VERIFIED")
                 self.assertEqual(result["runtime_closeout_status"], "VERIFIED")
+                self.assertEqual(result["csv_settings_identity"]["status"], "NOT_EVALUATED")
                 # The existing strict v2 validator cannot certify absent metadata.
                 # That evidence gap must not fabricate a runtime write failure.
                 self.assertEqual(result["metadata_contract_status"], "INCOMPLETE" if v2 else "NOT_EVALUATED")
@@ -8035,7 +8183,7 @@ raise AssertionError('The actual retirement boundary was not reached')
             Billet_Cycle_ID="C1",
         )
 
-    def capture_partial_csv_batch(self, change_file=None, *, v2=False):
+    def capture_partial_csv_batch(self, change_file=None, *, v2=False, seed_existing=False, row_count=20):
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True, csv_v1_enabled=not v2, csv_v2_enabled=v2)
             original_open = Path.open
@@ -8056,7 +8204,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                 def write(self, text):
                     nonlocal failed, writes, failure_bytes
                     writes += 1
-                    if writes == 9 and not failed:  # Header and seven real data rows.
+                    if writes == 9 + int(seed_existing) and not failed:
                         failed = True
                         self.handle.flush()
                         with original_open(self.path, "r", newline="", encoding="utf-8-sig") as reader:
@@ -8082,16 +8230,25 @@ raise AssertionError('The actual retirement boundary was not reached')
             with patch.object(Path, "open", partial_open):
                 service.start()
                 try:
+                    if seed_existing:
+                        release.set()
+                        seed = service.enqueue_detailed(self.create_data("2026-03-09T07:20:24.000", 99.0))
+                        self.assertEqual(seed["status"], "ACCEPTED")
+                        deadline = time.monotonic() + 5
+                        while service.get_runtime_state()["pending_event_count"] and time.monotonic() < deadline:
+                            time.sleep(.01)
+                        self.assertEqual(service.get_runtime_state()["pending_event_count"], 0)
                     receipts = [service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 0.0))]
                     self.assertTrue(entered.wait(2))
                     receipts.extend(service.enqueue_detailed(self.create_data(
-                        f"2026-03-09T07:20:25.{index:03d}", float(index))) for index in range(1, 20))
+                        f"2026-03-09T07:20:25.{index:03d}", float(index))) for index in range(1, row_count))
                 finally:
                     release.set()
                     closed = service.stop(timeout_sec=10)
             self.assertTrue(all(receipt["status"] == "ACCEPTED" for receipt in receipts))
             press_index = header_at_failure.index("MainPress")
-            self.assertEqual([float(row[press_index]) for row in rows_at_failure], list(range(7)))
+            self.assertEqual([float(row[press_index]) for row in rows_at_failure],
+                             ([99] if seed_existing else []) + list(range(7)))
             files = list(tmp_dir.glob("Factory_Integrated_Log*.csv"))
             self.assertEqual(len(files), 1)
             rows = self.read_rows(files[0])[1:]
@@ -8116,6 +8273,23 @@ raise AssertionError('The actual retirement boundary was not reached')
                 self.assertEqual(state["pending_payload_bytes"], 0)
                 self.assertEqual(state["csv_write_failure_count"], 1)
                 self.assertEqual(state["last_csv_write_failure_reason"], "csv_write_or_readback_failed")
+
+    def test_final_csv_batch_retry_preserves_preexisting_rows_and_failure_verdict(self) -> None:
+        # Ten rows are below the regular batch threshold. With the time-based
+        # flush held, the controlled eighth-row write failure occurs in stop().
+        with patch("backend.FacilityData.repository.CSV_FLUSH_INTERVAL_SECONDS", 120):
+            for v2 in (False, True):
+                with self.subTest(v2=v2):
+                    result = self.capture_partial_csv_batch(v2=v2, row_count=10)
+                    press = result["header"].index("MainPress")
+                    self.assertEqual([float(row[press]) for row in result["rows"]], list(range(10)))
+                    self.assertEqual(result["rows"][:7], result["prefix"])
+                    self.assertTrue(result["after_retry"].startswith(result["before_retry"]))
+                    self.assertFalse(result["closed"], "Retry must preserve the shutdown failure verdict")
+                    state = result["state"]
+                    self.assertEqual(state["pending_event_count"], 0)
+                    self.assertEqual(state["pending_payload_bytes"], 0)
+                    self.assertEqual(state["csv_write_failure_count"], 1)
 
     def test_csv_retry_preserves_uncertain_file_bytes(self) -> None:
         # Regression guards for the readback checks introduced by the real
@@ -8143,6 +8317,134 @@ raise AssertionError('The actual retirement boundary was not reached')
                 self.assertEqual((states["COMMITTED"], states["DATA_WRITTEN_EVIDENCE_PENDING"], states["FAILED"]),
                                  (0, 0, 0))
                 self.assertEqual(sum(states.values()), 20)
+
+    def test_csv_retry_reopens_file_started_by_an_earlier_committed_batch(self) -> None:
+        for v2 in (False, True):
+            with self.subTest(v2=v2):
+                result = self.capture_partial_csv_batch(v2=v2, seed_existing=True)
+                press = result["header"].index("MainPress")
+                self.assertEqual([float(row[press]) for row in result["rows"]], [99] + list(range(20)))
+                self.assertEqual(result["state"]["pending_event_count"], 0)
+                self.assertFalse(result["state"]["csv_manual_recovery_required"])
+                self.assertFalse(result["closed"], "historical write failure must remain visible")
+
+    def test_v2_csv_write_retry_keeps_first_row_after_temperature_expires(self) -> None:
+        for append_before_failure in (False, True):
+            with self.subTest(append_before_failure=append_before_failure):
+                self.check_v2_csv_write_retry_after_temperature_expiry(append_before_failure=append_before_failure)
+
+    def check_v2_csv_write_retry_after_temperature_expiry(self, *, append_before_failure: bool) -> None:
+        from backend.FacilityData.freshness import clock_domain_id
+
+        with self.create_temp_dir() as root, patch.object(config, "SPOT_REFRESH_INTERVAL", 1.0):
+            service = self.create_service(root, True, csv_v1_enabled=False, csv_v2_enabled=True)
+            service.apply_config(csv_v2_sidecar_enabled=True, csv_v2_operational_fields_enabled=True,
+                                 csv_v2_temperature_hardening_enabled=True)
+            original_open = Path.open
+            original_write = service._write_csv_record
+            before_and_retry = []
+            retry_written = threading.Event()
+            source_monotonic = time.monotonic()
+            threshold_seconds = 3.0
+
+            class DelayedWriteFailure:
+                def __init__(self, handle):
+                    self.handle = handle
+
+                def __getattr__(self, name):
+                    return getattr(self.handle, name)
+
+                def write(self, text):
+                    if len(before_and_retry) != 1 or text.encode("utf-8") != before_and_retry[0][1]:
+                        return self.handle.write(text)
+                    if append_before_failure:
+                        self.handle.write(text)
+                        self.handle.flush()
+                    time.sleep(max(0.0, source_monotonic + threshold_seconds + 0.05 - time.monotonic()))
+                    raise OSError("injected delayed write failure after first row serialization")
+
+            def delayed_open(path, mode="r", *args, **kwargs):
+                handle = original_open(path, mode, *args, **kwargs)
+                if path.parent == root and path.suffix == ".csv" and mode == "a":
+                    return DelayedWriteFailure(handle)
+                return handle
+
+            def observe_write(handle, path, row, text, columns, values):
+                if "sample_seq" not in columns or values[columns.index("sample_seq")] != "1":
+                    return original_write(handle, path, row, text, columns, values)
+                before_and_retry.append((time.monotonic() - source_monotonic, text.encode("utf-8")))
+                written = original_write(handle, path, row, text, columns, values)
+                retry_written.set()
+                return written
+
+            sample = self.create_data("2026-03-09T07:20:25.000", 30.0).model_copy(update={
+                "Count": 20, "process_phase_candidate": "production_stable",
+                "plc_source_age_ms": 0.0, "plc_source_error": False, "plc_source_usable": True,
+                "plc_source_freshness_threshold_ms": 5000.0,
+                "plc_source_completed_monotonic": source_monotonic, "plc_sample_monotonic": source_monotonic,
+                "plc_clock_domain_id": clock_domain_id(), "spot_clock_domain_id": clock_domain_id(),
+                "spot_last_poll_completed_monotonic": source_monotonic,
+                "spot_last_valid_value_monotonic": source_monotonic,
+                "spot_poll_status": "success", "spot_raw_validity": "valid_temperature",
+                "spot_source_freshness": "fresh", "temperature_value_origin": "current_observation",
+            })
+            with patch.object(Path, "open", delayed_open), patch.object(service, "_write_csv_record", observe_write):
+                service.start()
+                try:
+                    first = service.enqueue_detailed(sample)
+                    self.assertTrue(retry_written.wait(12), "CSV did not retry the failed data write")
+                    control = service.enqueue_detailed(sample.model_copy(update={
+                        "Time": "2026-03-09T07:20:26.000", "plc_source_usable": False,
+                    }))
+                finally:
+                    closed = service.stop(timeout_sec=10)
+
+            self.assertEqual([first["status"], control["status"]], ["ACCEPTED", "ACCEPTED"])
+            self.assertGreaterEqual(len(before_and_retry), 2)
+            (first_age, first_bytes), (retry_age, retry_bytes) = before_and_retry[:2]
+            self.assertLess(first_age, threshold_seconds)
+            for age, serialized in before_and_retry[1:]:
+                self.assertGreater(age, threshold_seconds)
+                self.assertEqual(first_bytes, serialized)
+            path, = self.list_v2_files(root)
+            with path.open(encoding="utf-8-sig", newline="") as handle:
+                saved, later = list(csv.DictReader(handle, strict=True))
+            self.assertEqual(path.read_bytes().splitlines(keepends=True)[1], first_bytes)
+            comparison = ("sample_seq", "spot_effective_freshness_at_row", "temperature_output_status",
+                          "process_phase_candidate")
+            self.assertEqual(tuple(saved[key] for key in comparison), ("1", "fresh", "valid", "production_stable"))
+            self.assertEqual(tuple(later[key] for key in comparison), ("2", "stale", "stale", "unknown"))
+            self.assertEqual(float(saved["Temperature"]), 100.0)
+            self.assertEqual(later["Temperature"], "")
+            self.assertLess(float(saved["spot_effective_age_ms_at_row"]), 3000.0)
+            self.assertGreater(float(later["spot_effective_age_ms_at_row"]), 3000.0)
+            state = service.get_runtime_state()
+            self.assertFalse(closed, "successful retry must preserve the original write failure")
+            self.assertEqual(state["pending_event_count"], 0)
+            self.assertEqual(state["csv_write_failure_count"], 1)
+            traces = sorted(root.rglob("*.trace.jsonl"))
+            entries = [json.loads(line) for trace in traces for line in trace.read_text(encoding="utf-8").splitlines()]
+            starts = [entry for entry in entries if entry.get("kind") == "csv_file_start"]
+            outputs = [entry for entry in entries if entry.get("kind") == "csv_row_data"]
+            self.assertEqual(len(starts), 2)
+            self.assertEqual([entry["producer_seq"] for entry in outputs],
+                             [first["producer_seq"], control["producer_seq"]])
+            self.assertEqual(outputs[0]["file_extent_id"], starts[0 if append_before_failure else 1]["file_extent_id"])
+            self.assertEqual(outputs[1]["file_extent_id"], starts[1]["file_extent_id"])
+            audit = validate_csv_persistence_trace(traces, data_roots=[root])
+            self.assertEqual(audit["checked_csv_rows"], 2, audit["issues"])
+            self.assertEqual(audit["file_extent_status"], "VERIFIED", audit["issues"])
+            self.assertEqual(audit["runtime_closeout_status"], "INCOMPLETE", audit["issues"])
+            (root / "first-attempt.row").write_bytes(first_bytes)
+            (root / "retry-attempt.row").write_bytes(retry_bytes)
+            (root / "rv06.json").write_text(json.dumps({
+                "first_age_ms": first_age * 1000.0, "retry_age_ms": retry_age * 1000.0,
+                "threshold_ms": threshold_seconds * 1000.0, "receipts": [first, control],
+                "serialized_attempts": len(before_and_retry),
+                "appended_before_failure": append_before_failure,
+                "closed": closed, "pending_events": state["pending_event_count"],
+                "write_failures": state["csv_write_failure_count"],
+            }, indent=2) + "\n", encoding="utf-8")
 
     def test_csv_retry_does_not_restore_unexpectedly_removed_rows(self) -> None:
         def remove_written_rows(path):
@@ -8379,8 +8681,8 @@ raise AssertionError('The actual retirement boundary was not reached')
             self.assertEqual(sum(len(self.read_rows(path)) - 1 for path in self.list_v1_files(tmp_dir)), 1)
 
     def test_csv_evidence_retry_preserves_written_rows(self) -> None:
-        for v2 in (False, True):
-            with self.subTest(v2=v2), self.create_temp_dir() as tmp_dir:
+        for v2, recover in ((False, True), (True, True), (True, False)):
+            with self.subTest(v2=v2, recover=recover), self.create_temp_dir() as tmp_dir:
                 service = self.create_service(tmp_dir, True, csv_v2_enabled=v2)
                 allow_publish, failed = threading.Event(), threading.Event()
                 original_replace = Path.replace
@@ -8395,6 +8697,11 @@ raise AssertionError('The actual retirement boundary was not reached')
                 with patch.object(Path, "replace", fail_row_evidence):
                     service.start()
                     try:
+                        if not recover:
+                            deadline = time.monotonic() + 5
+                            while time.monotonic() < deadline and not list(tmp_dir.rglob("*.trace.jsonl")):
+                                time.sleep(.01)
+                            self.assertTrue(list(tmp_dir.rglob("*.trace.jsonl")), "producer start was not published")
                         receipts = [service.enqueue_detailed(self.create_data(
                             f"2026-03-09T07:20:25.{index}00", 30.0 + index)) for index in range(2)]
                         self.assertTrue(failed.wait(5), "CSV row evidence failure was not exercised")
@@ -8427,43 +8734,63 @@ raise AssertionError('The actual retirement boundary was not reached')
                             })
                         before_bytes = {path: path.read_bytes() for path in tmp_dir.glob("*.csv")}
                         self.assertEqual(len(before_bytes), 2 if v2 else 1)
+                        from backend.FacilityData.persistence_pressure import storage_pressure_report
+
+                        public = storage_pressure_report(samples=service.get_storage_pressure_samples())
+                        counts = {item["sink_id"]: item["output_states"]["counts"] for item in public["destinations"]
+                                  if item["sink_id"] in ("csv_v1", "csv_v2")}
+                        self.assertEqual(counts, {sink: outcomes["current_state_counts"][sink]
+                                                  for sink in ("csv_v1", "csv_v2") if sink == "csv_v1" or v2})
                         self.assertTrue(all(len(self.read_rows(path)) == 3 for path in before_bytes))
-                        allow_publish.set()
-                        deadline = time.monotonic() + 5
-                        while time.monotonic() < deadline:
-                            after = service.get_runtime_state()
-                            if after["pending_event_count"] == 0:
-                                break
-                            time.sleep(.01)
-                        self.assertEqual(after["pending_event_count"], 0, "recovered evidence did not release CSV events")
-                        self.assertEqual(after["csv_data_written_evidence_pending_count"], 0)
-                        outcomes = after["csv_persistence_outcomes"]
-                        self.assertTrue(outcomes["current_state_counts_reconciled"])
-                        for sink in ("csv_v1", "csv_v2"):
-                            selected = sink == "csv_v1" or v2
-                            self.assertEqual(outcomes["current_state_counts"][sink], {
-                                "COMMITTED": 2 if selected else 0, "DATA_WRITTEN_EVIDENCE_PENDING": 0,
-                                "RECOVERY_PENDING": 0, "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
-                            })
-                        self.assertEqual(after["pending_source_payload_bytes"], 0)
-                        with service._runtime_lock:
-                            self.assertEqual(service._pending_decoded_payloads, {},
-                                             "released events still own decoded payload reservations")
-                        self.assertGreaterEqual(after["persistence_trace"]["failure_count"], 1)
+                        if recover:
+                            allow_publish.set()
+                            deadline = time.monotonic() + 5
+                            while time.monotonic() < deadline:
+                                after = service.get_runtime_state()
+                                if after["pending_event_count"] == 0:
+                                    break
+                                time.sleep(.01)
+                            self.assertEqual(after["pending_event_count"], 0, "recovered evidence did not release CSV events")
+                            self.assertEqual(after["csv_data_written_evidence_pending_count"], 0)
+                            outcomes = after["csv_persistence_outcomes"]
+                            self.assertTrue(outcomes["current_state_counts_reconciled"])
+                            for sink in ("csv_v1", "csv_v2"):
+                                selected = sink == "csv_v1" or v2
+                                self.assertEqual(outcomes["current_state_counts"][sink], {
+                                    "COMMITTED": 2 if selected else 0, "DATA_WRITTEN_EVIDENCE_PENDING": 0,
+                                    "RECOVERY_PENDING": 0, "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
+                                })
+                            self.assertEqual(after["pending_source_payload_bytes"], 0)
+                            with service._runtime_lock:
+                                self.assertEqual(service._pending_decoded_payloads, {},
+                                                 "released events still own decoded payload reservations")
                     finally:
-                        allow_publish.set()
+                        if recover:
+                            allow_publish.set()
                         closed = service.stop(timeout_sec=5)
-                self.assertFalse(closed, "evidence recovery erased the historical write failure")
+                self.assertFalse(closed, "CSV stop reported success after a trace publication failure")
+                self.assertIsNone(service.thread)
+                final = service.get_runtime_state()
+                self.assertGreaterEqual(final["persistence_trace"]["failure_count"], 1)
                 # Live sidecar checks also use the aggregate budget. Check its
                 # complete release only after the worker has stopped.
-                self.assertEqual(service.get_runtime_state()["pending_payload_bytes"], 0,
-                                 "stopped worker still owns payload reservations")
+                if recover:
+                    self.assertEqual(final["pending_payload_bytes"], 0,
+                                     "stopped worker still owns payload reservations")
+                else:
+                    self.assertEqual(final["pending_event_count"], 2)
+                    self.assertEqual(final["csv_data_written_evidence_pending_count"], expected_rows)
+                    self.assertGreater(final["persistence_trace"]["pending_records"], 0)
+                    self.assertEqual(final["csv_persistence_outcomes"]["fully_committed_event_count"], 0)
+                    with self.assertRaisesRegex(RuntimeError, "CSV trace evidence remains unresolved"):
+                        service.start()
                 self.assertEqual({path: path.read_bytes() for path in before_bytes}, before_bytes)
-                records = [json.loads(line) for path in tmp_dir.rglob("*.trace.jsonl")
+                traces = sorted(tmp_dir.rglob("*.trace.jsonl"))
+                records = [json.loads(line) for path in traces
                            for line in path.read_text(encoding="utf-8").splitlines()[1:]]
                 evidence = [record for record in records if record["kind"] == "csv_row_data"]
                 sinks = {"csv_v1", "csv_v2"} if v2 else {"csv_v1"}
-                expected = {(receipt["producer_seq"], sink) for receipt in receipts for sink in sinks}
+                expected = {(receipt["producer_seq"], sink) for receipt in receipts for sink in sinks} if recover else set()
                 self.assertEqual(len(evidence), len(expected))
                 self.assertEqual({(record["producer_seq"], record["sink_id"]) for record in evidence}, expected)
                 for record in evidence:
@@ -8476,6 +8803,23 @@ raise AssertionError('The actual retirement boundary was not reached')
                                      record["output_bytes_sha256"])
                     info = path.stat()
                     self.assertEqual((record["file_device"], record["file_id"]), (info.st_dev, info.st_ino))
+                if not recover:
+                    self.assertFalse(any(record["kind"] == "admission_summary" for record in records))
+                audit = validate_csv_persistence_trace(traces, data_roots=[tmp_dir])
+                self.assertEqual(audit["csv_integrity_status"], "INCOMPLETE")
+                self.assertEqual(audit["checked_csv_rows"], expected_rows if recover else 0)
+                if recover:
+                    self.assertEqual(audit["row_bytes_status"], "VERIFIED")
+                    self.assertIn("csv_trace_history_incomplete", audit["csv_integrity_issues"])
+                else:
+                    self.assertEqual(audit["runtime_closeout_status"], "NOT_EVALUATED")
+                (tmp_dir / "rv05.json").write_text(json.dumps({
+                    "recover": recover, "v2": v2, "receipts": receipts,
+                    "pending_before_stop": before["csv_persistence_outcomes"],
+                    "pending_after_stop": final["csv_persistence_outcomes"], "stop_succeeded": closed,
+                    "data_sha256_before_retry": {path.name: hashlib.sha256(data).hexdigest()
+                                                  for path, data in before_bytes.items()}, "csv_audit": audit,
+                }, indent=2) + "\n", encoding="utf-8")
 
     def test_csv_trace_binds_canonical_output_content(self) -> None:
         with self.create_temp_dir() as tmp_dir:
@@ -8563,14 +8907,13 @@ raise AssertionError('The actual retirement boundary was not reached')
             class FailingV2File:
                 def __init__(self, handle):
                     self.handle = handle
-                    self.writes = 0
 
                 def __getattr__(self, name):
                     return getattr(self.handle, name)
 
                 def write(self, text):
-                    self.writes += 1
-                    if self.writes > 1 and not allow_v2.is_set():
+                    # A retry can reopen a file whose header is already present.
+                    if self.handle.tell() > 0 and not allow_v2.is_set():
                         failed.set()
                         raise OSError("injected v2-only write failure")
                     return self.handle.write(text)
@@ -8598,6 +8941,9 @@ raise AssertionError('The actual retirement boundary was not reached')
                             break
                         time.sleep(.01)
                     self.assertEqual(len(committed_v1), 1)
+                    v1_path, = self.list_v1_files(tmp_dir)
+                    self.assertEqual(len(self.read_rows(v1_path)), 2)
+                    v1_before_recovery = v1_path.read_bytes()
                     outcomes = service.get_runtime_state().get("csv_persistence_outcomes")
                     self.assertIsNotNone(outcomes, "partially saved CSV outputs have no separate outcome accounting")
                     self.assertEqual(outcomes["accepted_event_count"], 1)
@@ -8617,6 +8963,7 @@ raise AssertionError('The actual retirement boundary was not reached')
                         "COMMITTED": 0, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 1,
                         "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
                     })
+                    partial = outcomes
                 finally:
                     allow_v2.set()
                     closed = service.stop(timeout_sec=5)
@@ -8633,8 +8980,34 @@ raise AssertionError('The actual retirement boundary was not reached')
                     "COMMITTED": 1, "DATA_WRITTEN_EVIDENCE_PENDING": 0, "RECOVERY_PENDING": 0,
                     "UNCERTAIN": 0, "PENDING": 0, "FAILED": 0,
                 })
-            for path in self.list_v1_files(tmp_dir) + self.list_v2_files(tmp_dir):
-                self.assertEqual(len(self.read_rows(path)), 2)
+            self.assertEqual(self.list_v1_files(tmp_dir), [v1_path])
+            self.assertEqual(v1_path.read_bytes(), v1_before_recovery)
+            v2_path, = self.list_v2_files(tmp_dir)
+            self.assertEqual(len(self.read_rows(v2_path)), 2)
+            traces = sorted(tmp_dir.rglob("*.trace.jsonl"))
+            saved = [record for path in traces for record in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+                     if record.get("kind") == "csv_row_data"]
+            self.assertCountEqual([(record["producer_seq"], record["sink_id"]) for record in saved],
+                                  [(receipt["producer_seq"], "csv_v1"), (receipt["producer_seq"], "csv_v2")])
+            with self.create_temp_dir() as audit_dir:
+                output = audit_dir / "audit"
+                command = [sys.executable, str(_TEST_ROOT / "scripts/validate_persistence_outputs.py"),
+                           "--csv-root", str(tmp_dir), "--output-dir", str(output)]
+                for path in traces:
+                    command.extend(("--csv-trace", str(path)))
+                independent = subprocess.run(command, capture_output=True, text=True, check=False, timeout=30)
+                self.assertEqual(independent.returncode, 1, independent.stderr)
+                report = json.loads((output / "summary.json").read_bytes())
+            self.assertEqual((report["status"], report["gates"]["csv"]), ("FAIL", "FAIL"))
+            self.assertIn("recorded_csv_write_failure", report["csv"]["csv_integrity_issues"])
+            self.assertEqual(report["csv"]["checked_csv_rows"], 2)
+            self.assertEqual(report["csv"]["row_bytes_status"], "VERIFIED")
+            (tmp_dir / "rv03.json").write_text(json.dumps({
+                "receipt": receipt, "partial": partial, "after_retry": outcomes, "stop_succeeded": closed,
+                "v1_sha256_before_retry": hashlib.sha256(v1_before_recovery).hexdigest(),
+                "validator_command": command, "validator_exit": independent.returncode,
+                "validator_report": report,
+            }, indent=2) + "\n", encoding="utf-8")
 
     def test_rejection_only_activation_keeps_its_original_trace_destination(self) -> None:
         with self.create_temp_dir() as tmp_dir:
@@ -9060,8 +9433,13 @@ raise AssertionError('The actual retirement boundary was not reached')
             self.assertTrue(closed)
 
     def test_csv_probe_tracks_current_and_admitted_destinations(self) -> None:
+        from backend.FacilityData import repository
+
         entered, release = threading.Event(), threading.Event()
+        hold_probe, probe_entered = threading.Event(), threading.Event()
+        probe_release, probe_finished = threading.Event(), threading.Event()
         original_open = Path.open
+        original_probe = repository._probe_storage_directory
         with self.create_temp_dir() as tmp_dir:
             old_dir, new_dir = tmp_dir / "old", tmp_dir / "new"
             service = self.create_service(old_dir, True)
@@ -9073,7 +9451,23 @@ raise AssertionError('The actual retirement boundary was not reached')
                         raise TimeoutError("CSV generation test did not release file open")
                 return original_open(path, mode, *args, **kwargs)
 
-            with patch.object(Path, "open", open_file):
+            def probe_directory(directory):
+                if directory == new_dir and hold_probe.is_set():
+                    probe_entered.set()
+                    if not probe_release.wait(5):
+                        raise TimeoutError("CSV disable test did not release the directory probe")
+                return original_probe(directory)
+
+            refresh_probe = service._refresh_csv_storage_probe
+
+            def observed_refresh():
+                refresh_probe()
+                if probe_entered.is_set():
+                    probe_finished.set()
+
+            with (patch.object(Path, "open", open_file),
+                  patch.object(repository, "_probe_storage_directory", probe_directory),
+                  patch.object(service, "_refresh_csv_storage_probe", observed_refresh)):
                 service.start()
                 try:
                     receipt = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
@@ -9104,12 +9498,25 @@ raise AssertionError('The actual retirement boundary was not reached')
                     self.assertEqual(states[0]["config_generation"], new["config_generation"])
                     self.assertEqual(states[0]["probe_status"], "available")
                     self.assertEqual(list(new_dir.glob("*.csv")), [], "probe created synthetic CSV observations")
+                    hold_probe.set()
+                    self.assertTrue(probe_entered.wait(3), "new destination probe did not start")
                     service.apply_config(auto_save=False)
-                    self.assertEqual(service.get_runtime_state()["csv_storage_destinations"], [])
-                    time.sleep(.25)
-                    self.assertEqual(service.get_runtime_state()["csv_storage_destinations"], [])
+                    runtime = service.get_runtime_state()
+                    retained, = runtime["csv_storage_destinations"]
+                    self.assertEqual(
+                        (retained["config_generation"], retained["sink_id"], retained["destination_key"]),
+                        (new["config_generation"], new["sink_id"], new["destination_key"]),
+                    )
+                    self.assertEqual(runtime["csv_probe_workspace_bytes"], 128)
+                    self.assertEqual(runtime["pending_event_count"], 0)
+                    probe_release.set()
+                    self.assertTrue(probe_finished.wait(3), "active probe did not finish")
+                    runtime = service.get_runtime_state()
+                    self.assertEqual(runtime["csv_storage_destinations"], [])
+                    self.assertEqual(runtime["csv_probe_workspace_bytes"], 0)
                 finally:
                     release.set()
+                    probe_release.set()
                     closed = service.stop(timeout_sec=5)
             self.assertTrue(closed)
             csv_path, = old_dir.glob("*.csv")
@@ -9456,6 +9863,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                     recovered = wait_for(lambda state: state["current_storage_availability"] == "available")
                     self.assertEqual(recovered["current_storage_availability"], "available")
                     self.assertEqual(recovered["probe_failure_count"], failed["probe_failure_count"])
+                    self.assertEqual(recovered["probe_status"], "available")
+                    self.assertEqual(recovered["last_probe_error"], "PermissionError")
                     self.assertEqual(recovered["last_success_monotonic"], initial["last_success_monotonic"],
                                      "directory probe was reported as trace publication")
                     self.assertEqual(recovered["committed_segment_seq"], initial["committed_segment_seq"])
@@ -9771,8 +10180,13 @@ raise AssertionError('The actual retirement boundary was not reached')
                     first = service.enqueue_detailed(self.create_data("2026-03-09T07:20:25.000", 30.0))
                     self.assertTrue(started.wait(2))
                     second = service.enqueue_detailed(self.create_data("2026-03-09T07:20:26.000", 31.0))
-                    service.apply_config(log_path=new_dir, csv_v1_enabled=False, csv_v2_enabled=True)
-                    third = service.enqueue_detailed(self.create_data("2026-03-09T07:20:27.000", 32.0))
+                    service.apply_config(auto_save=False)
+                    excluded = service.enqueue_detailed(self.create_data("2026-03-09T07:20:27.000", 99.0))
+                    service.apply_config(auto_save=True, log_path=new_dir, csv_v1_enabled=False, csv_v2_enabled=True,
+                                         csv_v2_sidecar_enabled=True)
+                    third = service.enqueue_detailed(self.create_data("2026-03-09T07:20:28.000", 32.0))
+                    self.assertEqual([first["status"], second["status"], excluded["status"], third["status"]],
+                                     ["ACCEPTED", "ACCEPTED", "DISABLED", "ACCEPTED"])
                     outcomes = service.get_runtime_state()["csv_persistence_outcomes"]
                     self.assertTrue(outcomes["current_state_counts_reconciled"])
                     for sink, count in (("csv_v1", 2), ("csv_v2", 1)):
@@ -9790,10 +10204,12 @@ raise AssertionError('The actual retirement boundary was not reached')
             self.assertEqual(self.list_v2_files(old_dir), [])
             self.assertEqual(self.list_v1_files(new_dir), [])
             self.assertEqual(first["config_generation"], second["config_generation"])
-            self.assertGreater(third["config_generation"], second["config_generation"])
+            self.assertLess(second["config_generation"], excluded["config_generation"])
+            self.assertLess(excluded["config_generation"], third["config_generation"])
             self.assertEqual(second["required_sinks"], ("csv_v1",))
             self.assertEqual(third["required_sinks"], ("csv_v2",))
-            trace_records = [json.loads(line) for path in sorted(tmp_dir.rglob("*.trace.jsonl"))
+            traces = sorted(tmp_dir.rglob("*.trace.jsonl"))
+            trace_records = [json.loads(line) for path in traces
                              for line in path.read_text(encoding="utf-8").splitlines()[1:]]
             admissions = [record for record in trace_records if record["kind"] == "csv_admission"]
             self.assertEqual(len(admissions), 3, "CSV trace omitted per-ID accepted contracts")
@@ -9814,6 +10230,17 @@ raise AssertionError('The actual retirement boundary was not reached')
             self.assertEqual([record["required_sinks"] for record in activations], [["csv_v1"], ["csv_v2"]])
             self.assertEqual([Path(record["admitted_log_dir"]) for record in activations], [old_dir, new_dir])
             self.assertEqual(activations[1]["csv_v2_schema_version"], "2.3.1")
+            exclusions = [record for record in trace_records if record["kind"] == "admission_exclusion_range"]
+            self.assertEqual(len(exclusions), 1)
+            exclusion = exclusions[0]
+            self.assertEqual((exclusion["first_producer_seq"], exclusion["last_producer_seq"]),
+                             (excluded["producer_seq"], excluded["producer_seq"]))
+            self.assertEqual(exclusion["config_generation"], excluded["config_generation"])
+            self.assertEqual((exclusion["status"], exclusion["reason"]), ("DISABLED", "auto_save_disabled"))
+            audit = validate_csv_persistence_trace(traces, data_roots=[tmp_dir])
+            self.assertEqual(audit["checked_csv_rows"], 3, audit["issues"])
+            self.assertEqual(audit["csv_integrity_status"], "VERIFIED", audit["issues"])
+            self.assertEqual(audit["runtime_closeout_status"], "VERIFIED", audit["issues"])
             state = service.get_runtime_state()["persistence_trace"]
             self.assertEqual(state["pending_records"], 0)
             self.assertEqual(state["failure_count"], 0)
