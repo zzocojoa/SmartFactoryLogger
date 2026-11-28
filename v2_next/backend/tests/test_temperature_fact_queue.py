@@ -1135,7 +1135,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                                             (4096, False), (4097, False)):
             with self.subTest(available=available, stop=stop_during_wait), \
                  tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-                paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+                test_root = Path(tmp).resolve()
+                paths = [test_root / name / "spot_observation_fact.csv" for name in ("A", "B")]
                 for name in ("_spot_observation_queue", "_spot_observation_queue_path",
                              "_spot_observation_fact_writer"):
                     stack.enter_context(patch.object(spot_api, name, None))
@@ -1505,7 +1506,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         original_digest = fact_module._file_sha256_digest
         for retired in (False, True):
             with self.subTest(retired=retired), tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-                paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+                test_root = Path(tmp).resolve()
+                paths = [test_root / name / "spot_observation_fact.csv" for name in ("A", "B")]
                 for name in ("_spot_observation_queue", "_spot_observation_queue_path",
                              "_spot_observation_fact_writer"):
                     stack.enter_context(patch.object(spot_api, name, None))
@@ -1630,7 +1632,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 return self.stream.readinto(target)
 
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            path = Path(tmp) / "spot_observation_fact.csv"
+            path = Path(tmp).resolve() / "spot_observation_fact.csv"
             self.assertIsNotNone(SpotObservationFactWriter(path).write_fact(observation(1)))
             original = path.read_bytes()
 
@@ -2364,8 +2366,9 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         blocked = [False]
         original_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            first_path = Path(tmp) / "A" / "spot_observation_fact.csv"
-            second_path = Path(tmp) / "B" / first_path.name
+            test_root = Path(tmp).resolve()
+            first_path = test_root / "A" / "spot_observation_fact.csv"
+            second_path = test_root / "B" / first_path.name
 
             def unavailable(path, mode="r", *args, **kwargs):
                 if blocked[0] and path == first_path and mode in ("a", "r+b"):
@@ -2426,7 +2429,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         blocked = set()
         original_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            paths = [Path(tmp) / name / "spot_observation_fact.csv" for name in ("A", "B")]
+            test_root = Path(tmp).resolve()
+            paths = [test_root / name / "spot_observation_fact.csv" for name in ("A", "B")]
 
             def unavailable(path, mode="r", *args, **kwargs):
                 if path in blocked and mode in ("a", "r+b"):
@@ -2667,7 +2671,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         blocked = [True]
         file_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            paths = [Path(tmp) / str(number) / "spot_observation_fact.csv" for number in range(12)]
+            test_root = Path(tmp).resolve()
+            paths = [test_root / str(number) / "spot_observation_fact.csv" for number in range(12)]
             for path in paths:
                 self.assertTrue(SpotObservationFactWriter(path).ensure_initialized())
 
@@ -2762,7 +2767,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         deny_write = [False]
         original_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            test_root = Path(tmp).resolve()
+            first, second = test_root / "first", test_root / "second"
             first_path = first / "spot_observation_fact.csv"
 
             def unavailable(path, mode="r", *args, **kwargs):
@@ -2867,7 +2873,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         deny_append = [False]
         original_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            test_root = Path(tmp).resolve()
+            first, second = test_root / "first", test_root / "second"
             first_path = first / "spot_observation_fact.csv"
 
             def failing_open(path, mode="r", *args, **kwargs):
@@ -2949,7 +2956,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         hold_append = [False]
         original_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            test_root = Path(tmp).resolve()
+            first, second = test_root / "first", test_root / "second"
             path = first / "spot_observation_fact.csv"
 
             def delayed_open(target, mode="r", *args, **kwargs):
@@ -3071,7 +3079,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         deny_append = [False]
         original_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            first, second = Path(tmp) / "first", Path(tmp) / "second"
+            test_root = Path(tmp).resolve()
+            first, second = test_root / "first", test_root / "second"
             first_path = first / "spot_observation_fact.csv"
 
             def failing_open(path, mode="r", *args, **kwargs):
@@ -3172,7 +3181,8 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
         hold_append = [False]
         original_open = Path.open
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            root, later = Path(tmp) / 'original', Path(tmp) / 'later'
+            test_root = Path(tmp).resolve()
+            root, later = test_root / 'original', test_root / 'later'
             path = root / 'spot_observation_fact.csv'
 
             def delayed_open(target, mode='r', *args, **kwargs):
@@ -3322,7 +3332,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
     async def test_rejected_poll_keeps_display_and_identity(self):
         started, release = threading.Event(), threading.Event()
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            path = Path(tmp) / "spot_observation_fact.csv"
+            path = Path(tmp).resolve() / "spot_observation_fact.csv"
 
             def create_writer():
                 started.set()
@@ -3331,7 +3341,7 @@ class FactPollingTests(unittest.IsolatedAsyncioTestCase):
                 return SpotObservationFactWriter(path)
 
             owner = SpotObservationQueue(create_writer, capacity=1)
-            for name, value in {"LOG_PATH": tmp, "SPOT_OBSERVATION_FACT_ENABLED": True,
+            for name, value in {"LOG_PATH": str(path.parent), "SPOT_OBSERVATION_FACT_ENABLED": True,
                                 "SPOT_URL": "http://spot.test/output"}.items():
                 stack.enter_context(patch.object(spot_api.config, name, value))
             for name, value in {"_spot_observation_queue": owner, "_spot_observation_queue_path": path.resolve(),
