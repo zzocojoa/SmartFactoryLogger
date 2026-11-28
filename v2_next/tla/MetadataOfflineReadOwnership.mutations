@@ -1,0 +1,77 @@
+mutation invalid update lock owner
+detects TypeOK
+only exact
+- /\ readLock'=i /\ c'=[c EXCEPT ![i].pc="guard"]
++ /\ readLock'=Callers+1 /\ c'=[c EXCEPT ![i].pc="guard"]
+
+mutation ignore peer credit
+detects BudgetBound
+only peer-race
+- IF charged+Credit<=Capacity
++ IF Base+Credit<=Capacity
+
+mutation return another owner's credit
+detects Conservation
+only normal
+- /\ charged'=charged-c[i].held
++ /\ charged'=charged-c[i].held-peerHeld
+
+mutation release credit with unclosed handle
+detects LiveOwned
+only retained
+- /\ c'=[c EXCEPT ![i].pc=IF c[i].error THEN "catch" ELSE "use"] /\ charged'=charged
++ /\ c'=[c EXCEPT ![i].pc=IF c[i].error THEN "catch" ELSE "use", ![i].held=0] /\ charged'=charged-Credit
+
+mutation clear successful payload before consumer
+detects UseIntact
+only exact
+- /\ c'=[c EXCEPT ![i].pc=IF c[i].error THEN "catch" ELSE "use"] /\ charged'=charged
++ /\ c'=[c EXCEPT ![i].pc=IF c[i].error THEN "catch" ELSE "use", ![i].root=FALSE] /\ charged'=charged
+
+mutation double return counter
+detects ReleaseOnce
+only exact
+- ![i].callbacks=Pop(i), ![i].releases=@+1]
++ ![i].callbacks=Pop(i), ![i].releases=@+2]
+
+mutation omit payload cleanup
+detects CleanDone
+only consumer-error
+- /\ c'=[c EXCEPT ![i].root=FALSE, ![i].callbacks=Pop(i)]
++ /\ c'=[c EXCEPT ![i].callbacks=Pop(i)]
+
+mutation forget retained reservation map
+detects RetainedOwned
+only retained
+- /\ reservations'=[reservations EXCEPT ![PathOf(i)]=IF handles[PathOf(i)]#0 THEN i ELSE @]
++ /\ reservations'=reservations
+
+mutation bypass uncertain path guard
+detects RetryGuard
+only retry-open
+- ![i].pc=IF failures[PathOf(i)]#0 THEN "blocked" ELSE "reserve",
++ ![i].pc="reserve",
+
+mutation erase uncertain cleanup marker
+detects MarkerStable
+only closed-error
+- /\ failures'=[failures EXCEPT ![PathOf(i)]=i]
++ /\ failures'=[failures EXCEPT ![PathOf(i)]=0]
+
+mutation deliver failed decoded source
+detects NoFailedDelivery
+only decode-error
+- ![i].root=(Failure(i)#2), ![i].raw=(Failure(i)=2)]
++ ![i].root=TRUE, ![i].raw=(Failure(i)=2)]
+
+mutation keep exception raw bytes after catch
+detects CleanupOrder
+only read-error
+- /\ c'=[c EXCEPT ![i].error=FALSE, ![i].raw=FALSE, ![i].result="readError",
++ /\ c'=[c EXCEPT ![i].error=FALSE, ![i].raw=TRUE, ![i].result="readError",
+
+mutation nonterminating clear callback
+detects Progress
+only exact
+- /\ c'=[c EXCEPT ![i].root=FALSE, ![i].callbacks=Pop(i)]
++ /\ c'=c

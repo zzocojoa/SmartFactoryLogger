@@ -1,0 +1,65 @@
+mutation invalid mutex owner
+detects TypeOK
+only exact
+- /\ lock'=1
++ /\ lock'=3
+
+mutation peer bypasses aggregate quota
+detects BudgetBound
+only peer-race
+- /\ IF charged+Peer<=Capacity
++ /\ IF Peer<=Capacity
+
+mutation source refund subtracts peer credit
+detects Conservation
+only peer
+- /\ charged'=charged-r.held
++ /\ charged'=charged-r.held-peer.held
+
+mutation release source credit while raw text live
+detects LiveOwned
+only exact
+- /\ r'=[r EXCEPT !.pc="acquireDropSource", !.raw=0, !.text=0]
++ /\ r'=[r EXCEPT !.pc="acquireDropSource", !.held=0]
+
+mutation open file before reserving source workspace
+detects ReadAdmitted
+only exact
+- /\ r'=[r EXCEPT !.pc=IF Mode=1 THEN "done" ELSE "acquireSource",
++ /\ r'=[r EXCEPT !.pc=IF Mode=1 THEN "done" ELSE "open",
+
+mutation request beyond stat plus one bound
+detects ReadBounded
+only exact
+- !.raw=IF Mode=3 THEN 0 ELSE Received, !.readCount=IF Mode=3 THEN 0 ELSE Received, !.requested=Size+1,
++ !.raw=IF Mode=3 THEN 0 ELSE Received, !.readCount=IF Mode=3 THEN 0 ELSE Received, !.requested=Size+2,
+
+mutation decode despite changed source size
+detects SizeGate
+only growth
+- /\ r'=[r EXCEPT !.pc=IF r.readCount=Size THEN "decode" ELSE "clearSource",
++ /\ r'=[r EXCEPT !.pc="decode",
+
+mutation source credit double refund count
+detects ReleaseOnce
+only exact
+- /\ r'=[r EXCEPT !.pc="done", !.held=0, !.releases=@+1,
++ /\ r'=[r EXCEPT !.pc="done", !.held=0, !.releases=@+2,
+
+mutation leave decoded text in returned frame
+detects CleanDone
+only exact
+- /\ r'=[r EXCEPT !.pc="acquireDropSource", !.raw=0, !.text=0]
++ /\ r'=[r EXCEPT !.pc="acquireDropSource", !.raw=0]
+
+mutation classify downstream hash failure as empty settings
+detects ResultContract
+only hash-error
+- !.result=IF r.hashDone THEN "digest" ELSE IF r.reason \in EmptyReasons THEN "empty" ELSE "error"]
++ !.result=IF r.hashDone THEN "digest" ELSE "empty"]
+
+mutation source cleanup never advances
+detects Progress
+only exact
+- /\ r'=[r EXCEPT !.pc="acquireDropSource", !.raw=0, !.text=0]
++ /\ r'=[r EXCEPT !.pc="clearSource", !.raw=0, !.text=0]

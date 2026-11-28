@@ -1,0 +1,994 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureReceiptEnvelope",
+  "declarations": [
+    {
+      "name": "TemperatureReceiptEnvelope.Acknowledge",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.State",
+      "typeHash": "557edaae952ff55207d98f2c0765bff4124a9d99314fe38c15274fd1f8b181a2",
+      "valueHash": "c09ab3aa234ecbf87405f350f4b49e75c223b6f8c33e96702fedeca69e33218b"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Acknowledge.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State), TemperatureReceiptEnvelope.Acknowledge s = { tokens := s.tokens, receipts := { fifo := TemperatureReceiptOrderCongruence.RetainedAfterAck s.receipts.fifo (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed), expected := TemperatureReceiptOrderCongruence.ReceiptPendingAfter s.receipts.expected (TemperatureReceiptOrderCongruence.ReceiptActualAckBatch s.receipts.fifo (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed)), acked := s.receipts.acked ++ TemperatureReceiptOrderCongruence.ReceiptActualAckBatch s.receipts.fifo (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed), sticky := TemperatureReceiptOrderCongruence.ReceiptChecked s.receipts.sticky s.receipts.expected (TemperatureReceiptOrderCongruence.ReceiptActualAckBatch s.receipts.fifo (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed)) } }",
+      "typeHash": "8dd81537a83449ca88f619d6fbf4c076ab0939e4fbb84b21d9a3a8949141783c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.AppendRecord",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.RecordId → TemperatureReceiptEnvelope.State",
+      "typeHash": "4c138d48d03f2bb7abfb93d77c400e12b16e725c05ecf0018dcdc4af53693a65",
+      "valueHash": "ee35a8b973d2e060aeaa43392be30ddbbf61f6477312e3706f31b0801adac5b3"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.AppendRecord.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State) (id : TemperatureReceiptEnvelope.RecordId), TemperatureReceiptEnvelope.AppendRecord s id = { tokens := TemperatureReceiptEnvelope.AppendTokens s.tokens id, receipts := if TemperatureReceiptEnvelope.IsData id then have __src := s.receipts; { fifo := s.receipts.fifo ++ [id], expected := TemperatureReceiptOrderCongruence.ReceiptExpectedAppend s.receipts.expected id, acked := __src.acked, sticky := __src.sticky } else s.receipts }",
+      "typeHash": "95af994aab123207a218434b37aade10e1ee9293c1b39f75bffb539f2ebb3b78",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.AppendToken",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Nat",
+      "typeHash": "c65eab25c79defc6fdb8b543b5e19006785cacd503ad4abfccb5c8799d9df80e",
+      "valueHash": "981375b15f7117810a0107b7a2ed3d6e1161530e1bea90c0584b165e33a3d5cc"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.AppendToken.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureReceiptEnvelope.Tokens), TemperatureReceiptEnvelope.AppendToken s = if TemperatureReceiptEnvelope.NewSegment s = true then s.next else s.tail",
+      "typeHash": "09a99860126b59f790238c4955abc6bc6fa5d2b1c6aad1395151821535a8c2a2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.AppendTokens",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → TemperatureReceiptEnvelope.RecordId → TemperatureReceiptEnvelope.Tokens",
+      "typeHash": "3fc7c9169f635b763c4017286f07aa284e5f7af54499c76e31d0c8ecde947949",
+      "valueHash": "16845477d8bf0716f4c0572e20fcead54324ba98148e826f1f17dbd37463e1ee"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.AppendTokens.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureReceiptEnvelope.Tokens) (id : TemperatureReceiptEnvelope.RecordId), TemperatureReceiptEnvelope.AppendTokens s id = { assigned := s.assigned ++ [id], token := fun c => if c = id then TemperatureReceiptEnvelope.AppendToken s else s.token c, pending := s.pending ++ [id], committed := s.committed, tail := TemperatureReceiptEnvelope.AppendToken s, next := if TemperatureReceiptEnvelope.NewSegment s = true then s.next + 1 else s.next, tailUsed := if TemperatureReceiptEnvelope.NewSegment s = true then 1 else s.tailUsed + 1, sealed := false }",
+      "typeHash": "89af3e607b959d53c58b6fcd182dac2d628f19eb0aa452487b8134144e25ee43",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Envelope",
+      "kind": "inductive",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Envelope.casesOn",
+      "kind": "definition",
+      "type": "{s : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEnvelope.Envelope s → Sort u} → (t : TemperatureReceiptEnvelope.Envelope s) → ((tokens : TemperatureReceiptEnvelope.TokenEnvelope s.tokens) → (receipts : TemperatureReceiptEnvelope.ReceiptEnvelope s) → motive ⋯) → motive t",
+      "typeHash": "732459f68c2dd87771719640849a54444007ab29cdba42c55ba8d3877d927271",
+      "valueHash": "49581c08f8508eee9f4b92ad7af42aecccc1d04870ec19f6af68520efcefa206"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Envelope.mk",
+      "kind": "constructor",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.TokenEnvelope s.tokens → TemperatureReceiptEnvelope.ReceiptEnvelope s → TemperatureReceiptEnvelope.Envelope s",
+      "typeHash": "bba428d5a30e963a4d84cf92d27dfec7ffbbc381a1249a0a27199d9c8c49fc89",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Envelope.rec",
+      "kind": "recursor",
+      "type": "{s : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEnvelope.Envelope s → Sort u} → ((tokens : TemperatureReceiptEnvelope.TokenEnvelope s.tokens) → (receipts : TemperatureReceiptEnvelope.ReceiptEnvelope s) → motive ⋯) → (t : TemperatureReceiptEnvelope.Envelope s) → motive t",
+      "typeHash": "d4e35e415735f055fa96321641bff99f61a827d7d591c8e02f63abc326c4bbe7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Envelope.recOn",
+      "kind": "definition",
+      "type": "{s : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEnvelope.Envelope s → Sort u} → (t : TemperatureReceiptEnvelope.Envelope s) → ((tokens : TemperatureReceiptEnvelope.TokenEnvelope s.tokens) → (receipts : TemperatureReceiptEnvelope.ReceiptEnvelope s) → motive ⋯) → motive t",
+      "typeHash": "732459f68c2dd87771719640849a54444007ab29cdba42c55ba8d3877d927271",
+      "valueHash": "e2d1d9b94e8f4f00709cd2574045b374e6b826c1c44fae6d2a3897058d7d19ac"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Envelope.receipts",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → TemperatureReceiptEnvelope.ReceiptEnvelope s",
+      "typeHash": "78ad73960cc4a56334a76533e44eabcff165fd9e8854c04afc3fa47ccd37aa3b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Envelope.tokens",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → TemperatureReceiptEnvelope.TokenEnvelope s.tokens",
+      "typeHash": "9f156ed1b75a46cf570b8b04176df8e9c82e7a8f4aee0944e9ca186e31cc0a2a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Flush",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.State",
+      "typeHash": "557edaae952ff55207d98f2c0765bff4124a9d99314fe38c15274fd1f8b181a2",
+      "valueHash": "94f26ded333dff8c762c4a6e221e6b7f321b5127cf8da8f8c31e54f0c7905480"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Flush.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State), TemperatureReceiptEnvelope.Flush s = { tokens := TemperatureReceiptEnvelope.FlushTokens s.tokens, receipts := s.receipts }",
+      "typeHash": "14641b980fa0e98fbeba547deae1579774a067513957973e57eadaeb9e0af9b1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.FlushTokens",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → TemperatureReceiptEnvelope.Tokens",
+      "typeHash": "63c5300fe3ca598a1a5522ea3f2e869cc271cb251f5b83975eea3a32f9fd3400",
+      "valueHash": "e3d8d7ee766c9443917cc90081de01e27a028a55478378a465a0133dbf02f9e1"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.FlushTokens.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureReceiptEnvelope.Tokens), TemperatureReceiptEnvelope.FlushTokens s = match TemperatureReceiptOrderCongruence.FlushSuccess s.pending s.token with | none => s | some (pending, committed) => { assigned := s.assigned, token := s.token, pending := pending, committed := committed, tail := s.tail, next := s.next, tailUsed := s.tailUsed, sealed := s.sealed || committed == s.tail }",
+      "typeHash": "1630d0c792d97a390188da97703215bb634096968179d7e47c3018e2f27107be",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.FlushTokens.match_1",
+      "kind": "definition",
+      "type": "(motive : Option (List TemperatureReceiptEnvelope.RecordId × Nat) → Sort u_1) → (x : Option (List TemperatureReceiptEnvelope.RecordId × Nat)) → (Unit → motive none) → ((pending : List TemperatureReceiptEnvelope.RecordId) → (committed : Nat) → motive (some (pending, committed))) → motive x",
+      "typeHash": "67d629dd928b2f482813ae7ab0be049b52c1a0e054c4286b8f82f322a66b069e",
+      "valueHash": "873885ddd67a8abeb93ceb5547e77aa5b5897ff3ce583dff626cb7c539e6a700"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Init",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State",
+      "typeHash": "3dc138de26c9a92328fc0a2369f9dabb552c415c1555ec5018786a2faae5676f",
+      "valueHash": "11e9fc2f1cbcc78efb8f63196c770c1f84df7111cc2da9c4f909e1ee8d3fcc37"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Init.eq_1",
+      "kind": "theorem",
+      "type": "TemperatureReceiptEnvelope.Init = { tokens := { assigned := [], token := fun x => 0, pending := [], committed := 0, tail := 0, next := 1, tailUsed := 0, sealed := false }, receipts := { fifo := [], expected := [], acked := [], sticky := true } }",
+      "typeHash": "159967e175843f0dcca0731295bc89fe11f560837fd0b29fdf4eb09f5a9fbbd7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.IsData",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.RecordId → Prop",
+      "typeHash": "16e34852e515044277e1bc4e6d8ad82d523ef76b49de7ee9396163418c7df3b2",
+      "valueHash": "d22daa8ce8640a55a1a522b22e46d9acc2a982550932e7e6d92d349c34e23aa1"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.NewSegment",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Bool",
+      "typeHash": "169179914af92334d1a92d1141142199027f8e53e3f513d14d97b2add4295958",
+      "valueHash": "eb9a2151969fed32f77684eae9778e201269920955135b77276e9f137d4b2d70"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.NewSegment.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureReceiptEnvelope.Tokens), TemperatureReceiptEnvelope.NewSegment s = (s.pending.isEmpty || decide (1000 ≤ s.tailUsed) || s.sealed)",
+      "typeHash": "e979d9e4c962efe7103466bb0068ec59e1f32f49e6332069a2764a8328a21734",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope",
+      "kind": "inductive",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.accounted",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.tokens.assigned → TemperatureReceiptEnvelope.IsData id → id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked",
+      "typeHash": "96dca6532685bc857a77c360c4bd9940bbaa1db24c40fc124e3373db7042ae45",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.ackedCommitted",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.acked → s.tokens.token id ≤ s.tokens.committed",
+      "typeHash": "0aa2fbf4bc06cab1632e3cea4f2e120d8419ac51941f1b825b9514f5a619ecc1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.ackedUnique",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → s.receipts.acked.Nodup",
+      "typeHash": "a2264aecbc4b80ae8bef8738c3f7360db70fa1455769ef1b3e6e2d4f14c16b62",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.casesOn",
+      "kind": "definition",
+      "type": "{s : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEnvelope.ReceiptEnvelope s → Sort u} → (t : TemperatureReceiptEnvelope.ReceiptEnvelope s) → ((fifoUnique : s.receipts.fifo.Nodup) → (ackedUnique : s.receipts.acked.Nodup) → (disjoint : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo → ¬id ∈ s.receipts.acked) → (registered : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked → TemperatureReceiptEnvelope.IsData id ∧ id ∈ s.tokens.assigned) → (ackedCommitted : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.acked → s.tokens.token id ≤ s.tokens.committed) → (order : s.receipts.expected = s.receipts.fifo) → (sticky : s.receipts.sticky = true) → (prefixOrdered : TemperatureReceiptOrderCongruence.PrefixPartition (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed) s.receipts.fifo) → (accounted : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.tokens.assigned → TemperatureReceiptEnvelope.IsData id → id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked) → motive ⋯) → motive t",
+      "typeHash": "82e37f73b9608f2309754233d5d29529a73d3ae5a9927df05676ad8610007dbb",
+      "valueHash": "2b43cee70f50954e33b052bee0928e7d3887a4937463e64f9cc14bed66a2f5f5"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.disjoint",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo → ¬id ∈ s.receipts.acked",
+      "typeHash": "da929ecc0e4060e4197a5dee6c25692036c7e4682bd19e46d5a39d0e358fe502",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.fifoUnique",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → s.receipts.fifo.Nodup",
+      "typeHash": "fbd75bf11eaf030e37706639e067a85fac99eca1a4ef7c04c3df192f93fa2dff",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.mk",
+      "kind": "constructor",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, s.receipts.fifo.Nodup → s.receipts.acked.Nodup → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo → ¬id ∈ s.receipts.acked) → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked → TemperatureReceiptEnvelope.IsData id ∧ id ∈ s.tokens.assigned) → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.acked → s.tokens.token id ≤ s.tokens.committed) → s.receipts.expected = s.receipts.fifo → s.receipts.sticky = true → TemperatureReceiptOrderCongruence.PrefixPartition (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed) s.receipts.fifo → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.tokens.assigned → TemperatureReceiptEnvelope.IsData id → id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked) → TemperatureReceiptEnvelope.ReceiptEnvelope s",
+      "typeHash": "3ed2a7f1e4cb1df250516b558cd768263c631c4fd4e44ee0ce415c75b8a26ad3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.order",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → s.receipts.expected = s.receipts.fifo",
+      "typeHash": "f0e6e18ac18f2a6f70fda25e4fb2eb758f6fa6cdfd23208c89d325d807159c16",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.prefixOrdered",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → TemperatureReceiptOrderCongruence.PrefixPartition (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed) s.receipts.fifo",
+      "typeHash": "a8f6346b7fb73e7f03fbdf2ebfdbca12fc2aa44198ecbb0d06c61a5ec418db02",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.rec",
+      "kind": "recursor",
+      "type": "{s : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEnvelope.ReceiptEnvelope s → Sort u} → ((fifoUnique : s.receipts.fifo.Nodup) → (ackedUnique : s.receipts.acked.Nodup) → (disjoint : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo → ¬id ∈ s.receipts.acked) → (registered : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked → TemperatureReceiptEnvelope.IsData id ∧ id ∈ s.tokens.assigned) → (ackedCommitted : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.acked → s.tokens.token id ≤ s.tokens.committed) → (order : s.receipts.expected = s.receipts.fifo) → (sticky : s.receipts.sticky = true) → (prefixOrdered : TemperatureReceiptOrderCongruence.PrefixPartition (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed) s.receipts.fifo) → (accounted : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.tokens.assigned → TemperatureReceiptEnvelope.IsData id → id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked) → motive ⋯) → (t : TemperatureReceiptEnvelope.ReceiptEnvelope s) → motive t",
+      "typeHash": "03ca454ab158be9699db3599eacf70a09ad652f8844a7ab3737b8ee943b20ce9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.recOn",
+      "kind": "definition",
+      "type": "{s : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEnvelope.ReceiptEnvelope s → Sort u} → (t : TemperatureReceiptEnvelope.ReceiptEnvelope s) → ((fifoUnique : s.receipts.fifo.Nodup) → (ackedUnique : s.receipts.acked.Nodup) → (disjoint : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo → ¬id ∈ s.receipts.acked) → (registered : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked → TemperatureReceiptEnvelope.IsData id ∧ id ∈ s.tokens.assigned) → (ackedCommitted : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.acked → s.tokens.token id ≤ s.tokens.committed) → (order : s.receipts.expected = s.receipts.fifo) → (sticky : s.receipts.sticky = true) → (prefixOrdered : TemperatureReceiptOrderCongruence.PrefixPartition (TemperatureReceiptOrderCongruence.Classified s.tokens.token s.tokens.committed) s.receipts.fifo) → (accounted : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.tokens.assigned → TemperatureReceiptEnvelope.IsData id → id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked) → motive ⋯) → motive t",
+      "typeHash": "82e37f73b9608f2309754233d5d29529a73d3ae5a9927df05676ad8610007dbb",
+      "valueHash": "b391fbe59a1e959f9991810b6f8de7cd39385defef7fef4da24dca7d22a22398"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.registered",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.receipts.fifo ∨ id ∈ s.receipts.acked → TemperatureReceiptEnvelope.IsData id ∧ id ∈ s.tokens.assigned",
+      "typeHash": "c24e04103fa59ffb7be7f29e045c1e346da6208efcd3ee3127a5515ebbab1286",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ReceiptEnvelope.sticky",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → s.receipts.sticky = true",
+      "typeHash": "8c06bd61d7bdf52f1890da9627218291be8d0317d0fe20f1d369a6802c0bcdbc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.acked",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Receipts → List TemperatureReceiptEnvelope.RecordId",
+      "typeHash": "bd07a16fbd84bb961ef28eacc4697b8d66f217d27b436cd35a24215d07586768",
+      "valueHash": "3d610eacd82a34bc10306e17f978efc0dc5676cf0d03b7f2dc406fa54bc6c6fe"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEnvelope.Receipts → Sort u} → (t : TemperatureReceiptEnvelope.Receipts) → ((fifo expected acked : List TemperatureReceiptEnvelope.RecordId) → (sticky : Bool) → motive { fifo := fifo, expected := expected, acked := acked, sticky := sticky }) → motive t",
+      "typeHash": "60ce167d3fcd12cf3539c8676df0f1c23a20a6cb90b6f99bac9885297fb19104",
+      "valueHash": "0eac9a0122a6b8edaf8b415f5fe939b1c1f4fa951b5026bf0b74960511b16398"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Receipts → Nat",
+      "typeHash": "21032d1c370e2e272a37d6282b3ddb1b3cbc138996fb5bc4a8126aa93a33a9de",
+      "valueHash": "09a0cbee1642c0b364b53f03e46c7f088ed1c1e29188936a2e52383acee376c5"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.expected",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Receipts → List TemperatureReceiptEnvelope.RecordId",
+      "typeHash": "bd07a16fbd84bb961ef28eacc4697b8d66f217d27b436cd35a24215d07586768",
+      "valueHash": "03d9b02236642888c6749f415e1c509f278806c4055aac071c7e01f0ef2aba70"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.fifo",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Receipts → List TemperatureReceiptEnvelope.RecordId",
+      "typeHash": "bd07a16fbd84bb961ef28eacc4697b8d66f217d27b436cd35a24215d07586768",
+      "valueHash": "1c0a5874cf156e53c14d5b2b0093777d5dbb70daebe0517cb82c03651d27a954"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.mk",
+      "kind": "constructor",
+      "type": "List TemperatureReceiptEnvelope.RecordId → List TemperatureReceiptEnvelope.RecordId → List TemperatureReceiptEnvelope.RecordId → Bool → TemperatureReceiptEnvelope.Receipts",
+      "typeHash": "34b961c08bc419b17003f10f5e6b2cadef916d3bce6484ba6b5b96f00a9b8a84",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {fifo expected acked : List TemperatureReceiptEnvelope.RecordId} {sticky : Bool} {fifo_1 expected_1 acked_1 : List TemperatureReceiptEnvelope.RecordId} {sticky_1 : Bool}, { fifo := fifo, expected := expected, acked := acked, sticky := sticky } = { fifo := fifo_1, expected := expected_1, acked := acked_1, sticky := sticky_1 } → fifo = fifo_1 ∧ expected = expected_1 ∧ acked = acked_1 ∧ sticky = sticky_1",
+      "typeHash": "2008f0158de6246b7f350d8020f848517a151f3a52189fbfbc5dc0f91b1418bd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (fifo expected acked : List TemperatureReceiptEnvelope.RecordId) (sticky : Bool) (fifo_1 expected_1 acked_1 : List TemperatureReceiptEnvelope.RecordId) (sticky_1 : Bool), ({ fifo := fifo, expected := expected, acked := acked, sticky := sticky } = { fifo := fifo_1, expected := expected_1, acked := acked_1, sticky := sticky_1 }) = (fifo = fifo_1 ∧ expected = expected_1 ∧ acked = acked_1 ∧ sticky = sticky_1)",
+      "typeHash": "d40b65ba1f9d72b04aa1f6d976181318bf981f500e347d951f9eab9533e826e2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {fifo expected acked : List TemperatureReceiptEnvelope.RecordId} → {sticky : Bool} → {fifo' expected' acked' : List TemperatureReceiptEnvelope.RecordId} → {sticky' : Bool} → { fifo := fifo, expected := expected, acked := acked, sticky := sticky } = { fifo := fifo', expected := expected', acked := acked', sticky := sticky' } → (fifo = fifo' → expected = expected' → acked = acked' → sticky = sticky' → P) → P",
+      "typeHash": "fc73787d91612cfc4d4920c2e0d9dd39f7c1ff684ed4ddccd5009f71c39086e6",
+      "valueHash": "fb12abe8033912dc6db81af0a65f1d2a088158ba045f104cb67711adfc22ea2f"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (fifo expected acked : List TemperatureReceiptEnvelope.RecordId) (sticky : Bool), sizeOf { fifo := fifo, expected := expected, acked := acked, sticky := sticky } = 1 + sizeOf fifo + sizeOf expected + sizeOf acked + sizeOf sticky",
+      "typeHash": "3fcd65166aaba21fc0b9f72ebcb0f8ccea622ab0c1d28f0a0ecbd8336070d54c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureReceiptEnvelope.Receipts} → t = t' → TemperatureReceiptEnvelope.Receipts.noConfusionType P t t'",
+      "typeHash": "0a9fd5b6e50dc622a47889e875195eabce0e380b91742d2ede47522f49e8c0f1",
+      "valueHash": "2eadef3679e40d87fbf21b10db721a34ded8412c31bc866a1012b38e4c6d07e3"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureReceiptEnvelope.Receipts → TemperatureReceiptEnvelope.Receipts → Sort u",
+      "typeHash": "b7a1118a5e931c229274b997ff9507dcf5b7e5cbedae05b88440cfbc0e18c4c5",
+      "valueHash": "f902c82d5cc3cf3651d1e3d32dc52819f0fe838d1809eb33eba39a967fc78e38"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureReceiptEnvelope.Receipts → Sort u} → ((fifo expected acked : List TemperatureReceiptEnvelope.RecordId) → (sticky : Bool) → motive { fifo := fifo, expected := expected, acked := acked, sticky := sticky }) → (t : TemperatureReceiptEnvelope.Receipts) → motive t",
+      "typeHash": "53b68250eb555b73bb306e0787d3bd78945b32572543f48909e95476a7fbdf51",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEnvelope.Receipts → Sort u} → (t : TemperatureReceiptEnvelope.Receipts) → ((fifo expected acked : List TemperatureReceiptEnvelope.RecordId) → (sticky : Bool) → motive { fifo := fifo, expected := expected, acked := acked, sticky := sticky }) → motive t",
+      "typeHash": "60ce167d3fcd12cf3539c8676df0f1c23a20a6cb90b6f99bac9885297fb19104",
+      "valueHash": "8098762199aeccad521261314999dabc1928730b91aafabb5e1276ca10de6299"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Receipts.sticky",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Receipts → Bool",
+      "typeHash": "f15bf38514cb44865b5649ef12a0b33946a82577bddae354c825aa44f5aead1a",
+      "valueHash": "9cabfdcf0390b0270d29d67cfa0b4537dee47960146f129708bbe06e5fd667d9"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.RecordId",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "b7298086f4bf6251a99e83a29f7872bfa655966567c323d595c4cde4a1e98b99"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEnvelope.State → Sort u} → (t : TemperatureReceiptEnvelope.State) → ((tokens : TemperatureReceiptEnvelope.Tokens) → (receipts : TemperatureReceiptEnvelope.Receipts) → motive { tokens := tokens, receipts := receipts }) → motive t",
+      "typeHash": "1b089283cc75e5e486e4aa72e8a69ca4b872d257321bdbf5de4f1adbfd3953c0",
+      "valueHash": "821e8c1081f1e3c53797d79b527a4e75fe58ef43b0f7f6c185d6f191ae99ab45"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Nat",
+      "typeHash": "241e86b9ea5281ed20b2c4769641207eafa47f2ba04bc4a3d643fc95c4545d52",
+      "valueHash": "456def27abe78168f81814161e1537557812148d17309768fec72c3f0f04f515"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.mk",
+      "kind": "constructor",
+      "type": "TemperatureReceiptEnvelope.Tokens → TemperatureReceiptEnvelope.Receipts → TemperatureReceiptEnvelope.State",
+      "typeHash": "eb728203f5e4cbb39a78f714548b810c236377ce577e590b4dee26aff8352b96",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {tokens : TemperatureReceiptEnvelope.Tokens} {receipts : TemperatureReceiptEnvelope.Receipts} {tokens_1 : TemperatureReceiptEnvelope.Tokens} {receipts_1 : TemperatureReceiptEnvelope.Receipts}, { tokens := tokens, receipts := receipts } = { tokens := tokens_1, receipts := receipts_1 } → tokens = tokens_1 ∧ receipts = receipts_1",
+      "typeHash": "0772b7969f2f7bd9cc1e9d3a0607c5c5627105f227e0cf5f033c07ea4f32ba9a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (tokens : TemperatureReceiptEnvelope.Tokens) (receipts : TemperatureReceiptEnvelope.Receipts) (tokens_1 : TemperatureReceiptEnvelope.Tokens) (receipts_1 : TemperatureReceiptEnvelope.Receipts), ({ tokens := tokens, receipts := receipts } = { tokens := tokens_1, receipts := receipts_1 }) = (tokens = tokens_1 ∧ receipts = receipts_1)",
+      "typeHash": "a87485d5aa344a28a9fbc5e17a5e05d06128c22dc3a4a61e965f74495c92a16d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {tokens : TemperatureReceiptEnvelope.Tokens} → {receipts : TemperatureReceiptEnvelope.Receipts} → {tokens' : TemperatureReceiptEnvelope.Tokens} → {receipts' : TemperatureReceiptEnvelope.Receipts} → { tokens := tokens, receipts := receipts } = { tokens := tokens', receipts := receipts' } → (tokens = tokens' → receipts = receipts' → P) → P",
+      "typeHash": "ea58739bcf927882d3020fafa09679000223926ebfca966a1e20d72ba77b9617",
+      "valueHash": "c14f77f34c2be6de51c1fd094c8118bf9f5c2fe7672224a4f407e10ae0a2bd24"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (tokens : TemperatureReceiptEnvelope.Tokens) (receipts : TemperatureReceiptEnvelope.Receipts), sizeOf { tokens := tokens, receipts := receipts } = 1 + sizeOf tokens + sizeOf receipts",
+      "typeHash": "469c1eea2c495ba6f45cd7aff49e1a7cd29080c61e122b2fb8e2be5be172f472",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureReceiptEnvelope.State} → t = t' → TemperatureReceiptEnvelope.State.noConfusionType P t t'",
+      "typeHash": "685a3f26a2fbbdeb8df2ec7f695654125c1507cc71f4f7780867869a21ab9dfd",
+      "valueHash": "a96ca3bcf7face5745ecc7c7bc3467e297d6d254bd007330d49972d21d773f83"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.State → Sort u",
+      "typeHash": "68fc625d7cd21ab89af1fa99fe2daff133b2bf50eb64e316e8ffa9236e3ce419",
+      "valueHash": "619885282864d8623d7811722a97fe019c238cb56905b1cb8235228e5fae1356"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureReceiptEnvelope.State → Sort u} → ((tokens : TemperatureReceiptEnvelope.Tokens) → (receipts : TemperatureReceiptEnvelope.Receipts) → motive { tokens := tokens, receipts := receipts }) → (t : TemperatureReceiptEnvelope.State) → motive t",
+      "typeHash": "2f6925f9f7ed6a839896edf701b81327cb6b7e62364d0c03e9726cbb7f375eaa",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEnvelope.State → Sort u} → (t : TemperatureReceiptEnvelope.State) → ((tokens : TemperatureReceiptEnvelope.Tokens) → (receipts : TemperatureReceiptEnvelope.Receipts) → motive { tokens := tokens, receipts := receipts }) → motive t",
+      "typeHash": "1b089283cc75e5e486e4aa72e8a69ca4b872d257321bdbf5de4f1adbfd3953c0",
+      "valueHash": "ecd4b2f180768f1b59f2e73d8b9a9414820d91746511ed33fa9241639d8c29f6"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.receipts",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.Receipts",
+      "typeHash": "c24f0d688d44c71092df1ae63f9603bf845733365a4321ae33511faff4dda9b9",
+      "valueHash": "d989be41e01a22c8d90f1f0a198e8e53aaed80baed9439c0460eb8db90e6f4ca"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.State.tokens",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.Tokens",
+      "typeHash": "22522d6384b8b6d330c04e412821be8438d1762da4ec1faa2b024b59ee225023",
+      "valueHash": "580dd7e80129957d07a2f506d8ee9d00943dd6081cc41800c9103b9993ef6c55"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step",
+      "kind": "inductive",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "b424a46f0c278b954a92325146fd6a07660050963f371cbceb1850daf9f61bdb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.ack",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State), TemperatureReceiptEnvelope.Step s (TemperatureReceiptEnvelope.Acknowledge s)",
+      "typeHash": "721b062820859fdef121d17e83a7d67c85b97b18d4b21cdefbb73fb0aa1dff4b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.casesOn",
+      "kind": "definition",
+      "type": "∀ {a : TemperatureReceiptEnvelope.State} {motive : (a_1 : TemperatureReceiptEnvelope.State) → TemperatureReceiptEnvelope.Step a a_1 → Prop} {a_1 : TemperatureReceiptEnvelope.State} (t : TemperatureReceiptEnvelope.Step a a_1), (∀ (id : TemperatureReceiptEnvelope.RecordId) (isData : TemperatureReceiptEnvelope.IsData id) (fresh : ¬id ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a id) ⋯) → (∀ (fresh : ¬5 ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a 5) ⋯) → (∀ (fresh : ¬6 ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a 6) ⋯) → motive (TemperatureReceiptEnvelope.Acknowledge a) ⋯ → (∀ (pending : a.tokens.pending ≠ []), motive (TemperatureReceiptEnvelope.Flush a) ⋯) → motive a ⋯ → motive a_1 t",
+      "typeHash": "5056a81dbf8bd6a6de8fb5478fc3e54f4f51e30964e6edcd5b7b3b4dfe37c7fd",
+      "valueHash": "84df4b6121d8662f0a7490c2770e4f2fd22f8f3e40431dd186fa6ee57a89b4a7"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.flush",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State), s.tokens.pending ≠ [] → TemperatureReceiptEnvelope.Step s (TemperatureReceiptEnvelope.Flush s)",
+      "typeHash": "29f69a6f2060fdf02972d8620c722ee132a5740113a6c94cd4c7f1e9657cc748",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.frame",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State), TemperatureReceiptEnvelope.Step s s",
+      "typeHash": "b1a45c2ff45959242d2e70a5818cacd9ed1e417211c13c31b6f9f9414173a1ec",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.publish",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State) (id : TemperatureReceiptEnvelope.RecordId), TemperatureReceiptEnvelope.IsData id → ¬id ∈ s.tokens.assigned → TemperatureReceiptEnvelope.Step s (TemperatureReceiptEnvelope.AppendRecord s id)",
+      "typeHash": "1cd724ddae5bd10c5ec3ec84ca99fd02ae6cf8ba072c6ce21a2581d28ddd3d2b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.rec",
+      "kind": "recursor",
+      "type": "∀ {a : TemperatureReceiptEnvelope.State} {motive : (a_1 : TemperatureReceiptEnvelope.State) → TemperatureReceiptEnvelope.Step a a_1 → Prop}, (∀ (id : TemperatureReceiptEnvelope.RecordId) (isData : TemperatureReceiptEnvelope.IsData id) (fresh : ¬id ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a id) ⋯) → (∀ (fresh : ¬5 ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a 5) ⋯) → (∀ (fresh : ¬6 ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a 6) ⋯) → motive (TemperatureReceiptEnvelope.Acknowledge a) ⋯ → (∀ (pending : a.tokens.pending ≠ []), motive (TemperatureReceiptEnvelope.Flush a) ⋯) → motive a ⋯ → ∀ {a_1 : TemperatureReceiptEnvelope.State} (t : TemperatureReceiptEnvelope.Step a a_1), motive a_1 t",
+      "typeHash": "b83f29a968f2f715d0a00642cdad9abddea22e2b6a0aeada71e31ac9ee1c772c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.recOn",
+      "kind": "definition",
+      "type": "∀ {a : TemperatureReceiptEnvelope.State} {motive : (a_1 : TemperatureReceiptEnvelope.State) → TemperatureReceiptEnvelope.Step a a_1 → Prop} {a_1 : TemperatureReceiptEnvelope.State} (t : TemperatureReceiptEnvelope.Step a a_1), (∀ (id : TemperatureReceiptEnvelope.RecordId) (isData : TemperatureReceiptEnvelope.IsData id) (fresh : ¬id ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a id) ⋯) → (∀ (fresh : ¬5 ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a 5) ⋯) → (∀ (fresh : ¬6 ∈ a.tokens.assigned), motive (TemperatureReceiptEnvelope.AppendRecord a 6) ⋯) → motive (TemperatureReceiptEnvelope.Acknowledge a) ⋯ → (∀ (pending : a.tokens.pending ≠ []), motive (TemperatureReceiptEnvelope.Flush a) ⋯) → motive a ⋯ → motive a_1 t",
+      "typeHash": "5056a81dbf8bd6a6de8fb5478fc3e54f4f51e30964e6edcd5b7b3b4dfe37c7fd",
+      "valueHash": "5772dab2f83ec5f790262c00a50cfe9258e92d1d0fbd10de6d98dd5e748d84d5"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.stop",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State), ¬5 ∈ s.tokens.assigned → TemperatureReceiptEnvelope.Step s (TemperatureReceiptEnvelope.AppendRecord s 5)",
+      "typeHash": "521c4f0669b6311b111e81a25e857d58936aa4e3bb843a3315922350b34994aa",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Step.summary",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureReceiptEnvelope.State), ¬6 ∈ s.tokens.assigned → TemperatureReceiptEnvelope.Step s (TemperatureReceiptEnvelope.AppendRecord s 6)",
+      "typeHash": "14ad23cef18e211f49ebdff915b15f700289f7ce0ed646efeb3425b151625fb0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope",
+      "kind": "inductive",
+      "type": "TemperatureReceiptEnvelope.Tokens → Prop",
+      "typeHash": "ed58fb799007ce54555b48dd9fa617a781b2d067e38477038dabf77b6adc1761",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.activeTail",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending ≠ [] → s.tail = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.sealed = false",
+      "typeHash": "51caf0dd48c9d9dcf29735a267e35acfea37be61cb012eaccefed9270df48f0e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.assignedPositive",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.assigned ↔ 0 < s.token id",
+      "typeHash": "0964689150f1eb63acdbffc22ac13502917dea3fd2dddfa9dfee999c02bf60ec",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.assignedUnique",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.assigned.Nodup",
+      "typeHash": "8b8b6c3c0cd636fbddffe12885b186dacdc66fa3398cac67620ecda29411a710",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.casesOn",
+      "kind": "definition",
+      "type": "{s : TemperatureReceiptEnvelope.Tokens} → {motive : TemperatureReceiptEnvelope.TokenEnvelope s → Sort u} → (t : TemperatureReceiptEnvelope.TokenEnvelope s) → ((assignedUnique : s.assigned.Nodup) → (assignedPositive : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.assigned ↔ 0 < s.token id) → (pendingUnique : s.pending.Nodup) → (pendingExact : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.pending ↔ s.committed < s.token id) → (tokenBound : ∀ (id : TemperatureReceiptEnvelope.RecordId), s.token id ≤ s.tail) → (nextContiguous : s.next = s.tail + 1) → (tailBudget : s.tail ≤ s.assigned.length) → (emptyTail : s.pending = [] → s.tail = s.committed) → (activeTail : s.pending ≠ [] → s.tail = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.sealed = false) → motive ⋯) → motive t",
+      "typeHash": "f4380e1286afa6900db77f607a287b7a31725732e1e6b2b3f2bc1954e6e713de",
+      "valueHash": "3fdceb4186d02be813b2783bab83c511c6e904c42ccbefbc741bfdc5cc631918"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.emptyTail",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending = [] → s.tail = s.committed",
+      "typeHash": "575aa62c699463e23d834e7e7f3e9e7f730e79f27f28bb42642552a159ad4ec2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.mk",
+      "kind": "constructor",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, s.assigned.Nodup → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.assigned ↔ 0 < s.token id) → s.pending.Nodup → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.pending ↔ s.committed < s.token id) → (∀ (id : TemperatureReceiptEnvelope.RecordId), s.token id ≤ s.tail) → s.next = s.tail + 1 → s.tail ≤ s.assigned.length → (s.pending = [] → s.tail = s.committed) → (s.pending ≠ [] → s.tail = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.sealed = false) → TemperatureReceiptEnvelope.TokenEnvelope s",
+      "typeHash": "7f8f50c94a8587170820c833f43ef3a436d2dac82014911b4afb41e4d27533ff",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.nextContiguous",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.next = s.tail + 1",
+      "typeHash": "446fcdb3b11977b8b0a86ec0bb8112055463ac6164667b47104ec2f8c92f7349",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.pendingExact",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.pending ↔ s.committed < s.token id",
+      "typeHash": "8478a5967793ea5a99a26815a9e8964f269d9cdf2c0b00e893647d65c3573764",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.pendingUnique",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending.Nodup",
+      "typeHash": "8783d51ac1308643d14d5e9ccbd84ca3d50eda109d32fe9f036747762baae125",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.rec",
+      "kind": "recursor",
+      "type": "{s : TemperatureReceiptEnvelope.Tokens} → {motive : TemperatureReceiptEnvelope.TokenEnvelope s → Sort u} → ((assignedUnique : s.assigned.Nodup) → (assignedPositive : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.assigned ↔ 0 < s.token id) → (pendingUnique : s.pending.Nodup) → (pendingExact : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.pending ↔ s.committed < s.token id) → (tokenBound : ∀ (id : TemperatureReceiptEnvelope.RecordId), s.token id ≤ s.tail) → (nextContiguous : s.next = s.tail + 1) → (tailBudget : s.tail ≤ s.assigned.length) → (emptyTail : s.pending = [] → s.tail = s.committed) → (activeTail : s.pending ≠ [] → s.tail = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.sealed = false) → motive ⋯) → (t : TemperatureReceiptEnvelope.TokenEnvelope s) → motive t",
+      "typeHash": "f657b22de522150e095196e73f2402b4987995b3c534a7106d8364e339ffc6e8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.recOn",
+      "kind": "definition",
+      "type": "{s : TemperatureReceiptEnvelope.Tokens} → {motive : TemperatureReceiptEnvelope.TokenEnvelope s → Sort u} → (t : TemperatureReceiptEnvelope.TokenEnvelope s) → ((assignedUnique : s.assigned.Nodup) → (assignedPositive : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.assigned ↔ 0 < s.token id) → (pendingUnique : s.pending.Nodup) → (pendingExact : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.pending ↔ s.committed < s.token id) → (tokenBound : ∀ (id : TemperatureReceiptEnvelope.RecordId), s.token id ≤ s.tail) → (nextContiguous : s.next = s.tail + 1) → (tailBudget : s.tail ≤ s.assigned.length) → (emptyTail : s.pending = [] → s.tail = s.committed) → (activeTail : s.pending ≠ [] → s.tail = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.sealed = false) → motive ⋯) → motive t",
+      "typeHash": "f4380e1286afa6900db77f607a287b7a31725732e1e6b2b3f2bc1954e6e713de",
+      "valueHash": "bee17a895ab6da4e3261b82beb0dc3310b2b3ab179eadfb7f0ee50212acec75d"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.tailBudget",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.tail ≤ s.assigned.length",
+      "typeHash": "569f32c418285aabc8c138d8762f94ed9a876a4f157a468a9fb5a8d423614a86",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.TokenEnvelope.tokenBound",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), s.token id ≤ s.tail",
+      "typeHash": "bf18092c6d59bb983248a06e45557cdaba9911925cfd1d8ed281000bdfd82f3c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.assigned",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → List TemperatureReceiptEnvelope.RecordId",
+      "typeHash": "b53b3d9357ab77f93e16681fd30a46a9846458177dbed30913abf2e0390133d2",
+      "valueHash": "7be4d7d9fed6b522d1f100f82c5f9a3c8c7bb9e852ee3ca8ad2e170991b43956"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEnvelope.Tokens → Sort u} → (t : TemperatureReceiptEnvelope.Tokens) → ((assigned : List TemperatureReceiptEnvelope.RecordId) → (token : TemperatureReceiptEnvelope.RecordId → Nat) → (pending : List TemperatureReceiptEnvelope.RecordId) → (committed tail next tailUsed : Nat) → (sealed : Bool) → motive { assigned := assigned, token := token, pending := pending, committed := committed, tail := tail, next := next, tailUsed := tailUsed, sealed := sealed }) → motive t",
+      "typeHash": "a73f39774e9a35ba6a0e891a4209b89d30fcdbcf909d5976363332999a35600a",
+      "valueHash": "23e3a3e045fa220141aa3fb8c0b09346dd8dc5fc005232cb071298312a60b12f"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.committed",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Nat",
+      "typeHash": "e198d0a6069fa85fd42add653d895d21e9389fd15ec57ec144058d7d77991762",
+      "valueHash": "658b16d4826491f337f83d252db281296bbe40f16f95a527659d58353a6fc1b2"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Nat",
+      "typeHash": "a2d1e7640d28c737405a99d10e9a3c2c9e1e814aed25c2bb6eda12bee371fc0f",
+      "valueHash": "77f008ba901afea0a92436e9a0252a5f8a427acf6c7f0ac7a319bbd5ca407a2f"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.mk",
+      "kind": "constructor",
+      "type": "List TemperatureReceiptEnvelope.RecordId → (TemperatureReceiptEnvelope.RecordId → Nat) → List TemperatureReceiptEnvelope.RecordId → Nat → Nat → Nat → Nat → Bool → TemperatureReceiptEnvelope.Tokens",
+      "typeHash": "bcff4a3237a08379420ef0b795443709a8fd786648c50b7ee3eea533ba75bdfc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {assigned : List TemperatureReceiptEnvelope.RecordId} {token : TemperatureReceiptEnvelope.RecordId → Nat} {pending : List TemperatureReceiptEnvelope.RecordId} {committed tail next tailUsed : Nat} {sealed : Bool} {assigned_1 : List TemperatureReceiptEnvelope.RecordId} {token_1 : TemperatureReceiptEnvelope.RecordId → Nat} {pending_1 : List TemperatureReceiptEnvelope.RecordId} {committed_1 tail_1 next_1 tailUsed_1 : Nat} {sealed_1 : Bool}, { assigned := assigned, token := token, pending := pending, committed := committed, tail := tail, next := next, tailUsed := tailUsed, sealed := sealed } = { assigned := assigned_1, token := token_1, pending := pending_1, committed := committed_1, tail := tail_1, next := next_1, tailUsed := tailUsed_1, sealed := sealed_1 } → assigned = assigned_1 ∧ token = token_1 ∧ pending = pending_1 ∧ committed = committed_1 ∧ tail = tail_1 ∧ next = next_1 ∧ tailUsed = tailUsed_1 ∧ sealed = sealed_1",
+      "typeHash": "f483827fea856134aed5862941e8f1a1fc048c1b35567b5bb0cde5a85d83c1fd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (assigned : List TemperatureReceiptEnvelope.RecordId) (token : TemperatureReceiptEnvelope.RecordId → Nat) (pending : List TemperatureReceiptEnvelope.RecordId) (committed tail next tailUsed : Nat) (sealed : Bool) (assigned_1 : List TemperatureReceiptEnvelope.RecordId) (token_1 : TemperatureReceiptEnvelope.RecordId → Nat) (pending_1 : List TemperatureReceiptEnvelope.RecordId) (committed_1 tail_1 next_1 tailUsed_1 : Nat) (sealed_1 : Bool), ({ assigned := assigned, token := token, pending := pending, committed := committed, tail := tail, next := next, tailUsed := tailUsed, sealed := sealed } = { assigned := assigned_1, token := token_1, pending := pending_1, committed := committed_1, tail := tail_1, next := next_1, tailUsed := tailUsed_1, sealed := sealed_1 }) = (assigned = assigned_1 ∧ token = token_1 ∧ pending = pending_1 ∧ committed = committed_1 ∧ tail = tail_1 ∧ next = next_1 ∧ tailUsed = tailUsed_1 ∧ sealed = sealed_1)",
+      "typeHash": "c326d13cd78173cfa4ce6af3504558061e048be88db97b989dd612f2ccf3b9c2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {assigned : List TemperatureReceiptEnvelope.RecordId} → {token : TemperatureReceiptEnvelope.RecordId → Nat} → {pending : List TemperatureReceiptEnvelope.RecordId} → {committed tail next tailUsed : Nat} → {sealed : Bool} → {assigned' : List TemperatureReceiptEnvelope.RecordId} → {token' : TemperatureReceiptEnvelope.RecordId → Nat} → {pending' : List TemperatureReceiptEnvelope.RecordId} → {committed' tail' next' tailUsed' : Nat} → {sealed' : Bool} → { assigned := assigned, token := token, pending := pending, committed := committed, tail := tail, next := next, tailUsed := tailUsed, sealed := sealed } = { assigned := assigned', token := token', pending := pending', committed := committed', tail := tail', next := next', tailUsed := tailUsed', sealed := sealed' } → (assigned = assigned' → token = token' → pending = pending' → committed = committed' → tail = tail' → next = next' → tailUsed = tailUsed' → sealed = sealed' → P) → P",
+      "typeHash": "14faf7a077c918952a66b19e2b9f87d91655746c0a79be08cd502652d0f5075d",
+      "valueHash": "b6f89b8a5182c8f87a818c418f4cab77b13f00b47a35260009b888d211c55abd"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (assigned : List TemperatureReceiptEnvelope.RecordId) (token : TemperatureReceiptEnvelope.RecordId → Nat) (pending : List TemperatureReceiptEnvelope.RecordId) (committed tail next tailUsed : Nat) (sealed : Bool), sizeOf { assigned := assigned, token := token, pending := pending, committed := committed, tail := tail, next := next, tailUsed := tailUsed, sealed := sealed } = 1 + sizeOf assigned + sizeOf pending + sizeOf committed + sizeOf tail + sizeOf next + sizeOf tailUsed + sizeOf sealed",
+      "typeHash": "c63706b644c1c827b579dc356fdb668d3202e848e9b30e912c0efa176736c0c9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.next",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Nat",
+      "typeHash": "e198d0a6069fa85fd42add653d895d21e9389fd15ec57ec144058d7d77991762",
+      "valueHash": "f831c09936e7891266aec9623cf44fac41be44b02e13c83e6b0da2125db328a0"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureReceiptEnvelope.Tokens} → t = t' → TemperatureReceiptEnvelope.Tokens.noConfusionType P t t'",
+      "typeHash": "b906704c6dfba87edf77dbc0fabd45fffd68088e68b573e4e214e229af68eb6b",
+      "valueHash": "572a47283022810c630a52b4bec6df79adbf628d4d0d121ed27de2cccc51b2a2"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureReceiptEnvelope.Tokens → TemperatureReceiptEnvelope.Tokens → Sort u",
+      "typeHash": "944129407483857d962489ce92a1fc423bb522e0721560e31017598008d4e84f",
+      "valueHash": "e06ca8ddaf2daa733a4f76900b802f447f42a6b9b32d9db0f6cd7856680f0d10"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.pending",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → List TemperatureReceiptEnvelope.RecordId",
+      "typeHash": "b53b3d9357ab77f93e16681fd30a46a9846458177dbed30913abf2e0390133d2",
+      "valueHash": "55ab0bc0954e80fc8ec2be04c18ce2f3740d0871dd0ee5ab0d1632fdf73567cd"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureReceiptEnvelope.Tokens → Sort u} → ((assigned : List TemperatureReceiptEnvelope.RecordId) → (token : TemperatureReceiptEnvelope.RecordId → Nat) → (pending : List TemperatureReceiptEnvelope.RecordId) → (committed tail next tailUsed : Nat) → (sealed : Bool) → motive { assigned := assigned, token := token, pending := pending, committed := committed, tail := tail, next := next, tailUsed := tailUsed, sealed := sealed }) → (t : TemperatureReceiptEnvelope.Tokens) → motive t",
+      "typeHash": "39f25dad9f615e0f67b60b35e49cc817f916bcd2d238d16d8b9b3466437d2bc7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEnvelope.Tokens → Sort u} → (t : TemperatureReceiptEnvelope.Tokens) → ((assigned : List TemperatureReceiptEnvelope.RecordId) → (token : TemperatureReceiptEnvelope.RecordId → Nat) → (pending : List TemperatureReceiptEnvelope.RecordId) → (committed tail next tailUsed : Nat) → (sealed : Bool) → motive { assigned := assigned, token := token, pending := pending, committed := committed, tail := tail, next := next, tailUsed := tailUsed, sealed := sealed }) → motive t",
+      "typeHash": "a73f39774e9a35ba6a0e891a4209b89d30fcdbcf909d5976363332999a35600a",
+      "valueHash": "0ab2d5378af97fa2c84dce506ea1cef5c91a9ad46f8f55e7432639a86cd7402e"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.sealed",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Bool",
+      "typeHash": "64d6e798e0afd1cf1f72eb62f45cca1a4b12f52f717f59d4eed2fba6790d6116",
+      "valueHash": "ac3e2e89d5d7ecc45d9cd77b179336207bfa10c5879bcc4d785924703db7cad7"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.tail",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Nat",
+      "typeHash": "e198d0a6069fa85fd42add653d895d21e9389fd15ec57ec144058d7d77991762",
+      "valueHash": "9edc4e74f236c0c9c0e4b619db9f259c4753c42043322abdda628612b70eca24"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.tailUsed",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → Nat",
+      "typeHash": "e198d0a6069fa85fd42add653d895d21e9389fd15ec57ec144058d7d77991762",
+      "valueHash": "8e834c3a5e533a89d8823ed2ee72e4e13e8f875b846278e918a9efc699976ba7"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.Tokens.token",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.Tokens → TemperatureReceiptEnvelope.RecordId → Nat",
+      "typeHash": "7f76ce23417e39be179692baa9da0f77849f7814d0507e4171af23539dce7d8a",
+      "valueHash": "9c6185484bfd70f5556b449885f69af4d4820914eebc53e19ae8a92326ebbe8b"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.ack_receipt_envelope",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.ReceiptEnvelope s → TemperatureReceiptEnvelope.ReceiptEnvelope (TemperatureReceiptEnvelope.Acknowledge s)",
+      "typeHash": "8d9e5f685dfae3cba6616f923886b052caeb428fd820f1dd2e2d9e3e9cd3be09",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.acked_grows",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Step s t → s.receipts.acked ⊆ t.receipts.acked",
+      "typeHash": "94b2c93c6d9c9910edfd77f6fa19838bfe47d509c40f8739246125e5a64de5c3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.append_fields",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), (TemperatureReceiptEnvelope.AppendTokens s id).tail = s.committed + 1 ∧ (TemperatureReceiptEnvelope.AppendTokens s id).next = (TemperatureReceiptEnvelope.AppendTokens s id).tail + 1 ∧ (TemperatureReceiptEnvelope.AppendTokens s id).tailUsed = (TemperatureReceiptEnvelope.AppendTokens s id).pending.length ∧ (TemperatureReceiptEnvelope.AppendTokens s id).tail ≤ (TemperatureReceiptEnvelope.AppendTokens s id).assigned.length ∧ s.tail ≤ (TemperatureReceiptEnvelope.AppendTokens s id).tail",
+      "typeHash": "beddda2cbdfe031bc103701292f9da48a9b9b82ef1293fbc3244c7203cba428e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.append_receipt_envelope",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), ¬id ∈ s.tokens.assigned → TemperatureReceiptEnvelope.ReceiptEnvelope (TemperatureReceiptEnvelope.AppendRecord s id)",
+      "typeHash": "f708a1b91a5ff4d341960cfd991f01fdd4c04c7474176e7b4de261478acc99a7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.append_singleton_unique",
+      "kind": "theorem",
+      "type": "∀ {ids : List TemperatureReceiptEnvelope.RecordId} {id : TemperatureReceiptEnvelope.RecordId}, ids.Nodup → ¬id ∈ ids → (ids ++ [id]).Nodup",
+      "typeHash": "73bea5778e194bf9a26de22d133add4867d08b616816b355ddb8bea5f69ab867",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.append_token_envelope",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), ¬id ∈ s.assigned → TemperatureReceiptEnvelope.TokenEnvelope (TemperatureReceiptEnvelope.AppendTokens s id)",
+      "typeHash": "b1c8ce0f905abdbb3c0c8bd4f20c70113cbcf83919425d7582528d62b6c6cd77",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.boundary",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State",
+      "typeHash": "3dc138de26c9a92328fc0a2369f9dabb552c415c1555ec5018786a2faae5676f",
+      "valueHash": "d90b1ee15462241b55b57a56f8525c3d33da509f03ccedc1a4f2d292514e4046"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.executableCheck",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Bool",
+      "typeHash": "8612dab755e0de2407d5d4a63bc7476c8f264fe450704d3c9ab391dbc381fc57",
+      "valueHash": "9677eefc32dbd518832a28c7d0a346f95e1f2924b0e44ea027aa0045bb683a9f"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.finite_trace_envelope",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureReceiptEnvelope.State), run 0 = TemperatureReceiptEnvelope.Init → (∀ (n : Nat), TemperatureReceiptEnvelope.Step (run n) (run (n + 1))) → ∀ (n : Nat), TemperatureReceiptEnvelope.Envelope (run n)",
+      "typeHash": "de074c9b6347dfcefc52b228650a411bc59668e221cefe57e5937c4d56fa839e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.flush_receipt_envelope",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → s.tokens.pending ≠ [] → TemperatureReceiptEnvelope.ReceiptEnvelope (TemperatureReceiptEnvelope.Flush s)",
+      "typeHash": "eca79bbe334557f4a68ddfb881878b090b018fa2de6db3c6325d89cf34f6e9bd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.flush_shape",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending ≠ [] → TemperatureReceiptEnvelope.FlushTokens s = { assigned := s.assigned, token := s.token, pending := [], committed := s.tail, tail := s.tail, next := s.next, tailUsed := s.tailUsed, sealed := true }",
+      "typeHash": "681d3b82a5d7ae0da2578de8a9df30b9e694b9e6aab33949bebc60e6244174bc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.flush_token_envelope",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending ≠ [] → TemperatureReceiptEnvelope.TokenEnvelope (TemperatureReceiptEnvelope.FlushTokens s)",
+      "typeHash": "bbc8659e5dfaa884ef907697ba576b3b176e7e176b4b07bf358f14b5fbc8bc29",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.initial_envelope",
+      "kind": "theorem",
+      "type": "TemperatureReceiptEnvelope.Envelope TemperatureReceiptEnvelope.Init",
+      "typeHash": "c81e49189d687d1fdaaece2dab5518afa0011f88f2c39c53021df276978e8ecb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.instDecidableIsData",
+      "kind": "definition",
+      "type": "(id : TemperatureReceiptEnvelope.RecordId) → Decidable (TemperatureReceiptEnvelope.IsData id)",
+      "typeHash": "52e52c2961b9d1a1b91a882336038172451c6c5a77488aae8127442b1d3fe05c",
+      "valueHash": "e247cc6eda95bfd4876f3001f0477e3c0d53f9b4220415bbf45c76dc63c406c8"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.new_segment_matches_empty",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → TemperatureReceiptEnvelope.NewSegment s = s.pending.isEmpty",
+      "typeHash": "f7b9ff4969749ee36f5cbe8526101d8ac5db305736547881586adf9309222aac",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.pending_assigned",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending ⊆ s.assigned",
+      "typeHash": "e2d954b4c991c8cae9197ec1a8a9ac0c3ffd2ca924d1da78dbe969f1648293d0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.pending_bound",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending.length ≤ 7",
+      "typeHash": "118b380f83d2c1a110973f7d695e96563bbd014f5bfeea3e7e8cb67d74cc2fa2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.pending_uses_tail",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.Tokens}, TemperatureReceiptEnvelope.TokenEnvelope s → s.pending ≠ [] → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.pending → s.token id = s.tail",
+      "typeHash": "88dba6792f509d0654ba88efd8941234b48c51b0a9fcc312da856a2a9ef10055",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.reachable",
+      "kind": "definition",
+      "type": "Nat → List TemperatureReceiptEnvelope.State",
+      "typeHash": "1cb6296259f7bd951fb0a51b13bde9730fd638330615bdbfa81c8668e1865993",
+      "valueHash": "41293ad61e1a7f0ff81614e2ae267b90d2acfca4954a8066a338be3613d9df1d"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.reachable.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (x : Nat) → (Unit → motive 0) → ((depth : Nat) → motive depth.succ) → motive x",
+      "typeHash": "274d0feda0e4f86f0a3e0a4b196a83aa21da0077b88813b483457c5f1ffdcb5d",
+      "valueHash": "5a8a070100523c56be3c191259b80f92611df4f6661e1f116f0d53f9943c04a1"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.records_and_fifo_bounded",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → s.tokens.assigned.length ≤ 7 ∧ s.tokens.pending.length ≤ 7 ∧ s.receipts.fifo.length ≤ 5",
+      "typeHash": "e2056a22e0bec313539fdc09be636f87e15b4beb925ccaf0e5cc3bcbfb4ee204",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.signature",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → List Nat",
+      "typeHash": "d61067f8cbf14254a801bff3f13c62a65aae7e478f89818dfcf4d8e0a977d8a8",
+      "valueHash": "d8d8ce55e917846d43df5897edbaf79abc375408961f3a7b84d0995cfc228f90"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.step_preserves_envelope",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Step s t → TemperatureReceiptEnvelope.Envelope s → TemperatureReceiptEnvelope.Envelope t",
+      "typeHash": "68e6c6b6f166ac7535c625f508b35776dfb83d427299d261e3f7350ecd02aa3a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.successors",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → List TemperatureReceiptEnvelope.State",
+      "typeHash": "3a5945e642479a49b7722bc919ce2120c1bab392ed9d4c91ae7c7c33ad4f7dff",
+      "valueHash": "d70123ac72971c850a1d05f322486b9bd59f60ae92d73a70daa4bddca13c0f28"
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.transfer_prefix",
+      "kind": "theorem",
+      "type": "∀ {classified other : TemperatureReceiptEnvelope.RecordId → Bool} {fifo : List TemperatureReceiptEnvelope.RecordId}, TemperatureReceiptOrderCongruence.PrefixPartition classified fifo → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ fifo → classified id = other id) → TemperatureReceiptOrderCongruence.PrefixPartition other fifo",
+      "typeHash": "d789d52a2c6c46dbfa7d483a6d28770411db445f649596c065d0af94afa76f40",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEnvelope.universe_bound",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {ids : List (Fin n)}, ids.Nodup → ids.length ≤ n",
+      "typeHash": "b05e51e5b83dfe822f5d98f391ca9748ba06380611f5e29b4f126d1622a78616",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptOrderCongruence.PrefixPartition.eq_1",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} (classified : α → Bool) (fifo : List α), TemperatureReceiptOrderCongruence.PrefixPartition classified fifo = ∃ prefixRows suffixRows, fifo = prefixRows ++ suffixRows ∧ (∀ (c : α), c ∈ prefixRows → classified c = true) ∧ ∀ (c : α), c ∈ suffixRows → classified c = false",
+      "typeHash": "694948ccb424484144ec195ec5ff84f2e5650ed0e3935e183d37432cf682dd53",
+      "valueHash": null
+    }
+  ]
+}

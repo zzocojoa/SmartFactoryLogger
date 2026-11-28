@@ -1,0 +1,36 @@
+spec SettingsNormalizationWorkspace.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned Admitted CacheUnique ReleaseOnce CleanDone CleanupOrder SuccessSafe
+check PROPERTIES Progress
+reach Successful | exact
+reach SourceDenied | source-below
+reach NormDenied | norm-below
+reach HashDenied | norm-exact
+reach RepeatedShared | defaults
+reach TraceRetained | preflight-error
+reach TraceRetained | hash-error
+reach FaultClean | normalization-error
+reach FaultClean | preflight-error
+reach FaultClean | hash-error
+reach FaultClean | render-error
+reach FaultClean | encode-error
+reach TripleOwned | exact
+reach PeerOverlap | peer
+reach PeakKey | keys-only
+run exact | Capacity=73 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=0
+run empty | Capacity=7 Base=0 Peer=0 Keys=0 Values=0 Repeats=1 Json=1 Mode=0
+run source-below | Capacity=14 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=0
+run norm-below | Capacity=70 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=0
+run norm-exact | Capacity=71 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=0
+run above | Capacity=74 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=0
+run defaults | Capacity=73 Base=0 Peer=0 Keys=1 Values=1 Repeats=3 Json=1 Mode=0
+run keys-only | Capacity=41 Base=0 Peer=0 Keys=1 Values=0 Repeats=3 Json=3 Mode=0
+run three | Capacity=205 Base=0 Peer=0 Keys=3 Values=3 Repeats=3 Json=1 Mode=0
+run five | Capacity=337 Base=0 Peer=0 Keys=5 Values=5 Repeats=3 Json=1 Mode=0
+run peer | Capacity=78 Base=2 Peer=3 Keys=1 Values=1 Repeats=3 Json=1 Mode=0
+run peer-race | Capacity=73 Base=0 Peer=3 Keys=1 Values=1 Repeats=3 Json=1 Mode=0
+run base-full | Capacity=73 Base=73 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=0
+run normalization-error | Capacity=73 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=1
+run preflight-error | Capacity=73 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=2
+run hash-error | Capacity=73 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=3
+run render-error | Capacity=73 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=4
+run encode-error | Capacity=73 Base=0 Peer=0 Keys=1 Values=1 Repeats=1 Json=1 Mode=5

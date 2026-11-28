@@ -1,0 +1,27 @@
+mutation mark an unpersisted write clean
+-   { s with cache := update s.cache key (some ⟨value, true⟩) }
++   { s with cache := update s.cache key (some ⟨value, false⟩) }
+
+mutation load a page from a different store
+-   | none => { s with cache := update s.cache key (some ⟨s.disk key, false⟩) }
++   | none => { s with cache := update s.cache key (some ⟨s.disk (key.1 + 1, key.2), false⟩) }
+
+mutation flush dirty content into a different store
+-       { s with disk := update s.disk key frame.value,
++       { s with disk := update s.disk (key.1 + 1, key.2) frame.value,
+
+mutation skip dirty flush before eviction
+-   let saved := flush s key
++   let saved := s
+
+mutation retire by page number instead of store identity
+-   { s with cache := fun key => if key.1 = store then none else s.cache key,
++   { s with cache := fun key => if key.2 = store then none else s.cache key,
+
+mutation keep retired storage readable
+-            liveStore := fun n => if n = store then false else s.liveStore n }
++            liveStore := fun n => if n = store then true else s.liveStore n }
+
+mutation permit reads after fatal IO failure
+- def failure (s : State) : State := { s with running := false }
++ def failure (s : State) : State := { s with running := true }

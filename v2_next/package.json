@@ -1,9 +1,12 @@
 {
   "name": "smart-factory-logger-v2",
-  "version": "1.0.26",
+  "version": "1.0.32",
   "description": "Smart Factory Logger V2 Dashboard",
   "main": "main.js",
   "scripts": {
+    "taskmaster:dashboard": "node scripts/taskmaster-dashboard/server.cjs",
+    "taskmaster:dashboard:test": "node --test scripts/taskmaster-dashboard/server.test.cjs",
+    "taskmaster:dashboard:ui": "node scripts/taskmaster-dashboard/browser-check.cjs",
     "start": "electron .",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",

@@ -1,0 +1,83 @@
+mutation increment status counter twice
+detects TypeOK
+only clean40
+- /\ c'=[c EXCEPT !.active="status",!.statusStarts=@+1,!.pc="statusFinish"]
++ /\ c'=[c EXCEPT !.active="status",!.statusStarts=@+2,!.pc="statusFinish"]
+
+mutation ignore existing occupancy
+detects CapacityBound
+only aggregate-denial
+- /\ IF LimitOK /\ charged+1<=Capacity
++ /\ IF LimitOK /\ 1<=Capacity
+
+mutation refund external caller credit
+detects Conservation
+only peer-space
+- /\ charged'=charged-c.held
++ /\ charged'=charged-c.held-Base
+
+mutation old admission bypass
+detects Admitted
+only clean40
+- /\ c=[pc |-> "admit",held |-> 0,granted |-> 0,refunded |-> 0,denied |-> FALSE,
++ /\ c=[pc |-> "create",held |-> 0,granted |-> 0,refunded |-> 0,denied |-> FALSE,
+
+mutation retain text after release
+detects Owned
+only clean40
+- /\ c'=[c EXCEPT !.raw=FALSE,!.text=FALSE,!.pc="release"]
++ /\ c'=[c EXCEPT !.raw=FALSE,!.pc="release"]
+
+mutation start head after dirty status
+detects StatusGate
+only dirty-status
+-           !.pc=IF Dirty \/ StatusBad \/ Fault=4 THEN "close" ELSE "headStart"]
++           !.pc="headStart"]
+
+mutation unbounded head read
+detects BoundedRead
+only huge100
+- ReadSize == IF Length>43 THEN 43 ELSE Length
++ ReadSize == Length
+
+mutation omit timeout wait completion
+detects ProcessOrder
+only status-timeout
+- /\ c'=[c EXCEPT !.active="none",!.completed=@+1,!.frame=TRUE,!.timedOut=TRUE,!.pc="close"]
++ /\ c'=[c EXCEPT !.active="none",!.frame=TRUE,!.timedOut=TRUE,!.pc="close"]
+
+mutation certify invalid output
+detects Certified
+only invalid-hex
+-           !.result=IF Valid /\ Length \in 40..42 THEN "commit" ELSE "none",!.pc="close"]
++           !.result="commit",!.pc="close"]
+
+mutation count refund twice
+detects Once
+only clean40
+- /\ c'=[c EXCEPT !.held=0,!.refunded=@+1,!.pc="done"]
++ /\ c'=[c EXCEPT !.held=0,!.refunded=@+2,!.pc="done"]
+
+mutation suppress close failure
+detects OrdinaryFailure
+only close-error
+-           !.result=IF Fault=7 THEN "none" ELSE @,!.pc="frames"]
++           !.pc="frames"]
+
+mutation preserve error frame at completion
+detects EndClean
+only read-error
+- /\ c'=[c EXCEPT !.frame=FALSE,!.pc="locals"]
++ /\ c'=[c EXCEPT !.pc="locals"]
+
+mutation suppress budget exception
+detects Denial
+only percall-denial
+-             /\ c'=[c EXCEPT !.denied=TRUE,!.result="raised",!.pc="done"]
++             /\ c'=[c EXCEPT !.denied=TRUE,!.result="none",!.pc="done"]
+
+mutation cleanup never finishes
+detects Progress
+only clean40
+- /\ c'=[c EXCEPT !.frame=FALSE,!.pc="locals"]
++ /\ c'=[c EXCEPT !.frame=FALSE,!.pc="frames"]

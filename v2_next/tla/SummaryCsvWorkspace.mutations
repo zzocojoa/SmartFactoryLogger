@@ -1,0 +1,110 @@
+mutation duplicate raw scan
+detects TypeOK
+only normal
+-         /\ h'=[h EXCEPT !.scratch=Scratch, !.reads=@+1, !.pc="dropScratch",
++         /\ h'=[h EXCEPT !.scratch=Scratch, !.reads=@+2, !.pc="dropScratch",
+
+mutation parser refund returns no credit
+detects Budget
+only normal
+- RefundParser == /\ h.pc="refundParser" /\ charged'=charged-h.csv
++ RefundParser == /\ h.pc="refundParser" /\ charged'=charged
+
+mutation scratch allocated before full credit
+detects ScratchCovered
+only partial-scan
+-                   !.pc=IF Legacy \/ a>=Scratch THEN "scan" ELSE "refundScan",
++                   !.pc="scan",
+
+mutation restore unreserved parser decoding
+detects DecodeCovered
+only normal
+-          /\ h'=[h EXCEPT !.csv=a, !.csvLeases=1,
++          /\ h'=[h EXCEPT !.csv=0, !.csvLeases=1,
+
+mutation omit rewind before decoding
+detects ScanBeforeDecode
+only normal
+- Seek == /\ h.pc="seek" /\ h'=[h EXCEPT !.seeked=TRUE, !.pc="reserveParser"] /\ UNCHANGED charged
++ Seek == /\ h.pc="seek" /\ h'=[h EXCEPT !.pc="reserveParser"] /\ UNCHANGED charged
+
+mutation partial parser grant still decodes
+detects DeniedNoDecode
+only partial-parser
+-                   !.pc=IF Legacy \/ a>=Workspace THEN "decode" ELSE "refundParser",
++                   !.pc="decode",
+
+mutation accept overlong growth probe
+detects RecordBound
+only growth
+-                    !.accepted=IF n>h.remaining THEN @ ELSE @+n,
++                    !.accepted=@+n,
+
+mutation prepend records
+detects Ordered
+only normal
+-                           !.delivered=Append(@,h.count+1), !.pc="consume"]
++                           !.delivered= <<h.count+1>> \o @, !.pc="consume"]
+
+mutation close error claims success
+detects NoFalseSuccess
+only close-error
+-                              !.success=(h.error="none" /\ Mode#5 /\ h.eof /\ ~h.aborted)]
++                              !.success=TRUE]
+
+mutation restore retained caller C reader at refund
+detects CleanupOrder
+only normal
+- Detach == /\ h.pc="detach" /\ h'=[h EXCEPT !.parserRoot=FALSE, !.pc="closeText"] /\ UNCHANGED charged
++ Detach == /\ h.pc="detach" /\ h'=[h EXCEPT !.pc="closeText"] /\ UNCHANGED charged
+
+mutation leave raw descriptor open after denied scan
+detects CleanDone
+only scan-denied
+-             /\ h'=[h EXCEPT !.raw=FALSE, !.pc="done", !.error=IF Mode=5 THEN "closeRaw" ELSE @,
++             /\ h'=[h EXCEPT !.pc="done", !.error=IF Mode=5 THEN "closeRaw" ELSE @,
+
+mutation double parser refund
+detects RefundOnce
+only normal
+-                 /\ h'=[h EXCEPT !.csv=0, !.csvRefunds=@+1, !.pc="closeRaw"]
++                 /\ h'=[h EXCEPT !.csv=0, !.csvRefunds=@+2, !.pc="closeRaw"]
+
+mutation outer close never returns
+detects Progress
+only scan-denied
+- CloseRaw == /\ h.pc="closeRaw"
+-             /\ h'=[h EXCEPT !.raw=FALSE, !.pc="done", !.error=IF Mode=5 THEN "closeRaw" ELSE @,
+-                              !.success=(h.error="none" /\ Mode#5 /\ h.eof /\ ~h.aborted)]
+-             /\ UNCHANGED charged
++ CloseRaw == /\ h.pc="closeRaw" /\ UNCHANGED vars
+
+mutation retain caller row on interpretation failure
+detects CleanupOrder
+only consumer-error
+- DropCaller == /\ h.pc="dropCaller" /\ h'=[h EXCEPT !.rowRoot=FALSE, !.pc="restore"] /\ UNCHANGED charged
++ DropCaller == /\ h.pc="dropCaller" /\ h'=[h EXCEPT !.pc="restore"] /\ UNCHANGED charged
+
+mutation fail to restore field limit
+detects CleanupOrder
+only normal
+- Restore == /\ h.pc="restore" /\ h'=[h EXCEPT !.override=FALSE, !.pc="detach"] /\ UNCHANGED charged
++ Restore == /\ h.pc="restore" /\ h'=[h EXCEPT !.pc="detach"] /\ UNCHANGED charged
+
+mutation remove multiline reach
+detects reach:Multiline
+only normal
+-  /\ \E n \in (IF Growth THEN {h.remaining+1} ELSE 1..h.remaining):
++  /\ \E n \in (IF Growth THEN {h.remaining+1} ELSE {h.remaining}):
+
+mutation retain prior row into next parse
+detects RowReuse
+only normal
+- Consume == /\ h.pc="consume" /\ h'=[h EXCEPT !.rowRoot=FALSE, !.pc="begin"] /\ UNCHANGED charged
++ Consume == /\ h.pc="consume" /\ h'=[h EXCEPT !.pc="begin"] /\ UNCHANGED charged
+
+mutation text close leaves raw open until after refund
+detects CleanupOrder
+only normal
+-              /\ h'=[h EXCEPT !.text=FALSE, !.raw=FALSE, !.pc="refundParser",
++              /\ h'=[h EXCEPT !.text=FALSE, !.pc="refundParser",

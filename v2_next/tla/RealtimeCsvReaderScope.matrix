@@ -1,0 +1,29 @@
+spec RealtimeCsvReaderScope.tla
+check INVARIANTS TypeOK Budget AdmittedBeforeAllocation NoUnchargedContents SameError Ordered CleanupOrder DetachedRetainedReader RefundOnce
+check PROPERTIES ConditionalCleanup
+reach EOFCharged | rows3
+reach EmptyRead | rows0
+reach Early | early
+reach ChildFrame | body
+reach FallbackRow | fallback
+reach ScanDenied | deny-scan
+reach ParserDenied | deny-parser
+reach FaultClean | read
+reach RetainedClean | rows3
+reach Repeated | repeated
+run calls0 | Calls=0 Rows=0 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=0 Caller="join"
+run rows0 | Calls=1 Rows=0 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=0 Caller="join"
+run rows1 | Calls=1 Rows=1 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=1 Caller="join"
+run rows2 | Calls=2 Rows=2 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=2 Caller="join"
+run rows3 | Calls=1 Rows=3 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=3 Caller="join"
+run repeated | Calls=3 Rows=3 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=3 Caller="join"
+run early | Calls=1 Rows=3 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=1 Caller="join"
+run early-zero | Calls=1 Rows=3 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=0 Caller="join"
+run read | Calls=1 Rows=3 Other=1 Capacity=7 Scratch=1 Q=6 Mode=2 FailAt={0,1,2,3} StopAfter=3 Caller="join"
+run decode | Calls=1 Rows=2 Other=1 Capacity=7 Scratch=1 Q=6 Mode=3 FailAt={0,1,2} StopAfter=2 Caller="join"
+run body | Calls=1 Rows=3 Other=1 Capacity=7 Scratch=1 Q=6 Mode=4 FailAt={0,1,2} StopAfter=3 Caller="join"
+run scan-error | Calls=1 Rows=1 Other=1 Capacity=7 Scratch=1 Q=6 Mode=1 FailAt={} StopAfter=1 Caller="join"
+run fallback | Calls=2 Rows=3 Other=1 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=3 Caller="fallback"
+run conversion | Calls=1 Rows=2 Other=1 Capacity=7 Scratch=1 Q=6 Mode=5 FailAt={} StopAfter=2 Caller="fallback"
+run deny-scan | Calls=1 Rows=3 Other=7 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=3 Caller="join"
+run deny-parser | Calls=1 Rows=3 Other=2 Capacity=7 Scratch=1 Q=6 Mode=0 FailAt={} StopAfter=3 Caller="join"

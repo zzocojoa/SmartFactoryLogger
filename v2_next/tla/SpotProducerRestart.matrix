@@ -1,0 +1,11 @@
+spec SpotProducerRestart.tla
+check INVARIANTS TypeOK NoGenerationOverlap RejectedEvidencePreserved
+check PROPERTIES StopReturns
+reach EmptyStop | producers=0
+reach PendingRetained | producers=1-diag
+reach LateCompletedRetained | producers=2
+reach CleanRestart | producers=2
+run producers=0 | Producers={} MaxGeneration=2
+run producers=1-diag | Producers={diag} MaxGeneration=2
+run producers=1-internal | Producers={internal} MaxGeneration=2
+run producers=2 | Producers={diag,internal} MaxGeneration=2

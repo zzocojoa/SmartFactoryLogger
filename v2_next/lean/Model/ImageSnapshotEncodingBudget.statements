@@ -1,0 +1,259 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.ImageSnapshotEncodingBudget",
+  "declarations": [
+    {
+      "name": "ImageSnapshotEncodingBudget.Invariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Prop",
+      "typeHash": "3b23d9f5f7b5aab36e4ac32e6c3dcfd5f5d365ee75f4edc2265b7314ea04a93f",
+      "valueHash": "9a5e293f1c0ce840d4d4ab05c6d50131d6ef4d26aa47f29b9b1ef276f4b027c3"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.admitted",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "09c7f85deacc5158fd6abf958a6f163ccf34f332aed4d65053043a1bcc625fbb",
+      "valueHash": "edfab8d5bd2b29b398dabc45d172c7638ebb34eac7fab8a47146c34a135c5d67"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.admitted.eq_1",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width quota : Nat), ImageSnapshotEncodingBudget.admitted bytes chars width quota = decide (ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width ≤ quota)",
+      "typeHash": "be8549dce59780bbb0869c61f9b6206dd5506c28c9b76f229bcb6888d549b2c7",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.badInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "38dfdb26ec981378d58f2f58f7134a49d3f19940537ead74be171ed60fce1cf7"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.badInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((b c w : Nat) → motive (b, c, w)) → motive x",
+      "typeHash": "84ba069818767ca1aa935a03780ed93b305eccbc8b9ffca1328f83f0e7645e49",
+      "valueHash": "e5534953e60b9e09a031d6c82803099a14550da7d07544ee4751af5d0cfba482"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.boundedChars",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "7633dfd76b100bde7fdf27ec23b5ef1e23c1f7a51c438a7e86b6f83ce0bb1f7d"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.boundedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "04d3dd364c366d3199d2d03cbc95a1337aa3425767356b60272f6091b2e914ca"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.chunkCharacters",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "a6086b66156efffc106295a6ddc65dcfdfbe58168b7944ba4bb0f3e4cfc44381",
+      "valueHash": "37465174da70f71660579b66c47416aa3b9a3c950b17cb80c8116faf4abab10d"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.chunkSize",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "bcc336d3a2929007df5c795aefedc7f8e7db9bb5f531d4674667cf5d76789405"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.chunk_bounded",
+      "kind": "theorem",
+      "type": "∀ (chars : Nat), ImageSnapshotEncodingBudget.chunkCharacters chars ≤ chars ∧ ImageSnapshotEncodingBudget.chunkCharacters chars ≤ ImageSnapshotEncodingBudget.chunkSize",
+      "typeHash": "deb1e3145b47c76257ddf92c496e027c6e050db6731ffbc646e7d9e3488f7b8a",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.encodedFragment",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "db75de6e0717ac1f9e034f8aa1713665c48c7c4116ab53f24edb44f6f4d85408",
+      "valueHash": "788e24f6baf86ebbc93e454ad6fc632a165e3f688c4030793513db6785a480aa"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.encoded_caps",
+      "kind": "theorem",
+      "type": "∀ (bytes chars : Nat), ImageSnapshotEncodingBudget.encodedFragment bytes chars ≤ bytes ∧ ImageSnapshotEncodingBudget.encodedFragment bytes chars ≤ 6 * ImageSnapshotEncodingBudget.chunkCharacters chars + 2",
+      "typeHash": "d32137b941fd47758814da3dcc362dbd5c4640aaf8ab4438676da17f26e8aaaa",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.escapedText",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "0a7a47b3d84063d0ea04a6c68861411ff650521d609b966841dcaf0b29d61acd",
+      "valueHash": "77a79b89135ffaf590551f228218e993b8fde4ba9fee74c9d8644e17c8560dbe"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.escaped_caps",
+      "kind": "theorem",
+      "type": "∀ (chars width : Nat), ImageSnapshotEncodingBudget.escapedText chars width ≤ ImageSnapshotEncodingBudget.textBytes chars width ∧ ImageSnapshotEncodingBudget.escapedText chars width ≤ (6 * ImageSnapshotEncodingBudget.chunkCharacters chars + 2) * width",
+      "typeHash": "cf016a4612232378031b6bb4d67d9b7c8c47cafced383902a13e0a195ffc3228",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.exact_reservation",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width : Nat), ImageSnapshotEncodingBudget.admitted bytes chars width (ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width) = true",
+      "typeHash": "eff8d2d09ff7fce37404ff0d005aea9effb8113d365dfd7456f538cfcb7decc8",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.final_join_workspace_dominated",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width : Nat), 2 * bytes ≤ ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width",
+      "typeHash": "387a22aea3ff599ff7dcf95bfa37e43a875e4ce911ea12aba273993e63324147",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.fragmentPeak",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "5f2b4ca0c31ca3cadd3c7c08e65afae74e121e5a07e734192e2abf68d178e76d",
+      "valueHash": "10436062032cbbf9279d9aabd32c628eba0ccf0bed01ab350be30ad3cecb4aba"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.fragment_workspace_dominated",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width : Nat), ImageSnapshotEncodingBudget.fragmentPeak bytes chars width ≤ ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width",
+      "typeHash": "7e0f7f785c73cc650e15595cd0da466a10e00f2fa6c5cefface96ea659154a37",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "5f2b4ca0c31ca3cadd3c7c08e65afae74e121e5a07e734192e2abf68d178e76d",
+      "valueHash": "b5b95881d679b6daad6ff2c7656d82107773ca453dbe56e5d0f4a8e7813e5190"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(bytes chars width : Nat) → Decidable (ImageSnapshotEncodingBudget.Invariant bytes chars width)",
+      "typeHash": "3b70c0c598f49ecbfaa85f198bb4e414f807a597fef980b78f52e75fad89e876",
+      "valueHash": "cc20201e974a7603bc7a4d909b32cf09e4c2e1701d5f07c87a08dce776582893"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.long_chunk",
+      "kind": "theorem",
+      "type": "∀ (chars : Nat), ImageSnapshotEncodingBudget.chunkSize ≤ chars → ImageSnapshotEncodingBudget.chunkCharacters chars = ImageSnapshotEncodingBudget.chunkSize",
+      "typeHash": "e700c3fb8f55c881ec415a3c499d98a9c4b502840bbcfc9a9a897d20b7c4f76a",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.native_encoded_bounded",
+      "kind": "theorem",
+      "type": "∀ (bytes chars live count : Nat), live ≤ bytes → live ≤ 6 * count + 2 → count ≤ ImageSnapshotEncodingBudget.chunkCharacters chars → live ≤ ImageSnapshotEncodingBudget.encodedFragment bytes chars",
+      "typeHash": "4b52fcae61751312add54e2f4b050312f37525fa6f5ea52ed2af9081b90509be",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.native_escaped_bounded",
+      "kind": "theorem",
+      "type": "∀ (chars width live count : Nat), live ≤ ImageSnapshotEncodingBudget.textBytes chars width → live ≤ (6 * count + 2) * width → count ≤ ImageSnapshotEncodingBudget.chunkCharacters chars → live ≤ ImageSnapshotEncodingBudget.escapedText chars width",
+      "typeHash": "1248dc4b97599568d4e4d8352d9b6233ca1d5c1ec2462cb66ecafbc7f88268e9",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.native_final_join_peak",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width chunks output : Nat), chunks ≤ bytes → output ≤ bytes → chunks + output ≤ ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width",
+      "typeHash": "3ef41713f766506c1c58a7a6c802944256733c601ebd5c268ec5c996a3a745d0",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.native_fragment_peak",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width priorBytes keyText sourceOld sourceNew escapedOld escapedNew utf8 : Nat), priorBytes ≤ bytes → keyText ≤ ImageSnapshotEncodingBudget.textBytes chars width → sourceOld ≤ ImageSnapshotEncodingBudget.sourceSlice chars width → sourceNew ≤ ImageSnapshotEncodingBudget.sourceSlice chars width → escapedOld ≤ ImageSnapshotEncodingBudget.escapedText chars width → escapedNew ≤ ImageSnapshotEncodingBudget.escapedText chars width → utf8 ≤ ImageSnapshotEncodingBudget.encodedFragment bytes chars → priorBytes + keyText + sourceOld + sourceNew + escapedOld + escapedNew + utf8 ≤ ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width",
+      "typeHash": "c0846b82516a6ed403979742e859076c50ddcd3b8eb8642b45ad01b07f0c31b4",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.native_scalar_peak",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width priorBytes keyText scalarText scalarEncoded : Nat), priorBytes + scalarEncoded ≤ bytes → keyText + scalarText ≤ ImageSnapshotEncodingBudget.textBytes chars width → priorBytes + keyText + scalarText + scalarEncoded ≤ ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width",
+      "typeHash": "0e6da348ba659df0f9ee034ecdad42bb064bd11632e4293b65adf1e5b623a537",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.native_source_bounded",
+      "kind": "theorem",
+      "type": "∀ (chars width live count : Nat), live ≤ ImageSnapshotEncodingBudget.textBytes chars width → live ≤ count * width → count ≤ ImageSnapshotEncodingBudget.chunkCharacters chars → live ≤ ImageSnapshotEncodingBudget.sourceSlice chars width",
+      "typeHash": "8d2c1019124e3e30c283f9f37a1e0d47b79dece76494e243b7e008ef4ac2eaa0",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.old_encoding_workspace_dominated",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width : Nat), ImageSnapshotEncodingBudget.textBytes chars width + bytes ≤ ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width",
+      "typeHash": "a9ba5e7b871cda704ab3d56ed30a83aee4005a146c417196a77511104b446300",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.old_middle_term_redundant",
+      "kind": "theorem",
+      "type": "∀ (bytes text : Nat), text + bytes ≤ max (2 * text) (2 * bytes)",
+      "typeHash": "e12c99c97e50eaa34dc1bf0104910c8e61ee4594f28f082176817d3116a0fcf1",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.old_text_workspace_dominated",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width : Nat), 2 * ImageSnapshotEncodingBudget.textBytes chars width ≤ ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width",
+      "typeHash": "c8bb4ec5f1b2890c01ef82a71a985358b02a522552735da9d4755bd351571817",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.one_below_reservation",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width : Nat), 0 < ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width → ImageSnapshotEncodingBudget.admitted bytes chars width (ImageSnapshotEncodingBudget.image_snapshot_encoding_workspace bytes chars width - 1) = false",
+      "typeHash": "e9952c41678b7edd4399bcd5121ed8aa8d7d9e71e6bf29556c31eccc64dc1220",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.short_chunk",
+      "kind": "theorem",
+      "type": "∀ (chars : Nat), chars ≤ ImageSnapshotEncodingBudget.chunkSize → ImageSnapshotEncodingBudget.chunkCharacters chars = chars",
+      "typeHash": "ff3cd7ee7636811b39ad1d2675bf441be4e7bed0bc67e79f6a514edcff859e18",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.sourceSlice",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "0a7a47b3d84063d0ea04a6c68861411ff650521d609b966841dcaf0b29d61acd",
+      "valueHash": "3826bfe9b98ea71ab94ff199f36873c1729fb21ee1bde92cf17f03a8f5b60807"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.source_caps",
+      "kind": "theorem",
+      "type": "∀ (chars width : Nat), ImageSnapshotEncodingBudget.sourceSlice chars width ≤ ImageSnapshotEncodingBudget.textBytes chars width ∧ ImageSnapshotEncodingBudget.sourceSlice chars width ≤ ImageSnapshotEncodingBudget.chunkCharacters chars * width",
+      "typeHash": "cb66e7bf397713403503a7be8c932f0162eb911337ea41c09a8ce1b8846da67b",
+      "valueHash": null
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.textBytes",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "0a7a47b3d84063d0ea04a6c68861411ff650521d609b966841dcaf0b29d61acd",
+      "valueHash": "b3c2bf83315073f24ac0d8882edc25789dc70109c5327884838049721fb1f019"
+    },
+    {
+      "name": "ImageSnapshotEncodingBudget.vectorInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "48f414bba24ea327383f5f7d2d6a366125a05017d2a97aec6135c83a0715871b"
+    }
+  ]
+}

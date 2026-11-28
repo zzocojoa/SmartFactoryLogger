@@ -192,11 +192,15 @@ export const useSpotViewModel = (): UseSpotViewModel => {
   const pendingImageUrlRef = useRef<string | null>(null);
   const pendingPreviousImageStateRef = useRef<SpotImageState | null>(null);
   const inFlightRef = useRef(false);
+  const shutdownRef = useRef(false);
+  const imageDrainWaitersRef = useRef<Array<() => void>>([]);
   const automaticRetryAttemptRef = useRef(0);
   const automaticRetryTimerRef = useRef<number | null>(null);
   const normalRefreshTimerRef = useRef<number | null>(null);
+  const storagePressureTimerRef = useRef<number | null>(null);
   const runSpotFetchRef = useRef<(reason: string) => Promise<void>>(async () => undefined);
   const configRef = useRef<SpotConfig | null>(null);
+  const imageRequestGenerationRef = useRef(0);
   const imageStateRef = useRef<SpotImageState>({
     imageUrl: '',
     imageError: null,
@@ -251,12 +255,50 @@ export const useSpotViewModel = (): UseSpotViewModel => {
     ));
   }, []);
 
+  const cancelStoragePressureRecheck = useCallback((): void => {
+    if (storagePressureTimerRef.current !== null) {
+      window.clearTimeout(storagePressureTimerRef.current);
+      storagePressureTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleStoragePressureRecheck = useCallback((responseMetadata: SpotImageResponseMetadata): void => {
+    cancelStoragePressureRecheck();
+    cancelNormalImageRefresh();
+    cancelPendingImageRetry();
+    const currentConfig = configRef.current;
+    if (
+      shutdownRef.current || window.smartFactoryElectron?.isShuttingDown?.() ||
+      !currentConfig?.image_url || document.visibilityState === 'hidden'
+    ) return;
+    const fallbackSec = Math.ceil(Math.max(1, resolveSpotOperatorImageRefreshIntervalMs(
+      currentConfig.image_refresh_interval, currentConfig.refresh_interval
+    ) / 1000));
+    const delayMs = (responseMetadata.retry_after_sec ?? fallbackSec) * 1000;
+    const deadline = performance.now() + delayMs;
+    const recheckWhenDue = (): void => {
+      storagePressureTimerRef.current = null;
+      if (shutdownRef.current || window.smartFactoryElectron?.isShuttingDown?.() ||
+        document.visibilityState === 'hidden') return;
+      const remaining = deadline - performance.now();
+      if (remaining > 0) {
+        // Browser timers use a signed 32-bit delay; never overflow into a busy retry loop.
+        storagePressureTimerRef.current = window.setTimeout(recheckWhenDue, Math.min(remaining, 2147483647));
+        return;
+      }
+      void runSpotFetchRef.current('storage-pressure-recheck');
+    };
+    recheckWhenDue();
+  }, [cancelNormalImageRefresh, cancelPendingImageRetry, cancelStoragePressureRecheck]);
+
   const scheduleNormalImageRefresh = useCallback((): void => {
     cancelNormalImageRefresh();
     const currentConfig = configRef.current;
     if (
+      shutdownRef.current || window.smartFactoryElectron?.isShuttingDown?.() ||
       !currentConfig?.image_url ||
       automaticRetryTimerRef.current !== null ||
+      storagePressureTimerRef.current !== null ||
       (typeof document !== 'undefined' && document.visibilityState === 'hidden')
     ) {
       return;
@@ -296,7 +338,8 @@ export const useSpotViewModel = (): UseSpotViewModel => {
   }, [cancelPendingImageRetry]);
 
   const scheduleAutomaticImageRetry = useCallback((): void => {
-    if (automaticRetryTimerRef.current !== null) {
+    if (shutdownRef.current || window.smartFactoryElectron?.isShuttingDown?.() ||
+      document.visibilityState === 'hidden' || automaticRetryTimerRef.current !== null) {
       return;
     }
     cancelNormalImageRefresh();
@@ -341,14 +384,33 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       if (previousConfig && areSpotConfigsEqual(previousConfig, nextConfig)) {
         return;
       }
+      const pendingPressure = storagePressureTimerRef.current !== null ? imageStateRef.current.metadata : null;
       if (previousConfig?.image_url !== nextConfig.image_url) {
+        imageRequestGenerationRef.current += 1;
         cancelNormalImageRefresh();
+        cancelStoragePressureRecheck();
         resetImageRecovery();
+        if (previousConfig) {
+          const urls = new Set([prevUrlRef.current, pendingImageUrlRef.current,
+            pendingPreviousImageStateRef.current?.imageUrl]);
+          urls.forEach((url) => { if (url) URL.revokeObjectURL(url); });
+          prevUrlRef.current = null;
+          pendingImageUrlRef.current = null;
+          pendingPreviousImageStateRef.current = null;
+          hasImageRef.current = false;
+          imageStateRef.current = { imageUrl: '', imageError: null, lastSuccessAt: null, metadata: null };
+          setImageUrl('');
+          setImageError(null);
+          setLastSuccessAt(null);
+          setMetadata(null);
+          syncDashboardSpotImageState('', false, null, null, null);
+        }
       } else if (
         previousConfig?.image_refresh_interval !== nextConfig.image_refresh_interval ||
         previousConfig?.refresh_interval !== nextConfig.refresh_interval
       ) {
         cancelNormalImageRefresh();
+        cancelStoragePressureRecheck();
       }
       configRef.current = nextConfig;
       setConfig(nextConfig);
@@ -361,6 +423,11 @@ export const useSpotViewModel = (): UseSpotViewModel => {
         ),
         next_fetch_scheduled_at: null,
       }));
+      if (previousConfig?.image_url === nextConfig.image_url && pendingPressure &&
+        (previousConfig.image_refresh_interval !== nextConfig.image_refresh_interval ||
+          previousConfig.refresh_interval !== nextConfig.refresh_interval)) {
+        scheduleStoragePressureRecheck(pendingPressure);
+      }
       if (
         previousConfig?.image_url === nextConfig.image_url &&
         (
@@ -376,9 +443,12 @@ export const useSpotViewModel = (): UseSpotViewModel => {
     },
     [
       cancelNormalImageRefresh,
+      cancelStoragePressureRecheck,
       resetImageRecovery,
       scheduleNormalImageRefresh,
+      scheduleStoragePressureRecheck,
       setDashboardSpotConfig,
+      syncDashboardSpotImageState,
     ]
   );
 
@@ -405,6 +475,7 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       nextMetadata: SpotImageResponseMetadata | null,
       retryable: boolean
     ): void => {
+      cancelStoragePressureRecheck();
       const nextImageState = {
         ...imageStateRef.current,
         imageError: nextImageError,
@@ -440,13 +511,13 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       cancelPendingImageRetry();
       automaticRetryAttemptRef.current = 0;
     },
-    [cancelPendingImageRetry, scheduleAutomaticImageRetry, syncDashboardSpotImageState]
+    [cancelPendingImageRetry, cancelStoragePressureRecheck, scheduleAutomaticImageRetry, syncDashboardSpotImageState]
   );
 
   const runSpotFetch = useCallback(
     async (reason: string): Promise<void> => {
       const currentConfig = configRef.current;
-      if (!currentConfig?.image_url) {
+      if (shutdownRef.current || window.smartFactoryElectron?.isShuttingDown?.() || !currentConfig?.image_url) {
         return;
       }
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
@@ -456,10 +527,13 @@ export const useSpotViewModel = (): UseSpotViewModel => {
         return;
       }
       cancelNormalImageRefresh();
+      cancelStoragePressureRecheck();
 
       const startedAt = Date.now();
+      const requestGeneration = imageRequestGenerationRef.current;
       const currentImageState = imageStateRef.current;
       let latestResponseMetadata: SpotImageResponseMetadata | null = null;
+      let pressureRecheck: SpotImageResponseMetadata | null = null;
 
       inFlightRef.current = true;
       setDiagnostics((prev) => ({
@@ -495,8 +569,28 @@ export const useSpotViewModel = (): UseSpotViewModel => {
           responseReceivedAt - startedAt
         );
         latestResponseMetadata = responseMetadata;
+        if (response.status === 503 && responseMetadata.image_upstream_suppressed === true &&
+          responseMetadata.suppression_reason === 'storage_pressure') {
+          await response.arrayBuffer();
+          if (requestGeneration !== imageRequestGenerationRef.current || shutdownRef.current) return;
+          pressureRecheck = responseMetadata;
+          cancelPendingImageRetry();
+          const nextMetadata = {
+            ...(imageStateRef.current.metadata ?? responseMetadata),
+            image_upstream_suppressed: true,
+            suppression_reason: responseMetadata.suppression_reason,
+            retry_after_sec: responseMetadata.retry_after_sec,
+          };
+          imageStateRef.current = { ...imageStateRef.current, metadata: nextMetadata };
+          setMetadata(nextMetadata);
+          syncDashboardSpotImageState(currentImageState.imageUrl, false, currentImageState.imageError,
+            currentImageState.lastSuccessAt, nextMetadata);
+          setDiagnostics((prev) => ({ ...prev, last_image_status: 'storage_pressure' }));
+          return;
+        }
         if (!response.ok) {
           const detail = await resolveSpotImageErrorDetail(response);
+          if (requestGeneration !== imageRequestGenerationRef.current || shutdownRef.current) return;
           if (isSpotImagePayloadRejectionCode(detail?.code)) {
             throw new SpotImagePayloadValidationError(
               toPayloadRejectionValidationCode(detail?.code),
@@ -524,6 +618,7 @@ export const useSpotViewModel = (): UseSpotViewModel => {
         }
 
         const rawPayload = new Uint8Array(await response.arrayBuffer());
+        if (requestGeneration !== imageRequestGenerationRef.current || shutdownRef.current) return;
         const validatedPayload = validateSpotImagePayload({
           bytes: rawPayload,
           status: response.status,
@@ -532,9 +627,14 @@ export const useSpotViewModel = (): UseSpotViewModel => {
           receivedAt: responseReceivedAt,
           requestUrl: currentConfig.image_url,
         });
+        if (responseMetadata.image_upstream_suppressed === true &&
+          responseMetadata.suppression_reason === 'storage_pressure') {
+          pressureRecheck = responseMetadata;
+          cancelPendingImageRetry();
+        }
         setDiagnostics((prev) => ({
           ...prev,
-          last_image_status: 'ok',
+          last_image_status: pressureRecheck ? 'storage_pressure' : 'ok',
           last_image_source: responseMetadata.source,
           last_image_latency_ms: responseMetadata.latency_ms,
         }));
@@ -545,9 +645,14 @@ export const useSpotViewModel = (): UseSpotViewModel => {
         const previousImageState = imageStateRef.current;
         const previousImageUrl = prevUrlRef.current;
 
+        if (pendingImageUrlRef.current) {
+          // Keep the last displayed fallback, not an unconfirmed response it replaced.
+          URL.revokeObjectURL(pendingImageUrlRef.current);
+        } else {
+          pendingPreviousImageStateRef.current = previousImageUrl ? previousImageState : null;
+        }
         prevUrlRef.current = nextImageUrl;
         pendingImageUrlRef.current = nextImageUrl;
-        pendingPreviousImageStateRef.current = previousImageUrl ? previousImageState : null;
         imageStateRef.current = {
           imageUrl: nextImageUrl,
           imageError: nextImageError,
@@ -562,6 +667,10 @@ export const useSpotViewModel = (): UseSpotViewModel => {
         setMetadata(responseMetadata);
         syncDashboardSpotImageState(nextImageUrl, false, nextImageError, effectiveAt, responseMetadata);
       } catch (error) {
+        if (requestGeneration !== imageRequestGenerationRef.current || shutdownRef.current) {
+          console.error('Image fetch failed', error);
+          return;
+        }
         if (error instanceof SpotImagePayloadValidationError) {
           console.error('Spot image payload validation failed', buildSpotImageValidationLog(error));
           publishImageFailure(error.message, latestResponseMetadata, false);
@@ -583,9 +692,14 @@ export const useSpotViewModel = (): UseSpotViewModel => {
           last_fetch_completed_at: completedAt,
           last_fetch_latency_ms: completedAt - startedAt,
         }));
+        for (const resolve of imageDrainWaitersRef.current.splice(0)) resolve();
+        if (requestGeneration !== imageRequestGenerationRef.current) {
+          void runSpotFetchRef.current('config-changed');
+        } else if (pressureRecheck) scheduleStoragePressureRecheck(pressureRecheck);
       }
     },
-    [cancelNormalImageRefresh, publishImageFailure, syncDashboardSpotImageState]
+    [cancelNormalImageRefresh, cancelPendingImageRetry, cancelStoragePressureRecheck,
+      publishImageFailure, scheduleStoragePressureRecheck, syncDashboardSpotImageState]
   );
 
   runSpotFetchRef.current = runSpotFetch;
@@ -608,6 +722,7 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       !configRef.current?.image_url ||
       inFlightRef.current ||
       automaticRetryTimerRef.current !== null ||
+      storagePressureTimerRef.current !== null ||
       normalRefreshTimerRef.current !== null
     ) {
       return;
@@ -667,15 +782,37 @@ export const useSpotViewModel = (): UseSpotViewModel => {
   );
 
   useEffect(() => {
+    let mounted = true;
+    shutdownRef.current = window.smartFactoryElectron?.isShuttingDown?.() ?? false;
+    const waitForImageDrain = (): Promise<void> => inFlightRef.current
+      ? new Promise((resolve) => imageDrainWaitersRef.current.push(resolve))
+      : Promise.resolve();
+    const unsubscribe = window.smartFactoryElectron?.onShutdownStateChanged?.(async (stopping) => {
+      if (!mounted) return waitForImageDrain();
+      shutdownRef.current = stopping;
+      if (stopping) {
+        cancelPendingImageRetry();
+        cancelNormalImageRefresh();
+        cancelStoragePressureRecheck();
+        await waitForImageDrain();
+      } else {
+        resumeImageRefreshWhenVisible();
+      }
+    });
     return () => {
+      mounted = false;
+      shutdownRef.current = true;
       cancelPendingImageRetry();
       cancelNormalImageRefresh();
+      cancelStoragePressureRecheck();
+      // An unmounted widget may still own a response; keep it in the drain handshake.
+      void waitForImageDrain().then(() => unsubscribe?.());
       const pendingPreviousUrl = pendingPreviousImageStateRef.current?.imageUrl ?? null;
       if (pendingPreviousUrl && pendingPreviousUrl !== prevUrlRef.current) {
         URL.revokeObjectURL(pendingPreviousUrl);
       }
     };
-  }, [cancelNormalImageRefresh, cancelPendingImageRetry]);
+  }, [cancelNormalImageRefresh, cancelPendingImageRetry, cancelStoragePressureRecheck, resumeImageRefreshWhenVisible]);
 
   useSpotViewModelEffects({
     config,
@@ -685,20 +822,24 @@ export const useSpotViewModel = (): UseSpotViewModel => {
     prevUrlRef,
     cancelPendingImageRetry,
     cancelNormalImageRefresh,
+    cancelStoragePressureRecheck,
     resumeImageRefreshWhenVisible,
   });
 
   const handleImageLoad = useCallback((displayedImageUrl?: string) => {
+    const currentImageState = imageStateRef.current;
+    const loadedImageUrl = displayedImageUrl ?? currentImageState.imageUrl;
+    if (shutdownRef.current || loadedImageUrl !== currentImageState.imageUrl) return;
     hasImageRef.current = true;
     setImageLoading(false);
-    const currentImageState = imageStateRef.current;
     const pendingPreviousUrl = pendingPreviousImageStateRef.current?.imageUrl ?? null;
-    const loadedImageUrl = displayedImageUrl ?? currentImageState.imageUrl;
     const shouldRequestNext =
       pendingImageUrlRef.current === currentImageState.imageUrl &&
       loadedImageUrl === currentImageState.imageUrl;
+    const isPressureImage = currentImageState.metadata?.image_upstream_suppressed === true &&
+      currentImageState.metadata.suppression_reason === 'storage_pressure';
     if (shouldRequestNext) {
-      resetImageRecovery();
+      if (!isPressureImage) resetImageRecovery();
       if (pendingPreviousUrl && pendingPreviousUrl !== currentImageState.imageUrl) {
         URL.revokeObjectURL(pendingPreviousUrl);
       }
@@ -712,14 +853,16 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       currentImageState.lastSuccessAt,
       currentImageState.metadata
     );
-    if (shouldRequestNext) {
+    if (shouldRequestNext && !isPressureImage) {
       scheduleNormalImageRefresh();
     }
   }, [resetImageRecovery, scheduleNormalImageRefresh, syncDashboardSpotImageState]);
 
   const handleImageError = useCallback((displayedImageUrl?: string) => {
-    setImageLoading(false);
     const currentImageState = imageStateRef.current;
+    if (shutdownRef.current ||
+      (displayedImageUrl ?? currentImageState.imageUrl) !== currentImageState.imageUrl) return;
+    setImageLoading(false);
     const isPendingCurrentImage =
       pendingImageUrlRef.current === currentImageState.imageUrl &&
       (displayedImageUrl ?? currentImageState.imageUrl) === currentImageState.imageUrl;

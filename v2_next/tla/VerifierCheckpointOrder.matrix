@@ -1,0 +1,26 @@
+# Draft: root owns serial execution. One successful checkpoint, one graph,
+# one bounded subsequent write per worker. No expected-failure matrix runs.
+# Suggested limit: 60 seconds per run; keep bounds on timeout and report it.
+spec VerifierCheckpointOrder.tla
+check INVARIANTS TypeOK GraphWriterOwnership ResumeAfterAllBegins LiveSnapshotExcludesWrite NoPartialNodeSnapshot ResumeExactlyOnce CheckpointCommitComplete
+check PROPERTIES CheckpointEventuallyCompletes WorkersEventuallyResume
+reach SuspendedBarrier | workers=1 live=true prefix=1
+reach SpuriousWaiterRechecks | workers=1 live=true prefix=1
+reach AllBeginsBeforeResume | workers=1 live=true prefix=1
+reach LiveSnapshotAtBarrier | workers=1 live=true prefix=1
+reach NonemptyCompleteSnapshot | workers=1 live=true prefix=1
+reach ResumedBeforeCommits | workers=1 live=true prefix=1
+reach PointerBeforeNode | workers=1 live=true prefix=1
+reach PartialNodeWhileCommitPending | workers=1 live=true prefix=1
+reach TwoWorkersContend | workers=2 live=true prefix=1
+reach LivenessBranchSkipped | workers=1 live=false prefix=1
+reach CheckpointAndWorkersDone | workers=2 live=true prefix=1
+
+run workers=1 live=true prefix=1 | WorkerCount=1 CheckLiveness=TRUE InitialRecords=1
+run workers=1 live=false prefix=1 | WorkerCount=1 CheckLiveness=FALSE InitialRecords=1
+run workers=2 live=true prefix=1 | WorkerCount=2 CheckLiveness=TRUE InitialRecords=1
+run workers=2 live=false prefix=1 | WorkerCount=2 CheckLiveness=FALSE InitialRecords=1
+run workers=3 live=true prefix=1 | WorkerCount=3 CheckLiveness=TRUE InitialRecords=1
+run workers=3 live=false prefix=1 | WorkerCount=3 CheckLiveness=FALSE InitialRecords=1
+run workers=1 live=true prefix=0 | WorkerCount=1 CheckLiveness=TRUE InitialRecords=0
+run workers=1 live=false prefix=0 | WorkerCount=1 CheckLiveness=FALSE InitialRecords=0

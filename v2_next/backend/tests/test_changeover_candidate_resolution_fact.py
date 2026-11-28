@@ -1,14 +1,17 @@
 import csv
 import hashlib
+import io
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from unittest.mock import patch
 
 from backend.FacilityData.changeover_candidate_resolution_fact import (
     CHANGEOVER_CANDIDATE_RESOLUTION_FACT_COLUMNS,
     CHANGEOVER_CANDIDATE_RESOLUTION_RULE_VERSION,
     CHANGEOVER_CANDIDATE_RESOLUTION_SCHEMA_VERSION,
     build_changeover_candidate_resolution_fact_manifest,
+    build_process_phase_event_fact_manifest,
     infer_changeover_candidate_resolution_facts,
     infer_process_phase_event_facts,
 )
@@ -39,6 +42,73 @@ def _row(
 
 
 class ChangeoverCandidateResolutionFactTests(unittest.TestCase):
+    def test_manifest_capacity_bounds_native_path_rendering(self) -> None:
+        from backend.FacilityData.changeover_candidate_resolution_fact import _manifest_content_capacity
+        from backend.FacilityData.persistence_payload import decoded_string_bytes
+
+        paths = [PurePosixPath(value) for value in ("", ".", "/", "//", "a", "abc", "a/abc",
+                 "aa/abc", "aaaa/abc/abcde", "/온도/🙂.csv", "a" * 260, "a" * 4096)]
+        paths += [PureWindowsPath(value) for value in ("", "C:", "C:/", "C:abc", "C:/온도/🙂.csv",
+                  "//server/share/dir/file.csv", "//?/C:/dir/file.csv", "a/../abc")]
+        for path in paths:
+            for has_source in (False, True):
+                with self.subTest(path=repr(path), source=has_source):
+                    characters = max(1, sum(len(part) + 1 for part in path.parts))
+                    rendered = str(path)
+                    self.assertLessEqual(len(rendered), characters)
+                    contents = [rendered, "a" * 64]
+                    if has_source:
+                        contents.extend(["b" * 64, "sha256:" + "b" * 64])
+                    capacity = _manifest_content_capacity(path, has_source=has_source)
+                    self.assertGreaterEqual(capacity, decoded_string_bytes(contents))
+                    self.assertEqual(capacity, 4 * characters + 64 + (135 if has_source else 0))
+
+    def test_fact_manifest_hash_handles_short_reads_and_boundaries(self) -> None:
+        # Standalone tools have no CSV service or callback. Short OS reads
+        # must not hash stale bytes left in the reusable buffer.
+        for size in (0, 1, io.DEFAULT_BUFFER_SIZE - 1, io.DEFAULT_BUFFER_SIZE,
+                     io.DEFAULT_BUFFER_SIZE + 1, 3 * io.DEFAULT_BUFFER_SIZE + 17):
+            with self.subTest(size=size), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source = root / "source.csv"
+                raw = bytes(index % 251 for index in range(size))
+                source.write_bytes(raw)
+                original_open, windows = Path.open, []
+
+                class Reader:
+                    def __init__(self, handle):
+                        self.handle = handle
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *args):
+                        return self.handle.__exit__(*args)
+
+                    def readinto(self, target):
+                        windows.append(target)
+                        with target[:7] as short:
+                            return self.handle.readinto(short)
+
+                def open_file(path, mode="r", *args, **kwargs):
+                    handle = original_open(path, mode, *args, **kwargs)
+                    return Reader(handle) if path == source and mode == "rb" else handle
+
+                for build in (build_changeover_candidate_resolution_fact_manifest,
+                              build_process_phase_event_fact_manifest):
+                    with patch.object(Path, "open", open_file):
+                        manifest = build(fact_path=root / "absent.csv", source_csv_path=source)
+                    expected = hashlib.sha256(raw).hexdigest()
+                    self.assertEqual(manifest["row_count"], 0)
+                    self.assertIsNone(manifest["sha256"])
+                    self.assertEqual(manifest["source_csv_sha256"], expected)
+                    self.assertEqual(manifest["source_file_id"], "sha256:" + expected)
+                self.assertTrue(windows)
+                for window in windows:
+                    with self.assertRaises(ValueError):
+                        len(window)
+                self.assertEqual(source.read_bytes(), raw)
+
     def test_changeover_fact_manifest_records_stats_and_source_hash(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

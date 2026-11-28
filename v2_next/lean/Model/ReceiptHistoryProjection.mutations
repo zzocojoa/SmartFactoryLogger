@@ -1,0 +1,52 @@
+# Model-only planted errors; no production/TLC file is edited.
+# Deleting the redundant length conjunct ALONE is not an error: equality with
+# take(length J,Q) already implies the bound. The available-prefix mutation
+# below instead wrongly accepts an overlong actual ACK and is a genuine bug.
+
+mutation oracle copies actual FIFO instead of independent expected order
+- def publishExpected (q _actualF : List α) (c : α) : List α := q ++ [c]
++ def publishExpected (q _actualF : List α) (c : α) : List α := _actualF
+
+mutation publish prepends into independent oracle
+- def publishExpected (q _actualF : List α) (c : α) : List α := q ++ [c]
++ def publishExpected (q _actualF : List α) (c : α) : List α := c :: q
+
+mutation ACK drops one extra pending entry
+- def pendingAfter (q j : List α) : List α := q.drop j.length
++ def pendingAfter (q j : List α) : List α := q.drop (j.length + 1)
+
+mutation ACK drops from the delivered batch rather than pending oracle
+- def pendingAfter (q j : List α) : List α := q.drop j.length
++ def pendingAfter (q j : List α) : List α := j.drop j.length
+
+mutation ACK retains the acknowledged prefix instead of pending suffix
+- def pendingAfter (q j : List α) : List α := q.drop j.length
++ def pendingAfter (q j : List α) : List α := q.take j.length
+
+mutation ACK ignores actual delivered ordering
+- def prefixOK (q j : List α) : Prop := j.length ≤ q.length ∧ j = q.take j.length
++ def prefixOK (q j : List α) : Prop := j.length ≤ q.length
+
+mutation strict bound rejects a valid complete or empty ACK
+- def prefixOK (q j : List α) : Prop := j.length ≤ q.length ∧ j = q.take j.length
++ def prefixOK (q j : List α) : Prop := j.length < q.length ∧ j = q.take j.length
+
+mutation available prefix comparison omits the overlong ACK bound
+- def prefixOK (q j : List α) : Prop := j.length ≤ q.length ∧ j = q.take j.length
++ def prefixOK (q j : List α) : Prop := j.take q.length = q.take j.length
+
+mutation successful later ACK erases a prior sticky failure
+- def checked [DecidableEq α] (b : Bool) (q j : List α) : Bool := b && decide (prefixOK q j)
++ def checked [DecidableEq α] (b : Bool) (q j : List α) : Bool := decide (prefixOK q j)
+
+mutation check uses a reversed actual ACK batch
+- def checked [DecidableEq α] (b : Bool) (q j : List α) : Bool := b && decide (prefixOK q j)
++ def checked [DecidableEq α] (b : Bool) (q j : List α) : Bool := b && decide (prefixOK q j.reverse)
+
+mutation projected invariant compares lengths rather than exact ordering
+- def projectedSafe (b : Bool) (q f : List α) : Prop := b = true ∧ q = f
++ def projectedSafe (b : Bool) (q f : List α) : Prop := b = true ∧ q.length = f.length
+
+mutation projected invariant reverses the success Boolean
+- def projectedSafe (b : Bool) (q f : List α) : Prop := b = true ∧ q = f
++ def projectedSafe (b : Bool) (q f : List α) : Prop := b = false ∧ q = f

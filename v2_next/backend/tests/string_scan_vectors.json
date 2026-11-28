@@ -1,0 +1,4276 @@
+{
+  "model": "BoundedStringScan",
+  "model_sha256": "1c573d4b477ca2a767dcd7c6895f9c8c85e5aba9b6f9ac04c9668b1aa429324e",
+  "source_sha256": "911d60032fab353f59eb90d7fe95453f97322c4acc27f965b8d32d3d5c4afd5f",
+  "integer_semantics": "Lean Nat / Python arbitrary-precision nonnegative int; Unicode codepoints 0..0x10ffff",
+  "string_scan_vectors": [
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 2,
+        "chars": 2,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 3,
+        "chars": 3,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 21,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 22,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 21,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 22,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 55,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 56,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 28,
+        "chars": 28,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 21,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 22,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 21,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 22,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 55,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 56,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 28,
+        "chars": 28,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 32,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 33,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 32,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 33,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 83,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 84,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 28,
+        "chars": 28,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 32,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 33,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 32,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 33,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 83,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        9,
+        10,
+        12,
+        13,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 84,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 28,
+        "chars": 28,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 21,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 22,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 54,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 55,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 68,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 69,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 25,
+        "chars": 11,
+        "width": 4
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 21,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 22,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 21,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 22,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 135,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 136,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 68,
+        "chars": 68,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 32,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 33,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 98,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 99,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 112,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 113,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 25,
+        "chars": 11,
+        "width": 4
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 32,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 33,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 32,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 33,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 203,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 204,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 68,
+        "chars": 68,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 19,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 20,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 25,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 39,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 1,
+      "quota": 40,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 20,
+        "chars": 20,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 35,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 36,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 40,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 41,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 59,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296,
+        128578
+      ],
+      "copies": 2,
+      "quota": 60,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 20,
+        "chars": 20,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 19,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 20,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 25,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 39,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 1,
+      "quota": 40,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 20,
+        "chars": 20,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 35,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 36,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 40,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 41,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 59,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        128578,
+        55296
+      ],
+      "copies": 2,
+      "quota": 60,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 20,
+        "chars": 20,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 11,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 15,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 1,
+      "quota": 16,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 8,
+        "chars": 8,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 16,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 17,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 23,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        55296
+      ],
+      "copies": 2,
+      "quota": 24,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 8,
+        "chars": 8,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 11,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 15,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 16,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 8,
+        "chars": 8,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 16,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 17,
+      "asciiFlag": false,
+      "expected": {
+        "status": "INVALID",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 23,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 24,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 8,
+        "chars": 8,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 25,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 30,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 31,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 11,
+        "chars": 5,
+        "width": 4
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 51,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 1,
+      "quota": 52,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 26,
+        "chars": 26,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 44,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 45,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 50,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 51,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 11,
+        "chars": 5,
+        "width": 4
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 77,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        233,
+        54620,
+        128578
+      ],
+      "copies": 2,
+      "quota": 78,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 26,
+        "chars": 26,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 11,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 12,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 11,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 12,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 19,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 20,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 10,
+        "chars": 10,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 11,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 12,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 11,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 12,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 19,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 1,
+      "quota": 20,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 10,
+        "chars": 10,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 17,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 18,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 17,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 18,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 29,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 30,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 10,
+        "chars": 10,
+        "width": 1
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 17,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 18,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 17,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 18,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 29,
+      "asciiFlag": true,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "codepoints": [
+        34,
+        92,
+        34,
+        10
+      ],
+      "copies": 2,
+      "quota": 30,
+      "asciiFlag": true,
+      "expected": {
+        "status": "OK",
+        "size": 10,
+        "chars": 10,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ]
+      ],
+      "copies": 1,
+      "quota": 131073,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ]
+      ],
+      "copies": 1,
+      "quota": 131074,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65537,
+        "chars": 65537,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ]
+      ],
+      "copies": 2,
+      "quota": 196610,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ]
+      ],
+      "copies": 2,
+      "quota": 196611,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65537,
+        "chars": 65537,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65536
+        ]
+      ],
+      "copies": 1,
+      "quota": 131075,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65536
+        ]
+      ],
+      "copies": 1,
+      "quota": 131076,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65538,
+        "chars": 65538,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65536
+        ]
+      ],
+      "copies": 2,
+      "quota": 196613,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65536
+        ]
+      ],
+      "copies": 2,
+      "quota": 196614,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65538,
+        "chars": 65538,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65537
+        ]
+      ],
+      "copies": 1,
+      "quota": 131077,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65537
+        ]
+      ],
+      "copies": 1,
+      "quota": 131078,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65539,
+        "chars": 65539,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65537
+        ]
+      ],
+      "copies": 2,
+      "quota": 196616,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65537
+        ]
+      ],
+      "copies": 2,
+      "quota": 196617,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65539,
+        "chars": 65539,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          34,
+          1
+        ],
+        [
+          92,
+          1
+        ]
+      ],
+      "copies": 1,
+      "quota": 131081,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          34,
+          1
+        ],
+        [
+          92,
+          1
+        ]
+      ],
+      "copies": 1,
+      "quota": 131082,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65541,
+        "chars": 65541,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          34,
+          1
+        ],
+        [
+          92,
+          1
+        ]
+      ],
+      "copies": 2,
+      "quota": 196622,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          34,
+          1
+        ],
+        [
+          92,
+          1
+        ]
+      ],
+      "copies": 2,
+      "quota": 196623,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65541,
+        "chars": 65541,
+        "width": 1
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          256,
+          1
+        ],
+        [
+          65,
+          1
+        ]
+      ],
+      "copies": 1,
+      "quota": 196617,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          256,
+          1
+        ],
+        [
+          65,
+          1
+        ]
+      ],
+      "copies": 1,
+      "quota": 196618,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65540,
+        "chars": 65539,
+        "width": 2
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          256,
+          1
+        ],
+        [
+          65,
+          1
+        ]
+      ],
+      "copies": 2,
+      "quota": 327695,
+      "asciiFlag": false,
+      "expected": {
+        "status": "BUDGET",
+        "size": null,
+        "chars": null,
+        "width": null
+      }
+    },
+    {
+      "segments": [
+        [
+          65,
+          65535
+        ],
+        [
+          256,
+          1
+        ],
+        [
+          65,
+          1
+        ]
+      ],
+      "copies": 2,
+      "quota": 327696,
+      "asciiFlag": false,
+      "expected": {
+        "status": "OK",
+        "size": 65540,
+        "chars": 65539,
+        "width": 2
+      }
+    }
+  ]
+}

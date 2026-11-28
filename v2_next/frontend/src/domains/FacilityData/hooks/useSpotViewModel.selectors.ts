@@ -1,4 +1,5 @@
 import type { SpotImageResponseMetadata } from '../api/spotService.types';
+import { resolveSpotImageStorageDecision } from '../api/spotService.mapper';
 import { normalizeSpotImageCapturedAt } from '../utils/spotImageMetadataNormalization.pure';
 
 export type SpotImageDiagnostics = {
@@ -26,11 +27,22 @@ const parseFiniteNumber = (rawValue: string | null): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const resolveStorageMetadata = (headers: Headers): Pick<SpotImageResponseMetadata,
+  'image_upstream_dispatch' | 'image_upstream_suppressed' | 'suppression_reason' | 'retry_after_sec'> => {
+  const flag = headers.get('X-Spot-Image-Upstream-Suppressed');
+  const suppressed = flag === '1' ? true : flag === '0' ? false : null;
+  const rawRetry = headers.get('Retry-After');
+  const retry = rawRetry !== null && /^\d+$/.test(rawRetry) ? Number(rawRetry) : null;
+  return resolveSpotImageStorageDecision(headers.get('X-Spot-Image-Upstream-Dispatch'), suppressed,
+    headers.get('X-Spot-Image-Suppression-Reason'), retry);
+};
+
 export const resolveSpotImageResponseMetadata = (
   headers: Headers,
   receivedAt: number,
   latencyMs: number
 ): SpotImageResponseMetadata => ({
+  ...resolveStorageMetadata(headers),
   source: headers.get('X-Spot-Image-Source'),
   captured_at: normalizeSpotImageCapturedAt(headers.get('X-Spot-Image-At')),
   age_ms: parseFiniteNumber(headers.get('X-Spot-Image-Age-Ms')),

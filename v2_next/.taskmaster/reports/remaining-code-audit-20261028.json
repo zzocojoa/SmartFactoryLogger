@@ -1,0 +1,393 @@
+{
+  "schema": "sfl-remaining-code-audit-v1",
+  "checked_at": "2026-10-28T19:13:24+09:00",
+  "scope": "DOCUMENT_CURRENT_REMAINING_WORK_ONLY",
+  "head": "e04a003a81209146e9b27c47e3f8e0258157150a",
+  "branch": "codex/production-release-risk-validation-20261010",
+  "preexisting_dirty_status": "M backend/FacilityData/drivers/spot_api.py\n M backend/tests/test_temperature_fact_queue.py",
+  "source_files": [
+    {
+      "path": "backend/FacilityData/drivers/spot_api.py",
+      "sha256": "89befbd83c0769a72f63ca027c5c3000637fe11a9a4efc9ad4fcf2d3726a5630"
+    },
+    {
+      "path": "backend/FacilityData/spot_observation_queue.py",
+      "sha256": "c0fc7190b5a0d7886f354ac91d667474b0e50b6b8cd6a35af81b90f40a394576"
+    },
+    {
+      "path": "backend/FacilityData/spot_observation_fact.py",
+      "sha256": "a1e4cb3805cc087170bee0a0c499aeed7b1ec9fce29ec1fdd09a2dd723b2e9ce"
+    },
+    {
+      "path": "backend/FacilityData/repository.py",
+      "sha256": "2ac1412e7980b8f8d8851798fd6b0a96d3148671e01bdf9da608ae3cc8b46db7"
+    },
+    {
+      "path": "backend/FacilityData/spot_image_fact.py",
+      "sha256": "ecfd18bfae00e46584e91fcedeae40e239ac7f52fa7086787e947906eb550104"
+    },
+    {
+      "path": "backend/FacilityData/service.py",
+      "sha256": "6c0effd844fe899aa4b6f3d5605784def85c461a93389b5ff3928685d7a5528a"
+    },
+    {
+      "path": "backend/FacilityData/persistence_validation.py",
+      "sha256": "f1cc19aa72897714a424650aedaac84e9b36dee154825bf3674aa3429dfe3085"
+    },
+    {
+      "path": "backend/tests/test_temperature_fact_queue.py",
+      "sha256": "c11ca74722fad1275747d91a470286e2e17e0a13ec0934a6a91559d445a49e73"
+    },
+    {
+      "path": "backend/tests/test_csv_image_startup.py",
+      "sha256": "37b0344003aa7753c095ef5e316899601db8951c53bf7d833e3004389bec42a7"
+    },
+    {
+      "path": "backend/tests/test_spot_image_retention.py",
+      "sha256": "b9c1a1f20b5a56b1f7d24894f9384f2bb6778a8fc5699387163e9caccaa65c4b"
+    },
+    {
+      "path": "backend/tests/test_spot_api.py",
+      "sha256": "8c2013fccf1ad1205a6faf29a5e96f40ddbc73c2e56034807376f371f54c4ee8"
+    },
+    {
+      "path": "backend/tests/test_csv_logger_service.py",
+      "sha256": "fcc6cce3dab619fc710918a9018aa216738c24fe69442ea4b11db50df5ddaa51"
+    },
+    {
+      "path": "frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx",
+      "sha256": "da38bf290bb3e51411814819872837dadcf7bc010ece4fabaa87d466730c062f"
+    },
+    {
+      "path": "frontend/src/domains/FacilityData/api/spotService.types.ts",
+      "sha256": "96701a6dff736255761fa24c1e6d8de9bba77b6a2191de62c5b7ceff40e13682"
+    },
+    {
+      "path": "frontend/src/domains/Observability/hooks/useSystemViewModel.health.ts",
+      "sha256": "a783b8f44d690f82c7516e748fe820c441ca52d143ee3ec39b907540e8098c9b"
+    },
+    {
+      "path": "frontend/src/domains/FacilityData/hooks/useSpotViewModelEffects.test.ts",
+      "sha256": "b5ee8f64951aaef50f43a97da722cc712084153bb672eca632384a93d015d29a"
+    },
+    {
+      "path": "scripts/field-v1028/field_operational_assessment.py",
+      "sha256": "06db4693038e827e9bfb3187ee976f814679c30d36b830185932ee2e2685cd06"
+    },
+    {
+      "path": "scripts/run_backend_unittest.cjs",
+      "sha256": "205e3e3251ba716678c3b8fd57822b8dd11688a35bfbb3ea050c98450677c0a8"
+    },
+    {
+      "path": "scripts/deploy.ps1",
+      "sha256": "76fd4b70a143224b8997a8b902fb5099a4922f3152cf16fa8ddd2949f4cdeb50"
+    },
+    {
+      "path": "package.json",
+      "sha256": "dcfe861125c379e9b7cea8bd1ce288d64733a32c50f7effee76ece9c2a7581b9"
+    },
+    {
+      "path": "docs/01-plan/features/http-persistence-integrity.plan.md",
+      "sha256": "15c4247dcb6806d6b035566f54e9a7c27d91333cc75d55b6d1655e3987589a05"
+    },
+    {
+      "path": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "sha256": "53766dfcf05dd88ed612cab49eb17515fd9378cec6ffcc9477c11f63461bbea6"
+    },
+    {
+      "path": ".taskmaster/tasks/tasks.json",
+      "sha256": "477b4da24d5a51a909a9702fd8b8e583530128202625a6a25555229ab11101e9"
+    },
+    {
+      "path": "scripts/validate_spot_image_files.py",
+      "sha256": "217aef8d7f407666afc566de2a23d6563da516069e3ebadfd9434fff4e3e7eba"
+    }
+  ],
+  "function_lines": {
+    "backend/FacilityData/drivers/spot_api.py::_get_spot_observation_queue": 252,
+    "backend/FacilityData/drivers/spot_api.py::_storage_pressure_samples": 320,
+    "backend/FacilityData/drivers/spot_api.py::get_spot_observation_fact_manifest_summary": 3839,
+    "backend/FacilityData/drivers/spot_api.py::spot_observation_fact_closeout_deferred": 3131,
+    "backend/FacilityData/drivers/spot_api.py::_get_spot_image_capture_writer": 776,
+    "backend/FacilityData/drivers/spot_api.py::_spot_image_capture_worker": 936,
+    "backend/FacilityData/drivers/spot_api.py::_start_spot_poll_loop": 4548,
+    "backend/FacilityData/drivers/spot_api.py::_write_spot_observation_fact_async": 3100,
+    "backend/FacilityData/drivers/spot_api.py::_enqueue_spot_image_capture_locked": 1764,
+    "backend/FacilityData/spot_observation_queue.py::_RetiredFactGeneration": 86,
+    "backend/FacilityData/spot_observation_queue.py::_FactQueueBudget": 103,
+    "backend/FacilityData/spot_observation_queue.py::SpotObservationQueue.owners": 198,
+    "backend/FacilityData/spot_observation_queue.py::SpotObservationQueue.retire_completed_owners": 207,
+    "backend/FacilityData/spot_observation_queue.py::SpotObservationQueue.enqueue_detailed": 237,
+    "backend/FacilityData/spot_observation_queue.py::SpotObservationQueue.manifest_summary": 449,
+    "backend/FacilityData/spot_observation_queue.py::SpotObservationQueue.close": 479,
+    "backend/FacilityData/spot_observation_fact.py::SpotObservationFactWriter._spool_fact": 718,
+    "backend/FacilityData/spot_observation_fact.py::SpotObservationFactWriter._flush_spool": 569,
+    "backend/FacilityData/spot_observation_fact.py::SpotObservationFactWriter._load_manifest_state_from_output": 1038,
+    "backend/FacilityData/spot_observation_fact.py::SpotObservationFactWriter._extend_manifest_digest": 1132,
+    "backend/FacilityData/repository.py::_write_v2_sidecar": 1751,
+    "backend/FacilityData/repository.py::get_storage_pressure_samples": 4089,
+    "backend/FacilityData/repository.py::_finalize_deferred_observation_closeouts": 3635,
+    "backend/FacilityData/spot_image_fact.py::_read_fact_rows": 598,
+    "backend/FacilityData/spot_image_fact.py::_initialize_manifest_state": 703,
+    "backend/FacilityData/spot_image_fact.py::_read_fact_digest": 757,
+    "backend/FacilityData/service.py::_spot_temperature_health": 551,
+    "backend/FacilityData/persistence_validation.py::validate_csv_persistence_trace": 925
+  },
+  "remaining_tasks": [
+    {
+      "id": "2.3",
+      "title": "세대별 가용성과 합산 예약 연결",
+      "status": "in-progress"
+    },
+    {
+      "id": "2.4",
+      "title": "여러 세대의 drain·manifest 마감 검증",
+      "status": "pending"
+    },
+    {
+      "id": "3.1",
+      "title": "sidecar 쓰기 실패를 required 상태로 게시",
+      "status": "pending"
+    },
+    {
+      "id": "3.2",
+      "title": "유입 없는 sidecar 검사와 복구 연결",
+      "status": "pending"
+    },
+    {
+      "id": "3.3",
+      "title": "sidecar와 종료 validator의 동일 근거 검증",
+      "status": "pending"
+    },
+    {
+      "id": "4.1",
+      "title": "이미지 초기 reader의 파일 교체 경계 검증",
+      "status": "pending"
+    },
+    {
+      "id": "4.2",
+      "title": "이미지 초기 reader 닫기 불확실성 검증",
+      "status": "pending"
+    },
+    {
+      "id": "4.3",
+      "title": "이미지 owner 교체 중 이전 정리 실패 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.1",
+      "title": "spool append 직전 파일 교체 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.2",
+      "title": "spool unlink 직전 파일 교체 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.3",
+      "title": "spool 삭제 실패 재시도와 잔량 일치",
+      "status": "pending"
+    },
+    {
+      "id": "6.1",
+      "title": "journal 초기화 도중 시작 취소 검증",
+      "status": "pending"
+    },
+    {
+      "id": "6.2",
+      "title": "비-poll producer만 남은 재시작 검증",
+      "status": "pending"
+    },
+    {
+      "id": "6.3",
+      "title": "실제 owner로 부분 시작 오류 마감 검증",
+      "status": "pending"
+    },
+    {
+      "id": "7.1",
+      "title": "온도 fact 읽기 scratch 예약 보완",
+      "status": "pending"
+    },
+    {
+      "id": "7.2",
+      "title": "sidecar와 임시 metadata 사본 비용 반영",
+      "status": "pending"
+    },
+    {
+      "id": "7.3",
+      "title": "이력 인덱스·Python 객체 비용 별도 계측",
+      "status": "pending"
+    },
+    {
+      "id": "7.4",
+      "title": "접수 전 직렬화·잠금 지연과 수집 연속성 확인",
+      "status": "pending"
+    },
+    {
+      "id": "8.1",
+      "title": "온도 생산 경계와 제외·거절 ID 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.2",
+      "title": "이미지 생산·정책 제외·거절 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.3",
+      "title": "required 출력별 상태와 evidence pending 연결",
+      "status": "pending"
+    },
+    {
+      "id": "8.4",
+      "title": "독립 validator에서 실제 파일·ID·내용 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.5",
+      "title": "종료 경계·drain·세대별 manifest 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.6",
+      "title": "추적 한도·legacy·증거 부족의 정직한 판정",
+      "status": "pending"
+    },
+    {
+      "id": "9.1",
+      "title": "설정·build·도구 식별과 공개 계약 정의",
+      "status": "pending"
+    },
+    {
+      "id": "9.2",
+      "title": "현재 가용성·복구·과거 무결성 API/소비부 연결",
+      "status": "pending"
+    },
+    {
+      "id": "9.3",
+      "title": "화면에서 freshness와 저장 실패 구분",
+      "status": "pending"
+    },
+    {
+      "id": "9.4",
+      "title": "새 관측과 반복 참조의 10대10 계약 검증",
+      "status": "pending"
+    },
+    {
+      "id": "9.5",
+      "title": "진단 참고값과 운영 budget의 호환 판정",
+      "status": "pending"
+    },
+    {
+      "id": "10.1",
+      "title": "17개 명세의 기대 결과별 증거 대응표 작성",
+      "status": "pending"
+    },
+    {
+      "id": "10.2",
+      "title": "미충족 경계만 하나씩 보완",
+      "status": "pending"
+    },
+    {
+      "id": "10.3",
+      "title": "계약·상태 전파·민감정보 최종 검토",
+      "status": "pending"
+    },
+    {
+      "id": "11.1",
+      "title": "최종 소스의 전체 health 실행",
+      "status": "pending"
+    },
+    {
+      "id": "11.2",
+      "title": "변경 검증 도구의 독립 검사 실행",
+      "status": "pending"
+    },
+    {
+      "id": "11.3",
+      "title": "최종 프런트·backend·NSIS 산출물 생성과 검산",
+      "status": "pending"
+    },
+    {
+      "id": "11.4",
+      "title": "격리 설치·기동·정상 종료 및 데이터 보존 검증",
+      "status": "pending"
+    },
+    {
+      "id": "12.1",
+      "title": "master 통합 전 변경과 승인 범위 검토",
+      "status": "pending"
+    },
+    {
+      "id": "12.2",
+      "title": "master 통합과 영향 검사",
+      "status": "pending"
+    },
+    {
+      "id": "12.3",
+      "title": "원격 반영과 최종 완료 기록",
+      "status": "pending"
+    }
+  ],
+  "counts": {
+    "parents": 12,
+    "children_total": 45,
+    "done": 6,
+    "in_progress": 1,
+    "pending": 38,
+    "remaining": 39
+  },
+  "remote_refs": {
+    "refs/heads/codex/production-release-risk-validation-20261010": "896727c2220f44b557a44917a8f633739144ec58",
+    "refs/heads/master": "eb9af6f1398d588733f3f1884411e2612496d267"
+  },
+  "local_master": "eb9af6f1398d588733f3f1884411e2612496d267",
+  "master_head_left_right_count": [
+    0,
+    523
+  ],
+  "completed_existing_regression": {
+    "command": "backend/.venv/Scripts/python.exe -X utf8 -B -m unittest backend.tests.test_temperature_fact_queue backend.tests.test_persistence_pressure backend.tests.test_spot_api -b",
+    "tests": 281,
+    "seconds": 122.656,
+    "skipped": 0,
+    "exit_code": 0,
+    "log": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-destination-alias-regression.log",
+    "log_sha256": "c89c4801cec98ed59f63076ad46c4042de2d7972fd92ba7623f90d4f56c4a30c",
+    "exit_receipt": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-destination-alias-regression-exit.json",
+    "exit_receipt_sha256": "fb3048749e3583625262cb1179cee792d0e215b171ab2037377876e44391b3ee",
+    "receipt": {
+      "exit_code": 0,
+      "completed_at": "2026-10-28T19:01:37.4999507+09:00"
+    },
+    "note": "Existing run completion inspected in this document audit; not a newly launched full health run."
+  },
+  "fixture": {
+    "path": "C:\\Users\\user\\Downloads\\Codex_Temperature_20260909_Goal_Package\\fixtures\\F01_startup_and_poll1.csv",
+    "sha256": "bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4",
+    "user_action_required": false
+  },
+  "report": {
+    "path": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+    "sha256": "7eac37e831a02247f87f47c8810149132d0eec5bf3e343668f2b5eed1ebfa6c7"
+  },
+  "limitations": [
+    "Code inspection and existing targeted regression do not establish full 17-scenario or final build/installation success.",
+    "U02 2.3 remains in progress; 2.4 and U03-U09 remain pending.",
+    "No product, test, Task Master status, server, deployment or backup changes made by this documentation audit."
+  ],
+  "validation": {
+    "status": "PASS",
+    "checked_at": "2026-10-28T19:15:38+09:00",
+    "source_hash_count": 24,
+    "local_links_checked": 43,
+    "function_anchors_checked": 28,
+    "remaining_task_ids_checked": 39,
+    "plan_specification_ids_checked": 17,
+    "source_and_task_state_unchanged": true,
+    "git_diff_check_exit_code": 0,
+    "audit_exit_code": 0,
+    "scope": "Documentation consistency only; no new full health/build/server execution."
+  }
+}

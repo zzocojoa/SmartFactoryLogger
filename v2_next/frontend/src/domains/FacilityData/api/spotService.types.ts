@@ -1,6 +1,6 @@
-import type { SpotConfig } from '../../../shared/types';
+import type { SpotConfig, SpotImageStorageDecision } from '../../../shared/types';
 
-export interface SpotImageResponseMetadata {
+export interface SpotImageResponseMetadata extends SpotImageStorageDecision {
   source: string | null;
   captured_at: number | null;
   age_ms?: number | null;

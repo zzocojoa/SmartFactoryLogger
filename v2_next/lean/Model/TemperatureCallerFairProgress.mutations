@@ -1,0 +1,13 @@
+mutation permit a waiting caller to reset to idle
+-   before = .idle ∧ after = .waiting
++   (before = .idle ∧ after = .waiting) ∨ (before = .waiting ∧ after = .idle)
+
+mutation disable return when the caller waits
+- def ReturnEnabled (before : Caller) : Prop :=
+-   before = .waiting
++ def ReturnEnabled (before : Caller) : Prop :=
++   before = .idle
+
+mutation return to idle instead of returning to the caller
+-   before = .waiting ∧ after = .returned
++   before = .waiting ∧ after = .idle

@@ -1,0 +1,35 @@
+mutation payload edit overwrites the fingerprint prefix
+-   writeWord (writeWord r (loc + 1) hi) (loc + 2) lo
++   writeWord (writeWord r 0 hi) (loc + 2) lo
+
+mutation append uses the new tail for an old prefix word
+-   if i < len then r i else tail (i - len)
++   if i = 0 then tail 0 else if i < len then r i else tail (i - len)
+
+mutation reset clears fingerprint word zero
+-   if 3 ≤ i ∧ (i - 3) % stride = 0 then r i &&& 0x7fffffff else r i
++   if i = 0 ∨ (3 ≤ i ∧ (i - 3) % stride = 0) then r i &&& 0x7fffffff else r i
+
+mutation known record write changes an adjacent offset
+-   { s with body := fun q => if q = r then value else s.body q }
++   { s with body := fun q => if q = (r.1, r.2 + 1) then value else s.body q }
+
+mutation skip an actual record write
+-   { s with body := fun q => if q = r then value else s.body q }
++   s
+
+mutation treat arbitrary interior offsets as valid record starts
+-     starts := fun q => q = r ∨ s.starts q
++     starts := fun _ => True
+
+mutation directory publishes a different arena
+-     dir := fun i => if i = slot then some ⟨fp value, r⟩ else s.dir i }
++     dir := fun i => if i = slot then some ⟨fp value, (r.1 + 1, r.2)⟩ else s.dir i }
+
+mutation cold lookup discards the stored high word
+-   | none => stored
++   | none => (0, stored.2)
+
+mutation relocate copies a neighbouring source binding
+-   { s with dir := fun i => if i = target then s.dir source else s.dir i }
++   { s with dir := fun i => if i = target then s.dir (source.1, source.2 + 1) else s.dir i }

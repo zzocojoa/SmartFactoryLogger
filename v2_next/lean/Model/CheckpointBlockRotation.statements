@@ -1,0 +1,217 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.CheckpointBlockRotation",
+  "declarations": [
+    {
+      "name": "CheckpointBlockRotation.PointProperty",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "f6edcd379a6735281d212b6da0fe86b65af3e9d88ecad9cf5fd246ce80ba17a0",
+      "valueHash": "9ddba75bf1c901041281c80b8f00013eb6be54e3ffd3d60264aaf784ab1e3da3"
+    },
+    {
+      "name": "CheckpointBlockRotation.badInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d010e549811303fcaec68c6f0b2d02ac62b946af8a249f100e99aa2248d38356",
+      "valueHash": "b717a11f7c8c468f0891b86caf5543456fa54909cb101c5e442ba3fab4f22341"
+    },
+    {
+      "name": "CheckpointBlockRotation.badInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat × Nat) → ((a r s n p : Nat) → motive (a, r, s, n, p)) → motive x",
+      "typeHash": "1e576317edec1ae005521b57baf59f1e02c4573723ba8b48ac88f1b2a1900c83",
+      "valueHash": "ec62e69bc13bb23c36ac11d36fa99142050526edd8508c4100f061a3c8da6d42"
+    },
+    {
+      "name": "CheckpointBlockRotation.boundedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d010e549811303fcaec68c6f0b2d02ac62b946af8a249f100e99aa2248d38356",
+      "valueHash": "40a4cba7b2f85fafeccfae70f7daedaafcd3490796ddcb92343f993a8be7763f"
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpointBranchTarget",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "9dbd529d51a5844a48c747241064eaa625aa595ce77a703cb00649ecdaec8178"
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpointFrames",
+      "kind": "definition",
+      "type": "Nat × Nat",
+      "typeHash": "e41c5eff8935a57141aea1dc950f107cd98269b09b34bd32e1190881c577f0cf",
+      "valueHash": "25f7745e2741b66023f5d6373314c503051797caed889e6e4b15004ea3bee966"
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpointInverse",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "df5255d87f0926b4effd5ad87db611c61c45cc6d1a7a2086faffd2fec490391d",
+      "valueHash": "44d1ab983319dc554ff0902b65b7cf9a8af77f0e95df57512497353dd4cfd4b4"
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpointMap",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "df5255d87f0926b4effd5ad87db611c61c45cc6d1a7a2086faffd2fec490391d",
+      "valueHash": "27985a2807281d5ce3077cfb9e8cfeb5772a78e5222ba804a4ae8bc3ac679ccd"
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpoint_branch",
+      "kind": "theorem",
+      "type": "CheckpointBlockRotation.checkpointMap 56 = 47 ∧ CheckpointBlockRotation.checkpointBranchTarget = CheckpointBlockRotation.checkpointMap 33 ∧ CheckpointBlockRotation.checkpointBranchTarget = 59 ∧ CheckpointBlockRotation.checkpointMap 59 = 50 ∧ CheckpointBlockRotation.checkpointMap 68 = 68",
+      "typeHash": "79e3fccc94bd5f033699a915524f6c191a8b8dd6cb8743ebbdd7700e1ff70d7d",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpoint_code_region",
+      "kind": "theorem",
+      "type": "CheckpointBlockRotation.rotatedCodeLength 33 9 26 56 = 124 ∧ CheckpointBlockRotation.checkpointMap 0 = 0 ∧ CheckpointBlockRotation.checkpointMap 124 = 124",
+      "typeHash": "8d1a9f5a793e9f34dc855bf8dec8f1e15fe00e6471c1a40d135cf848d428b386",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpoint_frames",
+      "kind": "theorem",
+      "type": "CheckpointBlockRotation.checkpointFrames = (59, 57) ∧ CheckpointBlockRotation.frameDelta 68 117 = 48 ∧ CheckpointBlockRotation.checkpointFrames.fst + CheckpointBlockRotation.checkpointFrames.snd + 1 = 117 ∧ CheckpointBlockRotation.checkpointFrames.snd ≤ 63",
+      "typeHash": "f3842c16a29b1ed86a39761fd5011a7ad31578e43e809721dd05f7ca627dea5b",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.checkpoint_map_spec",
+      "kind": "theorem",
+      "type": "∀ (p : Nat), CheckpointBlockRotation.checkpointMap p = if p < 33 then p else if p < 42 then p + 26 else if p < 68 then p - 9 else p",
+      "typeHash": "b39f5101c12ee8e7bc7b2165bab9027eaed175e50a398bc87662ebf8e41afdaf",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.frameDelta",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "05a50e3d9e901393acb44f3dbcc94239487f45a19e9f4a69583cab98e62c9828",
+      "valueHash": "9089c6cbac65dfa35a1fa6cf09a46a4a6202d5e68a95404a7a647447e28b9106"
+    },
+    {
+      "name": "CheckpointBlockRotation.frame_decodes",
+      "kind": "theorem",
+      "type": "∀ (previous next : Nat), previous < next → previous + CheckpointBlockRotation.frameDelta previous next + 1 = next",
+      "typeHash": "0470a72130c0b584292a67bb4ad3f7afab330ebe133c81ff2fa7ef06ea561e57",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.instDecidablePointProperty",
+      "kind": "definition",
+      "type": "(a r s n p : Nat) → Decidable (CheckpointBlockRotation.PointProperty a r s n p)",
+      "typeHash": "dc7620970beadaf088519c4074fe5e282ef18a2085578fd3de4d02ae9e4cfa03",
+      "valueHash": "757542f78aaed96803717011749118aebf5b66883c1b968da4389a47ad47842c"
+    },
+    {
+      "name": "CheckpointBlockRotation.inverse_after_rotation",
+      "kind": "theorem",
+      "type": "∀ (a r s p : Nat), CheckpointBlockRotation.unrotate a r s (CheckpointBlockRotation.rotate a r s p) = p",
+      "typeHash": "75c82078e1a3c10c190da5a7b6d57c6f9e15f6e582189e9ff4bea05c72a2af93",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.left_translation",
+      "kind": "theorem",
+      "type": "∀ (a r s p : Nat), a ≤ p → p < a + r → CheckpointBlockRotation.rotate a r s p = p + s",
+      "typeHash": "fad0fdef31765adad95814bef42bf4d0567c88e5e93eab64b127453aa9ea9ec1",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.linePcs",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "2c961fd67c17880b79c52dee08f081be0b98cb71324471b24ad24cad9a25d8e9"
+    },
+    {
+      "name": "CheckpointBlockRotation.mapped_pc_fits_u2",
+      "kind": "theorem",
+      "type": "∀ (a r s n p : Nat), a + r + s ≤ n → p < n → n ≤ 65535 → CheckpointBlockRotation.rotate a r s p < 65535",
+      "typeHash": "1b3afc2604056b383f10ce26fc560a417b3cf5413f6e76f724a40f6d029fc9ef",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.pcVectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "c7332bf5ea72f8cb2e35faa5e3ddd8ad49b098eab74760b3d5a2b644080272e6"
+    },
+    {
+      "name": "CheckpointBlockRotation.prefix_fixed",
+      "kind": "theorem",
+      "type": "∀ (a r s p : Nat), p < a → CheckpointBlockRotation.rotate a r s p = p",
+      "typeHash": "2bfa89a0398442f097705c824db777f21430f9c9fae3144c1723aea2a1056f5a",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.right_translation",
+      "kind": "theorem",
+      "type": "∀ (a r s p : Nat), a + r ≤ p → p < a + r + s → CheckpointBlockRotation.rotate a r s p = p - r",
+      "typeHash": "d7c8a22b00d47bf9b725ab8da267217002872117dfad95b3e7a7aab1de27c87e",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.rotate",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "be9508541a70d67992d7f55f540b2c1949057454c5a862a0853c497899d2a3fd",
+      "valueHash": "7f7d921ee9b7053c4dbc54bd230c36d93db6a9a231aceeada78e6c912c1e2bf1"
+    },
+    {
+      "name": "CheckpointBlockRotation.rotatedCodeLength",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "2482449cb83f69c35b3706ab5d18a625bcfab162e47be6d4c660e6e7ff288a99",
+      "valueHash": "d5ca25d9450121d6e8e31cda15f3e9bf001ec46164ce750cd3019b0cb60f8b34"
+    },
+    {
+      "name": "CheckpointBlockRotation.rotated_length",
+      "kind": "theorem",
+      "type": "∀ (pre r s suffix : Nat), CheckpointBlockRotation.rotatedCodeLength pre r s suffix = pre + r + s + suffix",
+      "typeHash": "0b791ccf2371e4ecaafa51f2367b16b669e94120fbbce779e4865ae9a4a58373",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.rotation_after_inverse",
+      "kind": "theorem",
+      "type": "∀ (a r s p : Nat), CheckpointBlockRotation.rotate a r s (CheckpointBlockRotation.unrotate a r s p) = p",
+      "typeHash": "2b8d0735fe6c66ae3124a6bf8b232747245f481bebb68f1e7ced4b15d79599f2",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.rotation_in_range",
+      "kind": "theorem",
+      "type": "∀ (a r s n p : Nat), a + r + s ≤ n → p < n → CheckpointBlockRotation.rotate a r s p < n",
+      "typeHash": "c725ec2887bbdcaf4194dd9c79e98da86c847f65ce1b9ec8bd776b7e170d29ab",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.rotation_injective",
+      "kind": "theorem",
+      "type": "∀ (a r s p q : Nat), CheckpointBlockRotation.rotate a r s p = CheckpointBlockRotation.rotate a r s q → p = q",
+      "typeHash": "88456a505426f812fe96962fecd2a4a8c7915b1642c6c2ca8aa588cfe2dfc78f",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.suffix_fixed",
+      "kind": "theorem",
+      "type": "∀ (a r s p : Nat), a + r + s ≤ p → CheckpointBlockRotation.rotate a r s p = p",
+      "typeHash": "3759563dabfc09ae92db4d7666bccb63514a90c1a16e3b34ec2d0fe083191f73",
+      "valueHash": null
+    },
+    {
+      "name": "CheckpointBlockRotation.unrotate",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "be9508541a70d67992d7f55f540b2c1949057454c5a862a0853c497899d2a3fd",
+      "valueHash": "646d3b53e1c5b1169843c9b2842fcf9a32f216a00b4eda66e422fba907d11135"
+    }
+  ]
+}

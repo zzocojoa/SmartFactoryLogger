@@ -1,0 +1,819 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureObserverFields",
+  "declarations": [
+    {
+      "name": "TemperatureObserverFields.Binding",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.Binding → Sort u} → (t : TemperatureObserverFields.Binding) → ((run owner generation path key : Nat) → motive { run := run, owner := owner, generation := generation, path := path, key := key }) → motive t",
+      "typeHash": "3b2b7473e2a01de553832bd25c11154358cc93d1377822430587424e32092c04",
+      "valueHash": "35bdaf85659d8152a6693f81bb3d1a850000b8dc10fe7c89fab92d54e1fb43d6"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Binding → Nat",
+      "typeHash": "796149f23ba92aa3f38941bb1ce3c9e90c79703a1cc139b6611e86b7b0a413e6",
+      "valueHash": "b3178e8700d131675c898f0450c1c9f7f2fdcf58c114e8cb971690725a5bec7c"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.generation",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Binding → Nat",
+      "typeHash": "71363a1c5d4100d1b34f4ce4bd5847be2b635fa08b1535a39a0f43925d5dd3bb",
+      "valueHash": "93c2a1431f4abb74bbd94707ba2461854ca5de5be726c7c070f42cbb66daf208"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.key",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Binding → Nat",
+      "typeHash": "71363a1c5d4100d1b34f4ce4bd5847be2b635fa08b1535a39a0f43925d5dd3bb",
+      "valueHash": "bf6ff80f7c767758943e6c638c13ed2b73bc51c79c820b05776a7104199aa714"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → Nat → TemperatureObserverFields.Binding",
+      "typeHash": "2cc81a5ab9b2a2b48304dc32837fb8d51f40e1375599ece1510b80c697b0e74c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {run owner generation path key run_1 owner_1 generation_1 path_1 key_1 : Nat}, { run := run, owner := owner, generation := generation, path := path, key := key } = { run := run_1, owner := owner_1, generation := generation_1, path := path_1, key := key_1 } → run = run_1 ∧ owner = owner_1 ∧ generation = generation_1 ∧ path = path_1 ∧ key = key_1",
+      "typeHash": "99c3692968f3d859091352b6122142d80800be0e1182bf239818949a8e1222c5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (run owner generation path key run_1 owner_1 generation_1 path_1 key_1 : Nat), ({ run := run, owner := owner, generation := generation, path := path, key := key } = { run := run_1, owner := owner_1, generation := generation_1, path := path_1, key := key_1 }) = (run = run_1 ∧ owner = owner_1 ∧ generation = generation_1 ∧ path = path_1 ∧ key = key_1)",
+      "typeHash": "de0b1704e4d26f98055b7dfd74abbb8d158d2b080910e0d096d13ee59b45007a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {run owner generation path key run' owner' generation' path' key' : Nat} → { run := run, owner := owner, generation := generation, path := path, key := key } = { run := run', owner := owner', generation := generation', path := path', key := key' } → (run = run' → owner = owner' → generation = generation' → path = path' → key = key' → P) → P",
+      "typeHash": "9c3f15ca25b930559502b8ed01999761629d4ad95e52361eb6371e4700f55365",
+      "valueHash": "16e101a80e254e727bd86f14a845f7f925430c0326967f16a9e07167710c8b70"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (run owner generation path key : Nat), sizeOf { run := run, owner := owner, generation := generation, path := path, key := key } = 1 + sizeOf run + sizeOf owner + sizeOf generation + sizeOf path + sizeOf key",
+      "typeHash": "92ee2c670580b2e593030c74598ee33e5edcbfdc1da73afb89b39bdfabc71331",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureObserverFields.Binding} → t = t' → TemperatureObserverFields.Binding.noConfusionType P t t'",
+      "typeHash": "37a2bd64053b39002f93984ef7e03cbc9b7a1accfaf8fdca480b582bab1c5762",
+      "valueHash": "a325a6a81530e4ff904b74cda3d82dea02c8abc91518a63924a3d865786c7a61"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureObserverFields.Binding → TemperatureObserverFields.Binding → Sort u",
+      "typeHash": "6abe0e3ffd0a945cca8f32a116be0201d36155e36249d2896dd210e3ef217d14",
+      "valueHash": "855977ba52fbf71af819f5f5e25b86b8fda0d751f72f3b4628cd63f1bfb8f989"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.owner",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Binding → Nat",
+      "typeHash": "71363a1c5d4100d1b34f4ce4bd5847be2b635fa08b1535a39a0f43925d5dd3bb",
+      "valueHash": "0ff9086ffd8b50d235d7b13a6930eaf80df68d1e474031156ec8a30e46e85830"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.path",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Binding → Nat",
+      "typeHash": "71363a1c5d4100d1b34f4ce4bd5847be2b635fa08b1535a39a0f43925d5dd3bb",
+      "valueHash": "3c41cf6e89c72f1646ad55eeebddc6112a6b4bc61cf08fd0592d3b28d935c64e"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureObserverFields.Binding → Sort u} → ((run owner generation path key : Nat) → motive { run := run, owner := owner, generation := generation, path := path, key := key }) → (t : TemperatureObserverFields.Binding) → motive t",
+      "typeHash": "70d4cf689a729a090d68d43336b1b0a64178de0ac5fcb6d12122f1e1a3eba767",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.Binding → Sort u} → (t : TemperatureObserverFields.Binding) → ((run owner generation path key : Nat) → motive { run := run, owner := owner, generation := generation, path := path, key := key }) → motive t",
+      "typeHash": "3b2b7473e2a01de553832bd25c11154358cc93d1377822430587424e32092c04",
+      "valueHash": "128aa459cd8760f532f379caa50e9a0752ddc0326fe6f2fb6312794691a06499"
+    },
+    {
+      "name": "TemperatureObserverFields.Binding.run",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Binding → Nat",
+      "typeHash": "71363a1c5d4100d1b34f4ce4bd5847be2b635fa08b1535a39a0f43925d5dd3bb",
+      "valueHash": "eac974d5518623d5ebfcb0cd01359884d06bddc7f9b6d1e09ee263dadc5b7ac7"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.Fields → Sort u} → (t : TemperatureObserverFields.Fields) → ((wake refused foreignTried foreignAccepted : Bool) → (foreign : Nat) → (retiredEarly : Bool) → motive { wake := wake, refused := refused, foreignTried := foreignTried, foreignAccepted := foreignAccepted, foreign := foreign, retiredEarly := retiredEarly }) → motive t",
+      "typeHash": "2a4ca9af8affab387ee6b59eae8929fefc535f3d227ce4a48bd81feb8e7ac503",
+      "valueHash": "406c0a74afa0a9b3a1cfb96332cda862c3ae45040fd61dcea14a7061e445f009"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Nat",
+      "typeHash": "12b166575900fb83b910e1f9fc9adce10605e304e90150658551b64c1b434330",
+      "valueHash": "752c9510d307ee7207e4b3869280a87a56262d726fa5cb7e873699d354735513"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.foreign",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Nat",
+      "typeHash": "2e5307593cab906c86f8b58292f55fa87b0eb1e37e4fbf60efb1fb2706f18888",
+      "valueHash": "342523eab8a31fb49abc5dbfe9d2ed0a91dd48f913c72edc3ae9f95d0179a53a"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.foreignAccepted",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Bool",
+      "typeHash": "185d31bb474af70ce4314b50614d2a853dfe23de0aed62e65c27c090ab8d067a",
+      "valueHash": "a35629d7ecd73dbb2f4fd4ecc04a7c0c5320961cba3d26e181c8314eb95a65c0"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.foreignTried",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Bool",
+      "typeHash": "185d31bb474af70ce4314b50614d2a853dfe23de0aed62e65c27c090ab8d067a",
+      "valueHash": "9fc6f4401d132de138e6a2775f0cc292eb34fabd919b8eb2b7381769bfc92437"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.mk",
+      "kind": "constructor",
+      "type": "Bool → Bool → Bool → Bool → Nat → Bool → TemperatureObserverFields.Fields",
+      "typeHash": "6126aff95f2e567e80f1405404d9cc6117b558f65e3130b07f5a630e76f07b30",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {wake refused foreignTried foreignAccepted : Bool} {foreign : Nat} {retiredEarly wake_1 refused_1 foreignTried_1 foreignAccepted_1 : Bool} {foreign_1 : Nat} {retiredEarly_1 : Bool}, { wake := wake, refused := refused, foreignTried := foreignTried, foreignAccepted := foreignAccepted, foreign := foreign, retiredEarly := retiredEarly } = { wake := wake_1, refused := refused_1, foreignTried := foreignTried_1, foreignAccepted := foreignAccepted_1, foreign := foreign_1, retiredEarly := retiredEarly_1 } → wake = wake_1 ∧ refused = refused_1 ∧ foreignTried = foreignTried_1 ∧ foreignAccepted = foreignAccepted_1 ∧ foreign = foreign_1 ∧ retiredEarly = retiredEarly_1",
+      "typeHash": "b6c68342d1058d6173a5927a4ad552ae30f12d137487a76128693ea6216f37dd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (wake refused foreignTried foreignAccepted : Bool) (foreign : Nat) (retiredEarly wake_1 refused_1 foreignTried_1 foreignAccepted_1 : Bool) (foreign_1 : Nat) (retiredEarly_1 : Bool), ({ wake := wake, refused := refused, foreignTried := foreignTried, foreignAccepted := foreignAccepted, foreign := foreign, retiredEarly := retiredEarly } = { wake := wake_1, refused := refused_1, foreignTried := foreignTried_1, foreignAccepted := foreignAccepted_1, foreign := foreign_1, retiredEarly := retiredEarly_1 }) = (wake = wake_1 ∧ refused = refused_1 ∧ foreignTried = foreignTried_1 ∧ foreignAccepted = foreignAccepted_1 ∧ foreign = foreign_1 ∧ retiredEarly = retiredEarly_1)",
+      "typeHash": "fbdaa934a99a66bfa8a5f1cceb1fab7fbe0296fa4f813d74dfb05aaa13571a3c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {wake refused foreignTried foreignAccepted : Bool} → {foreign : Nat} → {retiredEarly wake' refused' foreignTried' foreignAccepted' : Bool} → {foreign' : Nat} → {retiredEarly' : Bool} → { wake := wake, refused := refused, foreignTried := foreignTried, foreignAccepted := foreignAccepted, foreign := foreign, retiredEarly := retiredEarly } = { wake := wake', refused := refused', foreignTried := foreignTried', foreignAccepted := foreignAccepted', foreign := foreign', retiredEarly := retiredEarly' } → (wake = wake' → refused = refused' → foreignTried = foreignTried' → foreignAccepted = foreignAccepted' → foreign = foreign' → retiredEarly = retiredEarly' → P) → P",
+      "typeHash": "a60aa32e389180a321e3f563b1518569f04cbc625245d3855e4d6adc4162015e",
+      "valueHash": "6da3241046240c5cfb48a0773820ec01507be5c25692a0ba4216a9c39026f859"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (wake refused foreignTried foreignAccepted : Bool) (foreign : Nat) (retiredEarly : Bool), sizeOf { wake := wake, refused := refused, foreignTried := foreignTried, foreignAccepted := foreignAccepted, foreign := foreign, retiredEarly := retiredEarly } = 1 + sizeOf wake + sizeOf refused + sizeOf foreignTried + sizeOf foreignAccepted + sizeOf foreign + sizeOf retiredEarly",
+      "typeHash": "4a8603f6d1fa2170912db64a2b05461f933f25a45a29726d08e1302a0e9639c7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureObserverFields.Fields} → t = t' → TemperatureObserverFields.Fields.noConfusionType P t t'",
+      "typeHash": "4d02e494dbc11f6dd54533d7152e6ecc274b221edd594e6eb23edd566a40c934",
+      "valueHash": "6b61e65bd3b0fe72110637d770cdb3f7d5556bf7f27effcbee7c1d60b5232066"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureObserverFields.Fields → TemperatureObserverFields.Fields → Sort u",
+      "typeHash": "bbb45c9feaefcf047f9e25e75500e0a3d5a729796524240f1ee05e232966c9a7",
+      "valueHash": "1a0b8a8114e7ea6cca0c83a33fb57300cde7045126719daca00577a1cfd66459"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureObserverFields.Fields → Sort u} → ((wake refused foreignTried foreignAccepted : Bool) → (foreign : Nat) → (retiredEarly : Bool) → motive { wake := wake, refused := refused, foreignTried := foreignTried, foreignAccepted := foreignAccepted, foreign := foreign, retiredEarly := retiredEarly }) → (t : TemperatureObserverFields.Fields) → motive t",
+      "typeHash": "3418ffd6a6067edae3d9d7885fda98964973f506b067e9c107f716b146821bdb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.Fields → Sort u} → (t : TemperatureObserverFields.Fields) → ((wake refused foreignTried foreignAccepted : Bool) → (foreign : Nat) → (retiredEarly : Bool) → motive { wake := wake, refused := refused, foreignTried := foreignTried, foreignAccepted := foreignAccepted, foreign := foreign, retiredEarly := retiredEarly }) → motive t",
+      "typeHash": "2a4ca9af8affab387ee6b59eae8929fefc535f3d227ce4a48bd81feb8e7ac503",
+      "valueHash": "6d861ac2e75b2055761b6056edc66f85ddd0089bc4cc624ffa7a6d80b3e561d8"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.refused",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Bool",
+      "typeHash": "185d31bb474af70ce4314b50614d2a853dfe23de0aed62e65c27c090ab8d067a",
+      "valueHash": "3f8942da891a8b67d597d01b6827a6cabbf6fdef0c946f6907a2287275d5bdc3"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.retiredEarly",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Bool",
+      "typeHash": "185d31bb474af70ce4314b50614d2a853dfe23de0aed62e65c27c090ab8d067a",
+      "valueHash": "df684d81f16bae23fa31b62ee2a7ca4c6076e36e416bf8bcca8769f84fbf2db5"
+    },
+    {
+      "name": "TemperatureObserverFields.Fields.wake",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Bool",
+      "typeHash": "185d31bb474af70ce4314b50614d2a853dfe23de0aed62e65c27c090ab8d067a",
+      "valueHash": "a0616075c3cd47aec1e0e7bccb0adfb9d51787b2e17b67efd0cb2d1ffc3283bd"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → motive TemperatureObserverFields.FilePc.idle → motive TemperatureObserverFields.FilePc.data → motive TemperatureObserverFields.FilePc.handover → motive TemperatureObserverFields.FilePc.recover → motive TemperatureObserverFields.FilePc.recoveryHandover → motive TemperatureObserverFields.FilePc.release → motive TemperatureObserverFields.FilePc.closed → motive TemperatureObserverFields.FilePc.nativeCount → motive TemperatureObserverFields.FilePc.nativeClose → motive t",
+      "typeHash": "c294912b97c0a009a6db681003d28d8e32614b0418c0bac18144ebf75be8e52a",
+      "valueHash": "8f71990c6f734a6541a9bcfb2115472edcbb7850a785ae298a75359a63170df4"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.closed",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.closed.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 6 → motive TemperatureObserverFields.FilePc.closed → motive t",
+      "typeHash": "68eeeaea1cc1d4c0e7bf0a2e4ebf7a5fdb6094706a391f8b85289ddf2cf2b34a",
+      "valueHash": "f006a148e163c2c582065c331f3c2f7de318f53d6cdd9678af8d776d89bd4ad5"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.closed.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.closed = 1",
+      "typeHash": "a5c5f18c141ca62958d15a87f8d7bc3e718a61f566e4f224f916f2da6989fb6d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (ctorIdx : Nat) → (t : TemperatureObserverFields.FilePc) → ctorIdx = t.ctorIdx → TemperatureObserverFields.FilePc.ctorElimType ctorIdx → motive t",
+      "typeHash": "27d5479b9cddb25e709d057ab0772ccc9d3ff43428ca1640c7bdcc5750f90aa3",
+      "valueHash": "1b8092274ab820c0ff728a37ab63cedd3ed5f7aeb26798d1b8c4a06cae72b3a2"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "487bc9b3aafba16b4d0e75c7b7e69868185502f56b1ddcbb9874188a61c29900",
+      "valueHash": "81197a873f213dc46c91a1f4d51304fa07ef44de7760331ae4edd02ade4e5cf8"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.FilePc → Nat",
+      "typeHash": "86c34ed16d8a7e5a0effb3e789a6116f71c682133a44afb5e53fceed4c02f5e3",
+      "valueHash": "1546b11e1ece5af42963084573162b5bfaf2ec187e7c48078f7a6ed23a678a97"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.data",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.data.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 1 → motive TemperatureObserverFields.FilePc.data → motive t",
+      "typeHash": "6537dfd996f548f45c4da1656879841d22107c8f5ab3b9f4a830a9c88b65bb3a",
+      "valueHash": "064a3b33766f0e59e7d0f62a596597b244c60856138d675b73242e7e83ad7c96"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.data.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.data = 1",
+      "typeHash": "1fc1386631b52094a4522bd205984645c9e944562952cd78ad144fd6d8033944",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.handover",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.handover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 2 → motive TemperatureObserverFields.FilePc.handover → motive t",
+      "typeHash": "18fa201031fcd7004f07d6ff864c1d8b2e80a4ca2891e3ef7f410abaf78467fc",
+      "valueHash": "b77857fb8b23a17006adeedae6b745cb57abbcbbf0ae4729c30a0ee5605d448c"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.handover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.handover = 1",
+      "typeHash": "f44b456ceeff1c36ccf79c427f7d1400c0fe4f8a5952edf27da8f44803110ce7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.idle",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.idle.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 0 → motive TemperatureObserverFields.FilePc.idle → motive t",
+      "typeHash": "485a5d92aa6305989045305da24050dc87136ddd190b997b6db2d6158e831a7f",
+      "valueHash": "9d5f6619fadfb14f8ad1df26156f2f255ee8d45e0661c085bf677b1507e1ab37"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.idle.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.idle = 1",
+      "typeHash": "81013c02f70e86293cde933f3372f3483f9d41d7b2da8598a747feb5f1e96866",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.nativeClose",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.nativeClose.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 8 → motive TemperatureObserverFields.FilePc.nativeClose → motive t",
+      "typeHash": "72f632c6e5fbedc71cdaf53927af69315d8bb5f4ad723433576def775ffdd302",
+      "valueHash": "b4723a370a75fb18a7da36d4201d82be5fdb501aede1643a57b8774e34ad587f"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.nativeClose.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.nativeClose = 1",
+      "typeHash": "99c39109cf6cafbf1ad4b17f5f0724d5f2d9a1a1a87dd48cf8de7eb123d8e1f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.nativeCount",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.nativeCount.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 7 → motive TemperatureObserverFields.FilePc.nativeCount → motive t",
+      "typeHash": "0c820af5ac23c2d05e345682fb79f7d2a920ec137b86479399efd7ae9b0f2972",
+      "valueHash": "e7b3ede7deb2cf791235e0c3f48a0e6967a7c9d39472a5472b4b5a919c9f6eb4"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.nativeCount.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.nativeCount = 1",
+      "typeHash": "5c72ab02223417c3c492fce9ddb4c390f74d2b689ab5e6a2dc0716168fac859a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureObserverFields.FilePc} → x = y → TemperatureObserverFields.FilePc.noConfusionType P x y",
+      "typeHash": "98c3840c2a21dffdf25107eb179a6ccc0dc48957eb5007c8449939a8fbc2b14d",
+      "valueHash": "199b8152800a6bccdf64e88bf3b219101f20f9813aef31ff8950a44aca09c65f"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureObserverFields.FilePc → TemperatureObserverFields.FilePc → Sort v✝",
+      "typeHash": "ee35caa39c0b86952ae9ccc4f66a9ad208e8213789e635bb15448c8cba8e7b30",
+      "valueHash": "5a40d4b1e3a2b3d3624b89569c8b851062b7b3bb2229d25423d56d35e2ff9430"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureObserverFields.FilePc",
+      "typeHash": "84ef39d9e6b3f84b284aa55e3faea3d02ec4aeb9414deeefe0b38a8551dece1c",
+      "valueHash": "5a15422baa2c00afcfba70e3aedbcfd0de9be53b877e7b6765bf8c393cad8e29"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureObserverFields.FilePc), TemperatureObserverFields.FilePc.ofNat x.ctorIdx = x",
+      "typeHash": "3da2859b5bdccc17482eeacf3a53916e5f500df9f7fcf943809c85e2f210d827",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → motive TemperatureObserverFields.FilePc.idle → motive TemperatureObserverFields.FilePc.data → motive TemperatureObserverFields.FilePc.handover → motive TemperatureObserverFields.FilePc.recover → motive TemperatureObserverFields.FilePc.recoveryHandover → motive TemperatureObserverFields.FilePc.release → motive TemperatureObserverFields.FilePc.closed → motive TemperatureObserverFields.FilePc.nativeCount → motive TemperatureObserverFields.FilePc.nativeClose → (t : TemperatureObserverFields.FilePc) → motive t",
+      "typeHash": "e53b3fc10089efb41cc64e11600ebbb88327dd54b93e4a3b41620870eff2438e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → motive TemperatureObserverFields.FilePc.idle → motive TemperatureObserverFields.FilePc.data → motive TemperatureObserverFields.FilePc.handover → motive TemperatureObserverFields.FilePc.recover → motive TemperatureObserverFields.FilePc.recoveryHandover → motive TemperatureObserverFields.FilePc.release → motive TemperatureObserverFields.FilePc.closed → motive TemperatureObserverFields.FilePc.nativeCount → motive TemperatureObserverFields.FilePc.nativeClose → motive t",
+      "typeHash": "c294912b97c0a009a6db681003d28d8e32614b0418c0bac18144ebf75be8e52a",
+      "valueHash": "8f71990c6f734a6541a9bcfb2115472edcbb7850a785ae298a75359a63170df4"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.recover",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.recover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 3 → motive TemperatureObserverFields.FilePc.recover → motive t",
+      "typeHash": "2b5be148b48fe57fb1fb56e0ed7d94e093572ad51cae4083d671eb72426deb6f",
+      "valueHash": "e40130983b17c3686aadc466be4d8847bf77aa9d3ba3ae5d93da19ba70223e6f"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.recover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.recover = 1",
+      "typeHash": "4cabfb33e8cebcd665a60c932e7aa249e7be68d2b5ea636346be97b638cb07d0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.recoveryHandover",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.recoveryHandover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 4 → motive TemperatureObserverFields.FilePc.recoveryHandover → motive t",
+      "typeHash": "98e9a6417fd483972fc9565496f3e1f946de7ead8069dfd2bfb2043f40bbecc9",
+      "valueHash": "60e9559b0dc5f69a55064d7f7cbd7e4b7bd8e2e6b601b8bb8724e973c9c4e7fc"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.recoveryHandover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.recoveryHandover = 1",
+      "typeHash": "a99a11bc34b2b2e613e402ba19a5df1c6220d87fdd611248e9bbc71d5946dbb9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.release",
+      "kind": "constructor",
+      "type": "TemperatureObserverFields.FilePc",
+      "typeHash": "1bd23ee9ee2e5dcec6b6420656bf5eae48959abe465fb6e01c142cf05e6b501e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.release.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureObserverFields.FilePc → Sort u} → (t : TemperatureObserverFields.FilePc) → t.ctorIdx = 5 → motive TemperatureObserverFields.FilePc.release → motive t",
+      "typeHash": "9d726bfdbce163c59256ab58502add6723c5b65b7cd6bfcdbca8b60e7750ac34",
+      "valueHash": "f2697c2d8b043e8511f2887802e4ccc3023dcc4da74cfa10eaf0918c57b5a868"
+    },
+    {
+      "name": "TemperatureObserverFields.FilePc.release.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureObserverFields.FilePc.release = 1",
+      "typeHash": "27cb5a23a9cab23825a7f05fb09ed3fff19734ee179ff571c4bef6b4b46babaa",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.OwnerPcEdge",
+      "kind": "definition",
+      "type": "{Owner : Type} → TemperatureWakeReplay.RetainedAction → (Owner → TemperatureObserverFields.FilePc) → (Owner → TemperatureObserverFields.FilePc) → Prop",
+      "typeHash": "18d8a029f4943042356beb046a7c104c7a5fbd690d2cf4158fb1aad01c414f48",
+      "valueHash": "1104b09f014c3975faac0728593e32193e34724e99c7155b0b18c1c0ff46619e"
+    },
+    {
+      "name": "TemperatureObserverFields.Refuse",
+      "kind": "definition",
+      "type": "{Owner Core : Type} → (Core → Owner → TemperatureObserverFields.FilePc) → Owner → Core × TemperatureObserverFields.Fields → Core × TemperatureObserverFields.Fields → Prop",
+      "typeHash": "f58f0453ad219027e288683712a9408d66518aff7382b49e4829907f9369b504",
+      "valueHash": "8a621b8dfa56dce72a559986ae58b79494ad40a3c004f82395c2f7e696fcadef"
+    },
+    {
+      "name": "TemperatureObserverFields.allPcs",
+      "kind": "definition",
+      "type": "List TemperatureObserverFields.FilePc",
+      "typeHash": "997d9d0138cea6402f5637599f602735e28b6a6dea1c5c2ce08dc0927db07be6",
+      "valueHash": "9fbbfeb7aa80c302e291cb40a10f7dd665099cce90ec971fd03030670af73ba6"
+    },
+    {
+      "name": "TemperatureObserverFields.badRetirePairs",
+      "kind": "definition",
+      "type": "List (TemperatureWakeReplay.RetainedAction × TemperatureObserverFields.FilePc × TemperatureObserverFields.FilePc)",
+      "typeHash": "52e5dada97e59cf99454b8f65da91a624954a82491678d3f0e5a3de649b594c8",
+      "valueHash": "e6353b5a1f1d4c327f80f531e142108e513004da268b7b0f3f83c14938ca1257"
+    },
+    {
+      "name": "TemperatureObserverFields.binding",
+      "kind": "definition",
+      "type": "Nat → Nat → TemperatureObserverFields.Binding",
+      "typeHash": "5a78e689dc697376bbde49f670ca36721b5673414772c4f9a23555d1bdefd50b",
+      "valueHash": "86b1794b30c498daa705f6dcca9f0768f6544769b25d5ee1db36d04f99a5932d"
+    },
+    {
+      "name": "TemperatureObserverFields.bindingVectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Bool)",
+      "typeHash": "4f00850e17ac1f8964bf4013d0919f9853f55899742d631f7e5ec3eb0354f641",
+      "valueHash": "aa26bba71f83cbb2f638f3bb2ec831fbc733cc073a0a3e42cd83203c1e35078b"
+    },
+    {
+      "name": "TemperatureObserverFields.close_source_pc_pair",
+      "kind": "theorem",
+      "type": "∀ {move : TemperatureWakeReplay.RetainedAction} {before after : TemperatureObserverFields.FilePc}, TemperatureObserverFields.healthyPcPair move before after = true → (before = TemperatureObserverFields.FilePc.idle ∧ after = TemperatureObserverFields.FilePc.closed ↔ move = TemperatureWakeReplay.RetainedAction.closeSource)",
+      "typeHash": "2594d593ad17b7d877a10ae0fbaf3b65a41425673f231441ccecc27939856e88",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.close_source_visible",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type} {move : TemperatureWakeReplay.RetainedAction} {before after : Owner → TemperatureObserverFields.FilePc}, TemperatureObserverFields.OwnerPcEdge move before after → ((∃ s, before s = TemperatureObserverFields.FilePc.idle ∧ after s = TemperatureObserverFields.FilePc.closed) ↔ move = TemperatureWakeReplay.RetainedAction.closeSource)",
+      "typeHash": "138a800b8ad3afa2674414d356adf94a62cbfbad0ebdf767e21492f22eafc412",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.foreignAccepted",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Bool",
+      "typeHash": "7cb77eb09b99b61c7f6f2b098010abaee2d572fd21e868e1d3a28c14709cecc1",
+      "valueHash": "e3882c450d2792bf9281436105f6cdfac7d96d6e7b5fba789b885151a0cde599"
+    },
+    {
+      "name": "TemperatureObserverFields.foreignBindings",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → List TemperatureObserverFields.Binding",
+      "typeHash": "8f701b6f04d5b4427cc9a34592d8b57db92da0294e00ee406d7f76af669a4757",
+      "valueHash": "f19f58875de00c03542e9a0047988be6601a1f36f2d718a945f15ebf2ab4eb53"
+    },
+    {
+      "name": "TemperatureObserverFields.foreignFieldsOK",
+      "kind": "definition",
+      "type": "Nat → TemperatureObserverFields.Fields → Prop",
+      "typeHash": "7a9d01ad44f5cc8697b0ed0eb589c764b492c3bdc2b08a91a705052878526768",
+      "valueHash": "8f041f92e8f64ef449f29fe491bacc6bd02c4b0b93e3cb4e41845c1d1d81ceac"
+    },
+    {
+      "name": "TemperatureObserverFields.foreignMarker",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "dfe5d976bbfbcf41dcb68222f11662bf72b10ee39ad151de4895d80543c8346a",
+      "valueHash": "d6c1e316728c00fb3e67acbf964d18d183ab6dcbb111d5881c81b182b49729a5"
+    },
+    {
+      "name": "TemperatureObserverFields.foreignUpdate",
+      "kind": "definition",
+      "type": "Nat → Nat → TemperatureObserverFields.Fields → TemperatureObserverFields.Fields",
+      "typeHash": "f8fe6d706a4ff11c763f538bd5a6f2f8d1ce004a9377f5bd967624e12918db2e",
+      "valueHash": "890fce54b4958dc45c9c68f05f5d6f0332d51cd7807c78412f5fdb6b968f1c8e"
+    },
+    {
+      "name": "TemperatureObserverFields.foreign_bindings_rejected",
+      "kind": "theorem",
+      "type": "∀ {item items sources : Nat}, 0 < sources → item ≤ items → TemperatureObserverFields.foreignAccepted item items sources = false",
+      "typeHash": "e311f5c9e343bbce269f261ce74a5a1607ee253f8961ffaf4e1626a3a26123fa",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.foreign_initial_ok",
+      "kind": "theorem",
+      "type": "∀ (items : Nat), TemperatureObserverFields.foreignFieldsOK items TemperatureObserverFields.initialFields",
+      "typeHash": "ec94bcf333fccd33dc0f186a57caeae1ad1025c59118b35329bf5dcef1729066",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.foreign_type_ok",
+      "kind": "theorem",
+      "type": "∀ {items : Nat} {state : TemperatureObserverFields.Fields}, TemperatureObserverFields.foreignFieldsOK items state → state.foreign ≤ 2 * items + 1 ∧ state.foreignAccepted = false",
+      "typeHash": "2a15200d94a89edebee60c7abed29036414848ac9caff48346f7790773b630ab",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.foreign_update_ok",
+      "kind": "theorem",
+      "type": "∀ {items sources : Nat} {before : TemperatureObserverFields.Fields}, 0 < items → 0 < sources → before.foreignTried = false → TemperatureObserverFields.foreignFieldsOK items (TemperatureObserverFields.foreignUpdate items sources before) ∧ TemperatureFiniteObservers.marks before.foreignTried (TemperatureObserverFields.foreignUpdate items sources before).foreignTried = true ∧ (TemperatureObserverFields.foreignUpdate items sources before).refused = before.refused",
+      "typeHash": "3b7268069fd9d8419c5ce47164f9905144ebe49f0bc235155436c34f3e2f8c59",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.healthyPcPair",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → TemperatureObserverFields.FilePc → TemperatureObserverFields.FilePc → Bool",
+      "typeHash": "e88a96d5a468ca60c327fef2687caeab7adcb3ba28f8cb9a8125f18b96e21860",
+      "valueHash": "388ef49e88ea2ca27457c0f4d8d0cc0b879ad05de41077a31d0b1d48879c386b"
+    },
+    {
+      "name": "TemperatureObserverFields.healthyPcPair.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.RetainedAction → Sort u_1) → (move : TemperatureWakeReplay.RetainedAction) → (Unit → motive TemperatureWakeReplay.RetainedAction.take) → (Unit → motive TemperatureWakeReplay.RetainedAction.data) → (Unit → motive TemperatureWakeReplay.RetainedAction.recover) → (Unit → motive TemperatureWakeReplay.RetainedAction.recoverBeforeData) → (Unit → motive TemperatureWakeReplay.RetainedAction.recoveredData) → (Unit → motive TemperatureWakeReplay.RetainedAction.publish) → (Unit → motive TemperatureWakeReplay.RetainedAction.release) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.initFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.nativeDeath) → (Unit → motive TemperatureWakeReplay.RetainedAction.countNativeFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeNativeSource) → ((x : TemperatureWakeReplay.RetainedAction) → motive x) → motive move",
+      "typeHash": "c1824ce7758f0dc4a74a021c47dfa391b083ab82dbce618cc3585315fef97359",
+      "valueHash": "a5edc042f3b5c5b5298357d0281d9a13605255951c78ab8926e71ee0285d6cd0"
+    },
+    {
+      "name": "TemperatureObserverFields.initialFields",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields",
+      "typeHash": "e40ff726cf978d30f85a32a1fbd5444876d06e0d673d4acd3985c9181850e56a",
+      "valueHash": "9712f6804e6fbe24405506365e6ac5621bda58816e0eed04cce7b383ef15eaa4"
+    },
+    {
+      "name": "TemperatureObserverFields.instDecidableEqBinding",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureObserverFields.Binding",
+      "typeHash": "c47f1504c0ae1fb3b85f95d04dea0158a60fede458b7d4d9a306c9a0d3820955",
+      "valueHash": "7fc0bf2dd75706047f7ee29934b5a24ec75da74f04619bd1666c96c506568436"
+    },
+    {
+      "name": "TemperatureObserverFields.instDecidableEqBinding.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureObserverFields.Binding) → Decidable (x = x_1)",
+      "typeHash": "4c4a8da778e386ce33c2358dd72ec8555a1d8baca96dd006044e6b21c22f11f8",
+      "valueHash": "4bdf523bec9e0bc78fba5bd8041bffaea7905c2842b93ad2eb7f9f38a5ed61e0"
+    },
+    {
+      "name": "TemperatureObserverFields.instDecidableEqBinding.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureObserverFields.Binding → TemperatureObserverFields.Binding → Sort u_1) → (x x_1 : TemperatureObserverFields.Binding) → ((a a_1 a_2 a_3 a_4 b b_1 b_2 b_3 b_4 : Nat) → motive { run := a, owner := a_1, generation := a_2, path := a_3, key := a_4 } { run := b, owner := b_1, generation := b_2, path := b_3, key := b_4 }) → motive x x_1",
+      "typeHash": "2fbdc68ba8fd42c30e4cd173e7b5bbdd906380235efacc233186392bcc7f930d",
+      "valueHash": "b8783f007023d699c5963e47366e35b13ee5c765e36cb2fe4f278a0a3b8fa7a4"
+    },
+    {
+      "name": "TemperatureObserverFields.instDecidableEqFields",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureObserverFields.Fields",
+      "typeHash": "c442c95a5ea01a5dc71556f01825bafe7181577901c7f3d91a5abc6835456e27",
+      "valueHash": "24830a1376ec123d076009c5a77ce727547b0fba51942e2d3278948af57b22ec"
+    },
+    {
+      "name": "TemperatureObserverFields.instDecidableEqFields.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureObserverFields.Fields) → Decidable (x = x_1)",
+      "typeHash": "92d15bc415456d8e37ec7fde46ade2e851975fc5be78f8e4df4bdeb8590939ac",
+      "valueHash": "3eb069927742308d5d2b8d457df06afacca713bd021bf80e7f5f4ddf8efb12d6"
+    },
+    {
+      "name": "TemperatureObserverFields.instDecidableEqFields.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureObserverFields.Fields → TemperatureObserverFields.Fields → Sort u_1) → (x x_1 : TemperatureObserverFields.Fields) → ((a a_1 a_2 a_3 : Bool) → (a_4 : Nat) → (a_5 b b_1 b_2 b_3 : Bool) → (b_4 : Nat) → (b_5 : Bool) → motive { wake := a, refused := a_1, foreignTried := a_2, foreignAccepted := a_3, foreign := a_4, retiredEarly := a_5 } { wake := b, refused := b_1, foreignTried := b_2, foreignAccepted := b_3, foreign := b_4, retiredEarly := b_5 }) → motive x x_1",
+      "typeHash": "217bb510da582408acd1e0e0f364ee20a1960f6dec1c7062aaea9ad2979c5b3b",
+      "valueHash": "be142d4dce1edd8d4e9bee6826259591f647b7225dba4304a9ca6052ffe05de9"
+    },
+    {
+      "name": "TemperatureObserverFields.instDecidableEqFilePc",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureObserverFields.FilePc",
+      "typeHash": "54ae7db11c1d6e9f5a6fe8868db241669bf9da5667265f0c1524733e4ad1ae14",
+      "valueHash": "ea22ec9698e4d27a7366c237412daf5a9d3d7972ac37a2a15c0380aeb22d080c"
+    },
+    {
+      "name": "TemperatureObserverFields.instReprBinding",
+      "kind": "definition",
+      "type": "Repr TemperatureObserverFields.Binding",
+      "typeHash": "6da2803ade958ced6750896385bb18e89a984c2b0bbb80b7c642873e5470b36b",
+      "valueHash": "0c5d51ab1f4565516fc75393c3f5748d410267156b851d328775a4e2ead9bfe1"
+    },
+    {
+      "name": "TemperatureObserverFields.instReprBinding.repr",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Binding → Nat → Format",
+      "typeHash": "403d13d6718627d82aae422dd5f9d5460f3888a3c6c3016b1fa747bd234a5417",
+      "valueHash": "f88645bbd3e2b9a0b6fc94fa3bf3eb9637cd05e6d7d7a3d1345283eb060daaa3"
+    },
+    {
+      "name": "TemperatureObserverFields.instReprFields",
+      "kind": "definition",
+      "type": "Repr TemperatureObserverFields.Fields",
+      "typeHash": "2934d6eae3b0e74a67b5e8726a44e39df21282e3e8d0f43239fa2b380c1ccba6",
+      "valueHash": "5b56c2ddaad2a7c7c76cb1e854b04359f2853a3a44d39b7a9d032fbd43e2c0ad"
+    },
+    {
+      "name": "TemperatureObserverFields.instReprFields.repr",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → Nat → Format",
+      "typeHash": "07afdf33db17c216c9d0df721669eec7acb5b7946536f3af570e05d74fb1078d",
+      "valueHash": "6b0d0ee8055b96756232a44fb14863b1fc0e78123f5fd8b6fca42bc6fbd6ba82"
+    },
+    {
+      "name": "TemperatureObserverFields.instReprFilePc",
+      "kind": "definition",
+      "type": "Repr TemperatureObserverFields.FilePc",
+      "typeHash": "bf0fe4e1b284a9371be92dd8217f1e933f42814836d27c6cbda0a1218b962110",
+      "valueHash": "6e72bf21fb62d4617b4014e9da33f124790800b82eae8c76916ab9d3a73cecc1"
+    },
+    {
+      "name": "TemperatureObserverFields.instReprFilePc.repr",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.FilePc → Nat → Format",
+      "typeHash": "c6c8ddadeaf99bdbd7e0e04d94e70ef66461792933f677a6db08bfe268ffd6d4",
+      "valueHash": "ebdaa12146169b182a310bb1f4b977468f817a6f4fdc3cc71c7a33a5db903938"
+    },
+    {
+      "name": "TemperatureObserverFields.instReprFilePc.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureObserverFields.FilePc → Sort u_1) → (x : TemperatureObserverFields.FilePc) → (Unit → motive TemperatureObserverFields.FilePc.idle) → (Unit → motive TemperatureObserverFields.FilePc.data) → (Unit → motive TemperatureObserverFields.FilePc.handover) → (Unit → motive TemperatureObserverFields.FilePc.recover) → (Unit → motive TemperatureObserverFields.FilePc.recoveryHandover) → (Unit → motive TemperatureObserverFields.FilePc.release) → (Unit → motive TemperatureObserverFields.FilePc.closed) → (Unit → motive TemperatureObserverFields.FilePc.nativeCount) → (Unit → motive TemperatureObserverFields.FilePc.nativeClose) → motive x",
+      "typeHash": "0dadd9cbb12ed346d5415ce88d37128905295a0eb379d884b0721d9f5cf6fc2c",
+      "valueHash": "eb1e91b98c35cb58f5d2313ee3538444099c196fc96bd3204d1a6764608dec97"
+    },
+    {
+      "name": "TemperatureObserverFields.owner",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "0d29f22b48947ec08424c86f09d3ac448654daac24096fc0ffc223f5abe46478",
+      "valueHash": "62b076abb43a452bf478bfdd935b4a1e5eb02f63a1972b4fbb9edbe0fab99297"
+    },
+    {
+      "name": "TemperatureObserverFields.refusalGuard",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.FilePc → Bool",
+      "typeHash": "125a18024d1ec3ff474120870f398ceb6011c7e7455e8eeeb37918937e55ae0e",
+      "valueHash": "2f6755491b5b0697f1a75ff3e21e7ef4f8a388ff4112469725af2d799f8b7f81"
+    },
+    {
+      "name": "TemperatureObserverFields.refusalUpdate",
+      "kind": "definition",
+      "type": "TemperatureObserverFields.Fields → TemperatureObserverFields.Fields",
+      "typeHash": "a1cd59ea92c2f3629fba98c18e37d41da42c68d47a89e6561d08461b23187fd1",
+      "valueHash": "1a113e06f85aec1d7264f40338c7f0aa4c984c0a011386798080d11f284cb847"
+    },
+    {
+      "name": "TemperatureObserverFields.refusal_consumes_shared_latch",
+      "kind": "theorem",
+      "type": "∀ {Owner Core : Type} {pc : Core → Owner → TemperatureObserverFields.FilePc} {s : Owner} {before after : Core × TemperatureObserverFields.Fields}, TemperatureObserverFields.Refuse pc s before after → before.fst = after.fst ∧ TemperatureFiniteObservers.marks before.snd.refused after.snd.refused = true ∧ after.snd.wake = true",
+      "typeHash": "ac0c20ed1fe91077f00adbfac5f0e680b841d31a457e42e02143e3762e36a0c8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.refusal_shared_labels",
+      "kind": "theorem",
+      "type": "∀ {Owner Core : Type} {pc : Core → Owner → TemperatureObserverFields.FilePc} {s : Owner} {before after : Core × TemperatureObserverFields.Fields}, TemperatureObserverFields.Refuse pc s before after → ∀ (other : Owner), TemperatureObserverFields.Refuse pc other before after ↔ TemperatureObserverFields.refusalGuard (pc before.fst other) = true",
+      "typeHash": "579443d248e49e249269883170aab7a387790807294fbec01bba849d85a70599",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.retained_foreign_frames",
+      "kind": "theorem",
+      "type": "∀ {items : Nat} {before after : TemperatureObserverFields.Fields}, after.foreignTried = before.foreignTried → after.foreignAccepted = before.foreignAccepted → after.foreign = before.foreign → TemperatureObserverFields.foreignFieldsOK items before → TemperatureObserverFields.foreignFieldsOK items after",
+      "typeHash": "38e55ec9562fbd9cf97e13ec0ae93f21f4251fa1335aa378b12636d88d0e3bdd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureObserverFields.retiredAfter",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → Bool → Bool → Bool",
+      "typeHash": "4e4a836363d2ba9cc434405770e8caaa8dc51d66ca5ea8c8146dec779e6c9b0f",
+      "valueHash": "4ef179d21d48acc8d1b83ee75d0b87b6188c4c1136cb0e5a0851dc65defb1341"
+    },
+    {
+      "name": "TemperatureObserverFields.retirement_replay_agrees",
+      "kind": "theorem",
+      "type": "∀ {Owner : Type} {left right : TemperatureWakeReplay.RetainedAction} {before after : Owner → TemperatureObserverFields.FilePc}, TemperatureObserverFields.OwnerPcEdge left before after → TemperatureObserverFields.OwnerPcEdge right before after → ∀ (frozen retired : Bool), TemperatureObserverFields.retiredAfter left frozen retired = TemperatureObserverFields.retiredAfter right frozen retired",
+      "typeHash": "54ab33857e122bc6a5afbacc9ed8670fcf7be964584050f4712712dacd6ed887",
+      "valueHash": null
+    },
+    {
+      "name": "match_114",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Bool → Sort u_1) → (x : Nat × Nat × Nat × Bool) → ((fst fst_1 fst_2 : Nat) → (accepted : Bool) → motive (fst, fst_1, fst_2, accepted)) → motive x",
+      "typeHash": "90d5f448c7f4f461bb1424eff43b124fc1efbf49071037a68d1c218ccb78fd3d",
+      "valueHash": "2174db8307577ea6022d62d0e2c480e931cd5352c57598c7b45d305e74fbb543"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+spec SummaryHexLifetime.tla
+check INVARIANTS TypeOK Budget QuotaCoversText SeparatePhases NoDoubleCharge GrantBeforeRender NoRenderAfterDenial CleanupBeforeRefund CanonicalOnly CorrectOutcome SameFailure FailurePropagates RefundOnce RepeatedClean
+check PROPERTIES Progress
+reach ExactRender | exact
+reach LegacyRender | legacy
+reach ShortDenied | short
+reach NegativeDenied | negative
+reach EnterDenied | enter-denied
+reach CapacityDenied | capacity-denied
+reach EmptyPrefix | empty-prefix
+reach ChildFrame | errors
+reach LocalError | errors
+reach Mismatch | mismatch
+reach CanonicalReturn | exact
+reach RepeatedCalls | repeated
+reach CleanDone | exact
+run exact | Calls=1 Window=1 Hex=2 Other=1 Capacity=3 Mode=0 FailAt={} Equal=TRUE Kind="summary" Foreign=FALSE
+run legacy | Calls=2 Window=3 Hex=2 Other=1 Capacity=4 Mode=1 FailAt={} Equal=TRUE Kind="summary" Foreign=TRUE
+run repeated | Calls=3 Window=1 Hex=2 Other=1 Capacity=3 Mode=0 FailAt={} Equal=TRUE Kind="summary" Foreign=TRUE
+run short | Calls=2 Window=1 Hex=2 Other=1 Capacity=3 Mode=2 FailAt={} Equal=TRUE Kind="summary" Foreign=FALSE
+run negative | Calls=1 Window=1 Hex=1 Other=1 Capacity=2 Mode=3 FailAt={} Equal=TRUE Kind="prefix" Foreign=TRUE
+run enter-denied | Calls=1 Window=1 Hex=2 Other=1 Capacity=3 Mode=4 FailAt={} Equal=TRUE Kind="summary" Foreign=TRUE
+run capacity-denied | Calls=1 Window=1 Hex=2 Other=1 Capacity=2 Mode=0 FailAt={} Equal=TRUE Kind="summary" Foreign=TRUE
+run read-denied | Calls=1 Window=3 Hex=1 Other=1 Capacity=2 Mode=0 FailAt={} Equal=TRUE Kind="prefix" Foreign=TRUE
+run empty-prefix | Calls=2 Window=0 Hex=2 Other=1 Capacity=3 Mode=0 FailAt={} Equal=TRUE Kind="prefix" Foreign=FALSE
+run errors | Calls=3 Window=1 Hex=2 Other=1 Capacity=3 Mode=0 FailAt={1,2,3} Equal=TRUE Kind="summary" Foreign=TRUE
+run mismatch | Calls=2 Window=3 Hex=2 Other=1 Capacity=4 Mode=0 FailAt={} Equal=FALSE Kind="summary" Foreign=TRUE
+run prefix-mismatch | Calls=1 Window=0 Hex=1 Other=0 Capacity=1 Mode=0 FailAt={} Equal=FALSE Kind="prefix" Foreign=FALSE

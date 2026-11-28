@@ -1,0 +1,427 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureFiniteObservers",
+  "declarations": [
+    {
+      "name": "TemperatureFiniteObservers.FixtureState",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "efc1ee1179068f5408ec6134eb17daf4bfce89a5b9f9ed907ceae63163c62897"
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection",
+      "kind": "inductive",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → TemperatureProjectionFairness.Graph S G → TemperatureProjectionFairness.Graph T G → (S → T) → (S → S → Option TemperatureFiniteObservers.Omission) → (TemperatureFiniteObservers.Omission → S → Bool) → Prop",
+      "typeHash": "ad67f0fe201ec5515b7fd224ecadbc31c5e481d03e86ccaae2b5023e423a3a6b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.casesOn",
+      "kind": "definition",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → {original : TemperatureProjectionFairness.Graph S G} → {observer : TemperatureProjectionFairness.Graph T G} → {q : S → T} → {omission : S → S → Option TemperatureFiniteObservers.Omission} → {latch : TemperatureFiniteObservers.Omission → S → Bool} → {motive : TemperatureFiniteObservers.ObserverProjection original observer q omission latch → Sort u_1} → (t : TemperatureFiniteObservers.ObserverProjection original observer q omission latch) → ((initSound : ∀ (s : S), original.initial s → observer.initial (q s)) → (retainedSound : ∀ (s s' : S), TemperatureProjectionFairness.Admitted original s s' → omission s s' = none → TemperatureProjectionFairness.Admitted observer (q s) (q s')) → (omittedStutters : ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → q s = q s') → (retainedLabels : ∀ (group : G) (s s' : S), TemperatureProjectionFairness.GroupStep original group s s' → omission s s' = none → TemperatureProjectionFairness.GroupStep observer group (q s) (q s')) → (enabledSound : ∀ (group : G) (s : S), TemperatureProjectionFairness.Enabled observer group (q s) → TemperatureProjectionFairness.Enabled original group s) → (latchPersists : ∀ (tag : TemperatureFiniteObservers.Omission) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → latch tag s = true → latch tag s' = true) → (omittedConsumes : ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → TemperatureFiniteObservers.marks (latch tag s) (latch tag s') = true) → motive ⋯) → motive t",
+      "typeHash": "2cd92b0bdfcd356d26466a2ae09ba218145e00dfcf38615ac3717d3aece7719d",
+      "valueHash": "90db0e5f9dcc0d4371c99b1fd843a36f17748cf6d48d1db5aa8548958e4544d2"
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.enabledSound",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ (group : G) (s : S), TemperatureProjectionFairness.Enabled observer group (q s) → TemperatureProjectionFairness.Enabled original group s",
+      "typeHash": "1b06324284d58c73d081d45f4f2cb484a986542cbec3f38d6be112f3bbd63c79",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.initSound",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ (s : S), original.initial s → observer.initial (q s)",
+      "typeHash": "193800d7c5357a5fb5185bf0e598b357431f266b8d92ad8c885ac48d70122325",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.latchPersists",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ (tag : TemperatureFiniteObservers.Omission) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → latch tag s = true → latch tag s' = true",
+      "typeHash": "35462b71cf7399f1ddd2bd1bb07a90cce10d1a5dd3e158dc88139da6672d12a0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.mk",
+      "kind": "constructor",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, (∀ (s : S), original.initial s → observer.initial (q s)) → (∀ (s s' : S), TemperatureProjectionFairness.Admitted original s s' → omission s s' = none → TemperatureProjectionFairness.Admitted observer (q s) (q s')) → (∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → q s = q s') → (∀ (group : G) (s s' : S), TemperatureProjectionFairness.GroupStep original group s s' → omission s s' = none → TemperatureProjectionFairness.GroupStep observer group (q s) (q s')) → (∀ (group : G) (s : S), TemperatureProjectionFairness.Enabled observer group (q s) → TemperatureProjectionFairness.Enabled original group s) → (∀ (tag : TemperatureFiniteObservers.Omission) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → latch tag s = true → latch tag s' = true) → (∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → TemperatureFiniteObservers.marks (latch tag s) (latch tag s') = true) → TemperatureFiniteObservers.ObserverProjection original observer q omission latch",
+      "typeHash": "592e98a4e71ff2e4d37391792bc442b03f173df8618aaa28030b9ce25107c614",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.omittedConsumes",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → TemperatureFiniteObservers.marks (latch tag s) (latch tag s') = true",
+      "typeHash": "deaf2620a9c785d0c34107aeb6ada3981ab44908d49ad78cf5de2374db660d1c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.omittedStutters",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → q s = q s'",
+      "typeHash": "b6bb2026b161b87a29841759fe378a4370e7c5c2e773d0890d5518d5dfe26a8f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.rec",
+      "kind": "recursor",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → {original : TemperatureProjectionFairness.Graph S G} → {observer : TemperatureProjectionFairness.Graph T G} → {q : S → T} → {omission : S → S → Option TemperatureFiniteObservers.Omission} → {latch : TemperatureFiniteObservers.Omission → S → Bool} → {motive : TemperatureFiniteObservers.ObserverProjection original observer q omission latch → Sort u_1} → ((initSound : ∀ (s : S), original.initial s → observer.initial (q s)) → (retainedSound : ∀ (s s' : S), TemperatureProjectionFairness.Admitted original s s' → omission s s' = none → TemperatureProjectionFairness.Admitted observer (q s) (q s')) → (omittedStutters : ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → q s = q s') → (retainedLabels : ∀ (group : G) (s s' : S), TemperatureProjectionFairness.GroupStep original group s s' → omission s s' = none → TemperatureProjectionFairness.GroupStep observer group (q s) (q s')) → (enabledSound : ∀ (group : G) (s : S), TemperatureProjectionFairness.Enabled observer group (q s) → TemperatureProjectionFairness.Enabled original group s) → (latchPersists : ∀ (tag : TemperatureFiniteObservers.Omission) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → latch tag s = true → latch tag s' = true) → (omittedConsumes : ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → TemperatureFiniteObservers.marks (latch tag s) (latch tag s') = true) → motive ⋯) → (t : TemperatureFiniteObservers.ObserverProjection original observer q omission latch) → motive t",
+      "typeHash": "9dabaa28bbab94be7d301287287235631556049d8994b3ba382c5942cddef7d8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.recOn",
+      "kind": "definition",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → {original : TemperatureProjectionFairness.Graph S G} → {observer : TemperatureProjectionFairness.Graph T G} → {q : S → T} → {omission : S → S → Option TemperatureFiniteObservers.Omission} → {latch : TemperatureFiniteObservers.Omission → S → Bool} → {motive : TemperatureFiniteObservers.ObserverProjection original observer q omission latch → Sort u_1} → (t : TemperatureFiniteObservers.ObserverProjection original observer q omission latch) → ((initSound : ∀ (s : S), original.initial s → observer.initial (q s)) → (retainedSound : ∀ (s s' : S), TemperatureProjectionFairness.Admitted original s s' → omission s s' = none → TemperatureProjectionFairness.Admitted observer (q s) (q s')) → (omittedStutters : ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → q s = q s') → (retainedLabels : ∀ (group : G) (s s' : S), TemperatureProjectionFairness.GroupStep original group s s' → omission s s' = none → TemperatureProjectionFairness.GroupStep observer group (q s) (q s')) → (enabledSound : ∀ (group : G) (s : S), TemperatureProjectionFairness.Enabled observer group (q s) → TemperatureProjectionFairness.Enabled original group s) → (latchPersists : ∀ (tag : TemperatureFiniteObservers.Omission) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → latch tag s = true → latch tag s' = true) → (omittedConsumes : ∀ (s s' : S) (tag : TemperatureFiniteObservers.Omission), TemperatureProjectionFairness.Admitted original s s' → omission s s' = some tag → TemperatureFiniteObservers.marks (latch tag s) (latch tag s') = true) → motive ⋯) → motive t",
+      "typeHash": "2cd92b0bdfcd356d26466a2ae09ba218145e00dfcf38615ac3717d3aece7719d",
+      "valueHash": "fcdcc15029416bfbf7ee393245e034f53156e66c0e72ce1c0f9941ddae12566d"
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.retainedLabels",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ (group : G) (s s' : S), TemperatureProjectionFairness.GroupStep original group s s' → omission s s' = none → TemperatureProjectionFairness.GroupStep observer group (q s) (q s')",
+      "typeHash": "e9b34e08993d09c4245e4410a662459f5f73f93bb841faa63850d993085af672",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.ObserverProjection.retainedSound",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ (s s' : S), TemperatureProjectionFairness.Admitted original s s' → omission s s' = none → TemperatureProjectionFairness.Admitted observer (q s) (q s')",
+      "typeHash": "d21e071a9da8cae33360315c95aec49623359174f6bb941f6eacdf7e6bcc257d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFiniteObservers.Omission → Sort u} → (t : TemperatureFiniteObservers.Omission) → motive TemperatureFiniteObservers.Omission.refuse → motive TemperatureFiniteObservers.Omission.foreign → motive t",
+      "typeHash": "ae79c8fe0e9673cb88977a84eb6a4366f685a28736cd5360d06084d38182b8e5",
+      "valueHash": "502911c20f299180c04950c8896000c5c0244e89466ac034baae1eed6adb32cf"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureFiniteObservers.Omission → Sort u} → (ctorIdx : Nat) → (t : TemperatureFiniteObservers.Omission) → ctorIdx = t.ctorIdx → TemperatureFiniteObservers.Omission.ctorElimType ctorIdx → motive t",
+      "typeHash": "669d9755c7c2f837d7f62fc56dc2b5af26a81852da63b1eeac04da4083e04209",
+      "valueHash": "64828b47753f2f3c4d6e14087610ca431e6fa3cc0bde93190989a644d17c768b"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureFiniteObservers.Omission → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "2e3d199a5e8f614c92821518dbbf0d387d6abcbce2eca36f8360a6c673162f1f",
+      "valueHash": "db830c99c2c342cee899d8896ba8f02ac79a4f08b584bfb663fd35ec793e091e"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureFiniteObservers.Omission → Nat",
+      "typeHash": "ecea9b4a4a5353eca8f58244dce1f911e32c8b341066e961f7b1fdfbf9fcc91f",
+      "valueHash": "cba11dfb19c162e7037617828719fd764df47002ae9bd8a5725d320462b3448e"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.foreign",
+      "kind": "constructor",
+      "type": "TemperatureFiniteObservers.Omission",
+      "typeHash": "ff36dbc0a25009cdf42b7f3e67fcec704d1483b267aead68253d5999449179f4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.foreign.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureFiniteObservers.Omission → Sort u} → (t : TemperatureFiniteObservers.Omission) → t.ctorIdx = 1 → motive TemperatureFiniteObservers.Omission.foreign → motive t",
+      "typeHash": "33ea9ad8403db2495a00eca3ed5904e0e0f59571b5f9cd793d5181a27b9d07f7",
+      "valueHash": "971d672d6e074c2821efea7591bdb17f9937f280b9bda4808c8d5eb6b1749e14"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.foreign.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureFiniteObservers.Omission.foreign = 1",
+      "typeHash": "da87f641c9d51d4a6ddcec6021713db5e9df689ba276a8084ff4667db05cdb7c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureFiniteObservers.Omission} → x = y → TemperatureFiniteObservers.Omission.noConfusionType P x y",
+      "typeHash": "0976c5a31a5249348d18671eac111e0da8a0b7ecd9d49098d9f7e3bd536940cc",
+      "valueHash": "7a47a3c148419761a3327a36d54aa6777b8402971529fa5561c43ca1d0e5bb16"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureFiniteObservers.Omission → TemperatureFiniteObservers.Omission → Sort v✝",
+      "typeHash": "57606ea7316c76742d9c3f487826d05c9915fb103424fd600f3d033d14f9b22e",
+      "valueHash": "f32a1234811cc3e17e6f3e495fed95bf8f56433020d4018638646fe6756492f2"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureFiniteObservers.Omission",
+      "typeHash": "8216a8412313cb3d05f4c8504f0c263ef21c588007ecef8eb2911104878efe05",
+      "valueHash": "d6be8dbecc7a4e8395c807a5b61740e335163b6c053ed5db7977863bb95b7d7d"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureFiniteObservers.Omission), TemperatureFiniteObservers.Omission.ofNat x.ctorIdx = x",
+      "typeHash": "cd0a6a10abdba92055636370825430fedfa251be9152cc9ebec3561d7087fd6d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureFiniteObservers.Omission → Sort u} → motive TemperatureFiniteObservers.Omission.refuse → motive TemperatureFiniteObservers.Omission.foreign → (t : TemperatureFiniteObservers.Omission) → motive t",
+      "typeHash": "ac3c471cf060f1391fbebb5acd3ae95228c721b972c0be8b2f07656ef4bc1aaf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureFiniteObservers.Omission → Sort u} → (t : TemperatureFiniteObservers.Omission) → motive TemperatureFiniteObservers.Omission.refuse → motive TemperatureFiniteObservers.Omission.foreign → motive t",
+      "typeHash": "ae79c8fe0e9673cb88977a84eb6a4366f685a28736cd5360d06084d38182b8e5",
+      "valueHash": "502911c20f299180c04950c8896000c5c0244e89466ac034baae1eed6adb32cf"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.refuse",
+      "kind": "constructor",
+      "type": "TemperatureFiniteObservers.Omission",
+      "typeHash": "ff36dbc0a25009cdf42b7f3e67fcec704d1483b267aead68253d5999449179f4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.refuse.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureFiniteObservers.Omission → Sort u} → (t : TemperatureFiniteObservers.Omission) → t.ctorIdx = 0 → motive TemperatureFiniteObservers.Omission.refuse → motive t",
+      "typeHash": "ab363565652334925bb4283f571eca856d58b7b4b9f1b8e1753d9ecbec9b9d12",
+      "valueHash": "1dfb6a2349b7c7ac7784719aef1a4cdcc0473540f8a455ecc8b7f579d683385e"
+    },
+    {
+      "name": "TemperatureFiniteObservers.Omission.refuse.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureFiniteObservers.Omission.refuse = 1",
+      "typeHash": "71c7d666d235e35e61baa32aa3f44870a885135eac20c142f6e1b8976cb6b326",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.accepts",
+      "kind": "definition",
+      "type": "TemperatureFiniteObservers.FixtureState → TemperatureFiniteObservers.FixtureState → Bool",
+      "typeHash": "571e0a5d5706628121956f5f3b1d958220e0f50da9ab1d6331a641f71bae9adf",
+      "valueHash": "0931d5b7dc7e197cdecaa36bdbada03084835f48fba8cdc9b9a4e7a377ceeb5b"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fair_representative_lift",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {run : Nat → S}, TemperatureProjectionFairness.FairTrace observer (q ∘ run) → (∀ (group : G) (n : Nat), TemperatureProjectionFairness.GroupStep observer group (q (run n)) (q (run (n + 1))) → TemperatureProjectionFairness.GroupStep original group (run n) (run (n + 1))) → (∀ (group : G), ∃ cutoff, ∀ (n : Nat), cutoff ≤ n → TemperatureProjectionFairness.Enabled original group (run n) → TemperatureProjectionFairness.Enabled observer group (q (run n))) → TemperatureProjectionFairness.FairTrace original run",
+      "typeHash": "a6cba4c6357410f5effb12549a280059d77bb9dc7834ea42911545706a48d1e3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.finite_omission_cutoff",
+      "kind": "theorem",
+      "type": "∀ {schedule : Nat → Option TemperatureFiniteObservers.Omission}, (∀ (tag : TemperatureFiniteObservers.Omission) (n m : Nat), schedule n = some tag → schedule m = some tag → n = m) → ∃ cutoff, ∀ (n : Nat), cutoff ≤ n → schedule n = none",
+      "typeHash": "ab555aee2d16d9d31187d89693263547868af6dbb1209a56757fdd874d76bff7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureBadPairs",
+      "kind": "definition",
+      "type": "List (TemperatureFiniteObservers.FixtureState × TemperatureFiniteObservers.FixtureState)",
+      "typeHash": "fbaf9cd00c418721fb6b0570a1e2bc67404ed3bdb4a5d05b78c187eb50fba197",
+      "valueHash": "91a573847c880646108e3e33cf48afdd35a2fb9cda9893cc95fdda4e75a35492"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureBadPairs.match_1",
+      "kind": "definition",
+      "type": "(motive : Option TemperatureFiniteObservers.Omission → Sort u_1) → (x : Option TemperatureFiniteObservers.Omission) → (Unit → motive none) → ((tag : TemperatureFiniteObservers.Omission) → motive (some tag)) → motive x",
+      "typeHash": "590163e3c6efe1035b24c2286e8c35779a28aef5307bccb94ffaad1a4a6ef8d0",
+      "valueHash": "dee76105ffdfcb0757f24453aad16241967673bb40f4f990160ad28ac6ac9041"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureLatch",
+      "kind": "definition",
+      "type": "TemperatureFiniteObservers.Omission → TemperatureFiniteObservers.FixtureState → Bool",
+      "typeHash": "3c040f0b766e17cc9d48c65bce29d96035b2eb8719b4a227c27a9a356b1c30e0",
+      "valueHash": "d354ae31c1c425fbb8b15684267a6a8bcaa05b072ef3ec3a50206a05f5f2af6c"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureLatch.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureFiniteObservers.Omission → TemperatureFiniteObservers.FixtureState → Sort u_1) → (x : TemperatureFiniteObservers.Omission) → (x_1 : TemperatureFiniteObservers.FixtureState) → ((s : TemperatureFiniteObservers.FixtureState) → motive TemperatureFiniteObservers.Omission.refuse s) → ((s : TemperatureFiniteObservers.FixtureState) → motive TemperatureFiniteObservers.Omission.foreign s) → motive x x_1",
+      "typeHash": "88a8c19305b6d4944d0b74b47c14933aaf8b7b7e7acc2b69eb212802116cc4e7",
+      "valueHash": "6e10b1e2657ee0b8ef357ff31d084fe3c8ae6bc4d49bf75c6b9fabc4e4d5504d"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureObserver",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Graph Bool Bool",
+      "typeHash": "139e4fbaf14723480a1056aa30298693692c7737947eb05dd1edf088d291869a",
+      "valueHash": "d511d48be900fc826e1ee00c546a1ddf4fa56182581f70ad822098315763f1ef"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureOmit",
+      "kind": "definition",
+      "type": "TemperatureFiniteObservers.FixtureState → TemperatureFiniteObservers.FixtureState → Option TemperatureFiniteObservers.Omission",
+      "typeHash": "3bdb125ec066adc3e2621b7bcca18c63905697a93372bf1b6f89d2e35c42beb1",
+      "valueHash": "885f4b9e001f3c323e4676c8c1bc7b151ef685a0af07198d09b6a5d769234676"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureOriginal",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Graph TemperatureFiniteObservers.FixtureState Bool",
+      "typeHash": "4e64b9147a8eb71720701ba22d25cfd1e9163140ba7f92c9256cbf600de662ae",
+      "valueHash": "3727627c3a634e544bff5982a71670184b67f75ec10adf1b00fe51778cd25654"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureRun",
+      "kind": "definition",
+      "type": "Nat → TemperatureFiniteObservers.FixtureState",
+      "typeHash": "449816443c4333195a975ada9a642b6106ee48944912047b79c40d4823c4ff14",
+      "valueHash": "fa873768011a39ea85c82906f5bbcdd6e810e615ab2fce43a81de67a017a79f8"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureStates",
+      "kind": "definition",
+      "type": "List TemperatureFiniteObservers.FixtureState",
+      "typeHash": "1a8220e91f67300a969f4b101ecb14c65c0b5ff73fc83f77629ad695fd799cbe",
+      "valueHash": "ebd9216857c943e8a4011c397ebe02b919230ecb4dcebb7947b99dd9be584e1d"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixtureSteps",
+      "kind": "definition",
+      "type": "List (TemperatureFiniteObservers.FixtureState × TemperatureFiniteObservers.FixtureState × Option TemperatureFiniteObservers.Omission)",
+      "typeHash": "71240914522bdd1fcfdc9d5a00357e661a9f4cb6d5ef13c7b2a30a887be38317",
+      "valueHash": "625d3557191fbf9baecff3ee5854b736b3299ecd0c4af5d793517470eb6b237f"
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixture_admitted_and_fair",
+      "kind": "theorem",
+      "type": "TemperatureProjectionFairness.Behavior TemperatureFiniteObservers.fixtureOriginal TemperatureFiniteObservers.fixtureRun ∧ TemperatureProjectionFairness.FairTrace TemperatureFiniteObservers.fixtureOriginal TemperatureFiniteObservers.fixtureRun",
+      "typeHash": "f39ebf19a9502367c63011a1aad022d714756305ca4709b96dbb1bdfe5b49b3f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixture_projected_behavior",
+      "kind": "theorem",
+      "type": "TemperatureProjectionFairness.Behavior TemperatureFiniteObservers.fixtureObserver (Prod.fst ∘ TemperatureFiniteObservers.fixtureRun) ∧ TemperatureProjectionFairness.FairTrace TemperatureFiniteObservers.fixtureObserver (Prod.fst ∘ TemperatureFiniteObservers.fixtureRun)",
+      "typeHash": "7401fd6747e8b27d2bc24ba20c712dac3bc4b44c2fdaa5cf63e7096503af9fb2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.fixture_projection",
+      "kind": "theorem",
+      "type": "TemperatureFiniteObservers.ObserverProjection TemperatureFiniteObservers.fixtureOriginal TemperatureFiniteObservers.fixtureObserver Prod.fst TemperatureFiniteObservers.fixtureOmit TemperatureFiniteObservers.fixtureLatch",
+      "typeHash": "3d47538e21e34bed90ed678c4066ae287bc38647b3d0b4e1ecfadd2ee62ef25f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.instDecidableEqOmission",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureFiniteObservers.Omission",
+      "typeHash": "58f37e37d92c25cc24c0eb6b274b6d38228dc89cbbbc2d186e16c7c93aa26e2d",
+      "valueHash": "a710e590f16e6052e36f1a191c08a193d0affb84561d2b3abddb39a6b9e82179"
+    },
+    {
+      "name": "TemperatureFiniteObservers.instReprOmission",
+      "kind": "definition",
+      "type": "Repr TemperatureFiniteObservers.Omission",
+      "typeHash": "fe833ed69b3f39a3a7cd1ec7e99fb5f4d2536a1069e12e388ae6cbc5cef1ccb7",
+      "valueHash": "1621fe740fac08b70804874bbbb07df1d79abeadbac52aee32701b029f88f826"
+    },
+    {
+      "name": "TemperatureFiniteObservers.instReprOmission.repr",
+      "kind": "definition",
+      "type": "TemperatureFiniteObservers.Omission → Nat → Format",
+      "typeHash": "6d51f2f4c3f5d98bc4dbcff6948f12f2096cb6e59db1b501ff6b7cdb1ed72c88",
+      "valueHash": "6963ae424cd59c97dc4f56930413ec3787066ce7f729ae75a4eda6ba66fdacb7"
+    },
+    {
+      "name": "TemperatureFiniteObservers.instReprOmission.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureFiniteObservers.Omission → Sort u_1) → (x : TemperatureFiniteObservers.Omission) → (Unit → motive TemperatureFiniteObservers.Omission.refuse) → (Unit → motive TemperatureFiniteObservers.Omission.foreign) → motive x",
+      "typeHash": "907ba0f30b08e7b082ffd7853ab5f3078332a313b94558571cfb7aa0b3b0dfb2",
+      "valueHash": "ba4a238869274bd7442b2ba6cd0018582debd3ea97fc30df00d6f6de2f0f54d4"
+    },
+    {
+      "name": "TemperatureFiniteObservers.latch_persists_to",
+      "kind": "theorem",
+      "type": "∀ {flag : Nat → Bool}, (∀ (n : Nat), flag n = true → flag (n + 1) = true) → ∀ {n m : Nat}, n ≤ m → flag n = true → flag m = true",
+      "typeHash": "dbbec2675deb2b38141bd39aa2c4f1f526957512c812d6ca11d53721c28ab522",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.latentObserver",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Graph Unit Unit",
+      "typeHash": "39c24675ff96d34ccb48bff6d7614d22f4dd029f6f34d91b97b510c09a6dc64d",
+      "valueHash": "41d924b744cf7e8d65c7c51bef1e6c57a74bf0e77b4ae30ee70fa082fb31ce9f"
+    },
+    {
+      "name": "TemperatureFiniteObservers.latentOriginal",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Graph Bool Unit",
+      "typeHash": "faf40017ca6f34b4ddb5b82a3115e91e65584048fae7c8ba9a8ed3cbc6c3eaed",
+      "valueHash": "1678a42644f9f7c93340cc3ba4fd1bb62a6751b0db2c499e133ec6021d60b52a"
+    },
+    {
+      "name": "TemperatureFiniteObservers.marks",
+      "kind": "definition",
+      "type": "Bool → Bool → Bool",
+      "typeHash": "2168dfa13df7517301d017d42deb22f909ff5360902b7961a03227b149ec08f9",
+      "valueHash": "0ee4898d53777cd96d97f76bdf0ef1a87ada457aaa75adf7c6e9e79d0d9ad1d4"
+    },
+    {
+      "name": "TemperatureFiniteObservers.marks_iff",
+      "kind": "theorem",
+      "type": "∀ {before after : Bool}, TemperatureFiniteObservers.marks before after = true ↔ before = false ∧ after = true",
+      "typeHash": "d47aeafd96c206913a231ec66f087adfdcc625d6ec5c7992cd9246c1ef2bcbf0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.omission_at_most_once",
+      "kind": "theorem",
+      "type": "∀ {schedule : Nat → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → Nat → Bool}, (∀ (tag : TemperatureFiniteObservers.Omission) (n : Nat), latch tag n = true → latch tag (n + 1) = true) → (∀ (tag : TemperatureFiniteObservers.Omission) (n : Nat), schedule n = some tag → TemperatureFiniteObservers.marks (latch tag n) (latch tag (n + 1)) = true) → ∀ {tag : TemperatureFiniteObservers.Omission} {n m : Nat}, schedule n = some tag → schedule m = some tag → n = m",
+      "typeHash": "24c95688dff7c74a636c76b3323131a36346dd5163b801241c29130ff09d5789",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.project_fair_behavior",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ {run : Nat → S}, TemperatureProjectionFairness.Behavior original run → TemperatureProjectionFairness.FairTrace original run → TemperatureProjectionFairness.Behavior observer (q ∘ run) ∧ TemperatureProjectionFairness.FairTrace observer (q ∘ run)",
+      "typeHash": "dadb4f41807946b73b38db727a30680093c9b765b14a5812faf7e0c1fbdb6bcc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.reverse_requires_more_than_finite_occurrences",
+      "kind": "theorem",
+      "type": "(TemperatureProjectionFairness.Behavior TemperatureFiniteObservers.latentOriginal fun x => false) ∧ (TemperatureProjectionFairness.Behavior TemperatureFiniteObservers.latentObserver fun x => ()) ∧ (∀ (n : Nat), ¬TemperatureProjectionFairness.GroupStep TemperatureFiniteObservers.latentOriginal () ((fun x => false) n) false) ∧ (TemperatureProjectionFairness.FairTrace TemperatureFiniteObservers.latentObserver fun x => ()) ∧ ¬TemperatureProjectionFairness.FairTrace TemperatureFiniteObservers.latentOriginal fun x => false",
+      "typeHash": "f528ccbdea5bbfb9b54db9ec0877bc32da100abe02903d22daf38c6f04b98e8c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureFiniteObservers.transfer_required_obligations",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {observer : TemperatureProjectionFairness.Graph T G} {q : S → T} {omission : S → S → Option TemperatureFiniteObservers.Omission} {latch : TemperatureFiniteObservers.Omission → S → Bool}, TemperatureFiniteObservers.ObserverProjection original observer q omission latch → ∀ {source : TemperatureProjectionFairness.Observations S} {target : TemperatureProjectionFairness.Observations T}, TemperatureProjectionFairness.Agree q source target → ∀ (permanentRefusal : Prop), (∀ (other : Nat → T), TemperatureProjectionFairness.Behavior observer other → TemperatureProjectionFairness.FairTrace observer other → TemperatureProjectionFairness.Safe target other ∧ TemperatureProjectionFairness.DrainTerminates permanentRefusal target other ∧ TemperatureProjectionFairness.CallerReturns target other) → ∀ {run : Nat → S}, TemperatureProjectionFairness.Behavior original run → TemperatureProjectionFairness.FairTrace original run → TemperatureProjectionFairness.Safe source run ∧ TemperatureProjectionFairness.DrainTerminates permanentRefusal source run ∧ TemperatureProjectionFairness.CallerReturns source run",
+      "typeHash": "78dd3b1cc3904c5336b7417c21c27dbba254f1f69b0ab656c11e42584582b013",
+      "valueHash": null
+    },
+    {
+      "name": "match_68",
+      "kind": "definition",
+      "type": "(motive : TemperatureFiniteObservers.FixtureState × TemperatureFiniteObservers.FixtureState × Option TemperatureFiniteObservers.Omission → Sort u_1) → (x : TemperatureFiniteObservers.FixtureState × TemperatureFiniteObservers.FixtureState × Option TemperatureFiniteObservers.Omission) → ((before after : TemperatureFiniteObservers.FixtureState) → (snd : Option TemperatureFiniteObservers.Omission) → motive (before, after, snd)) → motive x",
+      "typeHash": "c064557820958ca839ac94d66f37ab54714f95234a0c1fb4e17c91d1e2679106",
+      "valueHash": "d7b1da9b84811ce5132973290931fbc55e50af08d65854c39031f43a80fd99d4"
+    }
+  ]
+}

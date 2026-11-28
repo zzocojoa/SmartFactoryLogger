@@ -1,0 +1,24 @@
+# Deliberate errors only in temporary copies; successful source stays unchanged.
+mutation skip eviction at the full cache or channel bound
+-   if count = limit then count - 1 else count
++   if count = limit then count else count
+
+mutation evict only after the admitted count already exceeds the bound
+-   if count = limit then count - 1 else count
++   if count > limit then count - 1 else count
+
+mutation wrong page-byte multiplier exceeds the declared256MiB payload
+- def pageBytes : Nat := 8192
++ def pageBytes : Nat := 8193
+
+mutation cache hit incorrectly admits an extra entry
+- def hit (count : Nat) : Nat := count
++ def hit (count : Nat) : Nat := count + 1
+
+mutation retirement increases rather than removes entries
+- def retire (count removed : Nat) : Nat := count - removed
++ def retire (count removed : Nat) : Nat := count + removed
+
+mutation clear leaves one entry behind
+- def clear (_count : Nat) : Nat := 0
++ def clear (_count : Nat) : Nat := 1

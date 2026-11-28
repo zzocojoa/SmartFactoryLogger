@@ -1,0 +1,77 @@
+spec UnicodeCsvReaderScope.tla
+check INVARIANTS TypeOK Budget ScratchAdmission MainAdmission EnvelopeSelection WidthBeforeDecode WeightedBeforeDecode GrowthBeforeDecode CapacitySteps CachedCapacity PrefixAgreement ProbeBound GuardWindow CountWindow CharacterBound RawBound DeliveryOrder NoLateDelivery SourceUntouched CleanupBeforeRefund ScratchRefund RefundOnce SameError NoFalseRefusal TerminalOwners
+check PROPERTIES ConditionalProgress
+reach UnicodePath | width1-r1
+reach GenericFallback | invalid-fallback
+reach UnicodeScratch | width1-r1
+reach SplitBOM | split-bom
+reach SplitCodepoint | split-codepoint
+reach LateWidthRefused | late-wide
+reach HeaderRefused | header-growth
+reach DensityRefused | density
+reach RawRefused | raw-growth
+reach ExactEntry | width1-r1
+reach NoneOwned | none-owned
+reach ShortEntry | short-utf
+reach DeniedEntry | deny-utf
+reach ConstructorError | constructor
+reach ReadError | raw-error
+reach BodyError | body-error
+reach DecodeCleansed | invalid-fallback
+reach EOFCharged | width1-r1
+reach EarlyCharged | early
+reach MultiPiece | multiline
+reach AllClean | width1-r1
+reach Repeated | repeated
+run calls-zero | Calls=0 Rows=0 L=3 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=0 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run width1-r0 | Calls=1 Rows=0 L=3 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=0 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run width1-r1 | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run width1-r3 | Calls=1 Rows=3 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=3 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run width2 | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=2 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run width4 | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=4 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run split-bom | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=TRUE Window=1 Split=TRUE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run split-codepoint | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=TRUE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run wide-header | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="wideHeader" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run wide-body | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="wideBody" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run wide4-header | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="wide4Header" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run wide4-body | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="wide4Body" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run width2-to4 | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=2 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="wideBody" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run late-wide | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=TRUE Window=1 Split=TRUE Multiline=FALSE Change="lateWide" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run density | Calls=1 Rows=3 L=5 HC=3 Layout="slack" Order="largeFirst" CRLF=FALSE W=4 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="density" Mode="normal" FailAt={} StopAfter=3 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run header-growth | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=2 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="headerGrow" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run raw-growth | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="rawGrow" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run multiline | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=TRUE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run multiline-density | Calls=1 Rows=3 L=5 HC=3 Layout="slack" Order="largeFirst" CRLF=FALSE W=4 BOM=FALSE Window=1 Split=FALSE Multiline=TRUE Change="density" Mode="normal" FailAt={} StopAfter=3 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run none-owned | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="none" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run short-raw | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="shortRaw" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run deny-raw | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="denyRaw" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run short-utf | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="shortUtf" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run deny-utf | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="denyUtf" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run short-main | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="shortMain" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run deny-main | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="denyMain" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run natural-denial | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=2 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run constructor | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="constructor" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run raw-error | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="raw" FailAt={0,1} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run body-error | Calls=1 Rows=3 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="body" FailAt={0,1,2} StopAfter=3 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run invalid-fallback | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="invalidProfile" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run early | Calls=1 Rows=3 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run early-zero | Calls=1 Rows=3 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=0 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run repeated | Calls=3 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=TRUE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run unicode-scan-error | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="scanError" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+reach ReadAheadBeyondHC | read-ahead
+run read-ahead | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=4 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run mixed-ascii | Calls=1 Rows=2 L=6 HC=3 Layout="mixedAscii" Order="largeFirst" CRLF=FALSE W=4 BOM=FALSE Window=4 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=2 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run mixed-small-first | Calls=1 Rows=2 L=6 HC=3 Layout="mixedAscii" Order="smallFirst" CRLF=FALSE W=4 BOM=FALSE Window=1 Split=TRUE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=2 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run weighted-header | Calls=1 Rows=2 L=5 HC=3 Layout="mixedLatin" Order="largeFirst" CRLF=FALSE W=4 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="weightedHeader" Mode="normal" FailAt={} StopAfter=2 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run weighted-body | Calls=1 Rows=2 L=5 HC=3 Layout="mixedLatin" Order="largeFirst" CRLF=FALSE W=4 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="weightedBody" Mode="normal" FailAt={} StopAfter=2 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run weighted-late | Calls=1 Rows=2 L=5 HC=3 Layout="mixedLatin" Order="largeFirst" CRLF=FALSE W=4 BOM=TRUE Window=1 Split=TRUE Multiline=FALSE Change="lateWeighted" Mode="normal" FailAt={} StopAfter=2 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run crlf-nonbmp | Calls=1 Rows=1 L=6 HC=4 Layout="uniform" Order="largeFirst" CRLF=TRUE W=4 BOM=TRUE Window=1 Split=TRUE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+reach MixedAccepted | mixed-ascii
+reach MixedAccepted | mixed-small-first
+reach WeightedRefused | weighted-header
+reach WeightedRefused | weighted-body
+reach WeightedRefused | weighted-late
+run growth-only | Calls=1 Rows=2 L=6 HC=3 Layout="growth" Order="largeFirst" CRLF=FALSE W=4 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="growthOnly" Mode="normal" FailAt={} StopAfter=2 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=4 Q=16
+run capacity-base2 | Calls=1 Rows=1 L=5 HC=3 Layout="uniform" Order="largeFirst" CRLF=FALSE W=1 BOM=FALSE Window=1 Split=FALSE Multiline=FALSE Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=17 RawScratch=2 UtfScratch=4 BaseCap=2 Q=16
+reach GrowthRefused | growth-only
+reach CachedAcrossRows | width1-r3

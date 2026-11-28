@@ -1,0 +1,39 @@
+spec BundledProvenanceLifetime.tla
+check INVARIANTS TypeOK CapacityBound Conservation SourceAdmitted SourceOwned CommitOwned SerializationOwned NoPartialParse ValidCommit EarlyNoneRelease Once EndClean ResultContract
+check PROPERTIES Progress
+reach Success | exact
+reach ParentDenied | zero
+reach ChildDenied | parent-only
+reach SerializationDenied | child-fit
+reach Overlap | exact
+reach SharedRoots | exact
+reach RetainedOnly | retained
+reach AbsentSuccess | missing
+reach AbsentSuccess | changed
+reach AbsentSuccess | invalid
+reach ChildError | json
+reach ChainedError | later
+reach ChainedError | serialize-error
+reach FailedClean | unexpected
+run zero | Capacity=0 Base=0 SourceCost=1 Mode=0
+run parent-only | Capacity=1 Base=0 SourceCost=1 Mode=0
+run child-fit | Capacity=2 Base=0 SourceCost=1 Mode=0
+run exact | Capacity=3 Base=0 SourceCost=1 Mode=0
+run above | Capacity=5 Base=0 SourceCost=1 Mode=0
+run three | Capacity=4 Base=0 SourceCost=3 Mode=0
+run five | Capacity=6 Base=0 SourceCost=5 Mode=0
+run peer | Capacity=7 Base=3 SourceCost=3 Mode=0
+run peer-denial | Capacity=5 Base=3 SourceCost=3 Mode=0
+run missing | Capacity=3 Base=0 SourceCost=1 Mode=1
+run changed | Capacity=3 Base=0 SourceCost=1 Mode=2
+run unicode | Capacity=3 Base=0 SourceCost=1 Mode=3
+run json | Capacity=3 Base=0 SourceCost=1 Mode=4
+run invalid | Capacity=3 Base=0 SourceCost=1 Mode=5
+run open-error | Capacity=3 Base=0 SourceCost=1 Mode=6
+run read-error | Capacity=3 Base=0 SourceCost=1 Mode=7
+run close-error | Capacity=3 Base=0 SourceCost=1 Mode=8
+run unexpected | Capacity=3 Base=0 SourceCost=1 Mode=9
+run later | Capacity=3 Base=0 SourceCost=1 Mode=10
+run serialize-error | Capacity=3 Base=0 SourceCost=1 Mode=11
+run retained | Capacity=3 Base=0 SourceCost=1 Mode=12
+run peer-retained | Capacity=7 Base=3 SourceCost=3 Mode=12

@@ -1,0 +1,92 @@
+# Deliberate bugs only in temporary model copies. No production source mutation.
+mutation invalid dispatch counter representation
+detects TypeOK
+only c1-valid-fresh
+- /\ dispatches' = dispatches + 1
++ /\ dispatches' = dispatches + Clients + 1
+
+mutation nonexclusive intent lets competing clients both dispatch
+detects AtMostOneDispatch
+only c2-valid-fresh
+- /\ ~intent
++ /\ TRUE
+
+mutation automatic retry ignores an already existing intent
+detects AtMostOneDispatch
+only c1-valid-existing
+- /\ ~intent
++ /\ (~intent \/ InitialIntent)
+
+mutation pinned request validation is bypassed
+detects PinnedRequestRequired
+only c1-invalid-fresh
+- /\ pc' = [pc EXCEPT ![c] = IF ValidRequest THEN "claim" ELSE "invalid"]
++ /\ pc' = [pc EXCEPT ![c] = "claim"]
+
+mutation ephemeral client owns the new job
+detects JobOwnership
+only c1-valid-fresh
+- /\ jobOwner' = "owner"
++ /\ jobOwner' = "client"
+
+mutation client transport loss kills the independent runtime
+detects ClientLossContinuity
+only c1-valid-fresh
+- /\ UNCHANGED <<handoff, runtime, evidence, observer>>
++ /\ owner' = (IF OwnerLive THEN "lost" ELSE owner)
++                        /\ child' = (IF ChildLive THEN "terminal" ELSE child)
++                        /\ UNCHANGED <<handoff, jobOwner, cleanupPending, terminationRequested, cleanupWitness, evidence, observer>>
+
+mutation job close never causes eventual OS child termination
+detects OwnerLossCleanup
+only c1-valid-fresh
+- OsCleanup == /\ cleanupPending /\ ChildLive
++ OsCleanup == /\ FALSE /\ cleanupPending /\ ChildLive
+
+mutation dispatch return is mistaken for native success
+detects NativeSuccessOnly
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ observer = "waiting" /\ (\E c \in ClientIds : pc[c] \in {"returned","exit0"})
+
+mutation incomplete native output is accepted
+detects NativeSuccessOnly
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ observer = "waiting" /\ nativeExit = "exit0" /\ controllerResult = "exit0" /\ JobIdle /\ rawBound /\ sourceBound
+
+mutation nonzero native exit is accepted
+detects NativeSuccessOnly
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ observer = "waiting" /\ nativeComplete /\ JobIdle /\ rawBound /\ sourceBound
+
+mutation observer ignores held controller completion
+detects NativeSuccessOnly
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ observer = "waiting" /\ nativeComplete /\ nativeExit = "exit0" /\ JobIdle /\ rawBound /\ sourceBound
+
+mutation observer accepts a live job using unverified dispatch evidence
+detects NativeSuccessOnly
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ observer = "waiting" /\ ChildLive
+
+mutation raw identity and contract closure are ignored
+detects NativeSuccessOnly
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ observer = "waiting" /\ nativeComplete /\ nativeExit = "exit0" /\ controllerResult = "exit0" /\ JobIdle /\ sourceBound
+
+mutation source binding is ignored
+detects NativeSuccessOnly
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ observer = "waiting" /\ nativeComplete /\ nativeExit = "exit0" /\ controllerResult = "exit0" /\ JobIdle /\ rawBound
+
+mutation original observer never reads completed native evidence
+detects ObserverEventuallyAccepts
+only c1-valid-fresh
+- ObserveNative == /\ observer = "waiting" /\ StrictEvidence
++ ObserveNative == /\ FALSE /\ observer = "waiting" /\ StrictEvidence

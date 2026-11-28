@@ -132,10 +132,39 @@ class ServiceClockTests(unittest.TestCase):
         # read advances .01 but wall resets by -.21 from the previous .2 cycle.
         # Equal public UTC must not mean the new acquisition is the old sample.
         _, _, stamps = self.produce([0, -.2, -60, 60], consume=True)
-        rows = [self.logger.queue.get_nowait() for _ in range(self.logger.queue.qsize())]
+        envelopes = [self.logger.queue.get_nowait() for _ in range(self.logger.queue.qsize())]
+        self.assertEqual([item.producer_seq for item in envelopes], [1, 2, 3, 4])
+        rows = [FactoryData.model_validate_json(item.payload) for item in envelopes]
         self.assertEqual([row.Count for row in rows], [1, 2, 3, 4])
         self.assertEqual([row.Time for row in rows], [str(value) for value in stamps])
         self.assertEqual(self.service.last_update, stamps[-1])
+
+    def test_consumer_reports_csv_rejection_without_losing_latest_sample(self):
+        self.logger.queue.maxsize = 1
+        self.logger.apply_config(auto_save=True, csv_v1_enabled=True, csv_v2_enabled=False)
+        with self.assertLogs('SmartFactoryLoggerV2', level='WARNING') as captured:
+            self.produce([0, 0, 0, 0], consume=True)
+        self.assertEqual([getattr(record, 'code', None) for record in captured.records],
+                         ['csv-enqueue-rejected'] * 3)
+        self.assertEqual([record.admission_status for record in captured.records], ['REJECTED_FULL'] * 3)
+        self.assertEqual([record.admission_reason for record in captured.records], ['queue_full'] * 3)
+        self.assertEqual([record.producer_seq for record in captured.records], [2, 3, 4])
+        for record in captured.records:
+            self.assertEqual(record.producer_instance_id, self.logger.logger_service_instance_id)
+            self.assertEqual(record.required_sinks, ('csv_v1',))
+            self.assertEqual(len(record.source_payload_hash), 64)
+            self.assertEqual(record.config_generation, self.logger._config_version)
+        self.assertEqual(self.logger.queue.qsize(), 1)
+        admitted = self.logger.queue.get_nowait()
+        self.assertEqual(admitted.producer_seq, 1)
+        self.assertEqual(FactoryData.model_validate_json(admitted.payload).Count, 1)
+        self.assertEqual(self.service.get_latest_data().Count, 4)
+        self.assertEqual(self.service.last_processed_driver_data_seq, 4)
+        # Keep the query in the producer's monotonic clock domain so TTL pruning
+        # does not expire the fixture when produce() restores the real clock.
+        with patch.object(module, 'time', SimpleNamespace(monotonic=lambda: 1001.0)):
+            history = self.service.get_data_history(0, 10)
+        self.assertEqual([sample.data.Count for sample in history.samples], [1, 2, 3, 4])
 
     def test_overrun_preserves_existing_zero_wait_policy(self):
         for elapsed in [.2, .5]:
@@ -151,7 +180,9 @@ class ServiceClockTests(unittest.TestCase):
         self.assertEqual(waits[0], 1.0)
         self.assertAlmostEqual(starts[1]-starts[0], 1.01, places=6)
         self.assertAlmostEqual(waits[1], .19, places=6)
-        self.assertEqual([self.logger.queue.get_nowait().Count for _ in range(self.logger.queue.qsize())], [2, 3])
+        envelopes = [self.logger.queue.get_nowait() for _ in range(self.logger.queue.qsize())]
+        self.assertEqual([item.producer_seq for item in envelopes], [1, 2])
+        self.assertEqual([FactoryData.model_validate_json(item.payload).Count for item in envelopes], [2, 3])
         self.assertIsNone(self.service.driver_last_error)
 
     def test_stop_interrupts_normal_and_retry_wait_and_restart(self):
@@ -228,7 +259,7 @@ class ServiceClockTests(unittest.TestCase):
         def fail_enqueue(data):
             enqueue_attempted.set()
             raise OSError('synthetic queue failure')
-        with patch.object(self.logger, 'enqueue', side_effect=fail_enqueue):
+        with patch.object(self.logger, 'enqueue_detailed', side_effect=fail_enqueue):
             self.service.start()
             try:
                 self.assertTrue(enqueue_attempted.wait(1))

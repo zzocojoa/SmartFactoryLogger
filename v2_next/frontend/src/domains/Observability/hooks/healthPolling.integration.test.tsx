@@ -10,7 +10,7 @@ import {systemService} from '../api/systemService';
 import {useObservabilityHandlers} from '../../../shared/hooks/useObservabilityHandlers';
 import {DashboardHeader} from '../../Layout/components/DashboardHeader/DashboardHeader';
 import {useDashboardStore} from '../../../store/useDashboardStore';
-import type {HealthSnapshot, SpotTemperatureHealth} from '../../../shared/types';
+import type {HealthSnapshot, SpotTemperatureHealth, StoragePersistenceStatus} from '../../../shared/types';
 
 const ROOT = process.env.SFL_UI_POLL_EVIDENCE_DIR;
 const BASE = Date.parse('2026-10-02T06:00:00Z');
@@ -78,7 +78,8 @@ afterEach(() => {
 type Scenario = {name:string,latencyMs:number,initialAgeMs:number,durationMs:number,
   freezeAtMs?:number,recoverAtMs?:number,failHealthNumbers?:number[],hideAtMs?:number,showAtMs?:number,
   firstLatencyMs?:number,wallJumpAtMs?:number,wallJumpMs?:number,
-  spotAt?:(elapsedMs:number)=>Partial<SpotTemperatureHealth>};
+  spotAt?:(elapsedMs:number)=>Partial<SpotTemperatureHealth>,
+  storageAt?:(elapsedMs:number)=>StoragePersistenceStatus};
 
 async function exercise(s:Scenario) {
   const requests:any[]=[];const frames:any[]=[];const transitions:any[]=[];
@@ -109,6 +110,7 @@ async function exercise(s:Scenario) {
         spot_poll_freshness_threshold_sec:3,spot_cache_expiry_threshold_sec:10,
         ...s.spotAt?.(started),
       },
+      storage_persistence:s.storageAt?.(started),
     }:{uptime_sec:30,total_requests:100,avg_latency_ms:2,error_count:0,
         last:{latency_ms:2,path:'/api/latest',status:200,timestamp:Date.now()/1000},
         window:{window_sec:60,request_count:100,http_error_count:0,error_count:0,error_rate:0,p95_latency_ms:3},
@@ -138,10 +140,11 @@ async function exercise(s:Scenario) {
     const t=elapsed();
     const badge=view.container.querySelector('[aria-label^="SPOT "]')?.getAttribute('aria-label') ?? null;
     const temperature=view.container.querySelector('[aria-label^="Temp "]')?.getAttribute('aria-label') ?? null;
+    const storageNotice=view.container.querySelector('.storage-notice strong')?.textContent ?? null;
     const text=view.container.textContent ?? '';
     const comm=text.includes('Comm 1!')?'Comm 1!':text.includes('Comm OK')?'Comm OK':'other';
     const healthLast=latestVm.health?.comm?.spot?.last_success_time;
-    const frame={at_ms:t,badge,temperature,comm,backend_current_last_success_ms:sourceAt(t),backend_age_ms:t-sourceAt(t),
+    const frame={at_ms:t,badge,temperature,comm,storageNotice,backend_current_last_success_ms:sourceAt(t),backend_age_ms:t-sourceAt(t),
       displayed_health_last_success_ms:healthLast==null?null:Math.round(healthLast*1000-BASE),
       health_failures:latestVm.healthPolling.failureCount,health_interval_ms:latestVm.healthPolling.intervalMs,
       paused:latestVm.pollingPausedByVisibility,leader:latestVm.dashboardLeaderState?.mode,
@@ -185,6 +188,42 @@ async function exercise(s:Scenario) {
 
 
 describe('production health polling to rendered SPOT/Comm badges',()=>{
+  it('shows storage failure with fresh temperature and preserves stale observation identity during storage recovery', async () => {
+    const r = await exercise({
+      name: 'temperature-freshness-and-storage', latencyMs: 0, initialAgeMs: 0,
+      durationMs: 10050, freezeAtMs: 2000,
+      spotAt: elapsedMs => ({spot_service_instance_id: 'storage-test', spot_poll_seq: elapsedMs < 2000 ? 2 : 3}),
+      storageAt: elapsedMs => {
+        const failed = elapsedMs < 4000;
+        const evidencePending = elapsedMs >= 4000 && elapsedMs < 8000;
+        return {
+          contract_version: 'STORAGE_PERSISTENCE_STATUS_V1',
+          current_storage_availability: 'available', pressure_state: 'NORMAL', sample_age_seconds: 0.1,
+          pending_recovery: 0,
+          historical_integrity: {scope: 'runtime_failure_counters', status: 'FAILURE_OBSERVED',
+            counts: {csv: {}, temperature: {write_or_rejection_count: 1}, images: {}}},
+          destinations: [{sink_id: 'temperature_fact', config_generation: 1, destination_key: 'a'.repeat(64),
+            required_for_new_writes: true, current_storage_availability: 'available',
+            pending_recovery: 0, manual_recovery_required: false, pending_count: 0, pending_bytes: 0,
+            probe_status: 'available', probe_checked_monotonic: null, last_probe_success_monotonic: null,
+            last_error_code: null, clock_domain: null, stage_due_monotonic: null, stage_overdue_seconds: null,
+            output_states: {contract_version: 'REQUIRED_SINK_CURRENT_STATES_V1', scope: 'owner_generation',
+              counts_reconciled: true, counts: {COMMITTED: Number(!failed && !evidencePending),
+                FAILED: Number(failed), DATA_WRITTEN_EVIDENCE_PENDING: Number(evidencePending),
+                RECOVERY_PENDING: 0, UNCERTAIN: 0, PENDING: 0}}}],
+        };
+      },
+    });
+    expect(r.frames.find(frame => frame.at_ms === 50)).toMatchObject({
+      badge: 'SPOT OK', temperature: 'Temp OK', storageNotice: '저장 실패 감지',
+    });
+    expect(r.frames.find(frame => frame.at_ms === 4050)).toMatchObject({storageNotice: '저장 확인 대기'});
+    expect(r.frames.find(frame => frame.at_ms === 8050)).toMatchObject({
+      badge: 'SPOT STALE', temperature: 'Temp STALE', storageNotice: '이전 저장 실패 기록',
+    });
+    expect(r.frames.at(-1)?.displayed_health_last_success_ms).toBe(2000);
+  });
+
   it('accounts for delivery time before showing source freshness or usable cache', async () => {
     const r = await exercise({name:'direct-delivery-age', latencyMs:4000, initialAgeMs:1500, durationMs:4000,
       spotAt: () => ({spot_snapshot_age_ms:1500, spot_value_age_ms:8000,

@@ -1,0 +1,39 @@
+mutation underestimate array contents
+- def _summary_json_workspace (n m v : Nat) : Nat := 16*m + 12*v - 4*n
++ def _summary_json_workspace (n m v : Nat) : Nat := 15*m + 12*v - 4*n
+
+mutation underestimate provenance contents
+- def _summary_json_workspace (n m v : Nat) : Nat := 16*m + 12*v - 4*n
++ def _summary_json_workspace (n m v : Nat) : Nat := 16*m + 11*v - 4*n
+
+mutation reuse one extra byte per record byte
+- def _summary_json_workspace (n m v : Nat) : Nat := 16*m + 12*v - 4*n
++ def _summary_json_workspace (n m v : Nat) : Nat := 16*m + 12*v - 5*n
+
+mutation replace zero clamp with absolute difference
+- def _summary_json_workspace (n m v : Nat) : Nat := 16*m + 12*v - 4*n
++ def _summary_json_workspace (n m v : Nat) : Nat := if 4*n ≤ 16*m+12*v then 16*m+12*v-4*n else 4*n-(16*m+12*v)
+
+mutation swap array and provenance dimensions
+- def _summary_json_workspace (n m v : Nat) : Nat := 16*m + 12*v - 4*n
++ def _summary_json_workspace (n m v : Nat) : Nat := 16*v + 12*m - 4*n
+
+mutation reject exact quota
+- def admitted (n m v p quota : Nat) : Bool := decide (combined n m v p ≤ quota)
++ def admitted (n m v p quota : Nat) : Bool := decide (combined n m v p < quota)
+
+mutation admit shortage by one
+- def admitted (n m v p quota : Nat) : Bool := decide (combined n m v p ≤ quota)
++ def admitted (n m v p quota : Nat) : Bool := decide (combined n m v p ≤ quota+1)
+
+mutation reduce fixed allowance
+- def baseWorkspace (n p : Nat) : Nat := 8*n + 4*p + 262144
++ def baseWorkspace (n p : Nat) : Nat := 8*n + 4*p + 262143
+
+mutation reduce field multiplier
+- def baseWorkspace (n p : Nat) : Nat := 8*n + 4*p + 262144
++ def baseWorkspace (n p : Nat) : Nat := 8*n + 3*p + 262144
+
+mutation lose full input boundary
+-   (List.range 19).flatMap fun n => (List.range 7).flatMap fun m =>
++   (List.range 18).flatMap fun n => (List.range 7).flatMap fun m =>

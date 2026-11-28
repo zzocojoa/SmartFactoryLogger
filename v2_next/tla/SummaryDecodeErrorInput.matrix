@@ -1,0 +1,19 @@
+spec SummaryDecodeErrorInput.tla
+check INVARIANTS TypeOK QuotaCoversOwned AliasesCleared ActiveCleanup IdentityPreserved PositionsPreserved ForeignPreserved StaticDiagnostics FailurePropagates RefundOnce RepeatedClean
+check PROPERTIES Progress
+reach HasAliases | distinct
+reach ObjectOnlyInsufficient | distinct
+reach DistinctCopy | distinct
+reach InactiveClearedActiveLive | distinct
+reach Fallback | fallback
+reach ForeignKept | repeated
+reach CleanExit | zero-frames
+reach Repeated | repeated
+reach CachedKnown | distinct
+reach CachedKnown | shared
+reach CachedKnown | repeated
+run distinct | Attempts=1 Frames=2 Distinct=TRUE Reason=0 Position=0 Foreign=FALSE
+run shared | Attempts=2 Frames=1 Distinct=FALSE Reason=1 Position=1 Foreign=FALSE
+run repeated | Attempts=3 Frames=2 Distinct=TRUE Reason=2 Position=2 Foreign=TRUE
+run fallback | Attempts=2 Frames=1 Distinct=TRUE Reason=3 Position=1 Foreign=TRUE
+run zero-frames | Attempts=1 Frames=0 Distinct=FALSE Reason=0 Position=0 Foreign=FALSE

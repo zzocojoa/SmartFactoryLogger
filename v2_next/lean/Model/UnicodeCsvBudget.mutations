@@ -1,0 +1,83 @@
+mutation use minimum instead of coexistence envelope maximum
+-   record_storage + max (2 * record_storage + 4 * capacity) record_growth + header_storage + fixedAllowance
++   record_storage + min (2 * record_storage + 4 * capacity) record_growth + header_storage + fixedAllowance
+
+mutation omit cached UCS4 capacity from steady phase
+-   record_storage + max (2 * record_storage + 4 * capacity) record_growth + header_storage + fixedAllowance
++   record_storage + max (2 * record_storage + 3 * capacity) record_growth + header_storage + fixedAllowance
+
+mutation omit per-record growth maximum
+-   record_storage + max (2 * record_storage + 4 * capacity) record_growth + header_storage + fixedAllowance
++   record_storage + max (2 * record_storage + 4 * capacity) 0 + header_storage + fixedAllowance
+
+mutation scalar growth cost omits part of old and new C buffers
+- def growthCost (chars width cap : Nat) : Nat := 2 * storage chars width + 6 * cap
++ def growthCost (chars width cap : Nat) : Nat := 2 * storage chars width + 5 * cap
+
+mutation omit previous consumer row allowance
+-   record_storage + max (2 * record_storage + 4 * capacity) record_growth + header_storage + fixedAllowance
++   0 + max (2 * record_storage + 4 * capacity) record_growth + header_storage + fixedAllowance
+
+mutation omit retained header allowance
+-   record_storage + max (2 * record_storage + 4 * capacity) record_growth + header_storage + fixedAllowance
++   record_storage + max (2 * record_storage + 4 * capacity) record_growth + 0 + fixedAllowance
+
+mutation reintroduce global width times unrelated largest record
+-   workspace record_storage header_storage record_growth (capacity record_chars)
++   workspace (4 * record_chars) header_storage record_growth (capacity record_chars)
+
+mutation lose one byte of fixed codec guard windows
+- def fixedAllowance : Nat := 256 * 1024
++ def fixedAllowance : Nat := 256 * 1024 - 1
+
+mutation underestimate Unicode preflight scratch
+- def preflightAllowance : Nat := 64 * 1024
++ def preflightAllowance : Nat := 64 * 1024 - 1
+
+mutation lower minimum capacity calculation
+-   2 ^ max 12 (SummaryCsvBudget.bitLength (max 1 record_chars - 1))
++   2 ^ max 11 (SummaryCsvBudget.bitLength (max 1 record_chars - 1))
+
+mutation scalar initial capacity is doubled before any input
+- def initial : CapacityState := ⟨0,4096⟩
++ def initial : CapacityState := ⟨0,8192⟩
+
+mutation scalar capacity doubles one character too early
+-   ⟨used, if used > s.cap then s.cap * 2 else s.cap⟩
++   ⟨used, if used ≥ s.cap then s.cap * 2 else s.cap⟩
+
+mutation scalar capacity doubles one character too late
+-   ⟨used, if used > s.cap then s.cap * 2 else s.cap⟩
++   ⟨used, if used > s.cap + 1 then s.cap * 2 else s.cap⟩
+
+mutation scalar capacity is not reset at record completion
+- def reset (_s : CapacityState) : CapacityState := initial
++ def reset (_s : CapacityState) : CapacityState := _s
+
+mutation prefix guard ignores storage width
+-   decide (storage chars width ≤ m ∧ growthCost chars width cap ≤ g)
++   decide (storage chars 1 ≤ m ∧ growthCost chars width cap ≤ g)
+
+mutation prefix guard ignores per-record growth cost
+-   decide (storage chars width ≤ m ∧ growthCost chars width cap ≤ g)
++   decide (storage chars width ≤ m ∧ True)
+
+mutation prefix storage comparison is reversed
+-   decide (storage chars width ≤ m ∧ growthCost chars width cap ≤ g)
++   decide (m ≤ storage chars width ∧ growthCost chars width cap ≤ g)
+
+mutation reject exact available quota
+- def admitted (request quota : Nat) : Bool := decide (request ≤ quota)
++ def admitted (request quota : Nat) : Bool := decide (request < quota)
+
+mutation admit one byte short
+- def admitted (request quota : Nat) : Bool := decide (request ≤ quota)
++ def admitted (request quota : Nat) : Bool := decide (request ≤ quota+1)
+
+mutation remove full header and growth boundary from bounded search
+-   (List.range 9).flatMap fun l => (List.range 33).flatMap fun m =>
++   (List.range 8).flatMap fun l => (List.range 33).flatMap fun m =>
+
+mutation remove native mixed-record witness
+-     [(l,m,storage hc w,2*m+6*capacity l),(l,m,storage hc w,0),(l,l,hc,2*l+6*capacity l)]) ++ [mixedWitness]
++     [(l,m,storage hc w,2*m+6*capacity l),(l,m,storage hc w,0),(l,l,hc,2*l+6*capacity l)]) ++ []

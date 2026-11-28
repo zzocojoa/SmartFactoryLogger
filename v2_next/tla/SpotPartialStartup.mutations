@@ -1,0 +1,41 @@
+mutation invalid evidence exit code
+detects TypeOK
+only monitor-focus
+-              !.evidenceCode = IF s.primary \/ s.failed THEN 2 ELSE 0,
++              !.evidenceCode = IF s.primary \/ s.failed THEN 3 ELSE 0,
+
+mutation start-attempt flag recorded only after startup
+detects CleanupDispatched
+only monitor-focus
+-     /\ s' = [s EXCEPT !.attempted = TRUE, !.pc = "allocate"]
++     /\ s' = [s EXCEPT !.attempted = FALSE, !.pc = "allocate"]
+
+mutation cleanup error replaces primary startup error
+detects PrimaryPreserved
+only monitor-focus
+-     /\ s' = [s EXCEPT !.error = IF s.primary THEN "startup"
++     /\ s' = [s EXCEPT !.error = IF s.failed THEN "shutdown" ELSE IF s.primary THEN "startup"
+
+mutation complete snapshot erases current stop exception
+detects StopExceptionSticky
+only monitor-focus
+-     /\ s' = [s EXCEPT !.pollStopped = (~s.stopRaised /\ (s.initialStop \/ s.snapshotComplete)),
++     /\ s' = [s EXCEPT !.pollStopped = (s.initialStop \/ s.snapshotComplete),
+
+mutation discard unresolved ownership report
+detects ResourceAccounted
+only all-boundaries
+-              !.unresolved = s.retained, !.pc = "release"]
++              !.unresolved = {}, !.pc = "release"]
+
+mutation omit finally instance release
+detects ReleaseCalled
+only monitor-focus
+-     /\ s' = [s EXCEPT !.instanceHeld = FALSE, !.pc = "done"]
++     /\ s' = [s EXCEPT !.instanceHeld = TRUE, !.pc = "done"]
+
+mutation cleanup caller never reaches release
+detects LifecycleReturns
+only monitor-focus
+-     /\ s' = [s EXCEPT !.instanceHeld = FALSE, !.pc = "done"]
++     /\ s' = [s EXCEPT !.instanceHeld = FALSE, !.pc = "release"]

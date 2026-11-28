@@ -1,0 +1,35 @@
+mutation omit each path part separator
+- def partTotal (parts : List Nat) : Nat := (parts.map fun n => n+1).sum
++ def partTotal (parts : List Nat) : Nat := (parts.map fun n => n).sum
+
+mutation omit minimum rendered empty path
+- def logBound (parts : List Nat) : Nat := max 1 (partTotal parts)
++ def logBound (parts : List Nat) : Nat := partTotal parts
+
+mutation omit possible owned strip copy
+-   raw + 2*(logBound parts+1) + max raw 11 + factFilenameLength
++   2*(logBound parts+1) + max raw 11 + factFilenameLength
+
+mutation omit joined path separators
+-   raw + 2*(logBound parts+1) + max raw 11 + factFilenameLength
++   raw + 2*logBound parts + max raw 11 + factFilenameLength
+
+mutation underestimate default capture directory
+-   raw + 2*(logBound parts+1) + max raw 11 + factFilenameLength
++   raw + 2*(logBound parts+1) + max raw 10 + factFilenameLength
+
+mutation assume three-byte string width
+-   4*characterBudget parts raw + 128 + 8
++   3*characterBudget parts raw + 128 + 8
+
+mutation omit one getter SHA digest
+-   4*characterBudget parts raw + 128 + 8
++   4*characterBudget parts raw + 64 + 8
+
+mutation underestimate normalized interval mode
+-   4*characterBudget parts raw + 128 + 8
++   4*characterBudget parts raw + 128 + 7
+
+mutation coverage omits empty capture input
+-     [0,1,10,11,12,4096].flatMap fun raw => [1,2,4].flatMap fun w =>
++     [1,10,11,12,4096].flatMap fun raw => [1,2,4].flatMap fun w =>

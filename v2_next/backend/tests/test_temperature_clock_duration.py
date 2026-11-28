@@ -29,7 +29,7 @@ class PollDurationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.tmp = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.tmp = Path(self.stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.clock = IndependentClock()
         self.stack.enter_context(patch.object(repository, 'time', self.clock))
         self.path = self.tmp / 'spot_observation_fact.csv'

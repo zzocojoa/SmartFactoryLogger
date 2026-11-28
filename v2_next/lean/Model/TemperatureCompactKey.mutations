@@ -1,0 +1,11 @@
+mutation forget presence of the published but committed token
+-   if pending then .pending else if present then .committed else .absent
++   if pending then .pending else .absent
+
+mutation conflate the pending token with the committed class
+-   if pending then .pending else if present then .committed else .absent
++   if pending then .committed else if present then .committed else .absent
+
+mutation add one to the reconstructed tail record count
+-     ⟨0, 0, if used = 0 then .absent else .pending, used, false⟩⟩
++     ⟨0, 0, if used = 0 then .absent else .pending, used + 1, false⟩⟩

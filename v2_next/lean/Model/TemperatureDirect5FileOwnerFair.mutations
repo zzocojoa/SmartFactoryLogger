@@ -1,0 +1,15 @@
+mutation take a later row before the minimum queued row
+-     | head :: tail => [{ s with phase := .data, item := head, queue := tail }]
++     | head :: tail => [{ s with phase := .data, item := tail.head?.getD head, queue := tail }]
+
+mutation let the same owner repeatedly refuse evidence
+-       (if s.refused then [] else [{ s with refused := true }])
++       (if s.refused then [] else [s])
+
+mutation require evidence capacity before releasing already published payload
+-   | .release => [{ s with phase := .idle, item := 0 }]
++   | .release => if room then [{ s with phase := .idle, item := 0 }] else []
+
+mutation allow the owner to close with a queued row
+-     | head :: tail => [{ s with phase := .data, item := head, queue := tail }]
++     | head :: tail => [{ s with phase := .data, item := head, queue := tail }, { s with phase := .closed }]

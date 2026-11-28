@@ -1,0 +1,28 @@
+# Errors are planted only in temporary model copies, never the candidate class.
+mutation restore the automatic shift expansion ceiling
+- def shiftCeiling : Nat := 0
++ def shiftCeiling : Nat := 5
+
+mutation change the upstream default capacity by one
+- def defaultBufferInts : Nat := 8388608
++ def defaultBufferInts : Nat := 8388609
+
+mutation count each Java int as eight bytes
+- def bytesPerInt : Nat := 4
++ def bytesPerInt : Nat := 8
+
+mutation enlarge the unchanged fallback to one GiB
+- def fallbackBufferInts : Nat := 4194304
++ def fallbackBufferInts : Nat := 268435456
+
+mutation omit the component stack from each checker
+-   payload dfs + payload component
++   payload dfs
+
+mutation forget all but the first checker
+-   | (dfs, component) :: rest => checkerPayload dfs component + totalPayload rest
++   | (dfs, component) :: rest => checkerPayload dfs component
+
+mutation clip the candidate constructor below its actual default
+- def constructorMaximum : Nat := 268435456
++ def constructorMaximum : Nat := 4194304

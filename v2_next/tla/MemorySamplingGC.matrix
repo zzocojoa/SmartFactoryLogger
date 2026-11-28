@@ -1,0 +1,29 @@
+spec MemorySamplingGC.tla
+check INVARIANTS TypeOK AcquisitionGCOff DisabledPriorPreserved PersistenceAfterRestore OwnedRestoration CleanupOnExit NoSuccessAfterError ReturnAfterSave
+check PROPERTIES Progress
+reach SuccessfulEnabled | enabled-limit1
+reach SuccessfulDisabled | disabled-limit1
+reach ThirdRead | enabled-limit3
+reach RestoredForPersistence | enabled-limit1
+reach EarlySetupRepaired | enabled-limit1
+reach SnapshotFailureRepaired | enabled-limit1
+reach ReadFailureSaved | enabled-limit1
+reach IdentityBeforeFailureSaved | enabled-limit1
+reach IdentityAfterFailureSaved | enabled-limit1
+reach ClassifyFailureSaved | enabled-limit1
+reach ClockFailureSaved | enabled-limit1
+reach SleepFailureSaved | enabled-limit3
+reach PersistenceFailureRejected | enabled-limit1
+reach FirstRestoreFailed | enabled-first-restore
+reach FirstRestoreRetried | enabled-first-restore
+reach PermanentRestoreRejected | enabled-always-restore
+reach OuterOnlyRestoreRejected | enabled-first-restore
+run enabled-limit1 | InitialEnabled=TRUE ReadLimit=1 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="none"
+run disabled-limit1 | InitialEnabled=FALSE ReadLimit=1 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="none"
+run enabled-limit2 | InitialEnabled=TRUE ReadLimit=2 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="none"
+run disabled-limit2 | InitialEnabled=FALSE ReadLimit=2 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="none"
+run enabled-limit3 | InitialEnabled=TRUE ReadLimit=3 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="none"
+run disabled-limit3 | InitialEnabled=FALSE ReadLimit=3 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="none"
+run enabled-first-restore | InitialEnabled=TRUE ReadLimit=3 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="first"
+run enabled-always-restore | InitialEnabled=TRUE ReadLimit=3 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="always"
+run disabled-always-restore | InitialEnabled=FALSE ReadLimit=3 Faults={"setup","read","identity-before","identity-after","classify","clock","sleep","snapshot","persist"} RestoreMode="always"

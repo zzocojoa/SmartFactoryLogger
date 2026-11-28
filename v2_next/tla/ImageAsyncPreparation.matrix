@@ -1,0 +1,31 @@
+spec ImageAsyncPreparation.tla
+check INVARIANTS TypeOK OnePreparation OwnerHandle OutstandingOwned WorkerOwnsCleanup ActualCompletion TaskSettlementExact BindingPinned ErrorHeld CleanHonest FreshGuarded
+check PROPERTIES WaiterShielded RefreshShielded StopShielded PreparationProgress StopReturns
+reach BeforeDispatch | single
+reach Running | single
+reach CancelledWaiterRunning | single
+reach CancelledRefreshOwned | single
+reach CancelledStopOwned | single
+reach TimeoutOwned | single
+reach CompletedUnreaped | single
+reach RetryClean | single
+reach DispatchErrorOwned | dispatch-error
+reach WorkerErrorOwned | worker-error
+reach CreationErrorCleaned | create-error
+reach CallbackErrorOwned | worker-error
+reach FreshRefusedUnreaped | single
+reach PrepAppearedDuringStop | single
+reach NewInputsOldBinding | single
+reach NetworkCancelPending | stalled-network
+reach EmptyClean | empty
+reach BusyRejectedWithOwner | three
+run empty | Requests=0 NetworkMode="ok" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={} WorkerFailAt={} ChangeInputs=TRUE StopLimit=2
+run single | Requests=1 NetworkMode="ok" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={} WorkerFailAt={} ChangeInputs=TRUE StopLimit=2
+run three | Requests=3 NetworkMode="ok" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={} WorkerFailAt={} ChangeInputs=FALSE StopLimit=2
+run dispatch-error | Requests=1 NetworkMode="ok" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={1} WorkerFailAt={} ChangeInputs=TRUE StopLimit=2
+run worker-error | Requests=1 NetworkMode="ok" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={} WorkerFailAt={1} ChangeInputs=TRUE StopLimit=2
+run create-error | Requests=1 NetworkMode="ok" CooperativeCancel=TRUE CreateFailAt={1} DispatchFailAt={} WorkerFailAt={} ChangeInputs=TRUE StopLimit=2
+run expected-network | Requests=1 NetworkMode="expected" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={} WorkerFailAt={} ChangeInputs=FALSE StopLimit=2
+run unexpected-network | Requests=1 NetworkMode="unexpected" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={} WorkerFailAt={} ChangeInputs=FALSE StopLimit=2
+run stalled-network | Requests=1 NetworkMode="stalled" CooperativeCancel=FALSE CreateFailAt={} DispatchFailAt={} WorkerFailAt={} ChangeInputs=FALSE StopLimit=2
+run no-stop | Requests=3 NetworkMode="ok" CooperativeCancel=TRUE CreateFailAt={} DispatchFailAt={} WorkerFailAt={} ChangeInputs=FALSE StopLimit=0

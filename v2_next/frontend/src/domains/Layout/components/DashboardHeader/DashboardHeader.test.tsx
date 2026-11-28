@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FactoryData, HealthSnapshot, StatsSnapshot } from '../../../../shared/types';
+import type { FactoryData, HealthSnapshot, StatsSnapshot, StoragePersistenceStatus } from '../../../../shared/types';
 import { useDashboardStore } from '../../../../store/useDashboardStore';
 import type { StatusPanelSource } from '../../hooks/useStatusPanel';
 import type { DashboardHeaderProps } from './DashboardHeader';
@@ -184,6 +184,45 @@ describe('DashboardHeader mobile header', () => {
     const {container} = render(<DashboardHeader {...buildProps({statusPanelSource: source})} />);
     expect(container.querySelector('.status-temperature .status-comm-label-mobile')).toHaveTextContent('UNDER_RANGE');
     expect(screen.getByText('Comm OK')).toHaveClass('ok');
+  });
+
+  it('keeps the last confirmed storage issue visible when health updates are delayed', () => {
+    const source = buildStatusPanelSource();
+    source.health!.storage_persistence = {
+      contract_version: 'STORAGE_PERSISTENCE_STATUS_V1',
+      current_storage_availability: 'blocked',
+      pressure_state: 'PERSISTENCE_BLOCKED',
+      sample_age_seconds: 0.2,
+      pending_recovery: 0,
+      destinations: [],
+      historical_integrity: null,
+    };
+    source.healthPollingFailureCount = 1;
+
+    render(<DashboardHeader {...buildProps({ statusPanelSource: source })} />);
+
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('저장 경로 사용 불가');
+    expect(notice).toHaveTextContent('마지막으로 받은 상태입니다.');
+    expect(notice).toHaveClass('error');
+  });
+
+  it.each<StoragePersistenceStatus | undefined>([undefined, {
+    contract_version: 'STORAGE_PERSISTENCE_STATUS_V1',
+    current_storage_availability: 'unknown',
+    pressure_state: 'PERSISTENCE_BLOCKED',
+    sample_age_seconds: null,
+    pending_recovery: null,
+    destinations: [],
+    historical_integrity: null,
+  }])('shows unknown when the legacy or unavailable monitor supplies no observations', storage => {
+    const source = buildStatusPanelSource();
+    source.health!.storage_persistence = storage;
+
+    render(<DashboardHeader {...buildProps({ statusPanelSource: source })} />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('저장 상태 미확인');
+    expect(screen.getByRole('status')).not.toHaveClass('error');
   });
 
   it('connects the hamburger button to the detail drawer', () => {

@@ -1,0 +1,59 @@
+mutation invalid mutex owner
+detects TypeOK
+only exact
+- /\ lock'=1 /\ c'=[c EXCEPT !.pc="reserve"]
++ /\ lock'=3 /\ c'=[c EXCEPT !.pc="reserve"]
+
+mutation ignore aggregate capacity for peer
+detects BudgetBound
+only peer-race
+- /\ IF charged+Peer<=Capacity
++ /\ IF Peer<=Capacity
+
+mutation refund peer credit with caller
+detects Conservation
+only peer
+- /\ charged'=charged-c.held
++ /\ charged'=charged-c.held-peer.held
+
+mutation return credit while text is live
+detects LiveOwned
+only exact
+- /\ c'=[c EXCEPT !.pc="clearBytes", !.text=0]
++ /\ c'=[c EXCEPT !.pc="clearBytes", !.held=0]
+
+mutation render aggregate before reservation
+detects RenderReserved
+only exact
+- /\ c'=[c EXCEPT !.pc=IF Mode=4 THEN "done" ELSE "acquire", !.error=(Mode=4)]
++ /\ c'=[c EXCEPT !.pc="acquire", !.text=Actual, !.renders=1]
+
+mutation render despite quota denial
+detects DeniedNoRender
+only denied
+- /\ c'=[c EXCEPT !.pc="done", !.denied=TRUE, !.error=TRUE]
++ /\ c'=[c EXCEPT !.pc="render", !.denied=TRUE, !.error=TRUE]
+
+mutation double refund
+detects ReleaseOnce
+only exact
+- /\ c'=[c EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.success=c.hashDone /\ ~c.error]
++ /\ c'=[c EXCEPT !.pc="done", !.held=0, !.releases=@+2, !.success=c.hashDone /\ ~c.error]
+
+mutation retain encoded local after release
+detects CleanDone
+only exact
+- /\ c'=[c EXCEPT !.pc="acquireRelease", !.bytes=0]
++ /\ c'=[c EXCEPT !.pc="acquireRelease"]
+
+mutation report success despite hash exception
+detects SuccessSafe
+only hash-error
+- /\ c'=[c EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.success=c.hashDone /\ ~c.error]
++ /\ c'=[c EXCEPT !.pc="done", !.held=0, !.releases=@+1, !.success=TRUE]
+
+mutation prevent cleanup progress
+detects Progress
+only exact
+- /\ c'=[c EXCEPT !.pc="acquireRelease", !.bytes=0]
++ /\ c'=[c EXCEPT !.pc="clearBytes", !.bytes=0]

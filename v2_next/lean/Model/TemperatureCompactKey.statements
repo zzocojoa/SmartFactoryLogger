@@ -1,0 +1,1379 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureCompactKey",
+  "declarations": [
+    {
+      "name": "TemperatureCompactKey.Checked",
+      "kind": "inductive",
+      "type": "Nat → Type u → Type u",
+      "typeHash": "27a4b8e7b03532a93fec34a1480cdc51030b24961e0844691d95bb3c42714549",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.casesOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Checked caps Core → Sort u_1} → (t : TemperatureCompactKey.Checked caps Core) → ((common : TemperatureCompactKey.Common caps Core) → (kinds : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind) → (expectedOrder : Fin caps → Bool) → (segment : TemperatureCompactKey.Segment) → motive { common := common, kinds := kinds, expectedOrder := expectedOrder, segment := segment }) → motive t",
+      "typeHash": "14b8b771ac13a23625b009d8d2ce85c8f9db6a34d4c1a246516dd3dd69194dd7",
+      "valueHash": "9ff7053c47a98e9e13cc74fc54e39da54cc4a68d4945012783ec39b78addcd3a"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.common",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Checked caps Core → TemperatureCompactKey.Common caps Core",
+      "typeHash": "81d319b4af2e3d038a26a647345e8d0909d6f6014b5dd11e3f748c1a485671bb",
+      "valueHash": "5cc780872a0f79d67648db2d339dab188adfbdc2f2b5e529ea37568ab9601f0b"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.ctorIdx",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Checked caps Core → Nat",
+      "typeHash": "fa1b13a489078eac9e0ef676638f79f6a5a9efb838373b33b6655bc1266ffe8e",
+      "valueHash": "f5fad0c4e0fd84171d76af3b29263cc50dabd8cb8ad8ec8be30813713b63623c"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.expectedOrder",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Checked caps Core → Fin caps → Bool",
+      "typeHash": "195d9963fcdcefafa154e448b4d2f6ffbac05628a7dced06e59dd55b09ccb8d8",
+      "valueHash": "ad4dc016e7f7eec7c954c021867785a5fd052744e63dddc7b004d2bdea18b6c5"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.kinds",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Checked caps Core → TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind",
+      "typeHash": "c842c16435e31e9771f0835b00d9eab1322fed01abc08aa7fea01e9bca4ad7b0",
+      "valueHash": "ecafaf3d4cc43e937076ca23bb0dd1530d15147db7a400e98584cefe9b02d456"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.mk",
+      "kind": "constructor",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → (TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind) → (Fin caps → Bool) → TemperatureCompactKey.Segment → TemperatureCompactKey.Checked caps Core",
+      "typeHash": "211b50da6c37e88a6923348392682fbfbdd64337aa520a91ea4c35078ce07271",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {common : TemperatureCompactKey.Common caps Core} {kinds : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind} {expectedOrder : Fin caps → Bool} {segment : TemperatureCompactKey.Segment} {common_1 : TemperatureCompactKey.Common caps Core} {kinds_1 : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind} {expectedOrder_1 : Fin caps → Bool} {segment_1 : TemperatureCompactKey.Segment}, { common := common, kinds := kinds, expectedOrder := expectedOrder, segment := segment } = { common := common_1, kinds := kinds_1, expectedOrder := expectedOrder_1, segment := segment_1 } → common = common_1 ∧ kinds = kinds_1 ∧ expectedOrder = expectedOrder_1 ∧ segment = segment_1",
+      "typeHash": "936694d4d07d5c63ef4a3ec2aa025e022d0620d3bac594bcb361f81d07266efa",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} (common : TemperatureCompactKey.Common caps Core) (kinds : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind) (expectedOrder : Fin caps → Bool) (segment : TemperatureCompactKey.Segment) (common_1 : TemperatureCompactKey.Common caps Core) (kinds_1 : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind) (expectedOrder_1 : Fin caps → Bool) (segment_1 : TemperatureCompactKey.Segment), ({ common := common, kinds := kinds, expectedOrder := expectedOrder, segment := segment } = { common := common_1, kinds := kinds_1, expectedOrder := expectedOrder_1, segment := segment_1 }) = (common = common_1 ∧ kinds = kinds_1 ∧ expectedOrder = expectedOrder_1 ∧ segment = segment_1)",
+      "typeHash": "d17f70571a33b43b4e5db6765174219e511bcdabac8a1ebea48ca513ad77bb01",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.mk.noConfusion",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {P : Sort u_1} → {common : TemperatureCompactKey.Common caps Core} → {kinds : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind} → {expectedOrder : Fin caps → Bool} → {segment : TemperatureCompactKey.Segment} → {common' : TemperatureCompactKey.Common caps Core} → {kinds' : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind} → {expectedOrder' : Fin caps → Bool} → {segment' : TemperatureCompactKey.Segment} → { common := common, kinds := kinds, expectedOrder := expectedOrder, segment := segment } = { common := common', kinds := kinds', expectedOrder := expectedOrder', segment := segment' } → (common ≍ common' → kinds ≍ kinds' → expectedOrder ≍ expectedOrder' → segment = segment' → P) → P",
+      "typeHash": "72fce39117280bc675d8ce669ef016c57e2571ec5100d8365d634997cce3d5f3",
+      "valueHash": "7af1963a2e12a46a82bf82889baf8b1c3165cba010ca163b98863c66838c6ff8"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} [inst : SizeOf Core] (common : TemperatureCompactKey.Common caps Core) (kinds : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind) (expectedOrder : Fin caps → Bool) (segment : TemperatureCompactKey.Segment), sizeOf { common := common, kinds := kinds, expectedOrder := expectedOrder, segment := segment } = 1 + sizeOf common + sizeOf segment",
+      "typeHash": "b0337fb328172d50d39f051eeabbf85bc6df5882ff435095c33b2dbb9a8ebdaf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {caps : Nat} → {Core : Type u} → {t : TemperatureCompactKey.Checked caps Core} → {caps' : Nat} → {Core' : Type u} → {t' : TemperatureCompactKey.Checked caps' Core'} → caps = caps' → Core = Core' → t ≍ t' → TemperatureCompactKey.Checked.noConfusionType P t t'",
+      "typeHash": "f7348eadc8ee450159c0904c3d5fcc88068167bd2f3c9616156d173b7800edb5",
+      "valueHash": "f739723699b898108c3a13dcf82cde8020d28a4eb1cf2871d3aaf5bebc720557"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {caps : Nat} → {Core : Type u} → TemperatureCompactKey.Checked caps Core → {caps' : Nat} → {Core' : Type u} → TemperatureCompactKey.Checked caps' Core' → Sort u_1",
+      "typeHash": "7ea4c4fdb1fb7d764768a4949a3d5c10fffebefda8fd7a42be63276ca6b11250",
+      "valueHash": "25da55566ffd6ea1277469d17b5f310af4c01f3998d1a3008d53b8fa6e824f9f"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.rec",
+      "kind": "recursor",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Checked caps Core → Sort u_1} → ((common : TemperatureCompactKey.Common caps Core) → (kinds : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind) → (expectedOrder : Fin caps → Bool) → (segment : TemperatureCompactKey.Segment) → motive { common := common, kinds := kinds, expectedOrder := expectedOrder, segment := segment }) → (t : TemperatureCompactKey.Checked caps Core) → motive t",
+      "typeHash": "9bb7e87b7f0e6952c8e6b8b91e0c1ba3924dd5f6265a5408ef683544288b5434",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.recOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Checked caps Core → Sort u_1} → (t : TemperatureCompactKey.Checked caps Core) → ((common : TemperatureCompactKey.Common caps Core) → (kinds : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.Kind) → (expectedOrder : Fin caps → Bool) → (segment : TemperatureCompactKey.Segment) → motive { common := common, kinds := kinds, expectedOrder := expectedOrder, segment := segment }) → motive t",
+      "typeHash": "14b8b771ac13a23625b009d8d2ce85c8f9db6a34d4c1a246516dd3dd69194dd7",
+      "valueHash": "6725ebaa8b6b075fd80e4ac709636cb06b4bde374348a617044fa8c1cec5aaed"
+    },
+    {
+      "name": "TemperatureCompactKey.Checked.segment",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Checked caps Core → TemperatureCompactKey.Segment",
+      "typeHash": "b7249ac18aedd964c63089c0adc1a309c5eb54a86c1158fb6d89f12813f0cb7f",
+      "valueHash": "1d13a671e23efeb22c3026395e6280ddfb29854b235ac3268191272b4bfdacd9"
+    },
+    {
+      "name": "TemperatureCompactKey.Common",
+      "kind": "inductive",
+      "type": "Nat → Type u → Type u",
+      "typeHash": "27a4b8e7b03532a93fec34a1480cdc51030b24961e0844691d95bb3c42714549",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Common.casesOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Common caps Core → Sort u_1} → (t : TemperatureCompactKey.Common caps Core) → ((kept : Core) → (published fifo : Fin caps → Bool) → (pending : TemperatureCompactKey.RecordId caps → Bool) → motive { kept := kept, published := published, fifo := fifo, pending := pending }) → motive t",
+      "typeHash": "25e7dcb8aaa8ca62257314da1fa410ec86ba4aac6284c6d2e01591682202e26a",
+      "valueHash": "a7d7c523bc423ac69101ea341b2c681654ce2d8e1d510802779ed8212f0de7ce"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.ctorIdx",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → Nat",
+      "typeHash": "77177c23231e3d1e617320798883f9edfc053065e40c4b6ca1ed115e95d105a6",
+      "valueHash": "ee7e1f74c02c1961ee3f03539e0164ae5c97895714f44ce74d6c0bd3084456a6"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.fifo",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → Fin caps → Bool",
+      "typeHash": "5cf9a976bcea64afa09b656df9532c66a4af7cf3778c48edeef6548143a61597",
+      "valueHash": "07ee20ecb541f8e0159a4a2c403dbac93c9b483e677d0d4dda17bc33b793e6fa"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.kept",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → Core",
+      "typeHash": "20dfd5cb733285ee615bf77c3e5b8bfa121b272a7424c70b6c519e35d11de778",
+      "valueHash": "1a3b181348125087e1c3ba1ca001658571ce93389081b5384f167593f46184ea"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.mk",
+      "kind": "constructor",
+      "type": "{caps : Nat} → {Core : Type u} → Core → (Fin caps → Bool) → (Fin caps → Bool) → (TemperatureCompactKey.RecordId caps → Bool) → TemperatureCompactKey.Common caps Core",
+      "typeHash": "803e19c79b21c474ddb17a856b0763c6c65be7c369b3facb98d1654e5f442631",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Common.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {kept : Core} {published fifo : Fin caps → Bool} {pending : TemperatureCompactKey.RecordId caps → Bool} {kept_1 : Core} {published_1 fifo_1 : Fin caps → Bool} {pending_1 : TemperatureCompactKey.RecordId caps → Bool}, { kept := kept, published := published, fifo := fifo, pending := pending } = { kept := kept_1, published := published_1, fifo := fifo_1, pending := pending_1 } → kept = kept_1 ∧ published = published_1 ∧ fifo = fifo_1 ∧ pending = pending_1",
+      "typeHash": "6c4852fae80f2baaec5825d8495609db04cb7494c45266da81ceee03839226e0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Common.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} (kept : Core) (published fifo : Fin caps → Bool) (pending : TemperatureCompactKey.RecordId caps → Bool) (kept_1 : Core) (published_1 fifo_1 : Fin caps → Bool) (pending_1 : TemperatureCompactKey.RecordId caps → Bool), ({ kept := kept, published := published, fifo := fifo, pending := pending } = { kept := kept_1, published := published_1, fifo := fifo_1, pending := pending_1 }) = (kept = kept_1 ∧ published = published_1 ∧ fifo = fifo_1 ∧ pending = pending_1)",
+      "typeHash": "f450b04eb6c7f3982f7b7ba7d512861a3c278bfa16a72446548feae1e58b3398",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Common.mk.noConfusion",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {P : Sort u_1} → {kept : Core} → {published fifo : Fin caps → Bool} → {pending : TemperatureCompactKey.RecordId caps → Bool} → {kept' : Core} → {published' fifo' : Fin caps → Bool} → {pending' : TemperatureCompactKey.RecordId caps → Bool} → { kept := kept, published := published, fifo := fifo, pending := pending } = { kept := kept', published := published', fifo := fifo', pending := pending' } → (kept ≍ kept' → published ≍ published' → fifo ≍ fifo' → pending ≍ pending' → P) → P",
+      "typeHash": "6bba32dd7185303657d190ad9f8131a341fb71fe805f9d5438a268551dd3516b",
+      "valueHash": "8ee3d177902dd27bc507c93b9bc0d454439b69b0bcb7d7e337985e3ba45bf29b"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} [inst : SizeOf Core] (kept : Core) (published fifo : Fin caps → Bool) (pending : TemperatureCompactKey.RecordId caps → Bool), sizeOf { kept := kept, published := published, fifo := fifo, pending := pending } = 1 + sizeOf kept",
+      "typeHash": "201f2cb6b8280e5fff25b65ae0e7ef28a6d888b6bf68f83ae1de463a80d27610",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Common.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {caps : Nat} → {Core : Type u} → {t : TemperatureCompactKey.Common caps Core} → {caps' : Nat} → {Core' : Type u} → {t' : TemperatureCompactKey.Common caps' Core'} → caps = caps' → Core = Core' → t ≍ t' → TemperatureCompactKey.Common.noConfusionType P t t'",
+      "typeHash": "2e5652e98ac11f73eb1a48adfca3143c09b26299c2a940efd7f6db78aa987b45",
+      "valueHash": "a20ddff5d4f9a9b80ba22554778dc3a2151bf3f3247ee58d035d60d07d971e55"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → {caps' : Nat} → {Core' : Type u} → TemperatureCompactKey.Common caps' Core' → Sort u_1",
+      "typeHash": "ca8f29254140efe8e990aca418b0af4642bbe9234c6a0fa34b6328447854d2e1",
+      "valueHash": "e2d775d236bacea66d40421a0e271df4dd0c45dd6bd16d60ec439b6d90673e5c"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.pending",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → TemperatureCompactKey.RecordId caps → Bool",
+      "typeHash": "1c8e6cb2b1f79f278d9187bdb2b2903b4f62e41975021f67b927b3d914b9ed83",
+      "valueHash": "007b322a6466dadf8c7824cc59f608a7bf3f9bcc56e6127c4209043bccde04ab"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.published",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → Fin caps → Bool",
+      "typeHash": "5cf9a976bcea64afa09b656df9532c66a4af7cf3778c48edeef6548143a61597",
+      "valueHash": "e3fdcad651d6b8dc71bc2a1886e95cb3b67cb5b82fdeb56dca556bc383b0979d"
+    },
+    {
+      "name": "TemperatureCompactKey.Common.rec",
+      "kind": "recursor",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Common caps Core → Sort u_1} → ((kept : Core) → (published fifo : Fin caps → Bool) → (pending : TemperatureCompactKey.RecordId caps → Bool) → motive { kept := kept, published := published, fifo := fifo, pending := pending }) → (t : TemperatureCompactKey.Common caps Core) → motive t",
+      "typeHash": "b3d59cc0d96ae4d904d7ceb81269e7b88498ec53d99a9982475ebd055af3ad3d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Common.recOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Common caps Core → Sort u_1} → (t : TemperatureCompactKey.Common caps Core) → ((kept : Core) → (published fifo : Fin caps → Bool) → (pending : TemperatureCompactKey.RecordId caps → Bool) → motive { kept := kept, published := published, fifo := fifo, pending := pending }) → motive t",
+      "typeHash": "25e7dcb8aaa8ca62257314da1fa410ec86ba4aac6284c6d2e01591682202e26a",
+      "valueHash": "61ed921e97d31ea5ceef897ec857ce8bef091b768bd7a94a563f3f49775fd18b"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact",
+      "kind": "inductive",
+      "type": "Nat → Type u → Type u",
+      "typeHash": "27a4b8e7b03532a93fec34a1480cdc51030b24961e0844691d95bb3c42714549",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.casesOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Compact caps Core → Sort u_1} → (t : TemperatureCompactKey.Compact caps Core) → ((common : TemperatureCompactKey.Common caps Core) → (stopPresent summaryPresent : Bool) → motive { common := common, stopPresent := stopPresent, summaryPresent := summaryPresent }) → motive t",
+      "typeHash": "0f25244ed0eca0f9fe77d14c78fb23f8ed592af0c5e4d8c2d1f056ca182b08f7",
+      "valueHash": "4481d501eccdcd0138fc63f0e2b6c7cc5125bd21e7c63bcb4ab3f7d26b6570e5"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.common",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Compact caps Core → TemperatureCompactKey.Common caps Core",
+      "typeHash": "25555096be5d992504c43bc7a867b0517212dd257e06d2fca99e639b420746d6",
+      "valueHash": "034566a956327e10ee6b9cfb75fe3b8226f1a9fbb75dd6959560f746787d5b7a"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.ctorIdx",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Compact caps Core → Nat",
+      "typeHash": "55713762e14cddcfb49e4c2e210e57d1cd8cc9ca9139ac16e690c080f6134a0e",
+      "valueHash": "1af1c48b74a4f0f11786558ff8032d1af1268880a25321716ee2c7fd75ace0e1"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.mk",
+      "kind": "constructor",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Common caps Core → Bool → Bool → TemperatureCompactKey.Compact caps Core",
+      "typeHash": "968bc2bb48f1f14b31da48bf3cea8178df6cf51508ef202ac1d9ab252e98b0ea",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {common : TemperatureCompactKey.Common caps Core} {stopPresent summaryPresent : Bool} {common_1 : TemperatureCompactKey.Common caps Core} {stopPresent_1 summaryPresent_1 : Bool}, { common := common, stopPresent := stopPresent, summaryPresent := summaryPresent } = { common := common_1, stopPresent := stopPresent_1, summaryPresent := summaryPresent_1 } → common = common_1 ∧ stopPresent = stopPresent_1 ∧ summaryPresent = summaryPresent_1",
+      "typeHash": "d50150a606840eeff93daa4ed8c9acdcf765e0807eea7bfa43e586a7e34981f5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} (common : TemperatureCompactKey.Common caps Core) (stopPresent summaryPresent : Bool) (common_1 : TemperatureCompactKey.Common caps Core) (stopPresent_1 summaryPresent_1 : Bool), ({ common := common, stopPresent := stopPresent, summaryPresent := summaryPresent } = { common := common_1, stopPresent := stopPresent_1, summaryPresent := summaryPresent_1 }) = (common = common_1 ∧ stopPresent = stopPresent_1 ∧ summaryPresent = summaryPresent_1)",
+      "typeHash": "755cad723f7cbef536983d0d4fe859a7d9b9d5b78a600e3a8d210cb377565d7b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.mk.noConfusion",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {P : Sort u_1} → {common : TemperatureCompactKey.Common caps Core} → {stopPresent summaryPresent : Bool} → {common' : TemperatureCompactKey.Common caps Core} → {stopPresent' summaryPresent' : Bool} → { common := common, stopPresent := stopPresent, summaryPresent := summaryPresent } = { common := common', stopPresent := stopPresent', summaryPresent := summaryPresent' } → (common ≍ common' → stopPresent = stopPresent' → summaryPresent = summaryPresent' → P) → P",
+      "typeHash": "771b7a54d0900b506f535f9d53211b068c444443854729555738ed4de4eccb39",
+      "valueHash": "6f97d7ab849caf1822dd254786e693e197870e29df2df7342e797f111187c271"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} [inst : SizeOf Core] (common : TemperatureCompactKey.Common caps Core) (stopPresent summaryPresent : Bool), sizeOf { common := common, stopPresent := stopPresent, summaryPresent := summaryPresent } = 1 + sizeOf common + sizeOf stopPresent + sizeOf summaryPresent",
+      "typeHash": "cd53d53a751c63a9f71fa7943fa48b95762db52fcf782010f3eebec7f38f4032",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {caps : Nat} → {Core : Type u} → {t : TemperatureCompactKey.Compact caps Core} → {caps' : Nat} → {Core' : Type u} → {t' : TemperatureCompactKey.Compact caps' Core'} → caps = caps' → Core = Core' → t ≍ t' → TemperatureCompactKey.Compact.noConfusionType P t t'",
+      "typeHash": "243cb70af53277681433fc94d4f6c34a1815b41c25e164fdc2fb4d3d1da99a55",
+      "valueHash": "bdb2c21fc9a1906ee3f00d824f9ec07a0cc05bfe0f6c654556e4e432c5ed101b"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {caps : Nat} → {Core : Type u} → TemperatureCompactKey.Compact caps Core → {caps' : Nat} → {Core' : Type u} → TemperatureCompactKey.Compact caps' Core' → Sort u_1",
+      "typeHash": "e30d3229d241dad80e120633e2932f438256301859d9bc111d0eae3b61f07f43",
+      "valueHash": "23f86d3691408e42e29ef44af7338fc416bdf836fd979810a6c54403ce53e12d"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.rec",
+      "kind": "recursor",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Compact caps Core → Sort u_1} → ((common : TemperatureCompactKey.Common caps Core) → (stopPresent summaryPresent : Bool) → motive { common := common, stopPresent := stopPresent, summaryPresent := summaryPresent }) → (t : TemperatureCompactKey.Compact caps Core) → motive t",
+      "typeHash": "4ef6ed0d817a25f3f748cac2766d2f5807e1ca21c27f5acd21ce955fa479586f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.recOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Compact caps Core → Sort u_1} → (t : TemperatureCompactKey.Compact caps Core) → ((common : TemperatureCompactKey.Common caps Core) → (stopPresent summaryPresent : Bool) → motive { common := common, stopPresent := stopPresent, summaryPresent := summaryPresent }) → motive t",
+      "typeHash": "0f25244ed0eca0f9fe77d14c78fb23f8ed592af0c5e4d8c2d1f056ca182b08f7",
+      "valueHash": "461060b11151d38215bf4b9932f7548157e149fd4af81528426b5a42e3715a86"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.stopPresent",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Compact caps Core → Bool",
+      "typeHash": "6805ffae8eaf11691f1f37d6ba92c05033f80d147f15f5a615a595c810ba4556",
+      "valueHash": "0fb53ee141582ac940a41e9ed5bb1734f4d54396f641cd6ee814752325a9d7d9"
+    },
+    {
+      "name": "TemperatureCompactKey.Compact.summaryPresent",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Compact caps Core → Bool",
+      "typeHash": "6805ffae8eaf11691f1f37d6ba92c05033f80d147f15f5a615a595c810ba4556",
+      "valueHash": "54f1aa4841ada96c9c03a52a416dc1d40f6dc770e4219c8de34b6d3d5eb3ad5c"
+    },
+    {
+      "name": "TemperatureCompactKey.Domain",
+      "kind": "inductive",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → Prop",
+      "typeHash": "150988bb62e7043bd76cfb695c2dfc497b6b23c2efbf89f3973dfbf19322a6f5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.activeTail",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw caps Core}, TemperatureCompactKey.Domain s → s.pending ≠ [] → s.tailToken = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.tailSealed = false",
+      "typeHash": "cb80370f8ace934518e690ae640f8119bdfc0e13ca0f7cb541275bfa4f5c7c02",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.casesOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {s : TemperatureCompactKey.Raw caps Core} → {motive : TemperatureCompactKey.Domain s → Sort u_1} → (t : TemperatureCompactKey.Domain s) → ((publishedPositive : ∀ (c : Fin caps), c ∈ s.published ↔ 0 < s.token (TemperatureCompactKey.RecordId.data c)) → (pendingUncommitted : ∀ (r : TemperatureCompactKey.RecordId caps), r ∈ s.pending ↔ s.committed < s.token r) → (pendingUnique : s.pending.Nodup) → (activeTail : s.pending ≠ [] → s.tailToken = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.tailSealed = false) → motive ⋯) → motive t",
+      "typeHash": "0b1c0003d40b1549402149fed4adc96a707525f589a93892f31b07876e5a550e",
+      "valueHash": "90624f8903dffc467730f6303a46c9fd0925e582d7dad2f6bbf10da0b02c1672"
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.mk",
+      "kind": "constructor",
+      "type": "∀ {caps : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw caps Core}, (∀ (c : Fin caps), c ∈ s.published ↔ 0 < s.token (TemperatureCompactKey.RecordId.data c)) → (∀ (r : TemperatureCompactKey.RecordId caps), r ∈ s.pending ↔ s.committed < s.token r) → s.pending.Nodup → (s.pending ≠ [] → s.tailToken = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.tailSealed = false) → TemperatureCompactKey.Domain s",
+      "typeHash": "b1ab035d2643e910eb60022c88a4435b343c1c510144956c2f1d35a7710157c9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.pendingUncommitted",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw caps Core}, TemperatureCompactKey.Domain s → ∀ (r : TemperatureCompactKey.RecordId caps), r ∈ s.pending ↔ s.committed < s.token r",
+      "typeHash": "d1d16fa75826af0d55026055ee4a4778b2a75cf80ea3e2d2e99cfde31fe28557",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.pendingUnique",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw caps Core}, TemperatureCompactKey.Domain s → s.pending.Nodup",
+      "typeHash": "5c7a729d14eefd173b8bf8a25b6ff3a4bfe699dacb807ea22b94fba4aef27047",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.publishedPositive",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw caps Core}, TemperatureCompactKey.Domain s → ∀ (c : Fin caps), c ∈ s.published ↔ 0 < s.token (TemperatureCompactKey.RecordId.data c)",
+      "typeHash": "410544334f0ad4799c3c84b58bec377d982afe1b526e93d54f5f63c4e5909333",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.rec",
+      "kind": "recursor",
+      "type": "{caps : Nat} → {Core : Type u} → {s : TemperatureCompactKey.Raw caps Core} → {motive : TemperatureCompactKey.Domain s → Sort u_1} → ((publishedPositive : ∀ (c : Fin caps), c ∈ s.published ↔ 0 < s.token (TemperatureCompactKey.RecordId.data c)) → (pendingUncommitted : ∀ (r : TemperatureCompactKey.RecordId caps), r ∈ s.pending ↔ s.committed < s.token r) → (pendingUnique : s.pending.Nodup) → (activeTail : s.pending ≠ [] → s.tailToken = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.tailSealed = false) → motive ⋯) → (t : TemperatureCompactKey.Domain s) → motive t",
+      "typeHash": "ea4e1e3d9e792f2db213cc0c616bbaa296f7fb0d29d7c4ae8781125a547ddabc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Domain.recOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {s : TemperatureCompactKey.Raw caps Core} → {motive : TemperatureCompactKey.Domain s → Sort u_1} → (t : TemperatureCompactKey.Domain s) → ((publishedPositive : ∀ (c : Fin caps), c ∈ s.published ↔ 0 < s.token (TemperatureCompactKey.RecordId.data c)) → (pendingUncommitted : ∀ (r : TemperatureCompactKey.RecordId caps), r ∈ s.pending ↔ s.committed < s.token r) → (pendingUnique : s.pending.Nodup) → (activeTail : s.pending ≠ [] → s.tailToken = s.committed + 1 ∧ s.tailUsed = s.pending.length ∧ s.tailSealed = false) → motive ⋯) → motive t",
+      "typeHash": "0b1c0003d40b1549402149fed4adc96a707525f589a93892f31b07876e5a550e",
+      "valueHash": "02a332d6636d13daefa507ee61b5da0bb51acfbb5e7832aa5f496a6dd6a95afd"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.absent",
+      "kind": "constructor",
+      "type": "TemperatureCompactKey.Kind",
+      "typeHash": "3e345dccd06890664211c3ace447c19e318368268daa0498850cc24a5e667680",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.absent.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → (t : TemperatureCompactKey.Kind) → t.ctorIdx = 0 → motive TemperatureCompactKey.Kind.absent → motive t",
+      "typeHash": "8e5902ee900f1fde281bd54661282ed6e42a0c67475b09905060c8438bbcf37b",
+      "valueHash": "96f1cbe1b4cd04e0703b6f48e038c4319381aa30e85c773b4e2472a9c7e78b30"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.absent.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureCompactKey.Kind.absent = 1",
+      "typeHash": "75b474455e810818921e1acf14b902fad4a147ea89d3f49f7d41e2ef2b706a4c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → (t : TemperatureCompactKey.Kind) → motive TemperatureCompactKey.Kind.absent → motive TemperatureCompactKey.Kind.committed → motive TemperatureCompactKey.Kind.pending → motive t",
+      "typeHash": "cc22a113520ff73143baa46ef926ce77290d1f087ba39f78efdc45dcd4e2e0c3",
+      "valueHash": "ca1eaec130e7134ad418b3bd425bc668f545d59c508610a8ca1ad99f8e70979c"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.committed",
+      "kind": "constructor",
+      "type": "TemperatureCompactKey.Kind",
+      "typeHash": "3e345dccd06890664211c3ace447c19e318368268daa0498850cc24a5e667680",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.committed.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → (t : TemperatureCompactKey.Kind) → t.ctorIdx = 1 → motive TemperatureCompactKey.Kind.committed → motive t",
+      "typeHash": "2b72a8c8e3d4547caeaf4670636f9ff6dcc4f9e05fd4ade067430bcefac9a1be",
+      "valueHash": "a1a9bef592cba3940fbe49ba9199b10be17e1af2cc7031500785050618c7c032"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.committed.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureCompactKey.Kind.committed = 1",
+      "typeHash": "fe53d0b22f903a32f153a066b5f98269341752327b59f696d02f4850cb148985",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → (ctorIdx : Nat) → (t : TemperatureCompactKey.Kind) → ctorIdx = t.ctorIdx → TemperatureCompactKey.Kind.ctorElimType ctorIdx → motive t",
+      "typeHash": "1a34b1cc512df34651bf33363418f372709cbb0cc243b7c59c953e6cf65e78ef",
+      "valueHash": "182a667647e394007a265af502e666143c4a2d2b6dc6c0a74fd4c1009e87a179"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "d0c62bc9b8f4dc904cf875edc6aecc0c19c147b0bf0a42f27284351a84d7d0eb",
+      "valueHash": "8994347c3b47fc1cabcb071a5d266b594e352c6e1268721f8140cc486661ecd2"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Kind → Nat",
+      "typeHash": "e42b49b2fbfc74f560ebb6c47b6a2197b224ee3ef340880ca1a3ad666654dc9a",
+      "valueHash": "2cda2d19adf8ecaeff63e2c615526ba0dfa5bd66a15d6cbb6ce8844f20f71987"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureCompactKey.Kind} → x = y → TemperatureCompactKey.Kind.noConfusionType P x y",
+      "typeHash": "b3c2a1ffe8e51d1cade236d1f9557e2c7013cd6fb827a2488e700933ab2c4200",
+      "valueHash": "ad6218dc9f2af7d82cd545b414ac72f62208044dda91647f414cf2e039bfafee"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureCompactKey.Kind → TemperatureCompactKey.Kind → Sort v✝",
+      "typeHash": "5a784e9778b633f6b82c64aaebf8c19c4ffed2b78394f2d74a20cefc1b85a859",
+      "valueHash": "201cec47c26147d6a3109fe1430d99871608f19cfe0c259df31dfd0a3b152871"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureCompactKey.Kind",
+      "typeHash": "cab75cac30af6114666d33dafbb7f45d979f129ef8c8cf8b3a6ac572e44b7b34",
+      "valueHash": "6841eb05ae922d06e7812a1ae558068a86d49248352190d23147f7a19df50b5e"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureCompactKey.Kind), TemperatureCompactKey.Kind.ofNat x.ctorIdx = x",
+      "typeHash": "143b6f6118ee933ac39f5089df6d7ad9b93ebc021168a58a6a69c63992d2e0c0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.pending",
+      "kind": "constructor",
+      "type": "TemperatureCompactKey.Kind",
+      "typeHash": "3e345dccd06890664211c3ace447c19e318368268daa0498850cc24a5e667680",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.pending.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → (t : TemperatureCompactKey.Kind) → t.ctorIdx = 2 → motive TemperatureCompactKey.Kind.pending → motive t",
+      "typeHash": "9e8ae14f3eb4e1290ae47f0dae1229067a516ef2c6cba173b626a652a18cb4d4",
+      "valueHash": "6c86e689993146dd4d620a10d98351e65de643cbc7f17d68b4dec9a907a9a220"
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.pending.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureCompactKey.Kind.pending = 1",
+      "typeHash": "4163847aaa53b1cfd4863285682bbedef0e3e1201daf119b23ea1a4840f27000",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → motive TemperatureCompactKey.Kind.absent → motive TemperatureCompactKey.Kind.committed → motive TemperatureCompactKey.Kind.pending → (t : TemperatureCompactKey.Kind) → motive t",
+      "typeHash": "996747b435918149f5538fdc84dd8d793ea377bce955c51775b21c80a6f5a394",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Kind.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Kind → Sort u} → (t : TemperatureCompactKey.Kind) → motive TemperatureCompactKey.Kind.absent → motive TemperatureCompactKey.Kind.committed → motive TemperatureCompactKey.Kind.pending → motive t",
+      "typeHash": "cc22a113520ff73143baa46ef926ce77290d1f087ba39f78efdc45dcd4e2e0c3",
+      "valueHash": "ca1eaec130e7134ad418b3bd425bc668f545d59c508610a8ca1ad99f8e70979c"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw",
+      "kind": "inductive",
+      "type": "Nat → Type u → Type u",
+      "typeHash": "27a4b8e7b03532a93fec34a1480cdc51030b24961e0844691d95bb3c42714549",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.casesOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Raw caps Core → Sort u_1} → (t : TemperatureCompactKey.Raw caps Core) → ((kept : Core) → (published fifo : List (Fin caps)) → (pending : List (TemperatureCompactKey.RecordId caps)) → (token : TemperatureCompactKey.RecordId caps → Nat) → (committed tailToken tailUsed : Nat) → (tailSealed : Bool) → motive { kept := kept, published := published, fifo := fifo, pending := pending, token := token, committed := committed, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed }) → motive t",
+      "typeHash": "f27654869e35d0f6a4115a2c7c610236667e21971f8484913882900b59785ffe",
+      "valueHash": "b0483a686d9892323b8a57b446bf0822fed5f4ca8ef081d5005560abb5e87f6d"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.committed",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → Nat",
+      "typeHash": "1e01d74d53b882127b4eca35e4e3b2ed55db8fd917583577f6fc701f7a1057c4",
+      "valueHash": "2768d0ed7b169d1b7d214dbd64510f8b1e2136bf686ec59ac9d2cafcb4c6a078"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.ctorIdx",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → Nat",
+      "typeHash": "edbedb0823ea9cc928dc85ee7e247baf98f595914400f33f8f3783abdd0b9376",
+      "valueHash": "e9d5f5e176e0156a3f5fa4e614f68e9292d2124eb534ef0992282808afc31984"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.fifo",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → List (Fin caps)",
+      "typeHash": "48c800ff9105f30c635c4b35288c8ec0f514df075cb462ef48f0a49fa19ad3e3",
+      "valueHash": "1e65115862880b216501763d3697fff1014ac885854f3eebb6005229d7e92421"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.kept",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → Core",
+      "typeHash": "9402403c530a9b857aa1112d21f559961d18850be89e9dabeb254717897a94ec",
+      "valueHash": "a8038c9e5e5e50607cd0db63101c41cddcb46b022494fe64356b0f5896f6ebbf"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.mk",
+      "kind": "constructor",
+      "type": "{caps : Nat} → {Core : Type u} → Core → List (Fin caps) → List (Fin caps) → List (TemperatureCompactKey.RecordId caps) → (TemperatureCompactKey.RecordId caps → Nat) → Nat → Nat → Nat → Bool → TemperatureCompactKey.Raw caps Core",
+      "typeHash": "efc0e4d31472509adda1bda739f84c50e3f0c1af355e6522b8e0a9897877eea0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} {kept : Core} {published fifo : List (Fin caps)} {pending : List (TemperatureCompactKey.RecordId caps)} {token : TemperatureCompactKey.RecordId caps → Nat} {committed tailToken tailUsed : Nat} {tailSealed : Bool} {kept_1 : Core} {published_1 fifo_1 : List (Fin caps)} {pending_1 : List (TemperatureCompactKey.RecordId caps)} {token_1 : TemperatureCompactKey.RecordId caps → Nat} {committed_1 tailToken_1 tailUsed_1 : Nat} {tailSealed_1 : Bool}, { kept := kept, published := published, fifo := fifo, pending := pending, token := token, committed := committed, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed } = { kept := kept_1, published := published_1, fifo := fifo_1, pending := pending_1, token := token_1, committed := committed_1, tailToken := tailToken_1, tailUsed := tailUsed_1, tailSealed := tailSealed_1 } → kept = kept_1 ∧ published = published_1 ∧ fifo = fifo_1 ∧ pending = pending_1 ∧ token = token_1 ∧ committed = committed_1 ∧ tailToken = tailToken_1 ∧ tailUsed = tailUsed_1 ∧ tailSealed = tailSealed_1",
+      "typeHash": "178f2f6e8e33d2f16acbc36fbae1e36c603a0907f3c8ee0a198f64bf6345d735",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} (kept : Core) (published fifo : List (Fin caps)) (pending : List (TemperatureCompactKey.RecordId caps)) (token : TemperatureCompactKey.RecordId caps → Nat) (committed tailToken tailUsed : Nat) (tailSealed : Bool) (kept_1 : Core) (published_1 fifo_1 : List (Fin caps)) (pending_1 : List (TemperatureCompactKey.RecordId caps)) (token_1 : TemperatureCompactKey.RecordId caps → Nat) (committed_1 tailToken_1 tailUsed_1 : Nat) (tailSealed_1 : Bool), ({ kept := kept, published := published, fifo := fifo, pending := pending, token := token, committed := committed, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed } = { kept := kept_1, published := published_1, fifo := fifo_1, pending := pending_1, token := token_1, committed := committed_1, tailToken := tailToken_1, tailUsed := tailUsed_1, tailSealed := tailSealed_1 }) = (kept = kept_1 ∧ published = published_1 ∧ fifo = fifo_1 ∧ pending = pending_1 ∧ token = token_1 ∧ committed = committed_1 ∧ tailToken = tailToken_1 ∧ tailUsed = tailUsed_1 ∧ tailSealed = tailSealed_1)",
+      "typeHash": "172378f4cf75212122648b7d4bc1585a83eab35eeb50b4ef72b39306e5caf8c7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.mk.noConfusion",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {P : Sort u_1} → {kept : Core} → {published fifo : List (Fin caps)} → {pending : List (TemperatureCompactKey.RecordId caps)} → {token : TemperatureCompactKey.RecordId caps → Nat} → {committed tailToken tailUsed : Nat} → {tailSealed : Bool} → {kept' : Core} → {published' fifo' : List (Fin caps)} → {pending' : List (TemperatureCompactKey.RecordId caps)} → {token' : TemperatureCompactKey.RecordId caps → Nat} → {committed' tailToken' tailUsed' : Nat} → {tailSealed' : Bool} → { kept := kept, published := published, fifo := fifo, pending := pending, token := token, committed := committed, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed } = { kept := kept', published := published', fifo := fifo', pending := pending', token := token', committed := committed', tailToken := tailToken', tailUsed := tailUsed', tailSealed := tailSealed' } → (kept ≍ kept' → published ≍ published' → fifo ≍ fifo' → pending ≍ pending' → token ≍ token' → committed = committed' → tailToken = tailToken' → tailUsed = tailUsed' → tailSealed = tailSealed' → P) → P",
+      "typeHash": "9d5c9ef191aa6b012078848de3965352c558cfa44b985e2475d202236981ae95",
+      "valueHash": "695d8c96c01db5dcfeb546bd8a11c9a26b946a2c01103b246cfdc4026b735aa1"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {Core : Type u} [inst : SizeOf Core] (kept : Core) (published fifo : List (Fin caps)) (pending : List (TemperatureCompactKey.RecordId caps)) (token : TemperatureCompactKey.RecordId caps → Nat) (committed tailToken tailUsed : Nat) (tailSealed : Bool), sizeOf { kept := kept, published := published, fifo := fifo, pending := pending, token := token, committed := committed, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed } = 1 + sizeOf kept + sizeOf published + sizeOf fifo + sizeOf pending + sizeOf committed + sizeOf tailToken + sizeOf tailUsed + sizeOf tailSealed",
+      "typeHash": "63fc103802a4fa3fa48e07df36d11343e9888b870acf04ec55068d3421c52c71",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {caps : Nat} → {Core : Type u} → {t : TemperatureCompactKey.Raw caps Core} → {caps' : Nat} → {Core' : Type u} → {t' : TemperatureCompactKey.Raw caps' Core'} → caps = caps' → Core = Core' → t ≍ t' → TemperatureCompactKey.Raw.noConfusionType P t t'",
+      "typeHash": "5ee0979dddf9ead5b0e570ce5d1fb4aeb126b045559d572d9e0cd230ed3efcde",
+      "valueHash": "5f916c3bc279185624f491802be271370c75ad56006b8d05c75587698ef38380"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → {caps' : Nat} → {Core' : Type u} → TemperatureCompactKey.Raw caps' Core' → Sort u_1",
+      "typeHash": "1ac3fcbc42368d7a90e2a3d296698dd55bf2f58a4ba95df5701cae0071bbe545",
+      "valueHash": "6160d1aefd058474c37b7ba9a43cfb9b01d18374f40862a1fb807dbb601da688"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.pending",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → List (TemperatureCompactKey.RecordId caps)",
+      "typeHash": "a02a5ae005f9ebfe506eb439776e86a4bba0ce839ca7e57a8dddc6d7b22da8c1",
+      "valueHash": "241f5d343c38a9c27017695530a631530d3a74625736342d62d7589f30920111"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.published",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → List (Fin caps)",
+      "typeHash": "48c800ff9105f30c635c4b35288c8ec0f514df075cb462ef48f0a49fa19ad3e3",
+      "valueHash": "c04817bad7ae57b1752ee8f106e151302e12c0e8f73577246b73e57fbc7df7bb"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.rec",
+      "kind": "recursor",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Raw caps Core → Sort u_1} → ((kept : Core) → (published fifo : List (Fin caps)) → (pending : List (TemperatureCompactKey.RecordId caps)) → (token : TemperatureCompactKey.RecordId caps → Nat) → (committed tailToken tailUsed : Nat) → (tailSealed : Bool) → motive { kept := kept, published := published, fifo := fifo, pending := pending, token := token, committed := committed, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed }) → (t : TemperatureCompactKey.Raw caps Core) → motive t",
+      "typeHash": "342e97e73055adb9ed3eb19eda5a71a5cb8d03972bdbe678b7cb1a34d5c24896",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.recOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → {motive : TemperatureCompactKey.Raw caps Core → Sort u_1} → (t : TemperatureCompactKey.Raw caps Core) → ((kept : Core) → (published fifo : List (Fin caps)) → (pending : List (TemperatureCompactKey.RecordId caps)) → (token : TemperatureCompactKey.RecordId caps → Nat) → (committed tailToken tailUsed : Nat) → (tailSealed : Bool) → motive { kept := kept, published := published, fifo := fifo, pending := pending, token := token, committed := committed, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed }) → motive t",
+      "typeHash": "f27654869e35d0f6a4115a2c7c610236667e21971f8484913882900b59785ffe",
+      "valueHash": "dd3e11336f5871d64c100b01e764687a037b7ad820916be0bb9f7793a2ca8509"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.tailSealed",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → Bool",
+      "typeHash": "306eaa3f9c982e9e271dd27db39b95ac8f2d3108dade9c280bd13c829b5f7234",
+      "valueHash": "74d8bec4b45f9569e9dc7f1269ef67c142e08e5817cbc0cbeb668db89a8c3ef6"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.tailToken",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → Nat",
+      "typeHash": "1e01d74d53b882127b4eca35e4e3b2ed55db8fd917583577f6fc701f7a1057c4",
+      "valueHash": "ab9beb6231e7b23cac87dd1ed06d203a6dec1f39839828048cba52de1125588b"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.tailUsed",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → Nat",
+      "typeHash": "1e01d74d53b882127b4eca35e4e3b2ed55db8fd917583577f6fc701f7a1057c4",
+      "valueHash": "2188a80ae2ec100a524bdd2d436148ffe2c44196c3a073048faaad868ca98d2f"
+    },
+    {
+      "name": "TemperatureCompactKey.Raw.token",
+      "kind": "definition",
+      "type": "{caps : Nat} → {Core : Type u} → TemperatureCompactKey.Raw caps Core → TemperatureCompactKey.RecordId caps → Nat",
+      "typeHash": "0d648ceab1e2870610b179d4860256e37d55b91d66e51d8d70e1cb4eba22551f",
+      "valueHash": "0c15af465db96ef2fc0b6ffdaadbd8c153c27536c174ea43c703df13fa9d5e73"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId",
+      "kind": "inductive",
+      "type": "Nat → Type",
+      "typeHash": "cd8b194c858d1a4ef99699da4acba8980a7b913d242b3e20b4d7a683025196de",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.casesOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → (t : TemperatureCompactKey.RecordId caps) → ((cap : Fin caps) → motive (TemperatureCompactKey.RecordId.data cap)) → motive TemperatureCompactKey.RecordId.stop → motive TemperatureCompactKey.RecordId.summary → motive t",
+      "typeHash": "9c86e1b0ddea566a5981a46f8eb95811891319ad267f331b717c67eeb3b999fa",
+      "valueHash": "d7c385154c1308244a2a6c3eb4d658f98a4bd2fab9b08522c719ce190ef020ba"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.ctorElim",
+      "kind": "definition",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → (ctorIdx : Nat) → (t : TemperatureCompactKey.RecordId caps) → ctorIdx = t.ctorIdx → TemperatureCompactKey.RecordId.ctorElimType ctorIdx → motive t",
+      "typeHash": "3cb40fb835ed0059af9b4769abeb355140f708c01969119245ab349e0fb3822f",
+      "valueHash": "4aa0e5aff8e6a1b230a72694e99379b7bf446be1647a3077b94d30039bc03b26"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.ctorElimType",
+      "kind": "definition",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "fd1aef0c084010079204bfff15b3b503cffa4e671f7a7331406c708eaff9bb43",
+      "valueHash": "bb05fc27b09025ed50a6949c16e5dfad127e8e75219b07170dba7674eebbe668"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.ctorIdx",
+      "kind": "definition",
+      "type": "{caps : Nat} → TemperatureCompactKey.RecordId caps → Nat",
+      "typeHash": "a209e485c8724b0d5d81fc74f09b02abba206354e95152b0f4148f8708e089f2",
+      "valueHash": "473567b24d98cc12024435d0d608ec5c775f72e2499d85b5d0035f64346519ec"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.data",
+      "kind": "constructor",
+      "type": "{caps : Nat} → Fin caps → TemperatureCompactKey.RecordId caps",
+      "typeHash": "d9bdd867459e6f12aa6e31fe3052355e29e8a4cd03c4d584e9e8c5af66bd4a17",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.data.elim",
+      "kind": "definition",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → (t : TemperatureCompactKey.RecordId caps) → t.ctorIdx = 0 → ((cap : Fin caps) → motive (TemperatureCompactKey.RecordId.data cap)) → motive t",
+      "typeHash": "10ac21341238ea9ebf2230f57cfe2e3718a460aafb3147f752f7e94315ad3030",
+      "valueHash": "4237759199f7240a9b11de8892661bf7445a5af924708fc60c2d00ebef366002"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.data.inj",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} {cap cap_1 : Fin caps}, TemperatureCompactKey.RecordId.data cap = TemperatureCompactKey.RecordId.data cap_1 → cap = cap_1",
+      "typeHash": "4583399bce178d5d0700ca5d74bfec907848f8ad2c635cc0b20072821d4239dc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.data.injEq",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} (cap cap_1 : Fin caps), (TemperatureCompactKey.RecordId.data cap = TemperatureCompactKey.RecordId.data cap_1) = (cap = cap_1)",
+      "typeHash": "5db3ccff676b30bffded6d1aab3b87762f4ad6fb223890d1ce7c7e92a12a4016",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.data.noConfusion",
+      "kind": "definition",
+      "type": "{caps : Nat} → {P : Sort u} → {cap cap' : Fin caps} → TemperatureCompactKey.RecordId.data cap = TemperatureCompactKey.RecordId.data cap' → (cap ≍ cap' → P) → P",
+      "typeHash": "269235dbb04f68fd0ec19d6af2ed834be9d0ca55ee6a550ea080456209f18bb3",
+      "valueHash": "806009d4f0d731ecd35c5c2d2aa6b57e9e34f369a6c9b3c9e9174ae322a29753"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.data.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} (cap : Fin caps), sizeOf (TemperatureCompactKey.RecordId.data cap) = 1 + sizeOf cap",
+      "typeHash": "26303bba98b544375fb9677484e43851b1857137c8cd813cc1d1d02b2144d23a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {caps : Nat} → {t : TemperatureCompactKey.RecordId caps} → {caps' : Nat} → {t' : TemperatureCompactKey.RecordId caps'} → caps = caps' → t ≍ t' → TemperatureCompactKey.RecordId.noConfusionType P t t'",
+      "typeHash": "324d2c07b3f8254c0772725560668e2b9402402067252336ce5b217974081e1f",
+      "valueHash": "1d3ae565f39c40128da6b7f4d5461408babebbab0d721c0a087ee98e91f87468"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → {caps : Nat} → TemperatureCompactKey.RecordId caps → {caps' : Nat} → TemperatureCompactKey.RecordId caps' → Sort u",
+      "typeHash": "4504313e8afbc34f89589a968f6127397549d09282cef9c3605d0eee62295795",
+      "valueHash": "ed58ad58b6ff7b7af1d728b3f560182f7b1f9ad2ce03eb9f53d309357e80b3f9"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.rec",
+      "kind": "recursor",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → ((cap : Fin caps) → motive (TemperatureCompactKey.RecordId.data cap)) → motive TemperatureCompactKey.RecordId.stop → motive TemperatureCompactKey.RecordId.summary → (t : TemperatureCompactKey.RecordId caps) → motive t",
+      "typeHash": "c9a7bea1ec5c27766561fe116e4ccb1c467a115da3bfcbcf2090ad6ce1077df1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.recOn",
+      "kind": "definition",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → (t : TemperatureCompactKey.RecordId caps) → ((cap : Fin caps) → motive (TemperatureCompactKey.RecordId.data cap)) → motive TemperatureCompactKey.RecordId.stop → motive TemperatureCompactKey.RecordId.summary → motive t",
+      "typeHash": "9c86e1b0ddea566a5981a46f8eb95811891319ad267f331b717c67eeb3b999fa",
+      "valueHash": "8ea74d29033a830bf45650f7ee7025e6f960506e27115b9230423e6270f99758"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.stop",
+      "kind": "constructor",
+      "type": "{caps : Nat} → TemperatureCompactKey.RecordId caps",
+      "typeHash": "b011689274e66cf40bbb8bc380027245bdb7e3e9c095513afb1ce5f58b74dbe9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.stop.elim",
+      "kind": "definition",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → (t : TemperatureCompactKey.RecordId caps) → t.ctorIdx = 1 → motive TemperatureCompactKey.RecordId.stop → motive t",
+      "typeHash": "866c45054d7ddec5eabe5fc9fb4e977d48c790857fd5fd57c6c25ceae59b68ce",
+      "valueHash": "6bfd57e8130351b8c5c9fa7166160706f1a23863e817b5c5a04b45d5d74be802"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.stop.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat}, sizeOf TemperatureCompactKey.RecordId.stop = 1",
+      "typeHash": "39a558283d5bbe7adfcfa51b701b54d88c5d76c3156dc8ea40fc107a6042463c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.summary",
+      "kind": "constructor",
+      "type": "{caps : Nat} → TemperatureCompactKey.RecordId caps",
+      "typeHash": "b011689274e66cf40bbb8bc380027245bdb7e3e9c095513afb1ce5f58b74dbe9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.summary.elim",
+      "kind": "definition",
+      "type": "{caps : Nat} → {motive : TemperatureCompactKey.RecordId caps → Sort u} → (t : TemperatureCompactKey.RecordId caps) → t.ctorIdx = 2 → motive TemperatureCompactKey.RecordId.summary → motive t",
+      "typeHash": "70ae6c419655b411ce9deb990e4d4fa08249a22522fdd830a05105438509f364",
+      "valueHash": "043b1b8708aec2d9d1f12a44383b9d60e974ddf868fdd5e512238f0cda6dbe1d"
+    },
+    {
+      "name": "TemperatureCompactKey.RecordId.summary.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat}, sizeOf TemperatureCompactKey.RecordId.summary = 1",
+      "typeHash": "02b626352985a2c95284a6d3fa8d4aaa0fa94330320899badbbcd00a7623fbf0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Segment",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Segment → Sort u} → (t : TemperatureCompactKey.Segment) → ((nextToken committed : Nat) → (tail : TemperatureCompactKey.Kind) → (used : Nat) → (sealed : Bool) → motive { nextToken := nextToken, committed := committed, tail := tail, used := used, sealed := sealed }) → motive t",
+      "typeHash": "bd5ac7aca021ae97a4efcf848619b5a54162674bab50f00e35e7c1efc3c0441c",
+      "valueHash": "c97a93c1c5684f3109310082d9bd633f1a02819031ac95b9afa8e26a12cd6ab6"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.committed",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → Nat",
+      "typeHash": "fe0fbc868526757f11e7bf51ed513c1c0899e3ea7a8f4abb7cfc1c3c926a0531",
+      "valueHash": "11811055cd0fb4b7526366c7d1abf75547dd375dffbfd461c709aa0a3944fc5a"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → Nat",
+      "typeHash": "ea380da75b6945fa1be5cca602d5a4a3319792b30d71d096b5b5727fe93b11bd",
+      "valueHash": "df43a6c6099b2158021c7d21c84c17ac912f4afbd3983e9ef99b24e888c961de"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → TemperatureCompactKey.Kind → Nat → Bool → TemperatureCompactKey.Segment",
+      "typeHash": "d222b30e8ac12175802123a2d4504942e7a9622b99075b8aae23a63ff9d32c34",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {nextToken committed : Nat} {tail : TemperatureCompactKey.Kind} {used : Nat} {sealed : Bool} {nextToken_1 committed_1 : Nat} {tail_1 : TemperatureCompactKey.Kind} {used_1 : Nat} {sealed_1 : Bool}, { nextToken := nextToken, committed := committed, tail := tail, used := used, sealed := sealed } = { nextToken := nextToken_1, committed := committed_1, tail := tail_1, used := used_1, sealed := sealed_1 } → nextToken = nextToken_1 ∧ committed = committed_1 ∧ tail = tail_1 ∧ used = used_1 ∧ sealed = sealed_1",
+      "typeHash": "e59ca8368036001291f1b5b6b1a1b6bc00b6b6e202ef436f0cc66066906fd2c1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (nextToken committed : Nat) (tail : TemperatureCompactKey.Kind) (used : Nat) (sealed : Bool) (nextToken_1 committed_1 : Nat) (tail_1 : TemperatureCompactKey.Kind) (used_1 : Nat) (sealed_1 : Bool), ({ nextToken := nextToken, committed := committed, tail := tail, used := used, sealed := sealed } = { nextToken := nextToken_1, committed := committed_1, tail := tail_1, used := used_1, sealed := sealed_1 }) = (nextToken = nextToken_1 ∧ committed = committed_1 ∧ tail = tail_1 ∧ used = used_1 ∧ sealed = sealed_1)",
+      "typeHash": "e11c88542b737d07713070d257c6dc024cd97ada44632c4d77f8a6fd8c661d99",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {nextToken committed : Nat} → {tail : TemperatureCompactKey.Kind} → {used : Nat} → {sealed : Bool} → {nextToken' committed' : Nat} → {tail' : TemperatureCompactKey.Kind} → {used' : Nat} → {sealed' : Bool} → { nextToken := nextToken, committed := committed, tail := tail, used := used, sealed := sealed } = { nextToken := nextToken', committed := committed', tail := tail', used := used', sealed := sealed' } → (nextToken = nextToken' → committed = committed' → tail = tail' → used = used' → sealed = sealed' → P) → P",
+      "typeHash": "4ec2a7f31fded673c6e27f0a06f47caa6d982cae6a657b9d7ce823049dd69170",
+      "valueHash": "f23691c021377170ec507281a09de2ca78971422c6d53ae4b2aec5aaceaaa0ea"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (nextToken committed : Nat) (tail : TemperatureCompactKey.Kind) (used : Nat) (sealed : Bool), sizeOf { nextToken := nextToken, committed := committed, tail := tail, used := used, sealed := sealed } = 1 + sizeOf nextToken + sizeOf committed + sizeOf tail + sizeOf used + sizeOf sealed",
+      "typeHash": "ecd4be6a71d4aa29d27e453fab8b4530147802bbf0815270f1d20a186472c218",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.nextToken",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → Nat",
+      "typeHash": "fe0fbc868526757f11e7bf51ed513c1c0899e3ea7a8f4abb7cfc1c3c926a0531",
+      "valueHash": "5956892d4637a63f5452292f8c39fc1623e7ceb028315299484646aea78a31eb"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureCompactKey.Segment} → t = t' → TemperatureCompactKey.Segment.noConfusionType P t t'",
+      "typeHash": "02c472a8a815c751500193b3847d18101f52499df92da15b944eeb7bfbf3904e",
+      "valueHash": "a230c0570deeb12d090d76e6563ee0e325720bb2412703fc9a4a06234efee758"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureCompactKey.Segment → TemperatureCompactKey.Segment → Sort u",
+      "typeHash": "464ee425355b6a4305e6151a8cdaab43284c60d243c5b2a3e8ac2e1c4ad116b9",
+      "valueHash": "0b1bb42397be26f5bb7bd75f15df117dd0bdb027e9efdb34668812dc869903ff"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureCompactKey.Segment → Sort u} → ((nextToken committed : Nat) → (tail : TemperatureCompactKey.Kind) → (used : Nat) → (sealed : Bool) → motive { nextToken := nextToken, committed := committed, tail := tail, used := used, sealed := sealed }) → (t : TemperatureCompactKey.Segment) → motive t",
+      "typeHash": "6c29646415cf51912c8f25adfdbf93b93ab992956014674ffb6641c9566934fc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureCompactKey.Segment → Sort u} → (t : TemperatureCompactKey.Segment) → ((nextToken committed : Nat) → (tail : TemperatureCompactKey.Kind) → (used : Nat) → (sealed : Bool) → motive { nextToken := nextToken, committed := committed, tail := tail, used := used, sealed := sealed }) → motive t",
+      "typeHash": "bd5ac7aca021ae97a4efcf848619b5a54162674bab50f00e35e7c1efc3c0441c",
+      "valueHash": "ea18b465b0ab17a68d22924422e5230e455758422541b4115a74ede8162c4521"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.sealed",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → Bool",
+      "typeHash": "1b57f7f9a6174ccb0548c633049b91731ab8ddc938be452032aa679343227485",
+      "valueHash": "b4ace7653d57f8a66c66c731f2b8e1a5feb8940014b542e96cdb70075bed2147"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.tail",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → TemperatureCompactKey.Kind",
+      "typeHash": "6056ba91f3ae2a54e340cb2d22f34a336ae0e121066b12906de019c48730f117",
+      "valueHash": "12caa791f6e1c793203d1af79c2ff945a1272da6f16b54a8692167e8b85e8135"
+    },
+    {
+      "name": "TemperatureCompactKey.Segment.used",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → Nat",
+      "typeHash": "fe0fbc868526757f11e7bf51ed513c1c0899e3ea7a8f4abb7cfc1c3c926a0531",
+      "valueHash": "f7a46329f48fb99a3330d1fd7b8a9fa61fcb65dcda6605def0416af5c1c93b0b"
+    },
+    {
+      "name": "TemperatureCompactKey.checked",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → TemperatureCompactKey.Raw n Core → TemperatureCompactKey.Checked n Core",
+      "typeHash": "421d6c91a5bc6419d8649a4cd0bf2bdb48f7058102b4414351386447b2437fd8",
+      "valueHash": "df56a436adf6776d07e9bf19bccdb6a9dd7669580cfd4da78cb58d875066b640"
+    },
+    {
+      "name": "TemperatureCompactKey.checkedView",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → {Fallback : Type v} → Bool → TemperatureCompactKey.Raw n Core → Fallback → Fallback ⊕ TemperatureCompactKey.Checked n Core",
+      "typeHash": "0edf0b78fb867743042c7a317eb74cf3afc719b4223512786a1716e9da587bba",
+      "valueHash": "6e948d8cd60272499a7fe75632d1c03d1d32b97ef5bb918314292eca11a09d2e"
+    },
+    {
+      "name": "TemperatureCompactKey.common",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → TemperatureCompactKey.Raw n Core → TemperatureCompactKey.Common n Core",
+      "typeHash": "6b508f81de5a0eb80cca11f6df0a8b2b4ab68956030519175103d929cbd0d8c7",
+      "valueHash": "c4dfe6b49da310df429f1be101820b6462404787c50c93cae72f61a27ab9a711"
+    },
+    {
+      "name": "TemperatureCompactKey.compact",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → TemperatureCompactKey.Raw n Core → TemperatureCompactKey.Compact n Core",
+      "typeHash": "a41fe0762259f0a4b071adf7262d1fff8891a25f008264d38e48be7004db0007",
+      "valueHash": "1f44390131f884c4d2816f8971991a65116568d282274d6cd648414860992b42"
+    },
+    {
+      "name": "TemperatureCompactKey.compactView",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → {Fallback : Type v} → Bool → TemperatureCompactKey.Raw n Core → Fallback → Fallback ⊕ TemperatureCompactKey.Compact n Core",
+      "typeHash": "12db903145ab961a71cae2a75aba4cac67e918b2a57610d02b27a88c4b69d575",
+      "valueHash": "59fabc7f0ef699c8b4b17fa489afdfbdd854380ae044f50e937fdbfbfb3cb8e3"
+    },
+    {
+      "name": "TemperatureCompactKey.expand",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → TemperatureCompactKey.Compact n Core → TemperatureCompactKey.Checked n Core",
+      "typeHash": "313b33717fa22f6967a91f2d2b4ff82ea097960d08422e491b3edf1ad02c5aab",
+      "valueHash": "33ee0dbdf2aa6d69519a02e9fb5a23c2265aa03acf1ecfe52a15c22a76284c70"
+    },
+    {
+      "name": "TemperatureCompactKey.expandView",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → {Fallback : Type v} → Fallback ⊕ TemperatureCompactKey.Compact n Core → Fallback ⊕ TemperatureCompactKey.Checked n Core",
+      "typeHash": "0295e8a4ccdd108537ae55b820427d23cfa8ea945814fadb70cb0c2128fb623a",
+      "valueHash": "da2498efbc6fcc17c377014ec6e74442488908a54c22cde4fab507fef94fdc00"
+    },
+    {
+      "name": "TemperatureCompactKey.expandView.match_1",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u_2} → {Fallback : Type u_1} → (motive : Fallback ⊕ TemperatureCompactKey.Compact n Core → Sort u_3) → (x : Fallback ⊕ TemperatureCompactKey.Compact n Core) → ((raw : Fallback) → motive (Sum.inl raw)) → ((key : TemperatureCompactKey.Compact n Core) → motive (Sum.inr key)) → motive x",
+      "typeHash": "3a21e4e64c8424a61a2e06fcdf10e65d8218c879cb1d4d132f77a03dca8f3275",
+      "valueHash": "36ef025e1d0bc216926cac83d88c08191c7d4d76e2760dfb4443b19e9dac9432"
+    },
+    {
+      "name": "TemperatureCompactKey.fixture",
+      "kind": "definition",
+      "type": "List (TemperatureCompactKey.RecordId 2) → TemperatureCompactKey.Raw 2 Unit",
+      "typeHash": "ff6e39d1d246b4c83f9436e86aefc080b5db096a8bbe080c9c2340478bf459c7",
+      "valueHash": "a063d249c4c37dc3dd0cdad4bc5609265aa380bd29acae4da678ab4e76354f53"
+    },
+    {
+      "name": "TemperatureCompactKey.healthy_key_equiv",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {Core : Type u} {s t : TemperatureCompactKey.Raw n Core}, TemperatureCompactKey.Domain s → TemperatureCompactKey.Domain t → (TemperatureCompactKey.compact s = TemperatureCompactKey.compact t ↔ TemperatureCompactKey.checked s = TemperatureCompactKey.checked t)",
+      "typeHash": "88f288b9815408c2c9dcf0be6c67d57fb961e83aadc04549255cdba76301c863",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqKind",
+      "kind": "definition",
+      "type": "BEq TemperatureCompactKey.Kind",
+      "typeHash": "a28e43a10d2bdf77b7f53428d44aa825035f61d925f950eb29f6640f2e8f1cb8",
+      "valueHash": "764c1d3d87e798434c45dc0e88a3668c36bfbcab9f0d47599cef6587d42fd852"
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqKind.beq",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Kind → TemperatureCompactKey.Kind → Bool",
+      "typeHash": "e7b9e10e707ff3b2d200b81ffb8d5c7fd3c1408255bf4f0d6a98c04c3f762ba8",
+      "valueHash": "7586fb6f20cbcdd021cd8439bd43531661502d7769634cff31e72f84eb1356ba"
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqRecordId",
+      "kind": "definition",
+      "type": "{caps : Nat} → BEq (TemperatureCompactKey.RecordId caps)",
+      "typeHash": "e79584a63263f31ca11b69c1c0fcc4fd39d5e85ec03c8ee903374dae590311fc",
+      "valueHash": "a919df0ce52873e5909d7a14430b9433c14b3ffb016ace3eef8d9eb8205c2c47"
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqRecordId.beq",
+      "kind": "definition",
+      "type": "{caps : Nat} → TemperatureCompactKey.RecordId caps → TemperatureCompactKey.RecordId caps → Bool",
+      "typeHash": "f71c72fdd119b986d02784a4a029355c7e5856fc68e237c0a8406f3527fa0189",
+      "valueHash": "eacc21030e59bebc7d202ab397ad6b2ef41ba9650425a7e46536a15107ac144c"
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqRecordId.beq.match_1",
+      "kind": "definition",
+      "type": "{caps : Nat} → (motive : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.RecordId caps → Sort u_1) → (x x_1 : TemperatureCompactKey.RecordId caps) → ((a b : Fin caps) → motive (TemperatureCompactKey.RecordId.data a) (TemperatureCompactKey.RecordId.data b)) → (Unit → motive TemperatureCompactKey.RecordId.stop TemperatureCompactKey.RecordId.stop) → (Unit → motive TemperatureCompactKey.RecordId.summary TemperatureCompactKey.RecordId.summary) → ((x x_2 : TemperatureCompactKey.RecordId caps) → motive x x_2) → motive x x_1",
+      "typeHash": "d06da155f35f4fc2b1eadb9d736010a2d6c9b81eb1ef463def14920dcaa1407c",
+      "valueHash": "ae08f825d59dd2c3408f3c9a2f5721fec79e17abbf07f78bf0fb476ed4ac6955"
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqSegment",
+      "kind": "definition",
+      "type": "BEq TemperatureCompactKey.Segment",
+      "typeHash": "e297fb19381ef8f88a54598798a03dbf81810e908707e6b7cc4c7b64e7be977d",
+      "valueHash": "093ce2a23ab768ddf55b2cfa3430a6428f153b1b014004e7c7813973b5d4b168"
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqSegment.beq",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → TemperatureCompactKey.Segment → Bool",
+      "typeHash": "b50736886311e79a621c37cd0993bb069bfe22df6622ad8fdf25db9ebc5aa253",
+      "valueHash": "16f27cdac6d04e33807b9e6afeb193905a26106c05e298fc971e0ce65cc97c06"
+    },
+    {
+      "name": "TemperatureCompactKey.instBEqSegment.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureCompactKey.Segment → TemperatureCompactKey.Segment → Sort u_1) → (x x_1 : TemperatureCompactKey.Segment) → ((a a_1 : Nat) → (a_2 : TemperatureCompactKey.Kind) → (a_3 : Nat) → (a_4 : Bool) → (b b_1 : Nat) → (b_2 : TemperatureCompactKey.Kind) → (b_3 : Nat) → (b_4 : Bool) → motive { nextToken := a, committed := a_1, tail := a_2, used := a_3, sealed := a_4 } { nextToken := b, committed := b_1, tail := b_2, used := b_3, sealed := b_4 }) → ((x x_2 : TemperatureCompactKey.Segment) → motive x x_2) → motive x x_1",
+      "typeHash": "ff6a4c77bdff423f63571651439ae8e70994539b54f1a3bb64c2a60d9550dee3",
+      "valueHash": "417ad8ce56f08759c43550fbd7c69c94fe8b4f274c51bef381156886f490455f"
+    },
+    {
+      "name": "TemperatureCompactKey.instDecidableEqKind",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureCompactKey.Kind",
+      "typeHash": "ae98549f0e112248193c0752c1143b761d2c4b087f4ef4daf310995c9888779b",
+      "valueHash": "1ae080722b9e02967b5a443d4b8722ac80373f9d3672965f541a0027b25a9b7e"
+    },
+    {
+      "name": "TemperatureCompactKey.instDecidableEqRecordId",
+      "kind": "definition",
+      "type": "{caps : Nat} → DecidableEq (TemperatureCompactKey.RecordId caps)",
+      "typeHash": "9a00c0da743d0811cce85d7b78749557c6c56375a566d44aaadd5a197745a9fc",
+      "valueHash": "9900738182488fdaa1f3e47c70df03933a65f115683053617af63f2a3f918635"
+    },
+    {
+      "name": "TemperatureCompactKey.instDecidableEqRecordId.decEq",
+      "kind": "definition",
+      "type": "{caps : Nat} → (x x_1 : TemperatureCompactKey.RecordId caps) → Decidable (x = x_1)",
+      "typeHash": "618c8d82dbcad00a6e0811d4d890b9b4c39caf5057ae07c23084d8ec93605818",
+      "valueHash": "4fb70618c2ffe582c2a54ecb59825a030cd4dbdde959e3e220da74b334a2031f"
+    },
+    {
+      "name": "TemperatureCompactKey.instDecidableEqRecordId.decEq.match_1",
+      "kind": "definition",
+      "type": "{caps : Nat} → (motive : TemperatureCompactKey.RecordId caps → TemperatureCompactKey.RecordId caps → Sort u_1) → (x x_1 : TemperatureCompactKey.RecordId caps) → ((a b : Fin caps) → motive (TemperatureCompactKey.RecordId.data a) (TemperatureCompactKey.RecordId.data b)) → ((cap : Fin caps) → motive (TemperatureCompactKey.RecordId.data cap) TemperatureCompactKey.RecordId.stop) → ((cap : Fin caps) → motive (TemperatureCompactKey.RecordId.data cap) TemperatureCompactKey.RecordId.summary) → ((cap : Fin caps) → motive TemperatureCompactKey.RecordId.stop (TemperatureCompactKey.RecordId.data cap)) → (Unit → motive TemperatureCompactKey.RecordId.stop TemperatureCompactKey.RecordId.stop) → (Unit → motive TemperatureCompactKey.RecordId.stop TemperatureCompactKey.RecordId.summary) → ((cap : Fin caps) → motive TemperatureCompactKey.RecordId.summary (TemperatureCompactKey.RecordId.data cap)) → (Unit → motive TemperatureCompactKey.RecordId.summary TemperatureCompactKey.RecordId.stop) → (Unit → motive TemperatureCompactKey.RecordId.summary TemperatureCompactKey.RecordId.summary) → motive x x_1",
+      "typeHash": "211c0c7cd7ceac422fb27385433b6cb5696d9509626e217b0f07af1ad5e3887b",
+      "valueHash": "bd4eb7bd7a3cb2e16ee6bb5f6cfb5974f25cb999fafba71333ee398a9a8fa57f"
+    },
+    {
+      "name": "TemperatureCompactKey.instDecidableEqSegment",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureCompactKey.Segment",
+      "typeHash": "98c48bf28ad6abdf6cd17a477ccbfd7485019ad71179e76a1a42f1ca124280c2",
+      "valueHash": "85dcf5214bd605baa255cab4cafc39d42e34a26ccf64f82d2568909e88087604"
+    },
+    {
+      "name": "TemperatureCompactKey.instDecidableEqSegment.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureCompactKey.Segment) → Decidable (x = x_1)",
+      "typeHash": "cef9199e3f82677adc823b6523c8d0bc535b50c630951b63aa0f59677748595a",
+      "valueHash": "6a7296eb78f632baebb2fb0de7fea177f69b4b675e6dc8a4f6bc10d2094571ac"
+    },
+    {
+      "name": "TemperatureCompactKey.instDecidableEqSegment.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureCompactKey.Segment → TemperatureCompactKey.Segment → Sort u_1) → (x x_1 : TemperatureCompactKey.Segment) → ((a a_1 : Nat) → (a_2 : TemperatureCompactKey.Kind) → (a_3 : Nat) → (a_4 : Bool) → (b b_1 : Nat) → (b_2 : TemperatureCompactKey.Kind) → (b_3 : Nat) → (b_4 : Bool) → motive { nextToken := a, committed := a_1, tail := a_2, used := a_3, sealed := a_4 } { nextToken := b, committed := b_1, tail := b_2, used := b_3, sealed := b_4 }) → motive x x_1",
+      "typeHash": "e6fc6d21cd99aa6fc6c083e560d628893534f9aecf1966118d479aa9429f94f0",
+      "valueHash": "a058adac5108ab569405c81ed88e809aa02234bcd0352634904b5922fe126987"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprKind",
+      "kind": "definition",
+      "type": "Repr TemperatureCompactKey.Kind",
+      "typeHash": "c516c69b87e630aa4522ffd2b34183a8a9dd1681373b10ff744faaa9149cfaa2",
+      "valueHash": "b56f025eb8257c3efd89017e39a07e3bf85a373b7fcfa5f5769dfd663153edf9"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprKind.repr",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Kind → Nat → Format",
+      "typeHash": "d78efb8e82608f2d08d309eeac4842044d427514f278c087aac28daac43342ad",
+      "valueHash": "f8c75524f402ed012c766a1d26de167729c50957e391012252bd71e08e100dcc"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprKind.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureCompactKey.Kind → Sort u_1) → (x : TemperatureCompactKey.Kind) → (Unit → motive TemperatureCompactKey.Kind.absent) → (Unit → motive TemperatureCompactKey.Kind.committed) → (Unit → motive TemperatureCompactKey.Kind.pending) → motive x",
+      "typeHash": "0523e505d89fd7535fd92439c834443905a0959ebc13dcc082d488502ea95016",
+      "valueHash": "7f98f3bcd55b7a6dc3ff418af558761e1dbc04d5285ceb37ab8606761794a469"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprRecordId",
+      "kind": "definition",
+      "type": "{caps : Nat} → Repr (TemperatureCompactKey.RecordId caps)",
+      "typeHash": "f876a55e0f8acd47032a43f5ae7a66b412bfabb5d2bcb4753ce7af201ecff339",
+      "valueHash": "56b1bd9fe268a0d26dc0782af9b7cbc9a85edecacf1b2d44641aade59f63f95f"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprRecordId.repr",
+      "kind": "definition",
+      "type": "{caps : Nat} → TemperatureCompactKey.RecordId caps → Nat → Format",
+      "typeHash": "b0f8c64f228bbcbbfe2da8889a4bb9c53b66f045144175c3b281fef6f8b51e72",
+      "valueHash": "19e45cd496bc647252c8db2431ef9c69746723f561154419208d91078b7420a4"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprRecordId.repr.match_1",
+      "kind": "definition",
+      "type": "{caps : Nat} → (motive : TemperatureCompactKey.RecordId caps → Sort u_1) → (x : TemperatureCompactKey.RecordId caps) → ((a : Fin caps) → motive (TemperatureCompactKey.RecordId.data a)) → (Unit → motive TemperatureCompactKey.RecordId.stop) → (Unit → motive TemperatureCompactKey.RecordId.summary) → motive x",
+      "typeHash": "69a8911da274cac4e8c952ea342e780d484dc0a8179b0a526eed8da9a4d56d4a",
+      "valueHash": "44055391e6d8718f72d50311548d69524459567fb55bc42d5d3f92d7872443e6"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprSegment",
+      "kind": "definition",
+      "type": "Repr TemperatureCompactKey.Segment",
+      "typeHash": "cd665189bbcb0df7fbb84ffadcc36969e83642f06fb544e4d4e2f8fcc3216c98",
+      "valueHash": "0b921a5c7a089dfbf25f75e7ff10a13e5f884b7220e0b3dc585a33cbd2f19648"
+    },
+    {
+      "name": "TemperatureCompactKey.instReprSegment.repr",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Segment → Nat → Format",
+      "typeHash": "ead626a7e6b4d8ba77a7c460ba437e4328cb92b74b17fdd1d5a8b93031b0b9e2",
+      "valueHash": "c3f7179275ea8f7067c15e64d4688f0d9b8824b591524cee0efddaf09df885a5"
+    },
+    {
+      "name": "TemperatureCompactKey.kindFromMembership",
+      "kind": "definition",
+      "type": "Bool → Bool → TemperatureCompactKey.Kind",
+      "typeHash": "9f09b0a2b1d807c20e1de8ff82e53e3e128a158074edbcf49ab998fa0e05ba64",
+      "valueHash": "0df4183f6aefa567a83af1917561369531c515dfca71b1ea579f8123f8bd8632"
+    },
+    {
+      "name": "TemperatureCompactKey.kindPresent",
+      "kind": "definition",
+      "type": "TemperatureCompactKey.Kind → Bool",
+      "typeHash": "27674978de1db854dac72438c0fefb09cb4d806a14f1ad56b64b7210b86d1b83",
+      "valueHash": "c313f982c44a1cda6a88f9c112cf95bb7eb1749f7f6cc360ae93c830364613f2"
+    },
+    {
+      "name": "TemperatureCompactKey.kind_from_membership",
+      "kind": "theorem",
+      "type": "∀ (token committed : Nat) (presentBit pendingBit : Bool), (presentBit = true ↔ 0 < token) → (pendingBit = true ↔ committed < token) → TemperatureCompactKey.kindFromMembership presentBit pendingBit = TemperatureCompactKey.tokenKind token committed",
+      "typeHash": "c2df6bf35174633d71ec0fba0af85dff2771bcc538d58dcffb17a59ecf71cfe2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.member",
+      "kind": "definition",
+      "type": "{α : Type u} → [DecidableEq α] → List α → α → Bool",
+      "typeHash": "e685a267e79aea8b5695a43a07723e9596f44155f3b12dceb4d77b5a376c3ebd",
+      "valueHash": "7b82aa1c6d23e9ecbb46cacda7113602d326d8f4b222e10ea492cf9a9281959c"
+    },
+    {
+      "name": "TemperatureCompactKey.membership_iff",
+      "kind": "theorem",
+      "type": "∀ {α : Type u} [inst : DecidableEq α] (xs : List α) (value : α), TemperatureCompactKey.member xs value = true ↔ value ∈ xs",
+      "typeHash": "4d9b7536e6d137ac643bbdf35db119d93fa5f4f6e5d8c61877f00d7ddfcbe68e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.pendingSize",
+      "kind": "definition",
+      "type": "{n : Nat} → (TemperatureCompactKey.RecordId n → Bool) → Nat",
+      "typeHash": "23146e39b251104f4d692bb88fc87bcaf07dc0dc4b3b0574bcc4af999486b684",
+      "valueHash": "ce90733ee1dea3e82f038c97f7af2eb9246080c5b020a9dc8948dcb50d645eaf"
+    },
+    {
+      "name": "TemperatureCompactKey.pending_cardinality",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} (xs : List (TemperatureCompactKey.RecordId n)), xs.Nodup → TemperatureCompactKey.pendingSize (TemperatureCompactKey.member xs) = xs.length",
+      "typeHash": "61a4ab80c270a9d09fc03da70a406e0fec352aaab673e148c57fd7dd511a72af",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.presence_from_kind",
+      "kind": "theorem",
+      "type": "∀ (token committed : Nat), TemperatureCompactKey.kindPresent (TemperatureCompactKey.tokenKind token committed) = decide (0 < token)",
+      "typeHash": "b4ab52f9d8e7896f4163905f0746e372a0c63c4c0285712dade725bb81ad1bed",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.present",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → TemperatureCompactKey.Compact n Core → TemperatureCompactKey.RecordId n → Bool",
+      "typeHash": "889a21b5ca2b8a1f0aa0fb15eb89e4f583353d9269eabb627614f9092e05e7b8",
+      "valueHash": "aff91033c3334ae3712d092df5525a061947b180791086c7813674fb322afef4"
+    },
+    {
+      "name": "TemperatureCompactKey.reconstruct_checked",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw n Core}, TemperatureCompactKey.Domain s → TemperatureCompactKey.expand (TemperatureCompactKey.compact s) = TemperatureCompactKey.checked s",
+      "typeHash": "f289f0858bbaa34181f3cc5881907c8c74441d249ce3f1578b2778a94d8333c4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.reconstructs_view",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {Core : Type u} {Fallback : Type v} {valid : Bool} {s : TemperatureCompactKey.Raw n Core} {raw : Fallback}, (valid = true → TemperatureCompactKey.Domain s) → TemperatureCompactKey.expandView (TemperatureCompactKey.compactView valid s raw) = TemperatureCompactKey.checkedView valid s raw",
+      "typeHash": "b57edf69afc575f84214e1606d400b88eb6282414c0cd0fd69bdc02dd4da7fd4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.records",
+      "kind": "definition",
+      "type": "(caps : Nat) → List (TemperatureCompactKey.RecordId caps)",
+      "typeHash": "8969315fc78500bc32b649ce0348be818db3c3b6a39518ad5a01cd0b60a23170",
+      "valueHash": "2c37b1e9f12b87e81fee3bf752fa13541ade26db4b22dc8ea8342eff8aef96b3"
+    },
+    {
+      "name": "TemperatureCompactKey.records_complete",
+      "kind": "theorem",
+      "type": "∀ {caps : Nat} (r : TemperatureCompactKey.RecordId caps), r ∈ TemperatureCompactKey.records caps",
+      "typeHash": "97fe490ef47890068ba46e78616603cf7f25cb7d49e3c62e1798b928a6f23ac3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.records_distinct",
+      "kind": "theorem",
+      "type": "∀ (caps : Nat), (TemperatureCompactKey.records caps).Nodup",
+      "typeHash": "27f3e5fe69ce7664723bc6c72e8ab123417115acad18072ca2cae33c93667947",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.segmentVectors",
+      "kind": "definition",
+      "type": "List (List (TemperatureCompactKey.RecordId 2) × TemperatureCompactKey.Segment × TemperatureCompactKey.Segment × List TemperatureCompactKey.Kind × List TemperatureCompactKey.Kind)",
+      "typeHash": "599479d065628f1bb2a0b61b348ba2fb5c36e40d1904224d2e3f68f6bc14a7d8",
+      "valueHash": "a6ae1571aeee23460a60a72d31cbba6023b4d921bb9355bf880367a40145be20"
+    },
+    {
+      "name": "TemperatureCompactKey.shrink",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → TemperatureCompactKey.Checked n Core → TemperatureCompactKey.Compact n Core",
+      "typeHash": "0623b4eedbf438e7df18fa35155c568517e1be81f2670169f9ce7a8a93f878f5",
+      "valueHash": "c2528e06f089fb567d659abe721d9391407de1e0054f9313c873ab04c64f4cba"
+    },
+    {
+      "name": "TemperatureCompactKey.shrinkView",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u} → {Fallback : Type v} → Fallback ⊕ TemperatureCompactKey.Checked n Core → Fallback ⊕ TemperatureCompactKey.Compact n Core",
+      "typeHash": "0bf344b9615eb7a1265e2c96f063175749a917c3ff81249e46dc0c941dc64313",
+      "valueHash": "d2b956c02055d119a153eac67d64a1ff55f5b5fb1d966e07147aa1a7f2d7f244"
+    },
+    {
+      "name": "TemperatureCompactKey.shrinkView.match_1",
+      "kind": "definition",
+      "type": "{n : Nat} → {Core : Type u_2} → {Fallback : Type u_1} → (motive : Fallback ⊕ TemperatureCompactKey.Checked n Core → Sort u_3) → (x : Fallback ⊕ TemperatureCompactKey.Checked n Core) → ((raw : Fallback) → motive (Sum.inl raw)) → ((key : TemperatureCompactKey.Checked n Core) → motive (Sum.inr key)) → motive x",
+      "typeHash": "5900680a820bce1a7f3727376ea49a38c868b1a8096ab8321f240981c0d9545b",
+      "valueHash": "55e0888de66d55fa90cd8037aff17f99bc2e6e49a6ff7c72c2019ea1b51f505e"
+    },
+    {
+      "name": "TemperatureCompactKey.shrink_checked",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {Core : Type u} (s : TemperatureCompactKey.Raw n Core), TemperatureCompactKey.shrink (TemperatureCompactKey.checked s) = TemperatureCompactKey.compact s",
+      "typeHash": "abc3178c7e29f7a9957c24bc2a350fce742d87b6bcda851ce8cb9579d79a2e0c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.subsets",
+      "kind": "definition",
+      "type": "{α : Type u} → List α → List (List α)",
+      "typeHash": "53290009c5684f821cb3f62e2bc4d04355e4b5b617f54eff9a116ac7d07bc163",
+      "valueHash": "086cd08cec4ff582d471672e82266a6e7595b5522e240c9c3339961ade72c652"
+    },
+    {
+      "name": "TemperatureCompactKey.subsets.match_1",
+      "kind": "definition",
+      "type": "{α : Type u_1} → (motive : List α → Sort u_2) → (x : List α) → (Unit → motive []) → ((r : α) → (rest : List α) → motive (r :: rest)) → motive x",
+      "typeHash": "66f31653e260ffec94a1c8b6623031e39df8d4591ea39f9c2ed71c162b8e3acb",
+      "valueHash": "fca109a2509fe0742e2927bc9a1e0b14ddc6c92f24a7936297ab6845963859a2"
+    },
+    {
+      "name": "TemperatureCompactKey.tokenKind",
+      "kind": "definition",
+      "type": "Nat → Nat → TemperatureCompactKey.Kind",
+      "typeHash": "942fe6ee9b6964e06468872044ca565acf00e8ff25b65be07a6ff8567c5034c6",
+      "valueHash": "8b6d6e80ab1671fa2adec2b4b5d8367c11c9bf1af643efe49209be8b0039ff46"
+    },
+    {
+      "name": "TemperatureCompactKey.tokenVectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × TemperatureCompactKey.Kind × TemperatureCompactKey.Kind)",
+      "typeHash": "84a0fb42c0cb4a7084ff9dd5a30a43e20d5e868adee16b0c0406c1ad6d3be45e",
+      "valueHash": "fd9ca3994aebd5b6a1a98e3e1144b29ebe95b480d4022ac450821ad8f7971f58"
+    },
+    {
+      "name": "TemperatureCompactKey.token_classes",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw n Core}, TemperatureCompactKey.Domain s → ∀ (r : TemperatureCompactKey.RecordId n), (TemperatureCompactKey.expand (TemperatureCompactKey.compact s)).kinds r = (TemperatureCompactKey.checked s).kinds r",
+      "typeHash": "09d8e95de9d673c005f4dfa611f7c4b4bcf3c323e10c003136597a31fc8702b3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.trace_segments",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {Core : Type u} {s : TemperatureCompactKey.Raw n Core}, TemperatureCompactKey.Domain s → (TemperatureCompactKey.expand (TemperatureCompactKey.compact s)).segment = (TemperatureCompactKey.checked s).segment",
+      "typeHash": "76d8c1f89200797aa2b1a2ce905f4c45d5dbea5b28b8edb435a36e4d7f00bae4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureCompactKey.view_key_equiv",
+      "kind": "theorem",
+      "type": "∀ {n : Nat} {Core : Type u} {Fallback : Type v} {a b : Bool} {s t : TemperatureCompactKey.Raw n Core} {before after : Fallback}, (a = true → TemperatureCompactKey.Domain s) → (b = true → TemperatureCompactKey.Domain t) → (TemperatureCompactKey.compactView a s before = TemperatureCompactKey.compactView b t after ↔ TemperatureCompactKey.checkedView a s before = TemperatureCompactKey.checkedView b t after)",
+      "typeHash": "080cf76d8282d07f1f74e398524b7472ce81138d26a4f1470a18097a5cfe8dba",
+      "valueHash": null
+    },
+    {
+      "name": "match_153",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × TemperatureCompactKey.Kind × TemperatureCompactKey.Kind → Sort u_1) → (x : Nat × Nat × TemperatureCompactKey.Kind × TemperatureCompactKey.Kind) → ((fst fst_1 : Nat) → (original rebuilt : TemperatureCompactKey.Kind) → motive (fst, fst_1, original, rebuilt)) → motive x",
+      "typeHash": "9299a409e3ee5f5b0850cec8dceec78bb4fe3cc12b61c660d4e6106fc35f53fc",
+      "valueHash": "32f93a2fcd8be124f80d24089e272c8c72da4a4b88f1ffa52b8196bde54b24d1"
+    },
+    {
+      "name": "match_157",
+      "kind": "definition",
+      "type": "(motive : List (TemperatureCompactKey.RecordId 2) × TemperatureCompactKey.Segment × TemperatureCompactKey.Segment × List TemperatureCompactKey.Kind × List TemperatureCompactKey.Kind → Sort u_1) → (x : List (TemperatureCompactKey.RecordId 2) × TemperatureCompactKey.Segment × TemperatureCompactKey.Segment × List TemperatureCompactKey.Kind × List TemperatureCompactKey.Kind) → ((fst : List (TemperatureCompactKey.RecordId 2)) → (original rebuilt : TemperatureCompactKey.Segment) → (kinds rebuiltKinds : List TemperatureCompactKey.Kind) → motive (fst, original, rebuilt, kinds, rebuiltKinds)) → motive x",
+      "typeHash": "6efc48db1123c1353f04634180a6eb1ea837b7ba4097cd367a829a71c1e3d538",
+      "valueHash": "6620a98b448825bf174ffb3f08ce8b1f10a24a10416cd2c39f7d22d00733a42d"
+    }
+  ]
+}

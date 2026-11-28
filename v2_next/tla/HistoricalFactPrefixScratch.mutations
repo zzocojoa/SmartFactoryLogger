@@ -1,0 +1,79 @@
+mutation invalid mutex owner
+detects TypeOK
+only exact
+- /\ lock'=1 /\ h'=[h EXCEPT !.pc="reserve"]
++ /\ lock'=3 /\ h'=[h EXCEPT !.pc="reserve"]
+
+mutation ignore peer race
+detects BudgetBound
+only peer-race
+- /\ IF charged+Peer<=Capacity
++ /\ IF Peer<=Capacity
+
+mutation refund another owner
+detects Conservation
+only peer
+- /\ charged'=charged-h.held
++ /\ charged'=charged-h.held-peer.held
+
+mutation return credit while view remains
+detects LiveOwned
+only exact
+- !.bytes=0, !.window=FALSE]
++ !.bytes=0, !.window=TRUE]
+
+mutation restore skipped reservation accounting
+detects AdmissionBeforeUse
+only exact
+- THEN /\ charged'=charged+Scratch
+-                    /\ h'=[h EXCEPT !.pc="open", !.held=Scratch, !.leases=1]
++ THEN /\ charged'=charged
++                    /\ h'=[h EXCEPT !.pc="open", !.held=0, !.leases=0]
+
+mutation request beyond remaining prefix
+detects PrefixExtent
+only exact
+- !.target=(h.pos#Items), !.request=Min(Scratch,Items-h.pos),
++ !.target=(h.pos#Items), !.request=Scratch,
+
+mutation hash wrong byte order
+detects OrderedHash
+only exact
+- !.hashed=IF Mode=5 THEN @ ELSE @ \o h.chunk]
++ !.hashed=IF Mode=5 THEN @ ELSE @ \o <<0>>]
+
+mutation claim verified on digest mismatch
+detects NoFalseVerify
+only fault10
+- /\ h'=[h EXCEPT !.pc="done", !.verified=~h.error, !.reported=h.error]
++ /\ h'=[h EXCEPT !.pc="done", !.verified=TRUE, !.reported=h.error]
+
+mutation leave file context live
+detects CleanDone
+only exact
+- /\ h'=[h EXCEPT !.pc="acquireRelease", !.file=FALSE,
++ /\ h'=[h EXCEPT !.pc="acquireRelease", !.file=TRUE,
+
+mutation double refund
+detects ReleaseOnce
+only exact
+- !.held=0, !.releases=@+1]
++ !.held=0, !.releases=@+2]
+
+mutation swallow reported error
+detects ErrorReported
+only fault2
+- /\ h'=[h EXCEPT !.pc="done", !.verified=~h.error, !.reported=h.error]
++ /\ h'=[h EXCEPT !.pc="done", !.verified=~h.error, !.reported=FALSE]
+
+mutation allocate before handle identity gate
+detects GateOrder
+only fault3
+- /\ h'=[h EXCEPT !.pc=IF Mode=3 THEN "close" ELSE "allocate",
++ /\ h'=[h EXCEPT !.pc="allocate",
+
+mutation stall view cleanup
+detects Progress
+only exact
+- /\ h.pc="dropviews"
++ /\ h.pc="impossible"

@@ -1,0 +1,12 @@
+mutation conflate the pending and assigned record fields
+-   ⟨state.receipts.sticky, fun id => decide (id ∈ state.tokens.assigned), fun id => decide (id ∈ state.tokens.pending),
++   ⟨state.receipts.sticky, fun id => decide (id ∈ state.tokens.assigned), fun id => decide (id ∈ state.tokens.assigned),
+
+mutation let the actor branch on the erased first FIFO entry
+-   (rules.actorEffect action (project s), applyReceipt s.2 (rules.operation action (project s)) ready.2)
++   (if s.2.val.receipts.fifo.head? = some 0 then s.1 else rules.actorEffect action (project s),
++     applyReceipt s.2 (rules.operation action (project s)) ready.2)
+
+mutation advance the actor while leaving the raw receipt operation unapplied
+-   (rules.actorEffect action (project s), applyReceipt s.2 (rules.operation action (project s)) ready.2)
++   (rules.actorEffect action (project s), s.2)

@@ -1,0 +1,47 @@
+mutation lose one-byte growth probe
+- def readCapacity (n : Nat) : Nat := n+1
++ def readCapacity (n : Nat) : Nat := n
+
+mutation underreserve one text unit
+- def read_bundled_git_commit (n : Nat) : Nat := 13 * (n+1) + 512
++ def read_bundled_git_commit (n : Nat) : Nat := 12 * (n+1) + 512
+
+mutation underreserve diagnostic fixed margin
+- def read_bundled_git_commit (n : Nat) : Nat := 13 * (n+1) + 512
++ def read_bundled_git_commit (n : Nat) : Nat := 13 * (n+1) + 511
+
+mutation underreserve retained validated SHA
+- def resultCredit : Nat := 40
++ def resultCredit : Nat := 39
+
+mutation lose independent other credit
+- def combinedReservation (n other : Nat) : Nat := other + read_bundled_git_commit n + resultCredit
++ def combinedReservation (n other : Nat) : Nat := read_bundled_git_commit n + resultCredit
+
+mutation accept truncated file before parsing
+- def sizeAccepted (n observed : Nat) : Bool := observed == n
++ def sizeAccepted (n observed : Nat) : Bool := decide (observed≤n)
+
+mutation accept growth probe as exact file
+- def sizeAccepted (n observed : Nat) : Bool := observed == n
++ def sizeAccepted (n observed : Nat) : Bool := decide (observed≤n+1)
+
+mutation parse without admission
+- def parseAllowed (n observed : Nat) (admission : Bool) : Bool := admission && sizeAccepted n observed
++ def parseAllowed (n observed : Nat) (admission : Bool) : Bool := sizeAccepted n observed
+
+mutation reject exact per-call capacity
+- def perCallAccepted (n limit : Nat) : Bool := decide (read_bundled_git_commit n ≤ limit)
++ def perCallAccepted (n limit : Nat) : Bool := decide (read_bundled_git_commit n < limit)
+
+mutation shared admission ignores independently held contents
+- def sharedAccepted (n other limit : Nat) : Bool := decide (combinedReservation n other ≤ limit)
++ def sharedAccepted (n other limit : Nat) : Bool := decide (read_bundled_git_commit n + resultCredit ≤ limit)
+
+mutation reject exact shared capacity
+- def sharedAccepted (n other limit : Nat) : Bool := decide (combinedReservation n other ≤ limit)
++ def sharedAccepted (n other limit : Nat) : Bool := decide (combinedReservation n other < limit)
+
+mutation coverage omits zero-sized sources
+-   ((List.range (bound+1)) ++ [128,1024,65536]).flatMap fun n =>
++   (((List.range (bound+1)).filter (fun n => n != 0)) ++ [128,1024,65536]).flatMap fun n =>

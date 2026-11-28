@@ -1,0 +1,33 @@
+spec ConfigurationSnapshotLifetime.tla
+check INVARIANTS TypeOK CapacityBound Conservation NoBorrowCharge Preallocation FreshOwned ScratchOwned OutputOwned FrozenInput Once EndClean ResultContract
+check PROPERTIES Progress
+reach Success | exact
+reach ContentDenied | zero
+reach ContentDenied | percall
+reach ScratchDenied | scratch-denied
+reach Nested | exact
+reach ReturnedOwned | exact
+reach FrameHeld | construction-error
+reach FrameHeld | caller-error
+reach FrameHeld | serialize-error
+reach RetainedOnly | retained-output
+reach ReplacementUsed | replacement
+reach FailedClean | scratch-error-first
+reach FailedClean | scratch-error-second
+reach FailedClean | invalid-input
+run zero | Capacity=0 Base=0 Borrowed=0 ReplaceInput=FALSE LimitOK=TRUE Mode=0
+run scratch-denied | Capacity=1 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=0
+run exact | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=0
+run above | Capacity=3 Base=0 Borrowed=3 ReplaceInput=FALSE LimitOK=TRUE Mode=0
+run peer | Capacity=5 Base=3 Borrowed=5 ReplaceInput=FALSE LimitOK=TRUE Mode=0
+run peer-denied | Capacity=4 Base=3 Borrowed=5 ReplaceInput=FALSE LimitOK=TRUE Mode=0
+run percall | Capacity=5 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=FALSE Mode=0
+run replacement | Capacity=2 Base=0 Borrowed=3 ReplaceInput=TRUE LimitOK=TRUE Mode=0
+run scratch-error-first | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=1
+run construction-error | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=2
+run scratch-error-second | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=3
+run caller-error | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=4
+run serialize-error | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=5
+run retained-output | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=6
+run peer-retention | Capacity=5 Base=3 Borrowed=5 ReplaceInput=TRUE LimitOK=TRUE Mode=6
+run invalid-input | Capacity=2 Base=0 Borrowed=1 ReplaceInput=FALSE LimitOK=TRUE Mode=7

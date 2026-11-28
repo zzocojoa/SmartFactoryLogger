@@ -1,0 +1,203 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.RealtimeCsvProfileBudget",
+  "declarations": [
+    {
+      "name": "RealtimeCsvProfileBudget.Invariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "6a79f77b25af8f6c653b97a7725c0f1424ec2334543894b294eca07fd87241d4",
+      "valueHash": "9d6e6c0be31704f6e94d6d674678d35391b8988d72969707ecbc35f90ba41372"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.admitted",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool → Nat → Bool",
+      "typeHash": "fdac36268d6fbb3b25cde11d61254132b2f3fd5e13d07de1e1e68ee32775c817",
+      "valueHash": "9ef518b59faa4df38a359d1ea7563f26f23078a71e736039df28bbc873997e4e"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.asciiGrowthMax",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "96e6a6902cbc3e7f89214bf1b804efab5cd44518827522cbfef5b069ac22924e",
+      "valueHash": "3864c7d96470f586bde626875ad39627daa8104f29fef488844f592fd53ceb98"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.asciiSteadyMax",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "96e6a6902cbc3e7f89214bf1b804efab5cd44518827522cbfef5b069ac22924e",
+      "valueHash": "446f6ebf3039d4d0920ffc9d1d112d319d578d97f65d1de73f48a0d6ae4f3e7f"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.ascii_growth_phase",
+      "kind": "theorem",
+      "type": "∀ (n h p line previous saved header c fixed : Nat), h ≤ n → p ≤ RealtimeCsvProfileBudget.capacity n → line ≤ n → previous ≤ n → saved ≤ n → header ≤ h → c ≤ 6 * p → fixed ≤ 262144 → RealtimeCsvProfileBudget.growthTotal line previous saved header c fixed ≤ RealtimeCsvProfileBudget._realtime_csv_workspace n h true",
+      "typeHash": "f9a82a98b939fa3ba0dfd16820367b3ffeda7931f70c557aff385505dca3a588",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.ascii_steady_phase",
+      "kind": "theorem",
+      "type": "∀ (n h physical previous header c fixed : Nat), h ≤ n → physical ≤ 2 * n → previous ≤ n → header ≤ h → c ≤ 4 * RealtimeCsvProfileBudget.capacity n → fixed ≤ 262144 → RealtimeCsvProfileBudget.liveTotal physical previous header c fixed ≤ 3 * n + h + 4 * RealtimeCsvProfileBudget.capacity n + fixed ∧ 3 * n + h + 4 * RealtimeCsvProfileBudget.capacity n + fixed ≤ RealtimeCsvProfileBudget._realtime_csv_workspace n h true",
+      "typeHash": "c4925366418d35c748e324853eecdae7a4d025c4b855e6645721ef17ba9ed89e",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.badInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d010e549811303fcaec68c6f0b2d02ac62b946af8a249f100e99aa2248d38356",
+      "valueHash": "a80585d040895dd41b3c79d2b6d2e8aedef1656d9115666d3cfccda578e92b0b"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.badInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat × Nat) → ((n h saved current p : Nat) → motive (n, h, saved, current, p)) → motive x",
+      "typeHash": "2284897f2a480f9a3528d5a643e555cc3e091518eb5f6a299dad9359b281f4e0",
+      "valueHash": "eb90bc966d332081718a5d3a2aeff91b644cc66c92ee473970d7fdf44f1cc1ee"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.boundedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d010e549811303fcaec68c6f0b2d02ac62b946af8a249f100e99aa2248d38356",
+      "valueHash": "cde5b9bcbc6f8063c65d31cc12648ebb4fc8a94ff5211b2f7b3045c1efb459df"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.capacity",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "b484844eae63d6d18dfaf7287e9784943d8c091e201ed4df2af690be04129bc7",
+      "valueHash": "7df98402a4bc3410d8e1a51906929e4c222dab7fc3a020896faf870fd831188c"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.capacity_covers",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), max 1 n ≤ RealtimeCsvProfileBudget.capacity n",
+      "typeHash": "5ad4ee5df7551df4eb7b81afc5ca51a9736b0a06d64d9579f97ac44f9d315c95",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.capacity_minimum",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), 4096 ≤ RealtimeCsvProfileBudget.capacity n",
+      "typeHash": "40abab3242b85aa25064aeaa2a07a69bed55f40d0cd699d48f171c0a25d569f2",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.exact_quota",
+      "kind": "theorem",
+      "type": "∀ (n h : Nat) (ascii_only : Bool), RealtimeCsvProfileBudget.admitted n h ascii_only (RealtimeCsvProfileBudget._realtime_csv_workspace n h ascii_only) = true",
+      "typeHash": "094143545eec3fc270c50be8b70bf3b2c37751aa90aa2851eeb8d4944e7c28c2",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.fixedAllowance",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "4412fc626c9b1dac94e85f686d4ec060592cc41e4be09121bb0c99e0f7f55b19"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.genericGrowthMax",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "2fe807779b248e662d7b619ccd8d55f5a2958df64bce89f7e382846cc578f022",
+      "valueHash": "a554e97066857d2270375a71ea2e0a49c464f6b6d0cd143daf85d15aa340687b"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.genericSteadyMax",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "96e6a6902cbc3e7f89214bf1b804efab5cd44518827522cbfef5b069ac22924e",
+      "valueHash": "6936af32a924f4fa7208a246746ec4fca54ce6f4791c38bd1fc796c980ad3cd3"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.generic_growth_phase",
+      "kind": "theorem",
+      "type": "∀ (n h saved current p line previous prefixContents header c fixed : Nat), h ≤ n → saved + current ≤ n → p ≤ 2 * current → p ≤ RealtimeCsvProfileBudget.capacity n → line ≤ 4 * n → previous ≤ 4 * n → prefixContents ≤ 4 * saved → header ≤ 4 * h → c ≤ 6 * p → fixed ≤ 262144 → RealtimeCsvProfileBudget.growthTotal line previous prefixContents header c fixed ≤ RealtimeCsvProfileBudget._realtime_csv_workspace n h false",
+      "typeHash": "2492761579e790736c78d03dc0e25b2cd0bb8f640c7046b7b8564c362564167c",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.generic_parsing_and_initial_phase",
+      "kind": "theorem",
+      "type": "∀ (n h line cells previous header c fixed : Nat), h ≤ n → line ≤ 4 * n → cells ≤ 4 * n → previous ≤ 4 * n → header ≤ 4 * h → c ≤ 4 * RealtimeCsvProfileBudget.capacity n → fixed ≤ 262144 → RealtimeCsvProfileBudget.parsingTotal line cells previous header c fixed ≤ RealtimeCsvProfileBudget._realtime_csv_workspace n h false",
+      "typeHash": "95ee5e019bddef228b051a300defe4b7187fe73a3145a85893cbf3dfbc06a4fc",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.generic_physical_phase",
+      "kind": "theorem",
+      "type": "∀ (n h physical previous header c fixed : Nat), h ≤ n → physical ≤ 8 * n → previous ≤ 4 * n → header ≤ 4 * h → c ≤ 4 * RealtimeCsvProfileBudget.capacity n → fixed ≤ 262144 → RealtimeCsvProfileBudget.liveTotal physical previous header c fixed ≤ RealtimeCsvProfileBudget._realtime_csv_workspace n h false",
+      "typeHash": "179de55fc80a406d6b756082e6cb01b09526b06c013900831360953beee44fa8",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.growthTotal",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "198a93d6048c0e810ed40f773bc3365b623740920af5a170e1af6566e22e2c1e",
+      "valueHash": "1ea14fe7fd2af0d329630358eef7d45bfb55d531b34c06d80597bc49103783cf"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(n h saved current p : Nat) → Decidable (RealtimeCsvProfileBudget.Invariant n h saved current p)",
+      "typeHash": "5ee163be26e48dbbea758068b8e8b0b4e3c16a4cb7b93c9fa4b56f7f7d519be4",
+      "valueHash": "1b6a4cf3cec5c478bf1e063a7c1931e7dc637ae48fe3521433b51bc0c6a2a010"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.liveTotal",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "dac0984215a1bd1f1a984b055b0f46f1e52a8f1a28aa85317424306f548f675e",
+      "valueHash": "04c12ea874050431dff9cc6da9ba54c52521c680eebf854e58a2f3cf90c67c5f"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.one_byte_short",
+      "kind": "theorem",
+      "type": "∀ (n h : Nat) (ascii_only : Bool), RealtimeCsvProfileBudget.admitted n h ascii_only (RealtimeCsvProfileBudget._realtime_csv_workspace n h ascii_only - 1) = false",
+      "typeHash": "f80e08abcfbd112beef72215f0f38c2f2425e76e6a2b5639a640e35b3f38b83c",
+      "valueHash": null
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.parsingTotal",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "7cd37d188abdfc2355debb917da4eb890b6cfec3d92930ce16ecdc96de13e829",
+      "valueHash": "6f35ec52bbb6570e0855e33e77f9ec946fdeff759253365244933cce769eea17"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.vectorInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Bool)",
+      "typeHash": "f8617916f60a42b0c86ef76968a8467984f2c2d654a9a2e3f059bf67257cac2b",
+      "valueHash": "e3229e88790ea7fa9965a13940ea5d2a9647e233483ecd3ff56098635a83f4af"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.vectors",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "9b9d3a3c5e2d9ff36c6956aaa0b87c05630cdbad01be9ef430e7e771f58fb822"
+    },
+    {
+      "name": "RealtimeCsvProfileBudget.workspace",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Bool → Nat",
+      "typeHash": "dfe06bb46ab13857df36d381cd90295b12f126a4440f8672255114f24038d5fb",
+      "valueHash": "910187409d30989ce05e07be3bb3fca8b94a9070121edd069da48f64c1a11463"
+    },
+    {
+      "name": "match_75",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Bool → Sort u_1) → (x : Nat × Nat × Bool) → ((n h : Nat) → (a : Bool) → motive (n, h, a)) → motive x",
+      "typeHash": "f1beac93ce29ef8eb3b497184bc4c74454a3c5a5daaea420327f1440d2aa2b99",
+      "valueHash": "ce0118241f19d642063b1c0940fbab2003696ba098cb92a2fe198da4e7199c46"
+    }
+  ]
+}

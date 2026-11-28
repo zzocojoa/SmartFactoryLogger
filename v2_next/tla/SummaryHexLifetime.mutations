@@ -1,0 +1,107 @@
+mutation call index skips outside finite domain
+detects TypeOK
+only exact
+- /\ h'=[h EXCEPT !.i=@+1, !.readReturned=FALSE, !.admitted=FALSE, !.rendered=FALSE,
++ /\ h'=[h EXCEPT !.i=@+2, !.readReturned=FALSE, !.admitted=FALSE, !.rendered=FALSE,
+
+mutation ledger refund without returning charge
+detects Budget
+only exact
+- /\ h'=[h EXCEPT !.charged=@-h.hex, !.hex=0, !.hexHeld=FALSE, !.hexRefunds=@+1, !.pc="caller"]
++ /\ h'=[h EXCEPT !.charged=@, !.hex=0, !.hexHeld=FALSE, !.hexRefunds=@+1, !.pc="caller"]
+
+mutation restore original missing hex reservation
+detects QuotaCoversText
+only exact
+-       ELSE h'=[h EXCEPT !.hexCalls=@+1, !.requested=@+Hex, !.hex=Amount, !.charged=@+Amount,
++       ELSE h'=[h EXCEPT !.hexCalls=@+1, !.requested=@+Hex, !.hex=0, !.charged=@,
+
+mutation keep read window during hex phase
+detects SeparatePhases
+only exact
+- /\ h'=[h EXCEPT !.charged=@-h.read, !.read=0, !.readHeld=FALSE, !.readRefunds=@+1,
++ /\ h'=[h EXCEPT !.charged=@-h.read, !.read=0, !.readHeld=TRUE, !.readRefunds=@,
+
+mutation charge borrowed canonical string again
+detects NoDoubleCharge
+only exact
+-       ELSE h'=[h EXCEPT !.hexCalls=@+1, !.requested=@+Hex, !.hex=Amount, !.charged=@+Amount,
++       ELSE h'=[h EXCEPT !.hexCalls=@+1, !.requested=@+2*Hex, !.hex=Amount, !.charged=@+Amount,
+
+mutation render before grant check
+detects GrantBeforeRender
+only exact
+-                          !.hexHeld=TRUE, !.hexLeases=@+1, !.grant=Give, !.pc="check"]
++                          !.hexHeld=TRUE, !.hexLeases=@+1, !.grant=Give, !.pc="render"]
+
+mutation accept short grant
+detects NoRenderAfterDenial
+only short
+- /\ IF Mode=1 \/ h.grant>=Hex
++ /\ IF TRUE
+
+mutation omit local text clearing
+detects CleanupBeforeRefund
+only exact
+- Local == /\ h.pc="local" /\ h'=[h EXCEPT !.actual=FALSE, !.pc="hexRefund"]
++ Local == /\ h.pc="local" /\ h'=[h EXCEPT !.pc="hexRefund"]
+
+mutation omit child frame clearing
+detects CleanupBeforeRefund
+only errors
+- Frames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frame=FALSE, !.pc="local"]
++ Frames == /\ h.pc="frames" /\ h'=[h EXCEPT !.pc="local"]
+
+mutation omit read window release
+detects CleanupBeforeRefund
+only exact
+- ReadClean == /\ h.pc="readClean" /\ h'=[h EXCEPT !.readLive=FALSE, !.pc="readRefund"]
++ ReadClean == /\ h.pc="readClean" /\ h'=[h EXCEPT !.pc="readRefund"]
+
+mutation return newly rendered text
+detects CanonicalOnly
+only exact
+-        THEN h'=[h EXCEPT !.output=IF Kind="summary" THEN 1 ELSE 0, !.outcome="success", !.pc="finish"]
++        THEN h'=[h EXCEPT !.output=2, !.outcome="success", !.pc="finish"]
+
+mutation turn mismatched hash into success
+detects CorrectOutcome
+only mismatch
+-        ELSE h'=[h EXCEPT !.outcome="mismatch", !.pc="finish"]
++        ELSE h'=[h EXCEPT !.outcome="success", !.pc="finish"]
+
+mutation replace original child error
+detects SameFailure
+only errors
+- Frames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frame=FALSE, !.pc="local"]
++ Frames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frame=FALSE, !.error=0, !.pc="local"]
+
+mutation clear existing context
+detects SameFailure
+only errors
+- Frames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frame=FALSE, !.pc="local"]
++ Frames == /\ h.pc="frames" /\ h'=[h EXCEPT !.frame=FALSE, !.context=FALSE, !.pc="local"]
+
+mutation swallow original error
+detects FailurePropagates
+only errors
+-        THEN h'=[h EXCEPT !.outcome="error", !.pc="finish"]
++        THEN h'=[h EXCEPT !.outcome="mismatch", !.pc="finish"]
+
+mutation refund twice
+detects RefundOnce
+only exact
+- /\ h'=[h EXCEPT !.charged=@-h.hex, !.hex=0, !.hexHeld=FALSE, !.hexRefunds=@+1, !.pc="caller"]
++ /\ h'=[h EXCEPT !.charged=@-h.hex, !.hex=0, !.hexHeld=FALSE, !.hexRefunds=@+2, !.pc="caller"]
+
+mutation retain text into later call
+detects RepeatedClean
+only repeated
+- /\ h'=[h EXCEPT !.finished=@+1, !.pc=IF h.i=Calls THEN "done" ELSE "start"]
++ /\ h'=[h EXCEPT !.finished=@+1, !.actual=TRUE, !.pc=IF h.i=Calls THEN "done" ELSE "start"]
+
+mutation local cleanup permanently stalls
+detects Progress
+only exact
+- Local == /\ h.pc="local" /\ h'=[h EXCEPT !.actual=FALSE, !.pc="hexRefund"]
++ Local == /\ h.pc="local" /\ UNCHANGED h

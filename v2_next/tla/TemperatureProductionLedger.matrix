@@ -1,0 +1,31 @@
+# Bounded mutex API protocol; each checker capped externally at120 seconds.
+spec TemperatureProductionLedger.tla
+check INVARIANTS TypeOK IndependentBoundary DispositionConservation ClosureAndSnapshotTruth RangeBudget RangeTruth RangePartition PublicationAccounting
+check PROPERTIES InvalidRequestsDoNotMutate ClaimIdentityStable CallsReturn
+reach ProducedBeforeResolution | mixed3-cap2
+reach OutOfOrderResolved | mixed3-cap2
+reach ClosedPending | mixed3-cap2
+reach LateSettlement | mixed3-cap2
+reach RejectedForeign | mixed3-cap2
+reach RejectedDuplicate | mixed3-cap2
+reach RejectedBadStatus | mixed3-cap2
+reach RejectedBadSequence | mixed3-cap2
+reach RejectedClosedBegin | mixed3-cap2
+reach BoundReached | mixed3-cap2
+reach OmissionExposed | rejected3-cap1
+reach CompressedRange | disabled3-cap1
+reach ClaimRetried | mixed3-cap2
+reach FailedPublicationRetained | mixed3-cap2
+reach Acknowledged | mixed3-cap2
+reach RejectedBadAcknowledgment | mixed3-cap2
+reach ClosedResolvedUnpublished | mixed3-cap2
+reach LostTicketPending | lost1
+reach EmptyClosed | empty0
+run empty0 | Items=0 Cap=0 After=0 Pattern="mixed" Generations="same" LoseTicket=FALSE
+run single1-cap0 | Items=1 Cap=0 After=0 Pattern="disabled" Generations="same" LoseTicket=FALSE
+run accepted1-cap0 | Items=1 Cap=0 After=0 Pattern="accepted" Generations="same" LoseTicket=FALSE
+run mixed3-cap2 | Items=3 Cap=2 After=0 Pattern="mixed" Generations="split" LoseTicket=FALSE
+run rejected3-cap1 | Items=3 Cap=1 After=7 Pattern="rejected" Generations="split" LoseTicket=FALSE
+run disabled3-cap1 | Items=3 Cap=1 After=0 Pattern="disabled" Generations="same" LoseTicket=FALSE
+run actual4096-items4 | Items=4 Cap=4096 After=7 Pattern="mixed" Generations="split" LoseTicket=FALSE
+run lost1 | Items=1 Cap=1 After=0 Pattern="disabled" Generations="same" LoseTicket=TRUE

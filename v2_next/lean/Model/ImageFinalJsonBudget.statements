@@ -1,0 +1,308 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.ImageFinalJsonBudget",
+  "declarations": [
+    {
+      "name": "ImageFinalJsonBudget.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.aggregate",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "52524a20dd8645f966568b810e55d841878a51e7b9466701632996383a9ef86f"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.b",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "0b9c6c73e77f14fcb3a1e387766bbd4ad59c867474c8907bca1af5d26f0f6364"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.buffer1",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "ee038f490e6cf3f0e231a2ca512a29e7d0270f7d9371986a32ff8d8bd0d62a02"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.buffer2",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "456a4bf69a91a3f7fe5da334e26f75206f42bc28741c0d5d5d2bdbcd6cf6bb27"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.c",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "af471d123b9bd61486bfeecbc7679ddd6d4b6acf15924205ed2abf52f961a7d5"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : ImageFinalJsonBudget.Input → Sort u} → (t : ImageFinalJsonBudget.Input) → ((c w b chunks aggregate expanded utf8 buffer1 buffer2 : Nat) → motive { c := c, w := w, b := b, chunks := chunks, aggregate := aggregate, expanded := expanded, utf8 := utf8, buffer1 := buffer1, buffer2 := buffer2 }) → motive t",
+      "typeHash": "506afe646106e98a2c20e36d748daca1eeda51d5c1c801feb83da4488e456b15",
+      "valueHash": "10edc9309ef179f1173e2deea3b1be5554afeaac921dd7e776dd28ae18a4063e"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.chunks",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "4b08cf6d17eac738507ae183d071507db1560723aab58f6a2a8686073ae052f3"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.ctorIdx",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "59c3c18703524377bec229895b1380cc0bb33a39b2047a0819faffef8c6c127b",
+      "valueHash": "e4ff5e70a8d3abb7bdbf81a905aec207780b986a700b750e134efa93c1a89550"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.expanded",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "22f5ab4db5895ba02946eab843c663019351e95d88499b49572e587127cd7ce9"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → ImageFinalJsonBudget.Input",
+      "typeHash": "60c02431a3b177a25e2ca1c60930e74dc73938722d4e70f056d1e3d33cc6b527",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {c w b chunks aggregate expanded utf8 buffer1 buffer2 c_1 w_1 b_1 chunks_1 aggregate_1 expanded_1 utf8_1 buffer1_1 buffer2_1 : Nat}, { c := c, w := w, b := b, chunks := chunks, aggregate := aggregate, expanded := expanded, utf8 := utf8, buffer1 := buffer1, buffer2 := buffer2 } = { c := c_1, w := w_1, b := b_1, chunks := chunks_1, aggregate := aggregate_1, expanded := expanded_1, utf8 := utf8_1, buffer1 := buffer1_1, buffer2 := buffer2_1 } → c = c_1 ∧ w = w_1 ∧ b = b_1 ∧ chunks = chunks_1 ∧ aggregate = aggregate_1 ∧ expanded = expanded_1 ∧ utf8 = utf8_1 ∧ buffer1 = buffer1_1 ∧ buffer2 = buffer2_1",
+      "typeHash": "a0dd6a20cc68583bf243913e4f604ab791c1e3aac13e8b69d9ed07039eda6e10",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (c w b chunks aggregate expanded utf8 buffer1 buffer2 c_1 w_1 b_1 chunks_1 aggregate_1 expanded_1 utf8_1 buffer1_1 buffer2_1 : Nat), ({ c := c, w := w, b := b, chunks := chunks, aggregate := aggregate, expanded := expanded, utf8 := utf8, buffer1 := buffer1, buffer2 := buffer2 } = { c := c_1, w := w_1, b := b_1, chunks := chunks_1, aggregate := aggregate_1, expanded := expanded_1, utf8 := utf8_1, buffer1 := buffer1_1, buffer2 := buffer2_1 }) = (c = c_1 ∧ w = w_1 ∧ b = b_1 ∧ chunks = chunks_1 ∧ aggregate = aggregate_1 ∧ expanded = expanded_1 ∧ utf8 = utf8_1 ∧ buffer1 = buffer1_1 ∧ buffer2 = buffer2_1)",
+      "typeHash": "80824be3aa373ed81b65fa8c5db00d407140c3c4ad399c46820f3ed8aa9bffdd",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {c w b chunks aggregate expanded utf8 buffer1 buffer2 c' w' b' chunks' aggregate' expanded' utf8' buffer1' buffer2' : Nat} → { c := c, w := w, b := b, chunks := chunks, aggregate := aggregate, expanded := expanded, utf8 := utf8, buffer1 := buffer1, buffer2 := buffer2 } = { c := c', w := w', b := b', chunks := chunks', aggregate := aggregate', expanded := expanded', utf8 := utf8', buffer1 := buffer1', buffer2 := buffer2' } → (c = c' → w = w' → b = b' → chunks = chunks' → aggregate = aggregate' → expanded = expanded' → utf8 = utf8' → buffer1 = buffer1' → buffer2 = buffer2' → P) → P",
+      "typeHash": "6a00827567c0d4dc54b9d670b4211d9ca59c8a37e5f6b9afb20673484406c043",
+      "valueHash": "ffd7bd38c23c3ab86c39a94377db1f87affbd54b2a11acef0ab19fb931f8db71"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (c w b chunks aggregate expanded utf8 buffer1 buffer2 : Nat), sizeOf { c := c, w := w, b := b, chunks := chunks, aggregate := aggregate, expanded := expanded, utf8 := utf8, buffer1 := buffer1, buffer2 := buffer2 } = 1 + sizeOf c + sizeOf w + sizeOf b + sizeOf chunks + sizeOf aggregate + sizeOf expanded + sizeOf utf8 + sizeOf buffer1 + sizeOf buffer2",
+      "typeHash": "5519f37d1f3ccee0a68e08acd1cfbe00bf28cb4d37a59c6063d30c2891fbdd27",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : ImageFinalJsonBudget.Input} → t = t' → ImageFinalJsonBudget.Input.noConfusionType P t t'",
+      "typeHash": "dd06d2e5bd641749e4b78a22c321fb296992b23d7e5f7ccc619f2bb4611bb856",
+      "valueHash": "94bad59bb534b331db5ce1b43eb89ff118e18ed9d32bfd2c368b268b00f53e73"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → ImageFinalJsonBudget.Input → ImageFinalJsonBudget.Input → Sort u",
+      "typeHash": "198b5010a676010469557e0cf302614efa550e5cc07e515c34483c93351e5a56",
+      "valueHash": "2c96537485fc6dd60817c4ae804886e9b9b289361dcf84f5b91ee25afc441251"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : ImageFinalJsonBudget.Input → Sort u} → ((c w b chunks aggregate expanded utf8 buffer1 buffer2 : Nat) → motive { c := c, w := w, b := b, chunks := chunks, aggregate := aggregate, expanded := expanded, utf8 := utf8, buffer1 := buffer1, buffer2 := buffer2 }) → (t : ImageFinalJsonBudget.Input) → motive t",
+      "typeHash": "64ccbef0f15fe781ef33ff4491974f81530046a49d327ab2df3744eab8af2808",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : ImageFinalJsonBudget.Input → Sort u} → (t : ImageFinalJsonBudget.Input) → ((c w b chunks aggregate expanded utf8 buffer1 buffer2 : Nat) → motive { c := c, w := w, b := b, chunks := chunks, aggregate := aggregate, expanded := expanded, utf8 := utf8, buffer1 := buffer1, buffer2 := buffer2 }) → motive t",
+      "typeHash": "506afe646106e98a2c20e36d748daca1eeda51d5c1c801feb83da4488e456b15",
+      "valueHash": "2efe65ae7425c7675dec0d566bbd8f079c57c7d96656ba82b7bb8392b6ddd7e4"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.utf8",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "2f406d8301b2b30b1391ca5f129601e72c3dbfee952d26aa6e4f2a0ab3c9c92c"
+    },
+    {
+      "name": "ImageFinalJsonBudget.Input.w",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "9b3f792c746ee85508dfd8ad8ddc85d6e6b9aa25e21447731b1f69372b9f4786",
+      "valueHash": "1f1e95b32168f34545a9993b274ca402ec44c70fa4cfab6bc7132579c28e87eb"
+    },
+    {
+      "name": "ImageFinalJsonBudget.RenderAdmissible",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Prop",
+      "typeHash": "fa88b9216e8d5e9e7852d00c7cc06a5b9aace9570f5db8dc4858dfb3c1b6398b",
+      "valueHash": "b7b2c461034e321a91d78a5fc534ce67b7c7f570767e33b47ae3a201b9534462"
+    },
+    {
+      "name": "ImageFinalJsonBudget.WriteAdmissible",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Prop",
+      "typeHash": "fa88b9216e8d5e9e7852d00c7cc06a5b9aace9570f5db8dc4858dfb3c1b6398b",
+      "valueHash": "7223b0087be3f30829cf5ba70070cc3ebefe3394df7763b5be42b8ae6ceadf28"
+    },
+    {
+      "name": "ImageFinalJsonBudget.badRender",
+      "kind": "definition",
+      "type": "List ImageFinalJsonBudget.Input",
+      "typeHash": "565e08e4baece9d22e19b880ea3fa56889a7bcb1daf04c201f417fa87674d9dc",
+      "valueHash": "1af7648f984ce38e112a31fe9f23b630f19ac422aafc1f366e5d3858e4b894c6"
+    },
+    {
+      "name": "ImageFinalJsonBudget.badWrite",
+      "kind": "definition",
+      "type": "List ImageFinalJsonBudget.Input",
+      "typeHash": "565e08e4baece9d22e19b880ea3fa56889a7bcb1daf04c201f417fa87674d9dc",
+      "valueHash": "75846468f2df0941c0ea30d2db9bb8196f6851971e29cb10e5439ac495439aa7"
+    },
+    {
+      "name": "ImageFinalJsonBudget.boundedInputs",
+      "kind": "definition",
+      "type": "List ImageFinalJsonBudget.Input",
+      "typeHash": "565e08e4baece9d22e19b880ea3fa56889a7bcb1daf04c201f417fa87674d9dc",
+      "valueHash": "40a495b22b41dcfe097761ff7000d9ddedc634caf93e62229be4028df4305275"
+    },
+    {
+      "name": "ImageFinalJsonBudget.boundedInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Bool → Nat → Nat → Sort u_1) → (full : Bool) → (b1 b2 : Nat) → ((b1 b2 : Nat) → motive false b1 b2) → ((b1 b2 : Nat) → motive true b1 b2) → motive full b1 b2",
+      "typeHash": "eae6697d58e90084b0d321d2d4c46a96dd73981c5073857f6b35679ff9360681",
+      "valueHash": "ab1a444e1d41696ca2fd8bc3e3890731507a958a1594d7860755854c05d8e19f"
+    },
+    {
+      "name": "ImageFinalJsonBudget.emitVector",
+      "kind": "definition",
+      "type": "Nat × Nat × Nat → IO Unit",
+      "typeHash": "0f45698b052717cf351bd6406eaa8c83bf56bf3e0e2643dcf2f114a6c40a4142",
+      "valueHash": "ecc9105f6e65d71e4a9e69189fdfd7c926769ddf7ab1924f2b88af34694c529c"
+    },
+    {
+      "name": "ImageFinalJsonBudget.emitVector.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((c w b : Nat) → motive (c, w, b)) → motive x",
+      "typeHash": "83f29747b207410852a7bfd25754268d938f60a2866f5ab0ebc6386956b8ed47",
+      "valueHash": "d15535a5599702f580d39a017360a5a4996d1e60eace6e952adf82efedbcafb6"
+    },
+    {
+      "name": "ImageFinalJsonBudget.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq ImageFinalJsonBudget.Input",
+      "typeHash": "4e45b08d1847e05b0f1a1db2d6c80a699abb66dad49ae7a5a194b5785d233c3d",
+      "valueHash": "87d208643cd99defc590758d456bc0f2e4694761dfd2a169743684e7727b7a80"
+    },
+    {
+      "name": "ImageFinalJsonBudget.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : ImageFinalJsonBudget.Input) → Decidable (x = x_1)",
+      "typeHash": "99412a9615aca708e7f3a1b585497dd8e8ca86c1e66d5e7fe1b2b41ce7fa9c7b",
+      "valueHash": "47cee12916d4ee4c6dad1aade912a345cf82e426e6e6d36f8b3a942f178bda27"
+    },
+    {
+      "name": "ImageFinalJsonBudget.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : ImageFinalJsonBudget.Input → ImageFinalJsonBudget.Input → Sort u_1) → (x x_1 : ImageFinalJsonBudget.Input) → ((a a_1 a_2 a_3 a_4 a_5 a_6 a_7 a_8 b b_1 b_2 b_3 b_4 b_5 b_6 b_7 b_8 : Nat) → motive { c := a, w := a_1, b := a_2, chunks := a_3, aggregate := a_4, expanded := a_5, utf8 := a_6, buffer1 := a_7, buffer2 := a_8 } { c := b, w := b_1, b := b_2, chunks := b_3, aggregate := b_4, expanded := b_5, utf8 := b_6, buffer1 := b_7, buffer2 := b_8 }) → motive x x_1",
+      "typeHash": "c106dbc755efc238b800d5b96b66bc9975ac4c86ef3aa46ca640c60ce6847655",
+      "valueHash": "da57396e01c7324376e48efac6779fccd00d6a6bf50454c640f6ec7a66642d67"
+    },
+    {
+      "name": "ImageFinalJsonBudget.instDecidableRenderAdmissible",
+      "kind": "definition",
+      "type": "(x : ImageFinalJsonBudget.Input) → Decidable (ImageFinalJsonBudget.RenderAdmissible x)",
+      "typeHash": "6f24870303bd2d60d335f890d1f036d4bff55b4db14c9d133f18d3f44df18772",
+      "valueHash": "4bb212bba9d94c9a43008f226818030037ed8f0d1989a38bca6b04900f350e97"
+    },
+    {
+      "name": "ImageFinalJsonBudget.instDecidableWriteAdmissible",
+      "kind": "definition",
+      "type": "(x : ImageFinalJsonBudget.Input) → Decidable (ImageFinalJsonBudget.WriteAdmissible x)",
+      "typeHash": "eb2689f2ecd876063cd31a2afae4959d9cc8771abd73cd81421fa2041120b22f",
+      "valueHash": "e5f2f2466582ce0106f04e815f4ca6e3a7cd448c3a0b84f717dc82cf845e731e"
+    },
+    {
+      "name": "ImageFinalJsonBudget.instReprInput",
+      "kind": "definition",
+      "type": "Repr ImageFinalJsonBudget.Input",
+      "typeHash": "16e2e6b28a7e89846c6cf01a00002fb5cc6c62970c09f99ecb349a07038c9cdf",
+      "valueHash": "addcc7982341a4ef1227cfe87d41d46b4126899ae9e3ec8a18362649a60473e1"
+    },
+    {
+      "name": "ImageFinalJsonBudget.instReprInput.repr",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat → Format",
+      "typeHash": "ff7009c37d5aa8b891413d2151c8dbf91b317362eb9d00a82dfc124fc8c8cadf",
+      "valueHash": "abe3daebb00b22b4069d7d04f8276749802f4b1c98b7a35e62745d207495bbcf"
+    },
+    {
+      "name": "ImageFinalJsonBudget.jsonNat",
+      "kind": "definition",
+      "type": "String → Nat → String",
+      "typeHash": "bc7504dfff91d0343e7419f31b9e0d624cf8ac1eceec1eed0ef0438e206bdb0b",
+      "valueHash": "d3c64dc5c562f1f64f78027f929b17ef825afff453dc735a51d570ea09314c30"
+    },
+    {
+      "name": "ImageFinalJsonBudget.renderPeak",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "55d13597a58cec2e0727eaa78f462523353bd37a02b96204b29278c4b856cdfb",
+      "valueHash": "99db15feb4761354626edd6541635772ad4d093a79c54366b9c077444fc1f966"
+    },
+    {
+      "name": "ImageFinalJsonBudget.render_covered",
+      "kind": "theorem",
+      "type": "∀ (x : ImageFinalJsonBudget.Input), ImageFinalJsonBudget.RenderAdmissible x → ImageFinalJsonBudget.renderPeak x ≤ ImageFinalJsonBudget.write_spot_image_fact_final_manifest x.c x.w x.b",
+      "typeHash": "8303d8930f79365531b6b5d8f94d360755f4ec754a4791dcde2c25cd6bfce56f",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.vectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "9c40602999296f93fd24e0913dd6672842be3e6d976d7ebe2b066b12173a3bbc"
+    },
+    {
+      "name": "ImageFinalJsonBudget.writePeak",
+      "kind": "definition",
+      "type": "ImageFinalJsonBudget.Input → Nat",
+      "typeHash": "55d13597a58cec2e0727eaa78f462523353bd37a02b96204b29278c4b856cdfb",
+      "valueHash": "c72d04af3cb27c9810bf9ab6d19844ad16223cfb33d1d79fb30da6fab9fb969e"
+    },
+    {
+      "name": "ImageFinalJsonBudget.write_covered",
+      "kind": "theorem",
+      "type": "∀ (x : ImageFinalJsonBudget.Input), ImageFinalJsonBudget.WriteAdmissible x → ImageFinalJsonBudget.writePeak x ≤ ImageFinalJsonBudget.write_spot_image_fact_final_manifest x.c x.w x.b",
+      "typeHash": "f52f9f4a35aebe45fa44d93000450c069783721f7b77ff7e843e16e6e8eee621",
+      "valueHash": null
+    },
+    {
+      "name": "ImageFinalJsonBudget.write_spot_image_fact_final_manifest",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "9d14ac6c02047db29ce9db7fd6b2fc3d0d252e15be2ff280b83a5d980e1cf9d9",
+      "valueHash": "7d8a983f708e4ac5e9fc2975059432757f1d7a841aecb0f8e2d223288f2bd180"
+    }
+  ]
+}

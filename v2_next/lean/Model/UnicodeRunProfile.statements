@@ -1,0 +1,896 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.UnicodeRunProfile",
+  "declarations": [
+    {
+      "name": "UnicodeRunProfile.Kind",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ascii",
+      "kind": "constructor",
+      "type": "UnicodeRunProfile.Kind",
+      "typeHash": "474028a2865d1cb6467be31f33ffb72c4126b8565dfda395df37de2c7e2106f8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ascii.elim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → t.ctorIdx = 0 → motive UnicodeRunProfile.Kind.ascii → motive t",
+      "typeHash": "e51b235cb62b18cecad413615beac92d513ca5a6d7a37560604550cb834daf8a",
+      "valueHash": "ca1504e83d0321624a9ab9ad250309064e7d96e59535eacf1e6bda33e744d47c"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ascii.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf UnicodeRunProfile.Kind.ascii = 1",
+      "typeHash": "2ebd57ca6f0f836b2759a4fd8dcba35fcafc5dbfb78395deff6e41262575f2e8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.bmp",
+      "kind": "constructor",
+      "type": "UnicodeRunProfile.Kind",
+      "typeHash": "474028a2865d1cb6467be31f33ffb72c4126b8565dfda395df37de2c7e2106f8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.bmp.elim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → t.ctorIdx = 4 → motive UnicodeRunProfile.Kind.bmp → motive t",
+      "typeHash": "76f3193799de32765c7e16448b0f49c919611bae92568e2575066ef1ef6f2a91",
+      "valueHash": "1c2cd5cc27dacabfe971ae33ccdba99fc48b13677806a819d5788813b584ac65"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.bmp.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf UnicodeRunProfile.Kind.bmp = 1",
+      "typeHash": "d5007695fce1679d93a07b6459ab53ed20994bfb1d5a8473b251e130a440e62d",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.casesOn",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → motive UnicodeRunProfile.Kind.ascii → motive UnicodeRunProfile.Kind.del → motive UnicodeRunProfile.Kind.latin → motive UnicodeRunProfile.Kind.low → motive UnicodeRunProfile.Kind.bmp → motive UnicodeRunProfile.Kind.surrogate → motive UnicodeRunProfile.Kind.supplementary → motive t",
+      "typeHash": "411af7f6ca5c654b45ac399285941f310f1fc0244a6ee6be8347fbced316581b",
+      "valueHash": "9decd52b9de7311ea0dddeb22a69ca243f3fcb89ced0ca87e6402b12ee451d8c"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ctorElim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (ctorIdx : Nat) → (t : UnicodeRunProfile.Kind) → ctorIdx = t.ctorIdx → UnicodeRunProfile.Kind.ctorElimType ctorIdx → motive t",
+      "typeHash": "de1b5772732bf42803424bcdc3340ead04f645ae774adbb2ea1c203c057259bb",
+      "valueHash": "dfb7cd4b26375a4ef8f579a5a73b8eb38543f3905782593cad21f49d4c43bb21"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "fb5f0ccddfb60699aee2410bd96c955d712df4774dbfe9d4165651375efcf274",
+      "valueHash": "185dbd0004cda764debf7289839b8f4c40b3231e5dfdd8edeee00164a428a999"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ctorIdx",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat",
+      "typeHash": "cd04e0369cb0936df418ed225e802fa308e19e89cabd756c913fba626a3f85a7",
+      "valueHash": "82efb7f04a0b33ac5688936a6ed255986c7619a381c2222a82e74ec5dbed8bc7"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.del",
+      "kind": "constructor",
+      "type": "UnicodeRunProfile.Kind",
+      "typeHash": "474028a2865d1cb6467be31f33ffb72c4126b8565dfda395df37de2c7e2106f8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.del.elim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → t.ctorIdx = 1 → motive UnicodeRunProfile.Kind.del → motive t",
+      "typeHash": "0b5123d1b5ecbdcac28db3f4cb7669b0ebca8d7b19dc09c48d306ca36fe586c2",
+      "valueHash": "288bd5b2e2a46499d5dac38d1d68852e6cc0d6d9e6de35fe9945ec97959cfb49"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.del.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf UnicodeRunProfile.Kind.del = 1",
+      "typeHash": "14d590cdfacd6a083a13f0ac1d7c1ad5c52c49453d862bc1a4f135a9c6ffcc2f",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.latin",
+      "kind": "constructor",
+      "type": "UnicodeRunProfile.Kind",
+      "typeHash": "474028a2865d1cb6467be31f33ffb72c4126b8565dfda395df37de2c7e2106f8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.latin.elim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → t.ctorIdx = 2 → motive UnicodeRunProfile.Kind.latin → motive t",
+      "typeHash": "f0e674d5b9b541f7843ca108380117870503cad614ce6d4ad8b8c0859f0dd802",
+      "valueHash": "eab4a44fde51afdf085298386c4972df4c7c754bebc56c717b27e1486a416947"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.latin.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf UnicodeRunProfile.Kind.latin = 1",
+      "typeHash": "c58d8dd828fa28c9af47e33e720ab618fcf07e02857996e49479621c3b9fc179",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.low",
+      "kind": "constructor",
+      "type": "UnicodeRunProfile.Kind",
+      "typeHash": "474028a2865d1cb6467be31f33ffb72c4126b8565dfda395df37de2c7e2106f8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.low.elim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → t.ctorIdx = 3 → motive UnicodeRunProfile.Kind.low → motive t",
+      "typeHash": "5bf1fdecc44825812bd241a2822f6f9a84ac6f1185426327d0bd0ca3db7ed490",
+      "valueHash": "1ac270f13128b3bf99180aaac2534ea5ad109a4cd1f8bbbf02d3e48826498d68"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.low.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf UnicodeRunProfile.Kind.low = 1",
+      "typeHash": "d1e254051e8d3238548b6d630dde302ef996a429e0c377fd64d4661cc1822158",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : UnicodeRunProfile.Kind} → x = y → UnicodeRunProfile.Kind.noConfusionType P x y",
+      "typeHash": "8e73eeb2829461a0a6dfed3fe4bd679076dd230ba9a33ec7203e29879c5e619a",
+      "valueHash": "0d242506d04314c266182a151419ba7f460ccff69501b43df251d7315477027b"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → UnicodeRunProfile.Kind → UnicodeRunProfile.Kind → Sort v✝",
+      "typeHash": "abf75a4557689fa5fc6eff81bc7cbe6d3b00d31d4b27d79b7f3dfd0455256146",
+      "valueHash": "65394cee817beb40e51c0e9fab73da04f0e899560501bd9f99c775f3d2de2e53"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ofNat",
+      "kind": "definition",
+      "type": "Nat → UnicodeRunProfile.Kind",
+      "typeHash": "232ad6d9aa231be96cd9465ea7f0eca7fe8d125a84c56510c878c34dabb1cbb2",
+      "valueHash": "a8da40ccb7a9ef180626cf8ef9385057a6b0ec05ebd15f173d3c07a025d880f9"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : UnicodeRunProfile.Kind), UnicodeRunProfile.Kind.ofNat x.ctorIdx = x",
+      "typeHash": "46f9e2382acaba7cadebdc3f52d80be2759fc53854c78cb16d524d6c284179a4",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.rec",
+      "kind": "recursor",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → motive UnicodeRunProfile.Kind.ascii → motive UnicodeRunProfile.Kind.del → motive UnicodeRunProfile.Kind.latin → motive UnicodeRunProfile.Kind.low → motive UnicodeRunProfile.Kind.bmp → motive UnicodeRunProfile.Kind.surrogate → motive UnicodeRunProfile.Kind.supplementary → (t : UnicodeRunProfile.Kind) → motive t",
+      "typeHash": "6f7fac189925dae435bdf9cac6912c84eb20a9e2fc701be2095cd5a1754e1261",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.recOn",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → motive UnicodeRunProfile.Kind.ascii → motive UnicodeRunProfile.Kind.del → motive UnicodeRunProfile.Kind.latin → motive UnicodeRunProfile.Kind.low → motive UnicodeRunProfile.Kind.bmp → motive UnicodeRunProfile.Kind.surrogate → motive UnicodeRunProfile.Kind.supplementary → motive t",
+      "typeHash": "411af7f6ca5c654b45ac399285941f310f1fc0244a6ee6be8347fbced316581b",
+      "valueHash": "9decd52b9de7311ea0dddeb22a69ca243f3fcb89ced0ca87e6402b12ee451d8c"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.supplementary",
+      "kind": "constructor",
+      "type": "UnicodeRunProfile.Kind",
+      "typeHash": "474028a2865d1cb6467be31f33ffb72c4126b8565dfda395df37de2c7e2106f8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.supplementary.elim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → t.ctorIdx = 6 → motive UnicodeRunProfile.Kind.supplementary → motive t",
+      "typeHash": "58293ef0f1852f81f7c979ba570802a4ae3e2836684145fcb7ff3d04b6db4b64",
+      "valueHash": "f4c9975ef36fad37c7101cd016222d5be3e39dc20ff02795e0770370594359a7"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.supplementary.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf UnicodeRunProfile.Kind.supplementary = 1",
+      "typeHash": "21555d380ced69ab0993082e2be3396b277faba270e5760780b8b82df9a36825",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.surrogate",
+      "kind": "constructor",
+      "type": "UnicodeRunProfile.Kind",
+      "typeHash": "474028a2865d1cb6467be31f33ffb72c4126b8565dfda395df37de2c7e2106f8",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.surrogate.elim",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Kind → Sort u} → (t : UnicodeRunProfile.Kind) → t.ctorIdx = 5 → motive UnicodeRunProfile.Kind.surrogate → motive t",
+      "typeHash": "7c9ec9143e2e543c4e514bc16336f4dbce2356af8c03b5e2556deb6929604b57",
+      "valueHash": "41100c62632e70d6c04887ff89cde64859685f26c989875364aa54d70bec9759"
+    },
+    {
+      "name": "UnicodeRunProfile.Kind.surrogate.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf UnicodeRunProfile.Kind.surrogate = 1",
+      "typeHash": "dea97379fc6cb231bd01606bf794c03b827d98027bb8e66177935061989bb182",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Profile",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.asciiExtra",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → Nat",
+      "typeHash": "a6b6741be72447503efebbf2c0c72c4267ccb9eaa5221b96e29fb18f9dcf935d",
+      "valueHash": "7a654346736d65721559ecfb7143a9aa6dded1438d5c6e808512448040671252"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.bytes",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → Nat",
+      "typeHash": "a6b6741be72447503efebbf2c0c72c4267ccb9eaa5221b96e29fb18f9dcf935d",
+      "valueHash": "f58ad4cdffda2e04aa265a5b4bc266e3f62df94454d53fddc513c46d542a52f7"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.casesOn",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Profile → Sort u} → (t : UnicodeRunProfile.Profile) → ((bytes width : Nat) → (surrogate : Bool) → (asciiExtra : Nat) → motive { bytes := bytes, width := width, surrogate := surrogate, asciiExtra := asciiExtra }) → motive t",
+      "typeHash": "7111bb735432b6cae75a55dd857a5b227f6285e22bf2ea153edf5d84bc04ad5f",
+      "valueHash": "837efff1a40dea50a5cc5908d6ec23b27f9b4f7e498efa47a8627f38854118d4"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.ctorIdx",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → Nat",
+      "typeHash": "fc6b4fb2b5d8ec66cc625b82936687df400f088e67b7040a6acea462a9c8b41a",
+      "valueHash": "0da234f8b3c3f3a51ec1f06c062c216ba9b44b53c948e97e23ea22ec9d2e5ea5"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Bool → Nat → UnicodeRunProfile.Profile",
+      "typeHash": "18bbbcfceef32c075bca410326c3d5815195dee0e54268e6b079bd2a4ccab30c",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {bytes width : Nat} {surrogate : Bool} {asciiExtra bytes_1 width_1 : Nat} {surrogate_1 : Bool} {asciiExtra_1 : Nat}, { bytes := bytes, width := width, surrogate := surrogate, asciiExtra := asciiExtra } = { bytes := bytes_1, width := width_1, surrogate := surrogate_1, asciiExtra := asciiExtra_1 } → bytes = bytes_1 ∧ width = width_1 ∧ surrogate = surrogate_1 ∧ asciiExtra = asciiExtra_1",
+      "typeHash": "5c8dfc6997428a9aa273aa0c588bc3b85c7a33649f62e6abb4b258bb2c249734",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (bytes width : Nat) (surrogate : Bool) (asciiExtra bytes_1 width_1 : Nat) (surrogate_1 : Bool) (asciiExtra_1 : Nat), ({ bytes := bytes, width := width, surrogate := surrogate, asciiExtra := asciiExtra } = { bytes := bytes_1, width := width_1, surrogate := surrogate_1, asciiExtra := asciiExtra_1 }) = (bytes = bytes_1 ∧ width = width_1 ∧ surrogate = surrogate_1 ∧ asciiExtra = asciiExtra_1)",
+      "typeHash": "26e8280140748c68a66e5e36f4e1deddc1b178086b3be8926e79e8c3f398b28f",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {bytes width : Nat} → {surrogate : Bool} → {asciiExtra bytes' width' : Nat} → {surrogate' : Bool} → {asciiExtra' : Nat} → { bytes := bytes, width := width, surrogate := surrogate, asciiExtra := asciiExtra } = { bytes := bytes', width := width', surrogate := surrogate', asciiExtra := asciiExtra' } → (bytes = bytes' → width = width' → surrogate = surrogate' → asciiExtra = asciiExtra' → P) → P",
+      "typeHash": "058ced1ae9f960cae9dfec114797edfd101bc0f1381721bcf9a4b61629ae5991",
+      "valueHash": "b209fa6bd8bf6707b2f135cf260e618d11d567862e8d5e08aed4de42b17d1927"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (bytes width : Nat) (surrogate : Bool) (asciiExtra : Nat), sizeOf { bytes := bytes, width := width, surrogate := surrogate, asciiExtra := asciiExtra } = 1 + sizeOf bytes + sizeOf width + sizeOf surrogate + sizeOf asciiExtra",
+      "typeHash": "d9c041918c5be4f47d772cbd0d36a350d230e59a7ad90c20e38b6d398a54730c",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : UnicodeRunProfile.Profile} → t = t' → UnicodeRunProfile.Profile.noConfusionType P t t'",
+      "typeHash": "ccf74cc1032907ebdfc6dff46db0d091327423777f68fb288fa98608e78ccf78",
+      "valueHash": "a9666436c5b7d2d7b5d211bf1f579ce4a442c3c4ac516a481d4ec69c8e5dd22d"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → UnicodeRunProfile.Profile → UnicodeRunProfile.Profile → Sort u",
+      "typeHash": "9d250d3e44e7b3e65eec6895358af86b30eba407724a22cc429e6118482d1277",
+      "valueHash": "6792cc6cf36c0782fd66c56853699be1278bd16c9f6ff7e8caff30ad9a998fbb"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.rec",
+      "kind": "recursor",
+      "type": "{motive : UnicodeRunProfile.Profile → Sort u} → ((bytes width : Nat) → (surrogate : Bool) → (asciiExtra : Nat) → motive { bytes := bytes, width := width, surrogate := surrogate, asciiExtra := asciiExtra }) → (t : UnicodeRunProfile.Profile) → motive t",
+      "typeHash": "b8a8143727741873bfa6c58c00dcd5d701f677cfb29df2dbb7d99586812307ca",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.recOn",
+      "kind": "definition",
+      "type": "{motive : UnicodeRunProfile.Profile → Sort u} → (t : UnicodeRunProfile.Profile) → ((bytes width : Nat) → (surrogate : Bool) → (asciiExtra : Nat) → motive { bytes := bytes, width := width, surrogate := surrogate, asciiExtra := asciiExtra }) → motive t",
+      "typeHash": "7111bb735432b6cae75a55dd857a5b227f6285e22bf2ea153edf5d84bc04ad5f",
+      "valueHash": "db48ff1af35589072694b15c245db5dc5dbb9809cc4c831cb369002a1a7e3a74"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.surrogate",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → Bool",
+      "typeHash": "58fe4fcfbe019daf4bc0040fa71544988f335f0b8e9bf2642fabcc3c9fcaa0eb",
+      "valueHash": "dcf70ee931d44e354325cd82ce36e0c3488b2690a7d37a120f0a67ae41aba5b4"
+    },
+    {
+      "name": "UnicodeRunProfile.Profile.width",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → Nat",
+      "typeHash": "a6b6741be72447503efebbf2c0c72c4267ccb9eaa5221b96e29fb18f9dcf935d",
+      "valueHash": "cf07823cf56351a3a20a2c5543c8ffcfc349489cc21638b4ca41d01bb4a04314"
+    },
+    {
+      "name": "UnicodeRunProfile.ascii_width_one",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), (UnicodeRunProfile.dimensions xs true).snd.snd = 1",
+      "typeHash": "b024c0f1edf34c588abdd886457362237af72cc23c0246004aa56e45ec58c763",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.badProfiles",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "4e99d4eb599b36ed9c3d225939aa3e47bf5796db2aca422d2e0988de20dbfdee"
+    },
+    {
+      "name": "UnicodeRunProfile.badRuns",
+      "kind": "definition",
+      "type": "List (UnicodeRunProfile.Kind × Nat × Nat)",
+      "typeHash": "eeb96766e80db7611ba2553ecf29df032e5a211178149e99e9cbb3ed51421a1d",
+      "valueHash": "296119fad65fd11d283aec7868cb2b68bfe60c8fea4ba8cd4d054bba5f10f4ed"
+    },
+    {
+      "name": "UnicodeRunProfile.badStatuses",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat × Bool)",
+      "typeHash": "43d1d46f449111e95dd14eebf8ac17477ab2a5a9d21f1c852e90161080fa31c6",
+      "valueHash": "abeae7f19f13c55dadc20443784ea2717f054f2f57c5b149d33ddd418c0758a3"
+    },
+    {
+      "name": "UnicodeRunProfile.badStatuses.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat × Nat × Nat × Bool → Sort u_1) → (x : List Nat × Nat × Nat × Bool) → ((xs : List Nat) → (c q : Nat) → (a : Bool) → motive (xs, c, q, a)) → motive x",
+      "typeHash": "f7465dcc6f70643e66849edf3c76e3bd5588783b4af86dd7045ca4386f2d70b1",
+      "valueHash": "02d594cf518cb4eaa5c9911b3a98040530a483d0ad1c2295801d376db33eed7c"
+    },
+    {
+      "name": "UnicodeRunProfile.candidateStatus",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → Bool → String",
+      "typeHash": "6292474b78710dc6055f2e97a7fe3f159d8fd680948811b4efc66962994c01d0",
+      "valueHash": "280ca0f8e948ddd809942d88c8b1febc7c1fd3b4112f8f87a00532c1ddb1c0af"
+    },
+    {
+      "name": "UnicodeRunProfile.candidateStatus.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((size chars width : Nat) → motive (size, chars, width)) → motive x",
+      "typeHash": "c71ad0cb3eccc3b1159512c9eb579321bf577a8f290ca14f41c571e23660fb52",
+      "valueHash": "4628ff314249af7dece9e9668fb410ede3aaabe6ee3a605723289ad98a58979f"
+    },
+    {
+      "name": "UnicodeRunProfile.category_coverage",
+      "kind": "theorem",
+      "type": "∀ (code : Nat), UnicodeRunProfile.validCode code → (List.filter (fun kind => UnicodeRunProfile.member kind code) UnicodeRunProfile.kinds).length = 1",
+      "typeHash": "a89800d2610c105755cc0970421fe9740df404ee66faf25760e01b6d31c805a5",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.category_exact",
+      "kind": "theorem",
+      "type": "∀ (code : Nat), UnicodeRunProfile.validCode code → ∀ (kind : UnicodeRunProfile.Kind), UnicodeRunProfile.member kind code = decide (UnicodeRunProfile.classify code = kind)",
+      "typeHash": "d72051bc6b8bb27aa061bfb14840e61687393a264edfc966ed7fd100db00a804",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.category_weights",
+      "kind": "theorem",
+      "type": "∀ (code : Nat), UnicodeRunProfile.validCode code → UnicodeRunProfile.unit (UnicodeRunProfile.classify code) = UnicodeRunProfile.reference [code]",
+      "typeHash": "546bcdfc19a9399807edefb6cbc81ff0f769b11b15ba541afdac06ad39e0aaff",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.chunkFold",
+      "kind": "definition",
+      "type": "List (List Nat) → UnicodeRunProfile.Profile",
+      "typeHash": "0b6886d87bddce7d0b06008ff9d650289acb50507784f9d960f62eeffd46ccd8",
+      "valueHash": "bf9ea728483c6c6b14d1be5c6907ffefab2f0fa4bc5e4c63ac1bfc7198dbb4c2"
+    },
+    {
+      "name": "UnicodeRunProfile.chunkFold.match_1",
+      "kind": "definition",
+      "type": "(motive : List (List Nat) → Sort u_1) → (x : List (List Nat)) → (Unit → motive []) → ((xs : List Nat) → (chunks : List (List Nat)) → motive (xs :: chunks)) → motive x",
+      "typeHash": "6f8570e11181f2dbe20adaf95ea1d7a4efed0e091a77e13b9de9b47cf0e0b771",
+      "valueHash": "3dccce2c96da92ec788db60b49608135362c52fd0cfe0bb9483c3c74b2f4c3f4"
+    },
+    {
+      "name": "UnicodeRunProfile.chunk_partition",
+      "kind": "theorem",
+      "type": "∀ (chunks : List (List Nat)), UnicodeRunProfile.chunkFold chunks = UnicodeRunProfile.profile chunks.flatten",
+      "typeHash": "8bef43afbe9b918ea79ee72bc20cfea244c90cf734284b2c4550f8511d5d2361",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.classify",
+      "kind": "definition",
+      "type": "Nat → UnicodeRunProfile.Kind",
+      "typeHash": "48acc9d515595597de6aa38dfcb3757f74047148f7f5793aa3ac5451a8716d2e",
+      "valueHash": "a3fceed079f0b71c9097c10c9b34f1471ab593a4df3feca44c8bf1d0d892f068"
+    },
+    {
+      "name": "UnicodeRunProfile.codes",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "1bbf5655d60008ac277da158628b25edaad080a92946503e89decf8f90b9504e"
+    },
+    {
+      "name": "UnicodeRunProfile.compressed",
+      "kind": "definition",
+      "type": "List (UnicodeRunProfile.Kind × List Nat) → List (UnicodeRunProfile.Kind × Nat)",
+      "typeHash": "12ffe5905868b9a4a4691a9fa49e3ead113d147cad73620ad5d2690a76b1934c",
+      "valueHash": "ba20f7c303745653a5d1c7160b31b26668a8c2698047536dc2be2547fd8d1b85"
+    },
+    {
+      "name": "UnicodeRunProfile.compressed.match_1",
+      "kind": "definition",
+      "type": "(motive : UnicodeRunProfile.Kind × List Nat → Sort u_1) → (x : UnicodeRunProfile.Kind × List Nat) → ((kind : UnicodeRunProfile.Kind) → (xs : List Nat) → motive (kind, xs)) → motive x",
+      "typeHash": "ece1b7ce82f21a7fef2364205ab96c9458c85904e0d9ef0886462f169daae25b",
+      "valueHash": "987bbeb6614baebc7651651349c9a394e2c9dc97b877385015062b11a7f6bf21"
+    },
+    {
+      "name": "UnicodeRunProfile.compressed_partition",
+      "kind": "theorem",
+      "type": "∀ (segments : List (UnicodeRunProfile.Kind × List Nat)), UnicodeRunProfile.runsValid segments → UnicodeRunProfile.runFold (UnicodeRunProfile.compressed segments) = UnicodeRunProfile.profile (List.map (fun x => x.snd) segments).flatten",
+      "typeHash": "09aa4aba1ef8330d27fcfc064efbe53c946c8392cfae5d1d41900d9c19b6b8ef",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.countKind",
+      "kind": "definition",
+      "type": "List Nat → UnicodeRunProfile.Kind → Nat",
+      "typeHash": "1fc912daabfeafb7e98b164c7002a065aedbaa097bec0ef354a7008462b53dea",
+      "valueHash": "54060eb280f353b5a21cd5bd3447b3a522199b9f3565878999bae08acba58eeb"
+    },
+    {
+      "name": "UnicodeRunProfile.countProfile",
+      "kind": "definition",
+      "type": "List Nat → UnicodeRunProfile.Profile",
+      "typeHash": "f3aa483f313a17b0e120ef63382d9fe18a66d4000456144af83dc97078bfd63c",
+      "valueHash": "815eeb4f01ddda06ed25e75db1645465d844f688a70ce67f6abd4514c096271f"
+    },
+    {
+      "name": "UnicodeRunProfile.counted_profile_exact",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), UnicodeRunProfile.countProfile xs = UnicodeRunProfile.profile xs",
+      "typeHash": "162ecfd08b044f4bf7232081506addc3cf2d325fc4bad04a4f5d2e6755e7cba6",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.delta",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat",
+      "typeHash": "6ef1693414b7068ecb20a3f412bf7b09568c7a7be26d86699fa50a67f1e763fd",
+      "valueHash": "82caffa8a27b42cf60c8f56e894e72f710f551ac27785090b0ea2e10672abbef"
+    },
+    {
+      "name": "UnicodeRunProfile.dimensions",
+      "kind": "definition",
+      "type": "List Nat → Bool → Nat × Nat × Nat",
+      "typeHash": "b71e09f2d7fb4091db8433c5db1b9895b6f83a03f713065a351fef6ead47e51a",
+      "valueHash": "55f6ec1ecbc7c46a53805913d5b724377a062c9eaf6f5caaff1daa813ea00bb0"
+    },
+    {
+      "name": "UnicodeRunProfile.dimensions_reference",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), (∀ (code : Nat), code ∈ xs → UnicodeRunProfile.validCode code) → ∀ (a : Bool), UnicodeRunProfile.dimensions xs a = BoundedStringScan.dimensions xs a",
+      "typeHash": "616497041746b72cebdcb7457a95b6ea9d97a6dbcd7e6100dbf5f4f78f4cf0e0",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.empty",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile",
+      "typeHash": "50034beaf100a48be471af735a6b03a105c82177aeb9cecaeef3752fd75eaeb8",
+      "valueHash": "f8c3ff1c7b39ff88377145c9dc936ebbc145a47df3cadd5d21bba68fe0aa8535"
+    },
+    {
+      "name": "UnicodeRunProfile.homogeneous",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → List Nat → Prop",
+      "typeHash": "8afa1982c88697f11b42a74f2b31187edd0d3e4cc9a2f623451940cd8278c0dd",
+      "valueHash": "0575f2e1afb47226729d3e50eb66cd401285667c336f1354e17b1f411624f143"
+    },
+    {
+      "name": "UnicodeRunProfile.inputs",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "ee5b4fdc1a8b8c743eec17ba1eb02f4202100e9bb2deb7f5c8e35527cec3b1f9"
+    },
+    {
+      "name": "UnicodeRunProfile.instBEqKind",
+      "kind": "definition",
+      "type": "BEq UnicodeRunProfile.Kind",
+      "typeHash": "2647afc237bd2bbcb91cd48e366e95548c62ba66d5f0b659cb9be33f5eaf6b3d",
+      "valueHash": "0f812b1bd2d5c49664511b9c28703a3f548d9e55ce9cfb24e88060fe6b43867e"
+    },
+    {
+      "name": "UnicodeRunProfile.instBEqKind.beq",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → UnicodeRunProfile.Kind → Bool",
+      "typeHash": "14c400b636e3ad721cd6e0c217716e97249817d19e59e87ba665b07cf3261243",
+      "valueHash": "72ac023c39e10ed558e7a79176372b0c43e843fdde0a4e5a8b449bf00a4dfbe6"
+    },
+    {
+      "name": "UnicodeRunProfile.instBEqProfile",
+      "kind": "definition",
+      "type": "BEq UnicodeRunProfile.Profile",
+      "typeHash": "6b1309952397b0bb801bb784a7b2a5aa9e409dff9e844acd38f16672c408f293",
+      "valueHash": "5e10e0370ee85340a9a1c6b294f4b0e672f55658e5b2bda52011074c447cec94"
+    },
+    {
+      "name": "UnicodeRunProfile.instBEqProfile.beq",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → UnicodeRunProfile.Profile → Bool",
+      "typeHash": "b8cb559a384d0578374bdfd24e1296d2e4742a6fea51dc355b7c56095a1d30dd",
+      "valueHash": "94d2c50a6525f0fdadd768ae231c3b4092f09d8940a48bf22af880e47643d2d2"
+    },
+    {
+      "name": "UnicodeRunProfile.instBEqProfile.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : UnicodeRunProfile.Profile → UnicodeRunProfile.Profile → Sort u_1) → (x x_1 : UnicodeRunProfile.Profile) → ((a a_1 : Nat) → (a_2 : Bool) → (a_3 b b_1 : Nat) → (b_2 : Bool) → (b_3 : Nat) → motive { bytes := a, width := a_1, surrogate := a_2, asciiExtra := a_3 } { bytes := b, width := b_1, surrogate := b_2, asciiExtra := b_3 }) → ((x x_2 : UnicodeRunProfile.Profile) → motive x x_2) → motive x x_1",
+      "typeHash": "58d6cc6d98b0fb3c88afd03199beae9db483b1536eacb80be5509189c0a977e8",
+      "valueHash": "7e07fba7715370aeae4b93388c6682a356eb6c564a891203e70468c7bd78ae70"
+    },
+    {
+      "name": "UnicodeRunProfile.instDecidableEqKind",
+      "kind": "definition",
+      "type": "DecidableEq UnicodeRunProfile.Kind",
+      "typeHash": "9b07efe7685bc73170df4f949d13bebc721fd9c397098bbd600121da43f1819b",
+      "valueHash": "824da57e44fb34946706e726dd390d448dac0e4cd593a154d64525da5937f1a1"
+    },
+    {
+      "name": "UnicodeRunProfile.instDecidableEqProfile",
+      "kind": "definition",
+      "type": "DecidableEq UnicodeRunProfile.Profile",
+      "typeHash": "549b6f17afec47304077e3e49c56bc47539ded99110d84aaa7ceceb57bbd60c4",
+      "valueHash": "5bbcf58519a19d7293f821417fb1fac6916e3228196efb65c888ca8fdec2d980"
+    },
+    {
+      "name": "UnicodeRunProfile.instDecidableEqProfile.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : UnicodeRunProfile.Profile) → Decidable (x = x_1)",
+      "typeHash": "1fcf16481ca2caad9c18c75c8657e6d4e450db30438482f51c11910a58e9c79c",
+      "valueHash": "9113ee706ec1c59a855efbd816a82a2cfb6bf97fc15b57941cf38c443e583565"
+    },
+    {
+      "name": "UnicodeRunProfile.instDecidableEqProfile.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : UnicodeRunProfile.Profile → UnicodeRunProfile.Profile → Sort u_1) → (x x_1 : UnicodeRunProfile.Profile) → ((a a_1 : Nat) → (a_2 : Bool) → (a_3 b b_1 : Nat) → (b_2 : Bool) → (b_3 : Nat) → motive { bytes := a, width := a_1, surrogate := a_2, asciiExtra := a_3 } { bytes := b, width := b_1, surrogate := b_2, asciiExtra := b_3 }) → motive x x_1",
+      "typeHash": "721e3528920c11975bb4ef3b263818c88a31301d19c807cb0e6625441a3dc8b6",
+      "valueHash": "c67383ac9e427a0308761879f4a40cd0e10928c546c81903fff073c53ae24fd4"
+    },
+    {
+      "name": "UnicodeRunProfile.instReprKind",
+      "kind": "definition",
+      "type": "Repr UnicodeRunProfile.Kind",
+      "typeHash": "3856c23c5f008f01b10ab9c0a18948270e9131a01b1ccdca3d1d37b34d6fb5df",
+      "valueHash": "89a43471cfdf71877d835f7e0b674c6c46cd3339a67cf70a5c0cc0b0bf0f4dac"
+    },
+    {
+      "name": "UnicodeRunProfile.instReprKind.repr",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat → Format",
+      "typeHash": "d584e45e235565eb5ee8667251e0276942cbb324b53f42bcb7f05b65f8bea555",
+      "valueHash": "928baba9ec87cf532ca48c94448b05081e640feb08f8e5ffff1ed6d60501edae"
+    },
+    {
+      "name": "UnicodeRunProfile.instReprKind.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : UnicodeRunProfile.Kind → Sort u_1) → (x : UnicodeRunProfile.Kind) → (Unit → motive UnicodeRunProfile.Kind.ascii) → (Unit → motive UnicodeRunProfile.Kind.del) → (Unit → motive UnicodeRunProfile.Kind.latin) → (Unit → motive UnicodeRunProfile.Kind.low) → (Unit → motive UnicodeRunProfile.Kind.bmp) → (Unit → motive UnicodeRunProfile.Kind.surrogate) → (Unit → motive UnicodeRunProfile.Kind.supplementary) → motive x",
+      "typeHash": "a4677ff940d5b54ff6ec4b679a072f0914773b17f104bef1179bb7aa594bf1be",
+      "valueHash": "10482c6c681eb901e797e1e48055c21482b35017b08a4c079951d3a14b18784f"
+    },
+    {
+      "name": "UnicodeRunProfile.instReprProfile",
+      "kind": "definition",
+      "type": "Repr UnicodeRunProfile.Profile",
+      "typeHash": "4c23c0cf6f8858ca70599e9c1adf9601bd4cb8b44fd0ed516a0ae97d262eef51",
+      "valueHash": "d6bbd727762f7b90ed06195f9d647944fb89da3c8b50a237d4c0e34bba6a535d"
+    },
+    {
+      "name": "UnicodeRunProfile.instReprProfile.repr",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → Nat → Format",
+      "typeHash": "f2f4509fc7c5a3b8e0d708acebbdd4f4c63aef09feb5ecf977ca75235f24d1e6",
+      "valueHash": "603e4f45c300cdf6b3b7fcbd7b8601fa408841ad105be72ea322cbd036aeb796"
+    },
+    {
+      "name": "UnicodeRunProfile.kindAsciiExtra",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat",
+      "typeHash": "6ef1693414b7068ecb20a3f412bf7b09568c7a7be26d86699fa50a67f1e763fd",
+      "valueHash": "c2ce53f68a782d2daff636868f149babe6ce873be2711b5aecc269c3c339b795"
+    },
+    {
+      "name": "UnicodeRunProfile.kindAsciiExtra.match_1",
+      "kind": "definition",
+      "type": "(motive : UnicodeRunProfile.Kind → Sort u_1) → (x : UnicodeRunProfile.Kind) → (Unit → motive UnicodeRunProfile.Kind.ascii) → (Unit → motive UnicodeRunProfile.Kind.supplementary) → ((x : UnicodeRunProfile.Kind) → motive x) → motive x",
+      "typeHash": "26de160972f9e580db2c7bc9ad7d1c019e5efea879fb48f194fcfd4b9a443506",
+      "valueHash": "6481ac989fccf3e3d71c82dfa7c258bfc6fbf19c081173069a6a53d32a3feecb"
+    },
+    {
+      "name": "UnicodeRunProfile.kindSurrogate",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Bool",
+      "typeHash": "f450eb132bb719212d12a3d18910a58fa8ac7e60585ca58ef06ab188db2cd645",
+      "valueHash": "b92d8c336c306b42e39b85f29a6f830519ebe9827967b7f3d6852371b5497f3e"
+    },
+    {
+      "name": "UnicodeRunProfile.kindWidth",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat",
+      "typeHash": "6ef1693414b7068ecb20a3f412bf7b09568c7a7be26d86699fa50a67f1e763fd",
+      "valueHash": "b1101c4c15e27ae97e14ff3d16b93931480cafe15d7beab8660ea675f07c996c"
+    },
+    {
+      "name": "UnicodeRunProfile.kinds",
+      "kind": "definition",
+      "type": "List UnicodeRunProfile.Kind",
+      "typeHash": "4abcd832bd5ef16f4f1556d68bf634dc8840d4ef5542b2c3b635a2edc6d416be",
+      "valueHash": "18013f229d2529eb4facdd607218bbede710a343d708fcab1b210a4e22199c5d"
+    },
+    {
+      "name": "UnicodeRunProfile.member",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat → Bool",
+      "typeHash": "9d757fb1cd29b53cb3ccf107f6c3ca51d4ecbcc380ab3bbbd774b4dceb85dd8e",
+      "valueHash": "ef1fe704b9bbc9b957453d105a299aae57b4c8e619e4dd721beff628babdd659"
+    },
+    {
+      "name": "UnicodeRunProfile.merge",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Profile → UnicodeRunProfile.Profile → UnicodeRunProfile.Profile",
+      "typeHash": "745ede3da97ace3421f036b864684eec5d443d7f49b8f716d3ee643ff74d85de",
+      "valueHash": "267ffcfafdb992acb082e61c5786f65f6a95c8255b689180560f2f01dd06d899"
+    },
+    {
+      "name": "UnicodeRunProfile.merge_associative",
+      "kind": "theorem",
+      "type": "∀ (a b c : UnicodeRunProfile.Profile), UnicodeRunProfile.merge (UnicodeRunProfile.merge a b) c = UnicodeRunProfile.merge a (UnicodeRunProfile.merge b c)",
+      "typeHash": "af7d587cc0d56b8ea65c15e0935bb3ce2ec04b6e794c418ff30cd1713aa537a4",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.original_precedence",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), (∀ (code : Nat), code ∈ xs → UnicodeRunProfile.validCode code) → ∀ (copies quota : Nat) (a : Bool), UnicodeRunProfile.candidateStatus xs copies quota a = BoundedStringScan.scannedStatus xs copies quota a",
+      "typeHash": "fe477dcd68c09d81f4713890a5daf1f73dc53de4a6e7433e9a714a95acb5dd36",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.profile",
+      "kind": "definition",
+      "type": "List Nat → UnicodeRunProfile.Profile",
+      "typeHash": "8b8f0bab72c36e6a284cf04f1029f486de05539fd897a7063ec2436b780f2013",
+      "valueHash": "2d2839d5cd4d972d4a3ae239c528cdeea95013ab803fb1be2c5d5cd78219a1c1"
+    },
+    {
+      "name": "UnicodeRunProfile.profile.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat → Sort u_1) → (x : List Nat) → (Unit → motive []) → ((x : Nat) → (xs : List Nat) → motive (x :: xs)) → motive x",
+      "typeHash": "73c25d82e494543efa8ecd33c96d476d54ae914dd02f0c92a89a8d822f0086ef",
+      "valueHash": "dacef131f6f31e6b1170ec609be7fb4a90163832774642d3b5cae3308a25bb50"
+    },
+    {
+      "name": "UnicodeRunProfile.profile_append",
+      "kind": "theorem",
+      "type": "∀ (xs ys : List Nat), UnicodeRunProfile.profile (xs ++ ys) = UnicodeRunProfile.merge (UnicodeRunProfile.profile xs) (UnicodeRunProfile.profile ys)",
+      "typeHash": "9d503e9ce47290fa8e678f46309b94555af5c7bddebf2b4df57607ab8c560220",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.profile_reference",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), (∀ (code : Nat), code ∈ xs → UnicodeRunProfile.validCode code) → UnicodeRunProfile.profile xs = UnicodeRunProfile.reference xs",
+      "typeHash": "94b2b6f145251556072de1db345975071f32db373d14775c5ab5483330f456a1",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.profile_widths",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), (UnicodeRunProfile.profile xs).width = 1 ∨ (UnicodeRunProfile.profile xs).width = 2 ∨ (UnicodeRunProfile.profile xs).width = 4",
+      "typeHash": "e68d96f06a6e00dc38eee0d30af159642eb1ddc02b0fb3ff8627917db7b09fbe",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.range_coverage",
+      "kind": "theorem",
+      "type": "∀ (length position : Nat), position < length → UnicodeRunProfile.windowStart position ≤ position ∧ position < UnicodeRunProfile.windowEnd length position ∧ UnicodeRunProfile.windowEnd length position - UnicodeRunProfile.windowStart position ≤ UnicodeRunProfile.windowSize",
+      "typeHash": "5835d6c49f41001bc5d09dc768fd4eda3baa73b5aed586fdd64625d3c66622ec",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.range_unique",
+      "kind": "theorem",
+      "type": "∀ (position i j : Nat), i * UnicodeRunProfile.windowSize ≤ position ∧ position < (i + 1) * UnicodeRunProfile.windowSize → j * UnicodeRunProfile.windowSize ≤ position ∧ position < (j + 1) * UnicodeRunProfile.windowSize → i = j",
+      "typeHash": "32b8eac3048742ecbcf17d6e666df20b8dea65b3aaf7ddbdaad654714ec59e7c",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.recipeJson",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat → Nat → String",
+      "typeHash": "e78f85864f32c57fdf0fdb5ca35f69707468daee86542db2fb1d0b2e1f3c8260",
+      "valueHash": "cf6d3eb3ce664b98e9b97a23ab1aa98960b02f832895be77d7a13dd91f782de5"
+    },
+    {
+      "name": "UnicodeRunProfile.recipes",
+      "kind": "definition",
+      "type": "List String",
+      "typeHash": "9530863598172fb42fb2852fa1a55bb0008754cdf21aff8d80fdeb1067897af9",
+      "valueHash": "022d7383cf64f9e91ee9f926ea8a2aa47cc5c9df064f1bfe1838f8607eb575e6"
+    },
+    {
+      "name": "UnicodeRunProfile.reference",
+      "kind": "definition",
+      "type": "List Nat → UnicodeRunProfile.Profile",
+      "typeHash": "f3aa483f313a17b0e120ef63382d9fe18a66d4000456144af83dc97078bfd63c",
+      "valueHash": "7eaa42886106b0a0918047fa20a0bc8202bb9d8b35d43157c56e335e44d1761b"
+    },
+    {
+      "name": "UnicodeRunProfile.runDelta",
+      "kind": "definition",
+      "type": "List (UnicodeRunProfile.Kind × Nat) → Nat",
+      "typeHash": "5e82a8bfd96c0a4e91344018257bddebc585525accfffafe5af5802e05a3d4c1",
+      "valueHash": "163bcda6000e9e76973f121afc666f399f6ad95687cfc93e823f146aadbf7624"
+    },
+    {
+      "name": "UnicodeRunProfile.runDelta.match_1",
+      "kind": "definition",
+      "type": "(motive : UnicodeRunProfile.Kind × Nat → Sort u_1) → (x : UnicodeRunProfile.Kind × Nat) → ((kind : UnicodeRunProfile.Kind) → (n : Nat) → motive (kind, n)) → motive x",
+      "typeHash": "62a24b3610fc201a642407242175424056c2b9d536cf93edf7a86816734a2737",
+      "valueHash": "751c4f4c0ba3627c24f5b1bd2ba96ef8bbb71c576c8e924b09f5c185aa018898"
+    },
+    {
+      "name": "UnicodeRunProfile.runFold",
+      "kind": "definition",
+      "type": "List (UnicodeRunProfile.Kind × Nat) → UnicodeRunProfile.Profile",
+      "typeHash": "1cec3bec49aa31afc327e530746f1fcbb0346086c5e79a172899b35d3e8924f0",
+      "valueHash": "3c4b12bd42b0f56c67ebcd0cbd53314adbe6a8518e928866e733d9af2dea812e"
+    },
+    {
+      "name": "UnicodeRunProfile.runFold.match_1",
+      "kind": "definition",
+      "type": "(motive : List (UnicodeRunProfile.Kind × Nat) → Sort u_1) → (x : List (UnicodeRunProfile.Kind × Nat)) → (Unit → motive []) → ((kind : UnicodeRunProfile.Kind) → (n : Nat) → (runs : List (UnicodeRunProfile.Kind × Nat)) → motive ((kind, n) :: runs)) → motive x",
+      "typeHash": "0349b5d8aab0886a99ba5758380e91f4408cb4b1fe1c2b38ae8e7733c9c9f7c7",
+      "valueHash": "ead1412b4bbd6b3dda86d3defd161299037364fc1d22c4feae1da4ffcbd49184"
+    },
+    {
+      "name": "UnicodeRunProfile.runLength",
+      "kind": "definition",
+      "type": "List (UnicodeRunProfile.Kind × Nat) → Nat",
+      "typeHash": "5e82a8bfd96c0a4e91344018257bddebc585525accfffafe5af5802e05a3d4c1",
+      "valueHash": "f809641c6e211c90880a357bab1f063b76af378a30ccdcfd28bf1d2b47f00def"
+    },
+    {
+      "name": "UnicodeRunProfile.runProfile",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → Nat → UnicodeRunProfile.Profile",
+      "typeHash": "3e1830afb8408ce4100b326931fcb765f6c1c78bfdcf3a04627d92a114897a74",
+      "valueHash": "60357329ab6a3ce1f696103c38f980f7750b5f4f4cee08f95b174434384da46d"
+    },
+    {
+      "name": "UnicodeRunProfile.run_bytes_baseline",
+      "kind": "theorem",
+      "type": "∀ (runs : List (UnicodeRunProfile.Kind × Nat)), (UnicodeRunProfile.runFold runs).bytes = UnicodeRunProfile.runLength runs + UnicodeRunProfile.runDelta runs",
+      "typeHash": "59afc6885adbf82a71533c27169be7397888682e4bb150acb26dc834108a435d",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.run_homogeneous",
+      "kind": "theorem",
+      "type": "∀ (kind : UnicodeRunProfile.Kind) (xs : List Nat), UnicodeRunProfile.homogeneous kind xs → UnicodeRunProfile.profile xs = UnicodeRunProfile.runProfile kind xs.length",
+      "typeHash": "60b7e5167293822d50ec5c183741d17f304aa39c1a0574ed4eac87f32f4dffaa",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.run_split",
+      "kind": "theorem",
+      "type": "∀ (kind : UnicodeRunProfile.Kind) (a b : Nat), UnicodeRunProfile.runProfile kind (a + b) = UnicodeRunProfile.merge (UnicodeRunProfile.runProfile kind a) (UnicodeRunProfile.runProfile kind b)",
+      "typeHash": "f375235d0994df581ed20dfcd9f0b20dde418ea565cfaad7af2addd038ec8b90",
+      "valueHash": null
+    },
+    {
+      "name": "UnicodeRunProfile.runsValid",
+      "kind": "definition",
+      "type": "List (UnicodeRunProfile.Kind × List Nat) → Prop",
+      "typeHash": "b8ad0df67eaad3abb1453e1488585c5153b4836898cd0a261f8af90f21406bc8",
+      "valueHash": "c46e8b4aeab97c5989ededa604c7563863a1bbd39055aad7361e1e6bd13e5de8"
+    },
+    {
+      "name": "UnicodeRunProfile.statusCases",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat × Bool)",
+      "typeHash": "43d1d46f449111e95dd14eebf8ac17477ab2a5a9d21f1c852e90161080fa31c6",
+      "valueHash": "a5a391ee3201bb1cc397abc3e7a30ef40b292292018949e226a28f582f6058bb"
+    },
+    {
+      "name": "UnicodeRunProfile.unit",
+      "kind": "definition",
+      "type": "UnicodeRunProfile.Kind → UnicodeRunProfile.Profile",
+      "typeHash": "775c11dfc91f1dec0f18d1b2358555dde35154100627046149c4495627d1f05e",
+      "valueHash": "89b805f61e0f1264a48f4084191d2861fd8830a741f652c2889c4c50c7ea8a92"
+    },
+    {
+      "name": "UnicodeRunProfile.validCode",
+      "kind": "definition",
+      "type": "Nat → Prop",
+      "typeHash": "9108a6a049464969183d0a981c85f154f85901c77f3d33a93e3aaefc041bd680",
+      "valueHash": "588b1af88788020f3ebc4621924464f80a3ad3773a82393fd31f99a21a7d32b7"
+    },
+    {
+      "name": "UnicodeRunProfile.vectorInputs",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "f85649573b23df0f4aa4478b71e45084ddfd6d5462a4443c15ca542d32b97349"
+    },
+    {
+      "name": "UnicodeRunProfile.vectorJson",
+      "kind": "definition",
+      "type": "List Nat × Nat × Nat × Bool → String",
+      "typeHash": "663e9400aa4cb149c8f8088ce0ad1eadf5d6ff4684d7f885a70574edafa7d162",
+      "valueHash": "152cb886bdd4e08caf40790077ae42486883aab9abcf294878d3ef9e27399ed5"
+    },
+    {
+      "name": "UnicodeRunProfile.vectors",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat × Bool)",
+      "typeHash": "43d1d46f449111e95dd14eebf8ac17477ab2a5a9d21f1c852e90161080fa31c6",
+      "valueHash": "30534774c1a024ddf9952184372a0e04e321618cbb80c12908aab0f25ce453be"
+    },
+    {
+      "name": "UnicodeRunProfile.windowEnd",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "97b5595bc621dca9e508813faa957f8809748f629bb5918029ed171ecd4d0fc4",
+      "valueHash": "b42c8ea1ec652fcf5d5ad462e742e110afd1436c7f3574afa268509933379f51"
+    },
+    {
+      "name": "UnicodeRunProfile.windowSize",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "6d09e3871b81e2341bdeabed9140a2778ea8b1610fd5acc5329ff4c26a042210"
+    },
+    {
+      "name": "UnicodeRunProfile.windowStart",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "e567cc11198da69701a53171212adb6cae33bbd5ed17c9d252ef4e07e37569c7",
+      "valueHash": "2ec38ea72ee728ca4ee81c8f15666c11a81049af561573595f1a3e22e6fb2763"
+    }
+  ]
+}

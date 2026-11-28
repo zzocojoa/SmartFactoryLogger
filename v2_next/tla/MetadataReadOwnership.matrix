@@ -1,0 +1,41 @@
+spec MetadataReadOwnership.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned UseIntact ReleaseOnce ClosedClean ErrorOwned ErrorUnwindOrder RetainedOwned NoFailedDelivery TransferOnce FailureRecord
+check PROPERTIES Progress
+reach Idle | idle
+reach Denied | zero
+reach Normal | normal
+reach Early | early
+reach Error | error
+reach Overlap | two-room
+reach NestedHeld | nested-room
+reach ChildDenied | nested-full
+reach Denied | nested-zero
+reach PeerFull | peer-filled
+run idle | Callers=0 Capacity=0 Base=0 Credit=1 Peer=0 Outcome=0 Nested=FALSE ReadMode=0 ErrorAt=0
+run zero | Callers=1 Capacity=0 Base=0 Credit=1 Peer=0 Outcome=0 Nested=FALSE ReadMode=0 ErrorAt=0
+run exact | Callers=1 Capacity=1 Base=0 Credit=1 Peer=0 Outcome=0 Nested=FALSE ReadMode=0 ErrorAt=0
+run normal | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=0 ErrorAt=0
+run early | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=1 Nested=FALSE ReadMode=0 ErrorAt=0
+run error | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=2 Nested=FALSE ReadMode=0 ErrorAt=0
+run two-room | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=0 ErrorAt=0
+run two-tight | Callers=2 Capacity=2 Base=0 Credit=2 Peer=1 Outcome=2 Nested=FALSE ReadMode=0 ErrorAt=0
+run peer-race | Callers=1 Capacity=2 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=0 ErrorAt=0
+run peer-filled | Callers=1 Capacity=3 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=0 ErrorAt=0
+run nested-room | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Outcome=0 Nested=TRUE ReadMode=0 ErrorAt=0
+run nested-full | Callers=2 Capacity=2 Base=0 Credit=2 Peer=0 Outcome=1 Nested=TRUE ReadMode=0 ErrorAt=0
+run nested-zero | Callers=2 Capacity=0 Base=0 Credit=2 Peer=0 Outcome=0 Nested=TRUE ReadMode=0 ErrorAt=0
+reach ReadErrorCatch | read-decode
+reach ReadErrorClean | read-decode
+reach ReadErrorClean | read-io
+reach Retained | read-retained
+reach NoAdmission | registration
+reach Denied | read-budget
+reach NestedError | nested-read-error
+run read-decode | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=1 ErrorAt=1
+run read-io | Callers=1 Capacity=2 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=2 ErrorAt=1
+run read-retained | Callers=1 Capacity=4 Base=1 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=3 ErrorAt=1
+run registration | Callers=1 Capacity=0 Base=0 Credit=1 Peer=0 Outcome=0 Nested=FALSE ReadMode=4 ErrorAt=1
+run read-budget | Callers=1 Capacity=0 Base=0 Credit=2 Peer=0 Outcome=0 Nested=FALSE ReadMode=1 ErrorAt=1
+run two-read-error | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Outcome=0 Nested=FALSE ReadMode=1 ErrorAt=1
+run nested-read-error | Callers=2 Capacity=5 Base=0 Credit=2 Peer=1 Outcome=0 Nested=TRUE ReadMode=1 ErrorAt=2
+run nested-retained | Callers=2 Capacity=4 Base=0 Credit=2 Peer=0 Outcome=0 Nested=TRUE ReadMode=3 ErrorAt=2

@@ -1,0 +1,25 @@
+spec MetadataStageLifetime.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveHasCredit RetainedIntact ReleaseOnce ReturnClean DeniedPreservesOld
+check PROPERTIES Progress
+reach Idle | idle
+reach Denied | zero
+reach Denied | old-full
+reach RawErrorClean | raw-error
+reach OpenErrorClean | open-error
+reach PublishedClean | publish
+reach Retained | recover
+reach Recovered | recover
+reach Retained | manual
+reach OldReplaced | replace
+reach PeerFilled | peer-race
+run idle | Capacity=0 Base=0 Request=1 Peer=0 Old=FALSE Outcome=0 Active=FALSE
+run zero | Capacity=0 Base=0 Request=1 Peer=0 Old=FALSE Outcome=0 Active=TRUE
+run old-full | Capacity=1 Base=0 Request=1 Peer=0 Old=TRUE Outcome=0 Active=TRUE
+run exact | Capacity=1 Base=0 Request=1 Peer=0 Old=FALSE Outcome=0 Active=TRUE
+run publish | Capacity=5 Base=1 Request=2 Peer=1 Old=TRUE Outcome=0 Active=TRUE
+run open-error | Capacity=5 Base=1 Request=2 Peer=1 Old=TRUE Outcome=1 Active=TRUE
+run raw-error | Capacity=5 Base=1 Request=2 Peer=1 Old=TRUE Outcome=2 Active=TRUE
+run recover | Capacity=5 Base=1 Request=2 Peer=1 Old=TRUE Outcome=3 Active=TRUE
+run manual | Capacity=5 Base=1 Request=2 Peer=1 Old=TRUE Outcome=4 Active=TRUE
+run replace | Capacity=3 Base=0 Request=2 Peer=0 Old=TRUE Outcome=3 Active=TRUE
+run peer-race | Capacity=3 Base=0 Request=2 Peer=1 Old=TRUE Outcome=0 Active=TRUE

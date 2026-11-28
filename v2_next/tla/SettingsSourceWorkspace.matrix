@@ -1,0 +1,39 @@
+spec SettingsSourceWorkspace.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned ReadAdmitted ReadBounded SizeGate ReleaseOnce CleanDone ResultContract
+check PROPERTIES Progress
+reach Successful | exact
+reach Denied | below
+reach NestedDenied | source-exact
+reach EmptyReturn | stat-error
+reach EmptyReturn | open-error
+reach EmptyReturn | read-error
+reach EmptyReturn | close-error
+reach EmptyReturn | decode-error
+reach EmptyReturn | parse-error
+reach Propagated | hash-error
+reach SizeRejected | growth
+reach SizeRejected | shrink
+reach FallbackSuccess | fallback
+reach OverlappingCredit | unicode4
+reach PeerOverlap | peer
+run exact | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run zero | Capacity=7 Base=0 Peer=0 Size=0 Received=0 Chars=0 Width=1 Json=1 DecodeAt=0 Mode=0
+run below | Capacity=9 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run source-exact | Capacity=10 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run base-full | Capacity=10 Base=10 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run peer | Capacity=16 Base=1 Peer=3 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run peer-race | Capacity=12 Base=0 Peer=3 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run unicode2 | Capacity=22 Base=0 Peer=0 Size=3 Received=3 Chars=1 Width=2 Json=1 DecodeAt=0 Mode=0
+run unicode4 | Capacity=36 Base=0 Peer=0 Size=5 Received=5 Chars=2 Width=4 Json=3 DecodeAt=0 Mode=0
+run fallback | Capacity=32 Base=0 Peer=0 Size=5 Received=5 Chars=4 Width=2 Json=1 DecodeAt=2 Mode=0
+run growth | Capacity=12 Base=0 Peer=0 Size=1 Received=2 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run shrink | Capacity=22 Base=0 Peer=0 Size=3 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=0
+run stat-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=1
+run open-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=2
+run read-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=3
+run close-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=4
+run decode-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=4 Mode=0
+run parse-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=6
+run hash-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=7
+run render-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=8
+run encode-error | Capacity=12 Base=0 Peer=0 Size=1 Received=1 Chars=1 Width=1 Json=1 DecodeAt=0 Mode=9

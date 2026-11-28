@@ -1,0 +1,504 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureProjectionFairness",
+  "declarations": [
+    {
+      "name": "TemperatureProjectionFairness.Admitted",
+      "kind": "definition",
+      "type": "{S : Type u} → {G : Type w} → TemperatureProjectionFairness.Graph S G → S → S → Prop",
+      "typeHash": "dd4249f42e2798435e369db23d1047938891d6f9a0b4bc1dd05593b6e9db3c1a",
+      "valueHash": "bbb30fb3af5a391de2e0b628dd3285c5883b83ec26fe8ce13431cfbcc7dbfd83"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Agree",
+      "kind": "definition",
+      "type": "{S : Type u} → {T : Type v} → (S → T) → TemperatureProjectionFairness.Observations S → TemperatureProjectionFairness.Observations T → Prop",
+      "typeHash": "201bf3663c9061a6e2faefc6eeb7c8821ba53c9420e72a787da0f1fb26a686b3",
+      "valueHash": "ceecdd03b823f6b885f3ef426b653848f76886ac989c58bd3a57f46d9fd70b15"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Behavior",
+      "kind": "definition",
+      "type": "{S : Type u} → {G : Type w} → TemperatureProjectionFairness.Graph S G → (Nat → S) → Prop",
+      "typeHash": "033fe72c297e69637cf295b992a851b63ecc8ffe414f52d5dc1a20c146cd04ef",
+      "valueHash": "53b23a93ab8806b123240538d584583a7667ef8270ef05d997a0c00bb1922617"
+    },
+    {
+      "name": "TemperatureProjectionFairness.CallerReturns",
+      "kind": "definition",
+      "type": "{S : Type u} → TemperatureProjectionFairness.Observations S → (Nat → S) → Prop",
+      "typeHash": "1d84c015f86f2cf0b42e44d36ef3b1faf6ab708f8e23a320dab152f468f8d2a9",
+      "valueHash": "b9f3a4920da47354d5e03948177070beca6bd7b8f6188f3a665a7efc4500fc4c"
+    },
+    {
+      "name": "TemperatureProjectionFairness.DrainTerminates",
+      "kind": "definition",
+      "type": "{S : Type u} → Prop → TemperatureProjectionFairness.Observations S → (Nat → S) → Prop",
+      "typeHash": "afeb778787e956152c7951803d1f55f4eeb071f06be8973175cf7a123e21867d",
+      "valueHash": "a57f1f293d62682d28d8e765c66f082da1f705a2b560410a5063f44e6714cc6b"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Enabled",
+      "kind": "definition",
+      "type": "{S : Type u} → {G : Type w} → TemperatureProjectionFairness.Graph S G → G → S → Prop",
+      "typeHash": "3b2a9146fa9394fc66a1b9f56dd9ec36a8cb0c2fcca099247b53306d4b0944f2",
+      "valueHash": "61f2f6a3e6606b65872075bc4d5c4c0611b2d3c4bd8853c49ca328a1232e6840"
+    },
+    {
+      "name": "TemperatureProjectionFairness.FairTrace",
+      "kind": "definition",
+      "type": "{S : Type u} → {G : Type w} → TemperatureProjectionFairness.Graph S G → (Nat → S) → Prop",
+      "typeHash": "033fe72c297e69637cf295b992a851b63ecc8ffe414f52d5dc1a20c146cd04ef",
+      "valueHash": "1f83197aaf6c44019a0b955a831a45abccb0f5b5b48bca86fc543c7d90fc8201"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph",
+      "kind": "inductive",
+      "type": "Type u → Type w → Type (max u w)",
+      "typeHash": "b9299e3ccfd99118555a28115d86bc7a6b21b41033f846ab421b70a6d5e79026",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.casesOn",
+      "kind": "definition",
+      "type": "{State : Type u} → {Group : Type w} → {motive : TemperatureProjectionFairness.Graph State Group → Sort u_1} → (t : TemperatureProjectionFairness.Graph State Group) → ((initial : State → Prop) → (next : State → State → Prop) → (label : Group → State → State → Prop) → motive { initial := initial, next := next, label := label }) → motive t",
+      "typeHash": "743dba5fbbd27ab64b5986391081040516459c24dbdbb2b2e0042c8487ba66a7",
+      "valueHash": "026446412a847db46c4b5621de79e27fd7c4839e66a48fac758a74915998da21"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.ctorIdx",
+      "kind": "definition",
+      "type": "{State : Type u} → {Group : Type w} → TemperatureProjectionFairness.Graph State Group → Nat",
+      "typeHash": "9c02438e7589c0fe61047ed273bed6825609f0fa128fc3d6ea85608a02af8b5d",
+      "valueHash": "8b3e8d5b7e380237559582c5f22effb20e8e6e1c08a544d7724b26c18a41cfbc"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.initial",
+      "kind": "definition",
+      "type": "{State : Type u} → {Group : Type w} → TemperatureProjectionFairness.Graph State Group → State → Prop",
+      "typeHash": "8efc2acc3b0814bc93c76fed3a91332ebdcccc8362b60fd4fd355ede7b881c95",
+      "valueHash": "207a1ebda09a53233a7fa6f73bb18c6ef1c25e6ef789ec36cab6861dadfac72b"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.label",
+      "kind": "definition",
+      "type": "{State : Type u} → {Group : Type w} → TemperatureProjectionFairness.Graph State Group → Group → State → State → Prop",
+      "typeHash": "90ca78a45905d1159787692da353717d5a30d6cf15a5de77b6c9a9013d45a8ce",
+      "valueHash": "bb201c0b2cf2c62c7b5e5b374962719ee1d79b993d27526de5bd1251b0672934"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.mk",
+      "kind": "constructor",
+      "type": "{State : Type u} → {Group : Type w} → (State → Prop) → (State → State → Prop) → (Group → State → State → Prop) → TemperatureProjectionFairness.Graph State Group",
+      "typeHash": "25cd3f8b682901208ff823adb952e3d74635fb9e23789fe416f0e6b8e6728328",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} {Group : Type w} {initial : State → Prop} {next : State → State → Prop} {label : Group → State → State → Prop} {initial_1 : State → Prop} {next_1 : State → State → Prop} {label_1 : Group → State → State → Prop}, { initial := initial, next := next, label := label } = { initial := initial_1, next := next_1, label := label_1 } → initial = initial_1 ∧ next = next_1 ∧ label = label_1",
+      "typeHash": "b9fc48c4057a6c50c1797c246491791e628b3c4fbf4238b0a624c325198d90dc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} {Group : Type w} (initial : State → Prop) (next : State → State → Prop) (label : Group → State → State → Prop) (initial_1 : State → Prop) (next_1 : State → State → Prop) (label_1 : Group → State → State → Prop), ({ initial := initial, next := next, label := label } = { initial := initial_1, next := next_1, label := label_1 }) = (initial = initial_1 ∧ next = next_1 ∧ label = label_1)",
+      "typeHash": "0204d07c6c78fc9d2871634bb7333d6028e4e6b654feb690241865436c6319a2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.mk.noConfusion",
+      "kind": "definition",
+      "type": "{State : Type u} → {Group : Type w} → {P : Sort u_1} → {initial : State → Prop} → {next : State → State → Prop} → {label : Group → State → State → Prop} → {initial' : State → Prop} → {next' : State → State → Prop} → {label' : Group → State → State → Prop} → { initial := initial, next := next, label := label } = { initial := initial', next := next', label := label' } → (initial ≍ initial' → next ≍ next' → label ≍ label' → P) → P",
+      "typeHash": "aef75dc7c702a198ff179f925d7359e151e4995b7f985a7e3bdd515e76fdfd9b",
+      "valueHash": "3df7d8611c52c3fae2d0bdd76bc86bba9a4a2eb60d2a2ade2b2ad74bc0227bdb"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} {Group : Type w} [inst : SizeOf State] [inst_1 : SizeOf Group] (initial : State → Prop) (next : State → State → Prop) (label : Group → State → State → Prop), sizeOf { initial := initial, next := next, label := label } = 1",
+      "typeHash": "18465296d67b856ec39a3a25ec668c80b71397ebda26907b6e281334f5b476e6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.next",
+      "kind": "definition",
+      "type": "{State : Type u} → {Group : Type w} → TemperatureProjectionFairness.Graph State Group → State → State → Prop",
+      "typeHash": "95900555fe764e58a38fb1f215ff92009e9f418572de66d5612db4843c5ab2bd",
+      "valueHash": "f994bcc9a04ebd6e09f645282cf95e5ed515097e4e9211f0863af31a7e742bc6"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {State : Type u} → {Group : Type w} → {t : TemperatureProjectionFairness.Graph State Group} → {State' : Type u} → {Group' : Type w} → {t' : TemperatureProjectionFairness.Graph State' Group'} → State = State' → Group = Group' → t ≍ t' → TemperatureProjectionFairness.Graph.noConfusionType P t t'",
+      "typeHash": "2dbef1bb2937067e221e600504921fdae36c718e988ec33e8ed557b119d569dd",
+      "valueHash": "9cd924321f494038458eca38bd600e83b735a67adf8506499077a87bf5222dd5"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {State : Type u} → {Group : Type w} → TemperatureProjectionFairness.Graph State Group → {State' : Type u} → {Group' : Type w} → TemperatureProjectionFairness.Graph State' Group' → Sort u_1",
+      "typeHash": "7e8f50ef835aa836894d2551d1524fa69d82f0bc7084fc44da3aee204ef014ab",
+      "valueHash": "a5d8c8ae19df45c7cf5666a7013eab17b7e99562ab7408ec24670a44f5e13280"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.rec",
+      "kind": "recursor",
+      "type": "{State : Type u} → {Group : Type w} → {motive : TemperatureProjectionFairness.Graph State Group → Sort u_1} → ((initial : State → Prop) → (next : State → State → Prop) → (label : Group → State → State → Prop) → motive { initial := initial, next := next, label := label }) → (t : TemperatureProjectionFairness.Graph State Group) → motive t",
+      "typeHash": "c1228973e389252e51987098078dc77b80e430baea888efcb50855f2de3348cf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Graph.recOn",
+      "kind": "definition",
+      "type": "{State : Type u} → {Group : Type w} → {motive : TemperatureProjectionFairness.Graph State Group → Sort u_1} → (t : TemperatureProjectionFairness.Graph State Group) → ((initial : State → Prop) → (next : State → State → Prop) → (label : Group → State → State → Prop) → motive { initial := initial, next := next, label := label }) → motive t",
+      "typeHash": "743dba5fbbd27ab64b5986391081040516459c24dbdbb2b2e0042c8487ba66a7",
+      "valueHash": "a10845c279fe6fc78ee89190fd198d805e2b6cd48736d582055dc646c975ee7b"
+    },
+    {
+      "name": "TemperatureProjectionFairness.GroupStep",
+      "kind": "definition",
+      "type": "{S : Type u} → {G : Type w} → TemperatureProjectionFairness.Graph S G → G → S → S → Prop",
+      "typeHash": "e58f56392bab70ec99fb771a00910f16a180b261e854659be3f2fcf664384d85",
+      "valueHash": "11bc34d57f9015cc8c2f031999003225a9be607176706f07eeac58bc1f24d9ca"
+    },
+    {
+      "name": "TemperatureProjectionFairness.InfinitelyOften",
+      "kind": "definition",
+      "type": "(Nat → Prop) → Prop",
+      "typeHash": "f84bb2b24390f288d2cd9a84b2d9d3a31b9467217504fadc90bab654e2b2c039",
+      "valueHash": "4e67680f308f02d7d0ff197f88b0c91889250809c25bf960d01b4305ef6142fd"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations",
+      "kind": "inductive",
+      "type": "Type u → Type u",
+      "typeHash": "06b85e51a4aab77f441738b5feaf40ea265cfe0f2a635d3547d7b215ec7497a7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.casesOn",
+      "kind": "definition",
+      "type": "{State : Type u} → {motive : TemperatureProjectionFairness.Observations State → Sort u_1} → (t : TemperatureProjectionFairness.Observations State) → ((safe terminal waiting returned : State → Prop) → motive { safe := safe, terminal := terminal, waiting := waiting, returned := returned }) → motive t",
+      "typeHash": "d5719b81a70453ead654d06c90862232517f24bd80e68d051d48957d295fb3d9",
+      "valueHash": "ed162eca4559feee04c92f43e8dff9ca102ab1278da57db2037383870b171017"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.ctorIdx",
+      "kind": "definition",
+      "type": "{State : Type u} → TemperatureProjectionFairness.Observations State → Nat",
+      "typeHash": "eb24343fd172a9f38278c318f48b5e553e551ac645e6c27c8519b6408be16803",
+      "valueHash": "370182302423c3c48a2f620ff1e96ac0311747ff2bc38b849886457bfe0738d6"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.mk",
+      "kind": "constructor",
+      "type": "{State : Type u} → (State → Prop) → (State → Prop) → (State → Prop) → (State → Prop) → TemperatureProjectionFairness.Observations State",
+      "typeHash": "ea2c589550f8f97d6b7deccdfa31b60ea9bcc8de75ba77545a3534819301ae57",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} {safe terminal waiting returned safe_1 terminal_1 waiting_1 returned_1 : State → Prop}, { safe := safe, terminal := terminal, waiting := waiting, returned := returned } = { safe := safe_1, terminal := terminal_1, waiting := waiting_1, returned := returned_1 } → safe = safe_1 ∧ terminal = terminal_1 ∧ waiting = waiting_1 ∧ returned = returned_1",
+      "typeHash": "3bda71e22a49ed4e60bf46e3f961b8724f76d19e4d50fd0898302030eb37b135",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} (safe terminal waiting returned safe_1 terminal_1 waiting_1 returned_1 : State → Prop), ({ safe := safe, terminal := terminal, waiting := waiting, returned := returned } = { safe := safe_1, terminal := terminal_1, waiting := waiting_1, returned := returned_1 }) = (safe = safe_1 ∧ terminal = terminal_1 ∧ waiting = waiting_1 ∧ returned = returned_1)",
+      "typeHash": "fcd7bd032bd0db03c567ceb63c92d9d2171ac3d827d5eb75a6b04924b7b494b3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.mk.noConfusion",
+      "kind": "definition",
+      "type": "{State : Type u} → {P : Sort u_1} → {safe terminal waiting returned safe' terminal' waiting' returned' : State → Prop} → { safe := safe, terminal := terminal, waiting := waiting, returned := returned } = { safe := safe', terminal := terminal', waiting := waiting', returned := returned' } → (safe ≍ safe' → terminal ≍ terminal' → waiting ≍ waiting' → returned ≍ returned' → P) → P",
+      "typeHash": "d3a5a4d85bee3e7d5690d7a4b513b8a4c58bc1d1c6e737cd4f2b2fe595c6a96f",
+      "valueHash": "4a28cf0937676f6080961b7d0949c36fb8e0f5f7d78946024ad3d6f91a5f8f99"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} [inst : SizeOf State] (safe terminal waiting returned : State → Prop), sizeOf { safe := safe, terminal := terminal, waiting := waiting, returned := returned } = 1",
+      "typeHash": "75cd0f225b6098c39b039775810d9c97fb2bfd4ca5949974e0851f46b61f4160",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {State : Type u} → {t : TemperatureProjectionFairness.Observations State} → {State' : Type u} → {t' : TemperatureProjectionFairness.Observations State'} → State = State' → t ≍ t' → TemperatureProjectionFairness.Observations.noConfusionType P t t'",
+      "typeHash": "d142f030bcdf707e010ce6e94b2162c484178bea8f1031bff90ca8982c00f6ad",
+      "valueHash": "92a89569284df193dfdb42f07fc0b79178e691d4fe0b40a2f53296b2fe401f9c"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {State : Type u} → TemperatureProjectionFairness.Observations State → {State' : Type u} → TemperatureProjectionFairness.Observations State' → Sort u_1",
+      "typeHash": "b701ef8be5591eefc7eb8fbcd6dbace427a8cbe821c787ae4e32db2188404ce9",
+      "valueHash": "a6e489894d5aeb016b07a2b454e0de68dfad85f71ce58dad825a77de897b7b62"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.rec",
+      "kind": "recursor",
+      "type": "{State : Type u} → {motive : TemperatureProjectionFairness.Observations State → Sort u_1} → ((safe terminal waiting returned : State → Prop) → motive { safe := safe, terminal := terminal, waiting := waiting, returned := returned }) → (t : TemperatureProjectionFairness.Observations State) → motive t",
+      "typeHash": "d17c91e44e12cbde824d3da22b53d8d74099c3170e76f3a5f7af8958cb2182a8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.recOn",
+      "kind": "definition",
+      "type": "{State : Type u} → {motive : TemperatureProjectionFairness.Observations State → Sort u_1} → (t : TemperatureProjectionFairness.Observations State) → ((safe terminal waiting returned : State → Prop) → motive { safe := safe, terminal := terminal, waiting := waiting, returned := returned }) → motive t",
+      "typeHash": "d5719b81a70453ead654d06c90862232517f24bd80e68d051d48957d295fb3d9",
+      "valueHash": "d932cd06d1f95f89b5f296997f8793ca151c61d840294df99f49b1f4be69f517"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.returned",
+      "kind": "definition",
+      "type": "{State : Type u} → TemperatureProjectionFairness.Observations State → State → Prop",
+      "typeHash": "48db5932ba188259ae0a38071ed164dfea080eee4250fc4b4f56f4a22792bbe4",
+      "valueHash": "40e6307dcb5d35606b6c3cc60f4512570429f77d2c89014aa62df682696af8a4"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.safe",
+      "kind": "definition",
+      "type": "{State : Type u} → TemperatureProjectionFairness.Observations State → State → Prop",
+      "typeHash": "48db5932ba188259ae0a38071ed164dfea080eee4250fc4b4f56f4a22792bbe4",
+      "valueHash": "103e08777aa90851f6e42866e740507662ee06be18056d07689286a48ca67c49"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.terminal",
+      "kind": "definition",
+      "type": "{State : Type u} → TemperatureProjectionFairness.Observations State → State → Prop",
+      "typeHash": "48db5932ba188259ae0a38071ed164dfea080eee4250fc4b4f56f4a22792bbe4",
+      "valueHash": "71d308add0681ecf2bf9a4f8a7aa367d2e0ce52ed18844652d5818bc1834a291"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Observations.waiting",
+      "kind": "definition",
+      "type": "{State : Type u} → TemperatureProjectionFairness.Observations State → State → Prop",
+      "typeHash": "48db5932ba188259ae0a38071ed164dfea080eee4250fc4b4f56f4a22792bbe4",
+      "valueHash": "9b6d35c07d5222ba9c10ed79d5c29eed08012cc5394ffd0c256969f96aa6edfb"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection",
+      "kind": "inductive",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → TemperatureProjectionFairness.Graph S G → TemperatureProjectionFairness.Graph T G → (S → T) → Prop",
+      "typeHash": "137c3dfef6b792c78088122ec722d4c24ef76fb3d7bbd16a8b65753348bde6b5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.casesOn",
+      "kind": "definition",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → {original : TemperatureProjectionFairness.Graph S G} → {projected : TemperatureProjectionFairness.Graph T G} → {q : S → T} → {motive : TemperatureProjectionFairness.Projection original projected q → Sort u_1} → (t : TemperatureProjectionFairness.Projection original projected q) → ((initSound : ∀ (s : S), original.initial s → projected.initial (q s)) → (initLift : ∀ (t : T), projected.initial t → ∃ s, original.initial s ∧ q s = t) → (nextSound : ∀ (s s' : S), original.next s s' → TemperatureProjectionFairness.Admitted projected (q s) (q s')) → (nextLift : ∀ (s : S) (t : T), projected.next (q s) t → ∃ s', original.next s s' ∧ q s' = t) → (groups : ∀ (group : G) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → (TemperatureProjectionFairness.GroupStep original group s s' ↔ TemperatureProjectionFairness.GroupStep projected group (q s) (q s'))) → motive ⋯) → motive t",
+      "typeHash": "44b5197c4d59fdee1f0e7bd5d03691f01353cc8b25fdbda17904fd32348c2ff7",
+      "valueHash": "b52555937f0d9b97e2120a3fa123ad5e07f481be88bd1842ebf476548cc45108"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.groups",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ (group : G) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → (TemperatureProjectionFairness.GroupStep original group s s' ↔ TemperatureProjectionFairness.GroupStep projected group (q s) (q s'))",
+      "typeHash": "17acd5c46e8a2011d26eb4674217bc910ebfaa05370b8d5e28fcace690b03c2e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.initLift",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ (t : T), projected.initial t → ∃ s, original.initial s ∧ q s = t",
+      "typeHash": "ede56fea121e5410f2cff8608fb0b82306d207cbd8dcb5569e0d76fe60c0235b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.initSound",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ (s : S), original.initial s → projected.initial (q s)",
+      "typeHash": "725dafe441e15bf859184aa1bb6f472f7f865ac0947369d7ceb483c2a1e25398",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.mk",
+      "kind": "constructor",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, (∀ (s : S), original.initial s → projected.initial (q s)) → (∀ (t : T), projected.initial t → ∃ s, original.initial s ∧ q s = t) → (∀ (s s' : S), original.next s s' → TemperatureProjectionFairness.Admitted projected (q s) (q s')) → (∀ (s : S) (t : T), projected.next (q s) t → ∃ s', original.next s s' ∧ q s' = t) → (∀ (group : G) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → (TemperatureProjectionFairness.GroupStep original group s s' ↔ TemperatureProjectionFairness.GroupStep projected group (q s) (q s'))) → TemperatureProjectionFairness.Projection original projected q",
+      "typeHash": "023fb454e0e8de730269b0871741fb483c17f26119b5ba2057cf2fb8f219c15b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.nextLift",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ (s : S) (t : T), projected.next (q s) t → ∃ s', original.next s s' ∧ q s' = t",
+      "typeHash": "91bdfc9741e0fe8cee78522816bbb8f5d357d75a757adb548c231d8438c99f9c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.nextSound",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ (s s' : S), original.next s s' → TemperatureProjectionFairness.Admitted projected (q s) (q s')",
+      "typeHash": "b1a2d6c37eb5654e237b5439460e67bcd1fe96463b817204c865d736f975b6bc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.rec",
+      "kind": "recursor",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → {original : TemperatureProjectionFairness.Graph S G} → {projected : TemperatureProjectionFairness.Graph T G} → {q : S → T} → {motive : TemperatureProjectionFairness.Projection original projected q → Sort u_1} → ((initSound : ∀ (s : S), original.initial s → projected.initial (q s)) → (initLift : ∀ (t : T), projected.initial t → ∃ s, original.initial s ∧ q s = t) → (nextSound : ∀ (s s' : S), original.next s s' → TemperatureProjectionFairness.Admitted projected (q s) (q s')) → (nextLift : ∀ (s : S) (t : T), projected.next (q s) t → ∃ s', original.next s s' ∧ q s' = t) → (groups : ∀ (group : G) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → (TemperatureProjectionFairness.GroupStep original group s s' ↔ TemperatureProjectionFairness.GroupStep projected group (q s) (q s'))) → motive ⋯) → (t : TemperatureProjectionFairness.Projection original projected q) → motive t",
+      "typeHash": "6725b7b9c9038705f81354cb303d088ed24a276182f5886845b917dba2f69fc5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.Projection.recOn",
+      "kind": "definition",
+      "type": "{S : Type u} → {T : Type v} → {G : Type w} → {original : TemperatureProjectionFairness.Graph S G} → {projected : TemperatureProjectionFairness.Graph T G} → {q : S → T} → {motive : TemperatureProjectionFairness.Projection original projected q → Sort u_1} → (t : TemperatureProjectionFairness.Projection original projected q) → ((initSound : ∀ (s : S), original.initial s → projected.initial (q s)) → (initLift : ∀ (t : T), projected.initial t → ∃ s, original.initial s ∧ q s = t) → (nextSound : ∀ (s s' : S), original.next s s' → TemperatureProjectionFairness.Admitted projected (q s) (q s')) → (nextLift : ∀ (s : S) (t : T), projected.next (q s) t → ∃ s', original.next s s' ∧ q s' = t) → (groups : ∀ (group : G) (s s' : S), TemperatureProjectionFairness.Admitted original s s' → (TemperatureProjectionFairness.GroupStep original group s s' ↔ TemperatureProjectionFairness.GroupStep projected group (q s) (q s'))) → motive ⋯) → motive t",
+      "typeHash": "44b5197c4d59fdee1f0e7bd5d03691f01353cc8b25fdbda17904fd32348c2ff7",
+      "valueHash": "2bc55ef8f694a1c8ba07f31bf809a7e991797ebfef0e408f727ad97b13bf3208"
+    },
+    {
+      "name": "TemperatureProjectionFairness.Safe",
+      "kind": "definition",
+      "type": "{S : Type u} → TemperatureProjectionFairness.Observations S → (Nat → S) → Prop",
+      "typeHash": "1d84c015f86f2cf0b42e44d36ef3b1faf6ab708f8e23a320dab152f468f8d2a9",
+      "valueHash": "d925eb53760607a27822115985cce63a5fef7548a93e2d31c5f193cee6385f4f"
+    },
+    {
+      "name": "TemperatureProjectionFairness.WeakFair",
+      "kind": "definition",
+      "type": "(Nat → Prop) → (Nat → Prop) → Prop",
+      "typeHash": "c96736647a2dbe33cd37d773784b0a7ca24d8fa435bea4eed9ef6ef29e40b28b",
+      "valueHash": "8f150a08875450f11eba7314bb0d8e965584649923b785cf1a4f93f9ecd5efc5"
+    },
+    {
+      "name": "TemperatureProjectionFairness.concreteGraph",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Graph (Bool × Bool) Bool",
+      "typeHash": "f295b3419769673de96607c850da6ffd5baac69795666671f92fb02524520406",
+      "valueHash": "3190437bb59cbbdc93ba732dfe99f3da4bedc76caece25be1daec911eaa04398"
+    },
+    {
+      "name": "TemperatureProjectionFairness.concreteLabel",
+      "kind": "definition",
+      "type": "Bool → Bool × Bool → Bool × Bool → Bool",
+      "typeHash": "53b87cb29a8824ff9e0da453452e0ac15ba2d90a9465d1c9aab166aff569b863",
+      "valueHash": "951471a857ff0be32904b641952d9c1709ab17c745fb6b30f4a07aeb165c150e"
+    },
+    {
+      "name": "TemperatureProjectionFairness.enabled_equiv",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ (group : G) (s : S), TemperatureProjectionFairness.Enabled original group s ↔ TemperatureProjectionFairness.Enabled projected group (q s)",
+      "typeHash": "bfa4281db73b137808476c359c9d529bc59b76260a4c345dfc86979803247374",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.fairness_equiv",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ {run : Nat → S} {other : Nat → T}, TemperatureProjectionFairness.Behavior original run → (∀ (n : Nat), q (run n) = other n) → (TemperatureProjectionFairness.FairTrace original run ↔ TemperatureProjectionFairness.FairTrace projected other)",
+      "typeHash": "3fc617ebb1e453129aec263ee3ab74f54310f87432afb0b77b2f2323897aa5e4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.fixtureObs",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Observations Bool",
+      "typeHash": "f9a30decabb9773fc11ac49e3b05e5eab4cdc7c92988ff5032745d2f4e1eb25e",
+      "valueHash": "79b430a236312bfb14dfd382b29041147b32b69ad7be4b8e00e53120ad53d695"
+    },
+    {
+      "name": "TemperatureProjectionFairness.fixtureRun",
+      "kind": "definition",
+      "type": "Nat → Bool",
+      "typeHash": "a7c1363cdcc927623e7980ed885bf3cc61b4ab307315d1c9cd739874ae376bb0",
+      "valueHash": "ac712b4e7998fc345c7bebb0bd52535a1e3c32d55469d83cd396980da069d1d0"
+    },
+    {
+      "name": "TemperatureProjectionFairness.fixtureStates",
+      "kind": "definition",
+      "type": "List (Bool × Bool)",
+      "typeHash": "41d966773dbb7014a332f814d91bba70da1670628c925a5d9cd325aee5d4ee84",
+      "valueHash": "df442abaac4d976c10b2cb41f11e41d0e3b2ed08e349e6c0c9e655d62870a23c"
+    },
+    {
+      "name": "TemperatureProjectionFairness.fixtureVectors",
+      "kind": "definition",
+      "type": "List (Bool × (Bool × Bool) × (Bool × Bool) × Bool × Bool)",
+      "typeHash": "b3afe989e1189ca717c6e8b0d21d75d7c6154d7a2ee3ea53384f626ebb942d9e",
+      "valueHash": "b9d81634a7af3e96fcbff046c21fb9300134276734820991eb629bac54615f4c"
+    },
+    {
+      "name": "TemperatureProjectionFairness.fixture_projection",
+      "kind": "theorem",
+      "type": "TemperatureProjectionFairness.Projection TemperatureProjectionFairness.concreteGraph TemperatureProjectionFairness.projectedGraph Prod.fst",
+      "typeHash": "003290419956f86434105646db308abdd6a9b418bd30e250ac0563d144ab9906",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.fixture_same_trace",
+      "kind": "theorem",
+      "type": "∃ run, TemperatureProjectionFairness.Behavior TemperatureProjectionFairness.concreteGraph run ∧ TemperatureProjectionFairness.FairTrace TemperatureProjectionFairness.concreteGraph run ∧ (∀ (n : Nat), (run n).fst = TemperatureProjectionFairness.fixtureRun n) ∧ TemperatureProjectionFairness.Safe TemperatureProjectionFairness.sourceFixtureObs run ∧ TemperatureProjectionFairness.DrainTerminates False TemperatureProjectionFairness.sourceFixtureObs run ∧ TemperatureProjectionFairness.CallerReturns TemperatureProjectionFairness.sourceFixtureObs run",
+      "typeHash": "591856a0b4c5d41701bea6553e620b2330190d1b26e54bbf06b7a80d168013a2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.lift_fair_behavior",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ {other : Nat → T}, TemperatureProjectionFairness.Behavior projected other → TemperatureProjectionFairness.FairTrace projected other → ∃ run, TemperatureProjectionFairness.Behavior original run ∧ TemperatureProjectionFairness.FairTrace original run ∧ ∀ (n : Nat), q (run n) = other n",
+      "typeHash": "fd83955066c17d45fedfc416fbe5418164fa28180d5730efaea65b1ab19576be",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.obligations_equiv",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {q : S → T} {source : TemperatureProjectionFairness.Observations S} {target : TemperatureProjectionFairness.Observations T}, TemperatureProjectionFairness.Agree q source target → ∀ (permanentRefusal : Prop) {run : Nat → S} {other : Nat → T}, (∀ (n : Nat), q (run n) = other n) → (TemperatureProjectionFairness.Safe source run ↔ TemperatureProjectionFairness.Safe target other) ∧ (TemperatureProjectionFairness.DrainTerminates permanentRefusal source run ↔ TemperatureProjectionFairness.DrainTerminates permanentRefusal target other) ∧ (TemperatureProjectionFairness.CallerReturns source run ↔ TemperatureProjectionFairness.CallerReturns target other)",
+      "typeHash": "5c55773e6b1f2257e9ab6a3af932d9cd95612c36ab8ff03cbae63766ec0582d6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.observations_class_constant",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {q : S → T} {source : TemperatureProjectionFairness.Observations S} {target : TemperatureProjectionFairness.Observations T}, TemperatureProjectionFairness.Agree q source target → ∀ {x y : S}, q x = q y → (source.safe x ↔ source.safe y) ∧ (source.terminal x ↔ source.terminal y) ∧ (source.waiting x ↔ source.waiting y) ∧ (source.returned x ↔ source.returned y)",
+      "typeHash": "5fd9366dd21a5b6df2d3ea60fdf5a23bfd3f18d322da684a0831ac6d10ba178e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.project_fair_behavior",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ {run : Nat → S}, TemperatureProjectionFairness.Behavior original run → TemperatureProjectionFairness.FairTrace original run → TemperatureProjectionFairness.Behavior projected (q ∘ run) ∧ TemperatureProjectionFairness.FairTrace projected (q ∘ run)",
+      "typeHash": "07ac45756c5978f1fc62a31e66dea2887f94a9546f83ef22f796e439378fc05b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureProjectionFairness.projectedGraph",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Graph Bool Bool",
+      "typeHash": "139e4fbaf14723480a1056aa30298693692c7737947eb05dd1edf088d291869a",
+      "valueHash": "74ad04e30eceb95d59330724d6073ace59839ab3d8dd4d01d22768404d321c74"
+    },
+    {
+      "name": "TemperatureProjectionFairness.projectedLabel",
+      "kind": "definition",
+      "type": "Bool → Bool → Bool → Bool",
+      "typeHash": "0de9c3b150d63d7ee24e773f8d60e25a232b8e4d45cd0782260e2f3ed5145328",
+      "valueHash": "df878470baab286bd400bc00afae7133f38d1a715f24589d84ad17c63c755854"
+    },
+    {
+      "name": "TemperatureProjectionFairness.sourceFixtureObs",
+      "kind": "definition",
+      "type": "TemperatureProjectionFairness.Observations (Bool × Bool)",
+      "typeHash": "a86731f02d24b685c155e5c3d706f7535f1d150ab0516a17f2e8b5182c23fe52",
+      "valueHash": "11e3dbda917be6825e7449aac85a228a7f36abaee009449f57e4329edfbc4dd7"
+    },
+    {
+      "name": "TemperatureProjectionFairness.successor_equiv",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {T : Type v} {G : Type w} {original : TemperatureProjectionFairness.Graph S G} {projected : TemperatureProjectionFairness.Graph T G} {q : S → T}, TemperatureProjectionFairness.Projection original projected q → ∀ (s : S) (t : T), q s ≠ t → ((∃ s', original.next s s' ∧ q s' = t) ↔ projected.next (q s) t)",
+      "typeHash": "ad3078ae02cdbb3c8b14d6047fe47f5ee2b50619c2a88b806b965b7049c3bd4a",
+      "valueHash": null
+    },
+    {
+      "name": "match_90",
+      "kind": "definition",
+      "type": "(motive : Bool × (Bool × Bool) × (Bool × Bool) × Bool × Bool → Sort u_1) → (x : Bool × (Bool × Bool) × (Bool × Bool) × Bool × Bool) → ((fst : Bool) → (fst_1 fst_2 : Bool × Bool) → (a b : Bool) → motive (fst, fst_1, fst_2, a, b)) → motive x",
+      "typeHash": "4b5b6b0bbfe88f7af261714dae971088dd1d1f8da65025528cb0c62ef2fc2fd6",
+      "valueHash": "cdd3b5f4d516e1a42b033be91b8a9f9695b90ee8774876ac504725a3edf3e8ea"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+spec ImageFinalJsonLifetime.tla
+check INVARIANTS TypeOK CapacityBound Conservation LockOwnership Preallocation DeniedNoWork OutputOwned PublicationOrder Once EndClean ResultContract
+check PROPERTIES Progress
+reach Denied | zero
+reach Success | exact
+reach Success | above
+reach Denied | base-short
+reach PeerOverlap | peer-fit
+reach Denied | peer-pressure
+reach Success | peer-pressure
+reach OwnerBlocked | peer-fit
+reach PeerBlocked | peer-fit
+reach FrameHeld | render-error
+reach FrameHeld | write-error
+reach FrameHeld | replace-error
+reach WorkspaceHeld | exact
+reach ErrorClean | render-error
+reach ErrorClean | write-error
+reach ErrorClean | replace-error
+reach PreflightFailed | preflight-error
+run zero | Capacity=0 Base=0 Request=1 PeerRequest=0 Mode=0
+run exact | Capacity=1 Base=0 Request=1 PeerRequest=0 Mode=0
+run above | Capacity=3 Base=0 Request=2 PeerRequest=0 Mode=0
+run base-exact | Capacity=3 Base=1 Request=2 PeerRequest=0 Mode=0
+run base-short | Capacity=3 Base=2 Request=2 PeerRequest=0 Mode=0
+run request-three | Capacity=3 Base=0 Request=3 PeerRequest=0 Mode=0
+run peer-fit | Capacity=3 Base=0 Request=1 PeerRequest=2 Mode=0
+run peer-pressure | Capacity=2 Base=0 Request=2 PeerRequest=1 Mode=0
+run peer-base | Capacity=5 Base=2 Request=2 PeerRequest=1 Mode=0
+run render-error | Capacity=2 Base=0 Request=2 PeerRequest=0 Mode=1
+run write-error | Capacity=2 Base=0 Request=2 PeerRequest=0 Mode=2
+run replace-error | Capacity=2 Base=0 Request=2 PeerRequest=0 Mode=3
+run preflight-error | Capacity=2 Base=0 Request=2 PeerRequest=1 Mode=4
+run peer-render-error | Capacity=3 Base=0 Request=2 PeerRequest=1 Mode=1
+run peer-write-error | Capacity=3 Base=0 Request=2 PeerRequest=1 Mode=2
+run peer-replace-error | Capacity=3 Base=0 Request=2 PeerRequest=1 Mode=3
+reach Denied | full-base
+run full-base | Capacity=3 Base=3 Request=1 PeerRequest=0 Mode=0

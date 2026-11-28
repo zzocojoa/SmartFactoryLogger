@@ -1,0 +1,14 @@
+# One CSV owner, no manual-recovery freeze, persistent destinations.
+spec CsvDestinationProbeFairness.tla
+check INVARIANTS TypeOK SerialOwner DueBeforeProbe BackoffSurvivesReopen WriteFailureStillBlocked
+check PROPERTIES EachDestinationRechecked
+reach OldRearmedWhileNewUnseen | old-and-new
+reach NewRunsDespiteOldWriteFailure | old-and-new
+reach ReadyNewPublishes | old-and-new
+reach BlockedReopenBacksOff | old-probe-fails
+reach AllCoolingDown | one-cooling-down
+reach ThirdChecked | three-sinks
+run one-cooling-down | DestinationCount=1 SuccessDelay=2 FailedProbes={} ReopenOld=FALSE
+run old-and-new | DestinationCount=2 SuccessDelay=1 FailedProbes={} ReopenOld=TRUE
+run old-probe-fails | DestinationCount=2 SuccessDelay=2 FailedProbes={1} ReopenOld=TRUE
+run three-sinks | DestinationCount=3 SuccessDelay=3 FailedProbes={2} ReopenOld=TRUE

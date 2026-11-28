@@ -1,0 +1,20 @@
+spec DestinationHandoffBudget.tla
+check INVARIANTS TypeOK BudgetBound PreserveWork FactoryGate PredecessorHeld BudgetNotManual GenericManual WaitCleanup StickyHistory NoFalseClean StopHonored TerminalCleanup
+check PROPERTIES Progress
+reach Verified | clean
+reach Partial | partial
+reach Waiting | retry
+reach RecoveredSticky | retry
+reach StoppedWait | stop-full
+reach ManualFailure | manual
+reach PreservedPending | stop-full
+reach DelayCapped | permanent
+reach StopRace | stop-any
+run clean | Capacity=3 Base=0 Initial=0 Adds=0 Peer=0 Fault=0 StopMode=0
+run partial | Capacity=2 Base=1 Initial=0 Adds=0 Peer=0 Fault=0 StopMode=0
+run retry | Capacity=2 Base=0 Initial=0 Adds=0 Peer=2 Fault=0 StopMode=0
+run admission | Capacity=3 Base=0 Initial=0 Adds=2 Peer=2 Fault=0 StopMode=0
+run stop-full | Capacity=2 Base=1 Initial=1 Adds=0 Peer=0 Fault=0 StopMode=1
+run permanent | Capacity=2 Base=1 Initial=1 Adds=0 Peer=0 Fault=0 StopMode=0
+run manual | Capacity=2 Base=0 Initial=1 Adds=0 Peer=0 Fault=1 StopMode=0
+run stop-any | Capacity=2 Base=0 Initial=0 Adds=1 Peer=1 Fault=0 StopMode=2

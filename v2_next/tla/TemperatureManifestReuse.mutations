@@ -1,0 +1,65 @@
+mutation invalid string owner
+detects TypeOK
+only retired-ok
+-  /\ c'=[c EXCEPT !.origin="captured",!.alias=FALSE,!.reused=TRUE,!.pc="gap5"]
++  /\ c'=[c EXCEPT !.origin="invalid",!.alias=FALSE,!.reused=TRUE,!.pc="gap5"]
+
+mutation skip first identity rejection
+detects FirstGate
+only first-change
+-        !.pc=IF f.id=0 /\ Fault#"first" THEN "gap2" ELSE "error"]
++        !.pc="gap2"]
+
+mutation skip second identity rejection
+detects ReuseValidated
+only second-change
+-        !.pc=IF f.id=0 /\ Fault#"second" /\ c.sample=0 THEN "gap4" ELSE "error"]
++        !.pc=IF c.sample=0 THEN "gap4" ELSE "error"]
+
+mutation skip captured content equality
+detects ReuseValidated
+only content-before-scan
+-        !.pc=IF f.id=0 /\ Fault#"second" /\ c.sample=0 THEN "gap4" ELSE "error"]
++        !.pc=IF f.id=0 /\ Fault#"second" THEN "gap4" ELSE "error"]
+
+mutation skip outer file verification
+detects ReturnVerified
+only closed-outer-change
+-        !.pc=IF f.id=0 /\ Fault#"outer" /\ ~GenerationChanged THEN "gap6" ELSE "error"]
++        !.pc="gap6"]
+
+mutation old return of newly scanned strings
+detects BorrowedContents
+only retired-ok
+-  /\ c'=[c EXCEPT !.origin="captured",!.alias=FALSE,!.reused=TRUE,!.pc="gap5"]
++  /\ c'=[c EXCEPT !.alias=FALSE,!.reused=TRUE,!.pc="gap5"]
+
+mutation overwrite fresh link fields
+detects FreshFields
+only retired-ok
+-  /\ c'=[c EXCEPT !.origin="captured",!.alias=FALSE,!.reused=TRUE,!.pc="gap5"]
++  /\ c'=[c EXCEPT !.origin="captured",!.alias=FALSE,!.reused=TRUE,!.coverage=0,!.pc="gap5"]
+
+mutation discard extra scan fields
+detects FreshFields
+only retired-ok
+-  /\ c'=[c EXCEPT !.origin="captured",!.alias=FALSE,!.reused=TRUE,!.pc="gap5"]
++  /\ c'=[c EXCEPT !.origin="captured",!.alias=FALSE,!.reused=TRUE,!.extra=0,!.pc="gap5"]
+
+mutation share captured mutable container
+detects CaptureImmutable
+only retired-ok
+-  /\ c'=[c EXCEPT !.origin="captured",!.alias=FALSE,!.reused=TRUE,!.pc="gap5"]
++  /\ c'=[c EXCEPT !.origin="captured",!.alias=TRUE,!.reused=TRUE,!.pc="gap5"]
+
+mutation return after recorded failure
+detects NoReturnOnError
+only missing
+-  /\ c'=[c EXCEPT !.failed=TRUE,!.returned=FALSE,!.pc="done"] /\ UNCHANGED f
++  /\ c'=[c EXCEPT !.failed=TRUE,!.returned=TRUE,!.pc="done"] /\ UNCHANGED f
+
+mutation endless final gap
+detects Progress
+only retired-ok
+-  \/ Gap(5,IF Kind="retired" THEN "gap6" ELSE "outer") \/ Gap(6,"return")
++  \/ Gap(5,IF Kind="retired" THEN "gap6" ELSE "outer") \/ Gap(6,"gap6")

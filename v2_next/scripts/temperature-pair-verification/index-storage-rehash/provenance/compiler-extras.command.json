@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "C:\\Users\\user\\.antigravity\\extensions\\redhat.java-1.54.0-win32-x64\\jre\\21.0.10-win32-x86_64\\bin\\javac.exe",
+    "-J-Xmx128m",
+    "-J-XX:+UseParallelGC",
+    "-Xlint:all",
+    "-implicit:none",
+    "-cp",
+    "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\classes-overlay;C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\8.3-required-output-state-r1\\native-windows-preparation-r5\\tools\\tla2tools-v1.7.4.jar",
+    "-d",
+    "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\classes-extras",
+    "C:\\Users\\user\\Desktop\\SmartFactory\\IDXGROW_PREP_20261119_d47e82ba\\LargeRehashProbe.java",
+    "C:\\Users\\user\\Desktop\\SmartFactory\\IDXREHASH_PREP_20261119_7a65d19c\\candidate-java\\NativeAliasVectorProbe.java"
+  ],
+  "cwd": "C:\\Users\\user\\Desktop\\SmartFactory\\IDXRC_db72d6b6c12a\\compiler-extras",
+  "automatic_retries": 0
+}

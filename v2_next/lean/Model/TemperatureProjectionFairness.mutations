@@ -1,0 +1,11 @@
+mutation erase the second group from a transition shared by both groups
+-   if group then before != after else !before && after
++   if group then before && !after else !before && after
+
+mutation hide every enabled move of the first fairness group
+-   if group then before != after else !before && after
++   if group then before != after else false
+
+mutation give a collapsed hidden update a concrete fairness label
+-   (!before.1 && after.1) || (group && before.1 && !after.1)
++   (!before.1 && after.1) || (group && before.1 && !after.1) || (group && before.1 == after.1 && before.2 != after.2)

@@ -1,0 +1,79 @@
+mutation invalid mutex owner
+detects TypeOK
+only clean
+- /\ lock=0 /\ lock'=1
++ /\ lock=0 /\ lock'=5
+
+mutation grant without aggregate limit
+detects BudgetBound
+only partial
+- /\ charged'=charged+Min(2,Capacity-charged)
++ /\ charged'=charged+2
+
+mutation discard pending on stop
+detects PreserveWork
+only stop-full
+- /\ UNCHANGED <<producer,peer,stopper,charged,pending,accepted,written,stop>>
+- Drain ==
++ /\ pending'=0 /\ UNCHANGED <<producer,peer,stopper,charged,accepted,written,stop>>
++ Drain ==
+
+mutation factory without successful verify
+detects FactoryGate
+only manual
+- /\ h'=[h EXCEPT !.pc=IF h.verified THEN "clear" ELSE "outerAcquire", !.nextRetry=FALSE]
++ /\ h'=[h EXCEPT !.pc="clear", !.nextRetry=FALSE]
+
+mutation drop predecessor during retry
+detects PredecessorHeld
+only retry
+- !.denials=Cap(@+1), !.failures=Cap(@+1), !.nextRetry=TRUE]
++ !.denials=Cap(@+1), !.failures=Cap(@+1), !.nextRetry=TRUE, !.predecessor=FALSE]
+
+mutation old budget denial marks manual
+detects BudgetNotManual
+only retry
+- !.denials=Cap(@+1), !.failures=Cap(@+1), !.nextRetry=TRUE]
++ !.denials=Cap(@+1), !.failures=Cap(@+1), !.nextRetry=TRUE, !.manual=TRUE]
+
+mutation swallow ordinary verification error
+detects GenericManual
+only manual
+- /\ h'=[h EXCEPT !.pc="finallyAcquire", !.manual=TRUE]
++ /\ h'=[h EXCEPT !.pc="finallyAcquire", !.manual=FALSE]
+
+mutation wait inside exception handler
+detects WaitCleanup
+only retry
+- /\ h'=[h EXCEPT !.pc="wait", !.frame=FALSE]
++ /\ h'=[h EXCEPT !.pc="wait", !.frame=TRUE]
+
+mutation clear failure history after recovery
+detects StickyHistory
+only retry
+- /\ h'=[h EXCEPT !.pc="drainAcquire", !.factory=TRUE, !.accepting=~stop]
++ /\ h'=[h EXCEPT !.pc="drainAcquire", !.factory=TRUE, !.accepting=~stop, !.failures=0]
+
+mutation claim clean despite retry failure
+detects NoFalseClean
+only retry
+- /\ h'=[h EXCEPT !.pc="done", !.accepting=FALSE, !.clean=(h.failures=0)]
++ /\ h'=[h EXCEPT !.pc="done", !.accepting=FALSE, !.clean=TRUE]
+
+mutation restart after observed stop
+detects StopHonored
+only stop-full
+- /\ h'=[h EXCEPT !.pc=IF stop THEN "finallyAcquire" ELSE "acquire",
++ /\ h'=[h EXCEPT !.pc="acquire", !.factory=stop,
+
+mutation leave retry deadline on exit
+detects TerminalCleanup
+only stop-full
+- /\ h'=[h EXCEPT !.pc=IF h.verified THEN "clear" ELSE "outerAcquire", !.nextRetry=FALSE]
++ /\ h'=[h EXCEPT !.pc=IF h.verified THEN "clear" ELSE "outerAcquire", !.nextRetry=TRUE]
+
+mutation disable drain progress
+detects Progress
+only clean
+- /\ h.pc="drain" /\ lock=1 /\ lock'=0
++ /\ h.pc="never" /\ lock=1 /\ lock'=0

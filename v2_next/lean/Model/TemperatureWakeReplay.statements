@@ -1,0 +1,1386 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureWakeReplay",
+  "declarations": [
+    {
+      "name": "TemperatureWakeReplay.Core",
+      "kind": "definition",
+      "type": "{S : Type u} → {A : Type v} → {G : Type w} → TemperatureWakeReplay.Rules S A G → TemperatureProjectionFairness.Graph S G",
+      "typeHash": "aa9afa386867f5421c41bb68bac191e439536ecd35aade749fb196759de2bdc9",
+      "valueHash": "81c041e7697239803acaeff3130c620566fde5657744b7f664bc2cb368f92c37"
+    },
+    {
+      "name": "TemperatureWakeReplay.Raw",
+      "kind": "definition",
+      "type": "{S : Type u} → {A : Type v} → {G : Type w} → TemperatureWakeReplay.Rules S A G → TemperatureProjectionFairness.Graph (S × Bool) G",
+      "typeHash": "33c01553a18b21a7f43fdc3d42812a0f4e35638c8dab8944b3ad0ea18671f3df",
+      "valueHash": "55371628fa0cc7bb9fa7a94e16c89c53bc7a162a4b371a0fd3e27f03dc35179a"
+    },
+    {
+      "name": "TemperatureWakeReplay.RawEdge",
+      "kind": "definition",
+      "type": "{S : Type u} → {A : Type v} → {G : Type w} → TemperatureWakeReplay.Rules S A G → A → S × Bool → S × Bool → Prop",
+      "typeHash": "7d474bf8d076954ef43a1c6f90c85fff59c9c3cb19f215dc2c178c149be67d9b",
+      "valueHash": "4e6a71f9538c63b3cdaef2a602ba268b955c2358966e918c7315ae547ad28fc0"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.accept",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.accept.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 2 → motive TemperatureWakeReplay.RetainedAction.accept → motive t",
+      "typeHash": "a27c2e1b5eff3aa279a71820557317c2b78debcc8f77ff1c52f35e1bc4d9abb7",
+      "valueHash": "e0a6a59c62e432bb9874c962420fecba5ea19d071f78e8f7b449ae0ef70dcedd"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.accept.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.accept = 1",
+      "typeHash": "6ddd50050017a0fdc3d0d40773beba136ac9b1a4257a47d4e499018550eaaf94",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.acknowledge",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.acknowledge.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 18 → motive TemperatureWakeReplay.RetainedAction.acknowledge → motive t",
+      "typeHash": "c08d0d303e7a1a8bc02633c7c5ec1d65fa02282afc8be0ca97cdd0b47fe54da7",
+      "valueHash": "d6ea4a00ed468f191aa317ffb981fb6dda159fab1dc17dcbedf6a7f415884676"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.acknowledge.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.acknowledge = 1",
+      "typeHash": "8614491465d4a5722a03a640ce1cc980a9b0c089199c7cf21ced641b96ae166c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.callClose",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.callClose.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 30 → motive TemperatureWakeReplay.RetainedAction.callClose → motive t",
+      "typeHash": "281514254e1eea8825dbd3351ea2f70e18b57711d7bc3b75975dd77043ed59b8",
+      "valueHash": "dfd64272a538d98628bc2b564cc5909266e3519354a980f3c881affba80217a1"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.callClose.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.callClose = 1",
+      "typeHash": "0d17510c529dd629902e00e87f74750c5c2e0e07257e4ab7894a9f415bf0df90",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.callerReturn",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.callerReturn.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 31 → motive TemperatureWakeReplay.RetainedAction.callerReturn → motive t",
+      "typeHash": "0a9c7fb598e3653ec3e46974cdbdb2a0ebf48bc512b8472d401c1047044074f6",
+      "valueHash": "403c2a8c9560147e54b3da41df7a2f4734325ec43f7f3ee2c07e243fb20d14ac"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.callerReturn.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.callerReturn = 1",
+      "typeHash": "42c8142f28a03dc6b6a033f7d0f502a181d7d67af1b69ae88b2d22069cb0b71e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → motive TemperatureWakeReplay.RetainedAction.produce → motive TemperatureWakeReplay.RetainedAction.freeze → motive TemperatureWakeReplay.RetainedAction.accept → motive TemperatureWakeReplay.RetainedAction.reject → motive TemperatureWakeReplay.RetainedAction.resolve → motive TemperatureWakeReplay.RetainedAction.take → motive TemperatureWakeReplay.RetainedAction.data → motive TemperatureWakeReplay.RetainedAction.recover → motive TemperatureWakeReplay.RetainedAction.recoverBeforeData → motive TemperatureWakeReplay.RetainedAction.recoveredData → motive TemperatureWakeReplay.RetainedAction.publish → motive TemperatureWakeReplay.RetainedAction.release → motive TemperatureWakeReplay.RetainedAction.closeSource → motive TemperatureWakeReplay.RetainedAction.initFailure → motive TemperatureWakeReplay.RetainedAction.nativeDeath → motive TemperatureWakeReplay.RetainedAction.countNativeFailure → motive TemperatureWakeReplay.RetainedAction.closeNativeSource → motive TemperatureWakeReplay.RetainedAction.turnStart → motive TemperatureWakeReplay.RetainedAction.acknowledge → motive TemperatureWakeReplay.RetainedAction.flushFailure → motive TemperatureWakeReplay.RetainedAction.flushSuccess → motive TemperatureWakeReplay.RetainedAction.flushEmpty → motive TemperatureWakeReplay.RetainedAction.terminal → motive TemperatureWakeReplay.RetainedAction.stopAppend → motive TemperatureWakeReplay.RetainedAction.stopExisting → motive TemperatureWakeReplay.RetainedAction.stopRefuse → motive TemperatureWakeReplay.RetainedAction.summaryAppend → motive TemperatureWakeReplay.RetainedAction.summaryExisting → motive TemperatureWakeReplay.RetainedAction.summaryRefuse → motive TemperatureWakeReplay.RetainedAction.confirm → motive TemperatureWakeReplay.RetainedAction.callClose → motive TemperatureWakeReplay.RetainedAction.callerReturn → motive TemperatureWakeReplay.RetainedAction.done → motive t",
+      "typeHash": "beebc4055f21ee75cd0c6ac4ede9371ebe8c47b511e15fdfb805818de9da2b95",
+      "valueHash": "1e016dd224330c4f39dc38882b50f795260c6baf4e8d555cb597104989077089"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.changesAdmission",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → Bool",
+      "typeHash": "5f80b64b8bcaabe5520176c5be8a951a91a8a55a9f1638afb1923717aebf7bae",
+      "valueHash": "41d6fa8da6eea030cb26965c28e9660bf3b9384d53a40b37b5b8caee224ced28"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.changesAdmission.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.RetainedAction → Sort u_1) → (x : TemperatureWakeReplay.RetainedAction) → (Unit → motive TemperatureWakeReplay.RetainedAction.produce) → (Unit → motive TemperatureWakeReplay.RetainedAction.freeze) → (Unit → motive TemperatureWakeReplay.RetainedAction.accept) → (Unit → motive TemperatureWakeReplay.RetainedAction.reject) → (Unit → motive TemperatureWakeReplay.RetainedAction.resolve) → ((x : TemperatureWakeReplay.RetainedAction) → motive x) → motive x",
+      "typeHash": "51417068b3eb1421cfef59d4b79d1982fa63399021a0fb5ac981b50473fa1d15",
+      "valueHash": "5c6e78146319f0dae817db6f48a983fe6391afffef0768502bcdd9a70083a8e3"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.closeNativeSource",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.closeNativeSource.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 16 → motive TemperatureWakeReplay.RetainedAction.closeNativeSource → motive t",
+      "typeHash": "92fe50142c4d3385588db2c306155d681444dfefb3523203eb7740232cf995b4",
+      "valueHash": "e08a84ccbad0cb5dbe06caca637857019f12f19cef6163e63164e68ab4f05d4a"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.closeNativeSource.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.closeNativeSource = 1",
+      "typeHash": "f68acd98e4cac9749d63e4958d3fa2a84950d85e2656caf04d4344b5fc11e903",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.closeSource",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.closeSource.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 12 → motive TemperatureWakeReplay.RetainedAction.closeSource → motive t",
+      "typeHash": "361ae8f5eb9293be0fbe591f6c359193f0711a8b1681ad4250d54ca56c7ba649",
+      "valueHash": "39f6eb0c93e9e5c3947529af7e1d82695e3558e0f3d2b23682cc24e914935430"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.closeSource.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.closeSource = 1",
+      "typeHash": "c42db1e7ee22a19a457e2a568268f514559f4707d24222050a0362763c9b6c1f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.confirm",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.confirm.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 29 → motive TemperatureWakeReplay.RetainedAction.confirm → motive t",
+      "typeHash": "5c32c494b246abe3d85fbcb8f6cff6a47fdd2f443e4721944817d3b852633110",
+      "valueHash": "a7d74ff57832b85ce4f6a74a7680d8582a346073153541c8ce5c6557024b8197"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.confirm.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.confirm = 1",
+      "typeHash": "8e66e76962c84c93691376d4e07d0986642acb1ff4e20611142b93339abfa2d1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.countNativeFailure",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.countNativeFailure.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 15 → motive TemperatureWakeReplay.RetainedAction.countNativeFailure → motive t",
+      "typeHash": "74757f4a64b691076ad7fc48e910b63b5df2a2cf6d0586981720e82d52454c90",
+      "valueHash": "5cbbdfd068cb467d010360259f17dd7cbb40ae46fa981f2374e4e0d855d8b8c8"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.countNativeFailure.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.countNativeFailure = 1",
+      "typeHash": "111c95d2fac5b6e62a0fd0b9245eb70469eaf52fc398ac44ecae601f086b3d98",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (ctorIdx : Nat) → (t : TemperatureWakeReplay.RetainedAction) → ctorIdx = t.ctorIdx → TemperatureWakeReplay.RetainedAction.ctorElimType ctorIdx → motive t",
+      "typeHash": "3582e753de41c71e0aaea24609eb706795d5dbd8061772925eb19572a5b9873c",
+      "valueHash": "79d666fa085d56b8fe6323a2102d19ba0076cc73b7e68e004c4c0bb2d90c6420"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "f53e797c3ddfaca47a2ac109f4c642237e1d9b543c18d8c82ecbfbf7497d5882",
+      "valueHash": "7cf85c69c4030455b25dd9103b2e8675214b2e2f02f21fe993c1970ae56b6d5b"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → Nat",
+      "typeHash": "194c30dbc2323b290ad77251208c4d5785f5d75dfddc65368fc21ce17f655845",
+      "valueHash": "65e89d8b764d551494cbb757d0a6a67d9abbe710f22b4b635fa6d7d7a03023a3"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.data",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.data.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 6 → motive TemperatureWakeReplay.RetainedAction.data → motive t",
+      "typeHash": "fab10683e2467861f40ba750f81d90d9d00bed09dd3e2ecf71a3ea50130a950d",
+      "valueHash": "26a929208d556ba6ad0b30186ab559e53083e58b46326a75ee53eee81b3f49f4"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.data.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.data = 1",
+      "typeHash": "a864691ade68c04c796e577b352064253da22dde472b246ba4341eecf3176a82",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.done",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.done.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 32 → motive TemperatureWakeReplay.RetainedAction.done → motive t",
+      "typeHash": "7eb86c08ad86a44e93c5f07d49e9da1792807aede8eeedb3e6f443f0e379c7a3",
+      "valueHash": "8a35ddf0f5fcc1dd570eecd5028fbd33cf79e0f899e925890d23bf7cac511b27"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.done.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.done = 1",
+      "typeHash": "61bf595bbbaaf76664807f3b253a69bd8bf57776b97efbd4e0a62d913c7866a3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushEmpty",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushEmpty.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 21 → motive TemperatureWakeReplay.RetainedAction.flushEmpty → motive t",
+      "typeHash": "099d5128e1b90f6175f6ca03c6110f38f42786210683842aff1397136e4ddfd2",
+      "valueHash": "41fbd361ca4ebaa77d99353fef97e9779b99d9cdbc72e0c767476fbee44f718d"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushEmpty.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.flushEmpty = 1",
+      "typeHash": "9be9dde3ce3cb259a12f3b83468b47455f6a06211423af4deeab135c136600c1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushFailure",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushFailure.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 19 → motive TemperatureWakeReplay.RetainedAction.flushFailure → motive t",
+      "typeHash": "0d6d84495714cfefa2d66fe74435f550bd8faf81c733b267c7114cf882c6dc27",
+      "valueHash": "9c5e9c53469f91e65c5897bc7f82a4033a899d024ba8c39b575565ea5832a979"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushFailure.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.flushFailure = 1",
+      "typeHash": "cd0859ba699a6f063e123ecc67a303712da8ab196a039726e28cb2308d9b06f6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushSuccess",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushSuccess.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 20 → motive TemperatureWakeReplay.RetainedAction.flushSuccess → motive t",
+      "typeHash": "7d6ce78b38bd8696fb946828f9661d6ce71bdf7046c5692216218ca24924e089",
+      "valueHash": "d1b756b28c2328a300ae2bfe1e029ded3cba4069c88268f5f475e6a9727655fe"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.flushSuccess.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.flushSuccess = 1",
+      "typeHash": "428a3f992e8634386a3d1ba04d81351f412834405d80202f29e4b520515a4e59",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.freeze",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.freeze.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 1 → motive TemperatureWakeReplay.RetainedAction.freeze → motive t",
+      "typeHash": "fc2f48f997a253629e0e81aef3317d10f25958f5d0136030ca394743a2e52951",
+      "valueHash": "2f358de108acfcdc4fcff7376b42935e77671cd6b3390471f5aa880259e5df0e"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.freeze.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.freeze = 1",
+      "typeHash": "ab60680e454fb5c65a4c7d8597e55a6d5db187d1726cb898ad2ac476642edb83",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.initFailure",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.initFailure.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 13 → motive TemperatureWakeReplay.RetainedAction.initFailure → motive t",
+      "typeHash": "f491f249e42e604003713231fc0b281ac5dc232861b1b3f234c858df6b809ece",
+      "valueHash": "e81916c8c8755a6b2fd5cff9c848745ad4e7ebaa88863ef6b82c565894673517"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.initFailure.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.initFailure = 1",
+      "typeHash": "680acb44f307c93a65cd0a8041c2b148942cb40f452da683e775bedddb3efffd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.mode",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → TemperatureWakeReplay.WakeMode",
+      "typeHash": "ff8b73a991388f1f2974d8c2b613d060179b779eab70c0b897b0474cc5c717f1",
+      "valueHash": "715b8f2694e61c34a704ca8eae57b87b3a32cc575cc644a9022c91009d9ec579"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.mode.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.RetainedAction → Sort u_1) → (x : TemperatureWakeReplay.RetainedAction) → (Unit → motive TemperatureWakeReplay.RetainedAction.produce) → (Unit → motive TemperatureWakeReplay.RetainedAction.freeze) → (Unit → motive TemperatureWakeReplay.RetainedAction.accept) → (Unit → motive TemperatureWakeReplay.RetainedAction.reject) → (Unit → motive TemperatureWakeReplay.RetainedAction.resolve) → (Unit → motive TemperatureWakeReplay.RetainedAction.publish) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.initFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.nativeDeath) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeNativeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.callClose) → (Unit → motive TemperatureWakeReplay.RetainedAction.turnStart) → ((x : TemperatureWakeReplay.RetainedAction) → motive x) → motive x",
+      "typeHash": "e5efa787ecd7215a564e1ff17749c131f5d39cb753b2b49cd29878563680edf3",
+      "valueHash": "7d4579aae7da5dccfc22e989c9c6122c8d3be1a77a6ac6823dea73ba50eacbc1"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.nativeDeath",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.nativeDeath.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 14 → motive TemperatureWakeReplay.RetainedAction.nativeDeath → motive t",
+      "typeHash": "7b001d4b16079184e954fbe45c8ec43f00360d8592141ab877a3970c849cea71",
+      "valueHash": "719ba08c3724c9b49eb0dc332f050969f55213dbbfedbf929196e603ccee7da0"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.nativeDeath.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.nativeDeath = 1",
+      "typeHash": "91e7bdb319d6b898ba1486b2a36e72030b071afaaaeee5eef6c9b11c042648c2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureWakeReplay.RetainedAction} → x = y → TemperatureWakeReplay.RetainedAction.noConfusionType P x y",
+      "typeHash": "568532073324b4895dd7fe43ab11787b07e66f463a1ad183f6bee2800575b163",
+      "valueHash": "99a82b945a460c08f1c491dd0a2393b02c63cc32f0e73a832b81d01fc14a74f4"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureWakeReplay.RetainedAction → TemperatureWakeReplay.RetainedAction → Sort v✝",
+      "typeHash": "4d4de55c38bb02b14e202791e7c05a78c67e694c9c0ab044909b034db14dc3ab",
+      "valueHash": "96ba0ad3709efa1b87e59819b0748dad24b5a597c1580d5bc58b251eb2bcb97e"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureWakeReplay.RetainedAction",
+      "typeHash": "dcc26690c28680f6d9ebf0051cae1f615e5ee91226249d09f96e7731ecd80f06",
+      "valueHash": "8c2cc660d67d8e309929ff4218eb05793edd6330a619d578a1081898d03c7ba2"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureWakeReplay.RetainedAction), TemperatureWakeReplay.RetainedAction.ofNat x.ctorIdx = x",
+      "typeHash": "32b57d9ebcef7e14cb82487f2e9c0e5327fa9371a52318739384acbe50ebb76f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.produce",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.produce.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 0 → motive TemperatureWakeReplay.RetainedAction.produce → motive t",
+      "typeHash": "8a52d994d8bb8792e267ed05e614f232b90fb6a1c79d6c3a4d3708c293b78739",
+      "valueHash": "3976e3d28388f778885078c5bdec4fc179f9533c10436962ec8c01a8514ae456"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.produce.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.produce = 1",
+      "typeHash": "7fd07a7db31c8e2af8672b1ffc43fcd0daff8c85b0a9ce729ab3e63dcd47cf65",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.publish",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.publish.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 10 → motive TemperatureWakeReplay.RetainedAction.publish → motive t",
+      "typeHash": "9340d7008642df04268421b6d3b37d58ce88281da44208572f2b55f0cfcdd63a",
+      "valueHash": "0d27aa4b99bbcfe97dde49253c9ad3b97c83ce456016c8d1277d9595a2dea365"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.publish.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.publish = 1",
+      "typeHash": "9e1a25539e7ef14056fe34816b845ebe729056c1774193a91656194b626ad2ad",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → motive TemperatureWakeReplay.RetainedAction.produce → motive TemperatureWakeReplay.RetainedAction.freeze → motive TemperatureWakeReplay.RetainedAction.accept → motive TemperatureWakeReplay.RetainedAction.reject → motive TemperatureWakeReplay.RetainedAction.resolve → motive TemperatureWakeReplay.RetainedAction.take → motive TemperatureWakeReplay.RetainedAction.data → motive TemperatureWakeReplay.RetainedAction.recover → motive TemperatureWakeReplay.RetainedAction.recoverBeforeData → motive TemperatureWakeReplay.RetainedAction.recoveredData → motive TemperatureWakeReplay.RetainedAction.publish → motive TemperatureWakeReplay.RetainedAction.release → motive TemperatureWakeReplay.RetainedAction.closeSource → motive TemperatureWakeReplay.RetainedAction.initFailure → motive TemperatureWakeReplay.RetainedAction.nativeDeath → motive TemperatureWakeReplay.RetainedAction.countNativeFailure → motive TemperatureWakeReplay.RetainedAction.closeNativeSource → motive TemperatureWakeReplay.RetainedAction.turnStart → motive TemperatureWakeReplay.RetainedAction.acknowledge → motive TemperatureWakeReplay.RetainedAction.flushFailure → motive TemperatureWakeReplay.RetainedAction.flushSuccess → motive TemperatureWakeReplay.RetainedAction.flushEmpty → motive TemperatureWakeReplay.RetainedAction.terminal → motive TemperatureWakeReplay.RetainedAction.stopAppend → motive TemperatureWakeReplay.RetainedAction.stopExisting → motive TemperatureWakeReplay.RetainedAction.stopRefuse → motive TemperatureWakeReplay.RetainedAction.summaryAppend → motive TemperatureWakeReplay.RetainedAction.summaryExisting → motive TemperatureWakeReplay.RetainedAction.summaryRefuse → motive TemperatureWakeReplay.RetainedAction.confirm → motive TemperatureWakeReplay.RetainedAction.callClose → motive TemperatureWakeReplay.RetainedAction.callerReturn → motive TemperatureWakeReplay.RetainedAction.done → (t : TemperatureWakeReplay.RetainedAction) → motive t",
+      "typeHash": "3a23adef1e8a0f91379d90b812a39efcef84669845bf92b35d0fa2bdd42626a6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → motive TemperatureWakeReplay.RetainedAction.produce → motive TemperatureWakeReplay.RetainedAction.freeze → motive TemperatureWakeReplay.RetainedAction.accept → motive TemperatureWakeReplay.RetainedAction.reject → motive TemperatureWakeReplay.RetainedAction.resolve → motive TemperatureWakeReplay.RetainedAction.take → motive TemperatureWakeReplay.RetainedAction.data → motive TemperatureWakeReplay.RetainedAction.recover → motive TemperatureWakeReplay.RetainedAction.recoverBeforeData → motive TemperatureWakeReplay.RetainedAction.recoveredData → motive TemperatureWakeReplay.RetainedAction.publish → motive TemperatureWakeReplay.RetainedAction.release → motive TemperatureWakeReplay.RetainedAction.closeSource → motive TemperatureWakeReplay.RetainedAction.initFailure → motive TemperatureWakeReplay.RetainedAction.nativeDeath → motive TemperatureWakeReplay.RetainedAction.countNativeFailure → motive TemperatureWakeReplay.RetainedAction.closeNativeSource → motive TemperatureWakeReplay.RetainedAction.turnStart → motive TemperatureWakeReplay.RetainedAction.acknowledge → motive TemperatureWakeReplay.RetainedAction.flushFailure → motive TemperatureWakeReplay.RetainedAction.flushSuccess → motive TemperatureWakeReplay.RetainedAction.flushEmpty → motive TemperatureWakeReplay.RetainedAction.terminal → motive TemperatureWakeReplay.RetainedAction.stopAppend → motive TemperatureWakeReplay.RetainedAction.stopExisting → motive TemperatureWakeReplay.RetainedAction.stopRefuse → motive TemperatureWakeReplay.RetainedAction.summaryAppend → motive TemperatureWakeReplay.RetainedAction.summaryExisting → motive TemperatureWakeReplay.RetainedAction.summaryRefuse → motive TemperatureWakeReplay.RetainedAction.confirm → motive TemperatureWakeReplay.RetainedAction.callClose → motive TemperatureWakeReplay.RetainedAction.callerReturn → motive TemperatureWakeReplay.RetainedAction.done → motive t",
+      "typeHash": "beebc4055f21ee75cd0c6ac4ede9371ebe8c47b511e15fdfb805818de9da2b95",
+      "valueHash": "1e016dd224330c4f39dc38882b50f795260c6baf4e8d555cb597104989077089"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recover",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 7 → motive TemperatureWakeReplay.RetainedAction.recover → motive t",
+      "typeHash": "dec855f2795d6bbf6aa041f5112fe281674e01cc730fa80dbf1a9b06ee97f1ed",
+      "valueHash": "8573118d01d0438484a8215e8f7a80bf68728112bd59217511d10e06716f6bbc"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.recover = 1",
+      "typeHash": "1ce5a258121a53bd3c8beaecd8abeee059bdcd985f5b1d86ef6ad18a4e32cc41",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recoverBeforeData",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recoverBeforeData.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 8 → motive TemperatureWakeReplay.RetainedAction.recoverBeforeData → motive t",
+      "typeHash": "e33de4583746940109bf218dfde5ba9b33bbcfcc828aff9541cdcd52c23cca20",
+      "valueHash": "8e696833df1cefde9cad07739663ea6a22b5dd579d3b33dd5d3586570e67f388"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recoverBeforeData.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.recoverBeforeData = 1",
+      "typeHash": "16b7a5312b64712bd7e47544e58eaf45718abf27e7ebccb8086385911ee519fb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recoveredData",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recoveredData.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 9 → motive TemperatureWakeReplay.RetainedAction.recoveredData → motive t",
+      "typeHash": "199f0be527ac4212628ae0d4f9d5f472c4a46d9845f03309a941590c95204274",
+      "valueHash": "d316c4e741e90218e3480e8f45d261b78dee46d2684275abcfed7715ccad13a9"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.recoveredData.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.recoveredData = 1",
+      "typeHash": "9fb5b5e6e841f7ecab41329f7bba2ef9a567449d1951cd5e94ec8755a86d0e20",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.reject",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.reject.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 3 → motive TemperatureWakeReplay.RetainedAction.reject → motive t",
+      "typeHash": "5ff8459e449ee0c1f1e50b4ced6bd8d8b18b516521e0079df33d6bff714d9e2b",
+      "valueHash": "1dd0d3f5151472d77ac66097b43a4c080c2d38a4b48706cf2d555c9511e39e9f"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.reject.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.reject = 1",
+      "typeHash": "4d22232c36f67df82c46fcf501c0c3af2e68c5648c80b2dd2d287ee5ff3dd539",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.release",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.release.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 11 → motive TemperatureWakeReplay.RetainedAction.release → motive t",
+      "typeHash": "d8adf1c29b957d651beaed38132854b719638d6c543adf4614e299047f05729f",
+      "valueHash": "6b8a4694ea23134981a2921be21138099e40840b205368cbcb90a2a56641165a"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.release.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.release = 1",
+      "typeHash": "b7c5687cda7a39f6f56ddfdf981102f076e13c73125bbe4fefc8639a7371614d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.resolve",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.resolve.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 4 → motive TemperatureWakeReplay.RetainedAction.resolve → motive t",
+      "typeHash": "459dfd17f68577a7e764a00dc5ac8404a4fd8026d3a568f1aec05dc910164647",
+      "valueHash": "3ee5b2abaa6a4482160c66878250575091b5e2e8cd3d26b92837867520addd17"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.resolve.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.resolve = 1",
+      "typeHash": "1a5a9af73593919541eb1214c80f85321b04a6870320676ea47d49b3adf4fb4a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.signalsOwner",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → Bool",
+      "typeHash": "5f80b64b8bcaabe5520176c5be8a951a91a8a55a9f1638afb1923717aebf7bae",
+      "valueHash": "0d33c7a24a2b0ca267f0545c85193b3a7187beebb36208b564bb4bea323c417e"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.signalsOwner.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.RetainedAction → Sort u_1) → (x : TemperatureWakeReplay.RetainedAction) → (Unit → motive TemperatureWakeReplay.RetainedAction.publish) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.initFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.nativeDeath) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeNativeSource) → ((x : TemperatureWakeReplay.RetainedAction) → motive x) → motive x",
+      "typeHash": "e1b3b1f3aaa013ef94a5c0d17cc4f49a08e0c578b84039400000a2b771af93da",
+      "valueHash": "4587bfa1d7516f10c85d6568c60020eb6422fe14fa84a798346c7984f6bea0c9"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopAppend",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopAppend.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 23 → motive TemperatureWakeReplay.RetainedAction.stopAppend → motive t",
+      "typeHash": "ea9d072e8d8bcb9751f0ac84c3bd1e70b7d1eb1f669ece157aa07d443c835a63",
+      "valueHash": "570be0b3aa223f5100818499919d9fad4421c7fef304ac6924c30a05e195bd89"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopAppend.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.stopAppend = 1",
+      "typeHash": "96a5b425a87644b2017c82e898ac5a53ba238930e3e8a4e3dd79457c4dba654d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopExisting",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopExisting.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 24 → motive TemperatureWakeReplay.RetainedAction.stopExisting → motive t",
+      "typeHash": "2205aff39b7bf362e94e85cfcc79f043dd750bcea0484045b3ecf59372969950",
+      "valueHash": "0f78626f6687f09e6fd9099cd710614b64d923511222b546bc44622d11049bf0"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopExisting.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.stopExisting = 1",
+      "typeHash": "1bb1933a68ce3a6cfc9780994c61cc6fbcc6734fe05b9f9d9966390abce2e22f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopRefuse",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopRefuse.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 25 → motive TemperatureWakeReplay.RetainedAction.stopRefuse → motive t",
+      "typeHash": "f146a12c43dce2f5bada61baeb4f952984b92685e7b579736d6638628fbaf320",
+      "valueHash": "50085a41f2a9d9e22ff95872e42fa490fb558f89ea199c13194cdef29434dd27"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.stopRefuse.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.stopRefuse = 1",
+      "typeHash": "e03c7c73dc7afd84fbca14992b4201bb7d685d0e7ea7c3d07a69923cc8be1e7b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryAppend",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryAppend.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 26 → motive TemperatureWakeReplay.RetainedAction.summaryAppend → motive t",
+      "typeHash": "965d4275d9025a14e94d6635928a391aac6f9fec50e05c4e299b087bde664b7c",
+      "valueHash": "308a5bdc53156fc5b0642bb1abb05476106909d96c14eb26b453a02d51efb661"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryAppend.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.summaryAppend = 1",
+      "typeHash": "b746211d8636cdaa7bb0d63580547918460712a56fc8c2c3bd20b0b10d4b638a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryExisting",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryExisting.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 27 → motive TemperatureWakeReplay.RetainedAction.summaryExisting → motive t",
+      "typeHash": "be9a667b5e454a0d26df8911f79744506bffc9724329ac49445b6f89cef2bb38",
+      "valueHash": "da84c3483b950087d1398c71ccd51b65bc4a48479196d01ad43b5ebd07f5d512"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryExisting.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.summaryExisting = 1",
+      "typeHash": "07b5844a54f118dc16305dbe2f05402e6d650baac70aad36a992102b282cda43",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryRefuse",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryRefuse.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 28 → motive TemperatureWakeReplay.RetainedAction.summaryRefuse → motive t",
+      "typeHash": "cdd1f12f560f77807fe26520f7ca1b58b0c89fb4a82d99f1e3d1975ccb798b0a",
+      "valueHash": "a7635c6aaac0de224ff7e178c7789823a7252c57f794b5925906b3a8082d9cfa"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.summaryRefuse.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.summaryRefuse = 1",
+      "typeHash": "1bfe7a9915fdbf04e3c2f9104b4b3c713577aca7d15f6ac06d6398280cd4b959",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.take",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.take.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 5 → motive TemperatureWakeReplay.RetainedAction.take → motive t",
+      "typeHash": "9b8b1b153194892ab747b485f40d8ee490e1f92d1105c8f74927448f0348db29",
+      "valueHash": "03c130014f564fe448a1b44d0a5d350fae2e425e85e1b3699bc120e1a61519f1"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.take.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.take = 1",
+      "typeHash": "27c1100d90cd058fe704607250da1928196c8bdf746bbb7b6e35a18dc08e7a2b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.terminal",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.terminal.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 22 → motive TemperatureWakeReplay.RetainedAction.terminal → motive t",
+      "typeHash": "9175f84bf0efc765399742eca3668bfcfd404cd33066f0ca2f0f6cac0669eb19",
+      "valueHash": "2d235525ffdbec87651b420b01a664945ac20435be4e90bde42e30d72c0c1695"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.terminal.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.terminal = 1",
+      "typeHash": "fcc1dc3859b87823db6265313070c6f1e2a4c69b84253b84dee3bb1838a5c4ae",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.turnStart",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.RetainedAction",
+      "typeHash": "1905e1b57072815e9cfc9971a8d816a58ab6f8be7edafcb955b0318ce9bb056e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.turnStart.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.RetainedAction → Sort u} → (t : TemperatureWakeReplay.RetainedAction) → t.ctorIdx = 17 → motive TemperatureWakeReplay.RetainedAction.turnStart → motive t",
+      "typeHash": "7856c0c73899c02d8a9c1eecd7963255f8be8d278c1220f436946d3d2ab00630",
+      "valueHash": "7e09901bccc5e607af2922055d77d9941df1765cb57b274aee0d135a65728e67"
+    },
+    {
+      "name": "TemperatureWakeReplay.RetainedAction.turnStart.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.RetainedAction.turnStart = 1",
+      "typeHash": "db7aad21e771fddfc879f1dc4b5bf4e6932087c22001f38b74b9e4c2bef336db",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules",
+      "kind": "inductive",
+      "type": "Type u → Type v → Type w → Type (max (max u v) w)",
+      "typeHash": "bd88fbc572073de50919fb74de1b4c162048b686afa4f749d2c8117d159a405f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.casesOn",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → {motive : TemperatureWakeReplay.Rules State Action Group → Sort u_1} → (t : TemperatureWakeReplay.Rules State Action Group) → ((initial : State → Prop) → (edge : Action → State → State → Prop) → (inGroup : Group → Action → Prop) → (sourceAction : Action → TemperatureWakeReplay.RetainedAction) → (delta : State → State → TemperatureWakeReplay.VisibleDelta) → motive { initial := initial, edge := edge, inGroup := inGroup, sourceAction := sourceAction, delta := delta }) → motive t",
+      "typeHash": "6c6337dd4920530cafd41d4a3f92d8d376971e6e2636f60febceb3d40b206060",
+      "valueHash": "7fceeb11e15814233e6ed5a0a6b2feb846a1d4c8243333f599e9e03fa36a9516"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.ctorIdx",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → TemperatureWakeReplay.Rules State Action Group → Nat",
+      "typeHash": "d64166362c774a31e35c5cdb3d7b0e2c84b0925d40f006d434a9b620e928e8a5",
+      "valueHash": "aecf59d9e6019ce12d3d19836fc04a1bf0c91c23d005d46de2e61fd2108f2201"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.delta",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → TemperatureWakeReplay.Rules State Action Group → State → State → TemperatureWakeReplay.VisibleDelta",
+      "typeHash": "ecf173ba02f65868de143a634ec5bf0251abdd3e8f586c0cd2aebd356ace6c29",
+      "valueHash": "a9bc615173c5ec993a89807bb3c0acbf74d57500f27606584eec34af4e523b8d"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.edge",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → TemperatureWakeReplay.Rules State Action Group → Action → State → State → Prop",
+      "typeHash": "4ec0a67686e424d5cc12467067233be1024e8d616ea9d00ded3a6ba98f7d8972",
+      "valueHash": "def37814f218bc38abe8b978b165378d69c71d412152ac9dab4922ebfc2a1037"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.inGroup",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → TemperatureWakeReplay.Rules State Action Group → Group → Action → Prop",
+      "typeHash": "44bec9d723e785822c6b024e8bdd8db385d3adbe272ac4f11c755f96d6ed1e33",
+      "valueHash": "cb878d45cebe5686f0d6d949657d0df071d2c7562645566a75cc6bb144d3e907"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.initial",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → TemperatureWakeReplay.Rules State Action Group → State → Prop",
+      "typeHash": "d8cbfcbca2398cd6204471f4dfc89c5dfabbc55e25d2afc9ecceccc4a44e2969",
+      "valueHash": "010c53a6c98bf85f0dc95f98b8ee0519404d26f32a3ced3a434cfc654b61c82d"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.mk",
+      "kind": "constructor",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → (State → Prop) → (Action → State → State → Prop) → (Group → Action → Prop) → (Action → TemperatureWakeReplay.RetainedAction) → (State → State → TemperatureWakeReplay.VisibleDelta) → TemperatureWakeReplay.Rules State Action Group",
+      "typeHash": "334982acaffecb85976c269d92a43f0a8540de51262efae339b1a0d5d27bf610",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} {Action : Type v} {Group : Type w} {initial : State → Prop} {edge : Action → State → State → Prop} {inGroup : Group → Action → Prop} {sourceAction : Action → TemperatureWakeReplay.RetainedAction} {delta : State → State → TemperatureWakeReplay.VisibleDelta} {initial_1 : State → Prop} {edge_1 : Action → State → State → Prop} {inGroup_1 : Group → Action → Prop} {sourceAction_1 : Action → TemperatureWakeReplay.RetainedAction} {delta_1 : State → State → TemperatureWakeReplay.VisibleDelta}, { initial := initial, edge := edge, inGroup := inGroup, sourceAction := sourceAction, delta := delta } = { initial := initial_1, edge := edge_1, inGroup := inGroup_1, sourceAction := sourceAction_1, delta := delta_1 } → initial = initial_1 ∧ edge = edge_1 ∧ inGroup = inGroup_1 ∧ sourceAction = sourceAction_1 ∧ delta = delta_1",
+      "typeHash": "1cbd4f8f01985b20ec151a7d19a8607f92316c1d06ddeebbb501977397c75748",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} {Action : Type v} {Group : Type w} (initial : State → Prop) (edge : Action → State → State → Prop) (inGroup : Group → Action → Prop) (sourceAction : Action → TemperatureWakeReplay.RetainedAction) (delta : State → State → TemperatureWakeReplay.VisibleDelta) (initial_1 : State → Prop) (edge_1 : Action → State → State → Prop) (inGroup_1 : Group → Action → Prop) (sourceAction_1 : Action → TemperatureWakeReplay.RetainedAction) (delta_1 : State → State → TemperatureWakeReplay.VisibleDelta), ({ initial := initial, edge := edge, inGroup := inGroup, sourceAction := sourceAction, delta := delta } = { initial := initial_1, edge := edge_1, inGroup := inGroup_1, sourceAction := sourceAction_1, delta := delta_1 }) = (initial = initial_1 ∧ edge = edge_1 ∧ inGroup = inGroup_1 ∧ sourceAction = sourceAction_1 ∧ delta = delta_1)",
+      "typeHash": "a93ab4ea1b3264cd6d85c78791ac72eabcb1fddd51d55a5cb28d5d75b2178019",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.mk.noConfusion",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → {P : Sort u_1} → {initial : State → Prop} → {edge : Action → State → State → Prop} → {inGroup : Group → Action → Prop} → {sourceAction : Action → TemperatureWakeReplay.RetainedAction} → {delta : State → State → TemperatureWakeReplay.VisibleDelta} → {initial' : State → Prop} → {edge' : Action → State → State → Prop} → {inGroup' : Group → Action → Prop} → {sourceAction' : Action → TemperatureWakeReplay.RetainedAction} → {delta' : State → State → TemperatureWakeReplay.VisibleDelta} → { initial := initial, edge := edge, inGroup := inGroup, sourceAction := sourceAction, delta := delta } = { initial := initial', edge := edge', inGroup := inGroup', sourceAction := sourceAction', delta := delta' } → (initial ≍ initial' → edge ≍ edge' → inGroup ≍ inGroup' → sourceAction ≍ sourceAction' → delta ≍ delta' → P) → P",
+      "typeHash": "f0992b1453156fa5718e010b3256baa7f8d9bd6a1b26ef0bf63e11b4877fb390",
+      "valueHash": "60cd77b9017b200ee216f43e5b04bfb84ff4b87c2eaf6f2e21e7f82f8423996e"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ {State : Type u} {Action : Type v} {Group : Type w} [inst : SizeOf State] [inst_1 : SizeOf Action] [inst_2 : SizeOf Group] (initial : State → Prop) (edge : Action → State → State → Prop) (inGroup : Group → Action → Prop) (sourceAction : Action → TemperatureWakeReplay.RetainedAction) (delta : State → State → TemperatureWakeReplay.VisibleDelta), sizeOf { initial := initial, edge := edge, inGroup := inGroup, sourceAction := sourceAction, delta := delta } = 1",
+      "typeHash": "6e204a0fc729f4b082f09e1b51f3153bc48e6a69cd93a2742a574a5a0425b150",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u_1} → {State : Type u} → {Action : Type v} → {Group : Type w} → {t : TemperatureWakeReplay.Rules State Action Group} → {State' : Type u} → {Action' : Type v} → {Group' : Type w} → {t' : TemperatureWakeReplay.Rules State' Action' Group'} → State = State' → Action = Action' → Group = Group' → t ≍ t' → TemperatureWakeReplay.Rules.noConfusionType P t t'",
+      "typeHash": "2cb6e879c44afb8e4503136bde045a0b8cffef03e25e7a9046cad124b78cabab",
+      "valueHash": "9176cccd32adce7b3f2997711ab070cdedfd36845d2b26bd448a2bccba3b17ef"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u_1 → {State : Type u} → {Action : Type v} → {Group : Type w} → TemperatureWakeReplay.Rules State Action Group → {State' : Type u} → {Action' : Type v} → {Group' : Type w} → TemperatureWakeReplay.Rules State' Action' Group' → Sort u_1",
+      "typeHash": "559f1928241ce44ac0156462d31d58d0624d450abde50b74c04633e129baf0f8",
+      "valueHash": "2dc0039614fc997975d029a74510cff40f1b4be0856e33bfb503027ad1c18d2b"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.rec",
+      "kind": "recursor",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → {motive : TemperatureWakeReplay.Rules State Action Group → Sort u_1} → ((initial : State → Prop) → (edge : Action → State → State → Prop) → (inGroup : Group → Action → Prop) → (sourceAction : Action → TemperatureWakeReplay.RetainedAction) → (delta : State → State → TemperatureWakeReplay.VisibleDelta) → motive { initial := initial, edge := edge, inGroup := inGroup, sourceAction := sourceAction, delta := delta }) → (t : TemperatureWakeReplay.Rules State Action Group) → motive t",
+      "typeHash": "9441a58bef2af2e08846a9be6c8aacf3cda6a53d732eda686aae82f4824790c9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.recOn",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → {motive : TemperatureWakeReplay.Rules State Action Group → Sort u_1} → (t : TemperatureWakeReplay.Rules State Action Group) → ((initial : State → Prop) → (edge : Action → State → State → Prop) → (inGroup : Group → Action → Prop) → (sourceAction : Action → TemperatureWakeReplay.RetainedAction) → (delta : State → State → TemperatureWakeReplay.VisibleDelta) → motive { initial := initial, edge := edge, inGroup := inGroup, sourceAction := sourceAction, delta := delta }) → motive t",
+      "typeHash": "6c6337dd4920530cafd41d4a3f92d8d376971e6e2636f60febceb3d40b206060",
+      "valueHash": "6acb49347ff70c8deb0bec4acf52eaacd714eb66c6cebff4c6f426817acf9bb5"
+    },
+    {
+      "name": "TemperatureWakeReplay.Rules.sourceAction",
+      "kind": "definition",
+      "type": "{State : Type u} → {Action : Type v} → {Group : Type w} → TemperatureWakeReplay.Rules State Action Group → Action → TemperatureWakeReplay.RetainedAction",
+      "typeHash": "2c5e3cfe5176b0ba97c559727c7043b48c91d6209ab1f3c8b36bb36c2d760660",
+      "valueHash": "86b077255155ccd033096b3d847afa4649f61d66032d476e7925cb4f452b1200"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.admissionChanged",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.VisibleDelta → Bool",
+      "typeHash": "d19b2717c2b7ed91380e1f3c473c14b95f874e6018b3fdc4a2568e04e7367412",
+      "valueHash": "390c5b3ffcd7948a8b2d4a9d5ac7ec756a555811611e1265b235052afd75be47"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.callerStartsClose",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.VisibleDelta → Bool",
+      "typeHash": "d19b2717c2b7ed91380e1f3c473c14b95f874e6018b3fdc4a2568e04e7367412",
+      "valueHash": "6eef55cd77c3460bf6ba8d865a46b520fac5a2594e6dc365b7e5b6ee33862d3a"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.VisibleDelta → Sort u} → (t : TemperatureWakeReplay.VisibleDelta) → ((admissionChanged callerStartsClose publisherStartsTurn ownerSignals : Bool) → motive { admissionChanged := admissionChanged, callerStartsClose := callerStartsClose, publisherStartsTurn := publisherStartsTurn, ownerSignals := ownerSignals }) → motive t",
+      "typeHash": "c6b8ceadd077a37941046316734f20f48fb6709b1c3bf9ff0daac40c41534688",
+      "valueHash": "e3b4377e661237d805342954888d4951bf45b0b25620f7513c31bcf29864e198"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.VisibleDelta → Nat",
+      "typeHash": "793f69f3f39b6312194084faa7dc435275c290eefe613f210559df04e042a0ba",
+      "valueHash": "f847dfc6e3c20a4194206a0eb8a34576af1ced0d06e849e88a8841541728961c"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.mk",
+      "kind": "constructor",
+      "type": "Bool → Bool → Bool → Bool → TemperatureWakeReplay.VisibleDelta",
+      "typeHash": "606fa190060317996ef58fe58b69e50f15946a197e4f1e42ba444f8db909234f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {admissionChanged callerStartsClose publisherStartsTurn ownerSignals admissionChanged_1 callerStartsClose_1 publisherStartsTurn_1 ownerSignals_1 : Bool}, { admissionChanged := admissionChanged, callerStartsClose := callerStartsClose, publisherStartsTurn := publisherStartsTurn, ownerSignals := ownerSignals } = { admissionChanged := admissionChanged_1, callerStartsClose := callerStartsClose_1, publisherStartsTurn := publisherStartsTurn_1, ownerSignals := ownerSignals_1 } → admissionChanged = admissionChanged_1 ∧ callerStartsClose = callerStartsClose_1 ∧ publisherStartsTurn = publisherStartsTurn_1 ∧ ownerSignals = ownerSignals_1",
+      "typeHash": "6afc8733035f02bcec1c04a82e20bf8a7779c0126d4f7593de9b2c8ac4c4f5b6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (admissionChanged callerStartsClose publisherStartsTurn ownerSignals admissionChanged_1 callerStartsClose_1 publisherStartsTurn_1 ownerSignals_1 : Bool), ({ admissionChanged := admissionChanged, callerStartsClose := callerStartsClose, publisherStartsTurn := publisherStartsTurn, ownerSignals := ownerSignals } = { admissionChanged := admissionChanged_1, callerStartsClose := callerStartsClose_1, publisherStartsTurn := publisherStartsTurn_1, ownerSignals := ownerSignals_1 }) = (admissionChanged = admissionChanged_1 ∧ callerStartsClose = callerStartsClose_1 ∧ publisherStartsTurn = publisherStartsTurn_1 ∧ ownerSignals = ownerSignals_1)",
+      "typeHash": "7dd41fbb84de6ddcbe8c23d0a322f608353d5f3e1e305d5768787ac44142fd6c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {admissionChanged callerStartsClose publisherStartsTurn ownerSignals admissionChanged' callerStartsClose' publisherStartsTurn' ownerSignals' : Bool} → { admissionChanged := admissionChanged, callerStartsClose := callerStartsClose, publisherStartsTurn := publisherStartsTurn, ownerSignals := ownerSignals } = { admissionChanged := admissionChanged', callerStartsClose := callerStartsClose', publisherStartsTurn := publisherStartsTurn', ownerSignals := ownerSignals' } → (admissionChanged = admissionChanged' → callerStartsClose = callerStartsClose' → publisherStartsTurn = publisherStartsTurn' → ownerSignals = ownerSignals' → P) → P",
+      "typeHash": "d8b6dc54f437f9079a69b63ba0a8f4ebade5e3138f453e55c6c9c0c011508ba9",
+      "valueHash": "6b4ff87b84e24a75b10da3e23ee899a1d9fa6dbf45b6e3f1f196642b9f98b98b"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (admissionChanged callerStartsClose publisherStartsTurn ownerSignals : Bool), sizeOf { admissionChanged := admissionChanged, callerStartsClose := callerStartsClose, publisherStartsTurn := publisherStartsTurn, ownerSignals := ownerSignals } = 1 + sizeOf admissionChanged + sizeOf callerStartsClose + sizeOf publisherStartsTurn + sizeOf ownerSignals",
+      "typeHash": "3296fbbf1291d8a1a4c07f6815710b1a4f4b2bb044fd9e3be2e5073902f7abc2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.mode",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.VisibleDelta → TemperatureWakeReplay.WakeMode",
+      "typeHash": "929a3dd5b09f39d35238fca0036debe5905f071d32bd0308b0b7bb4c6c6866f4",
+      "valueHash": "af93784d7ab0052d4b1435cad211f33a173bdbf1b7cf595193a87a98af614ae9"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureWakeReplay.VisibleDelta} → t = t' → TemperatureWakeReplay.VisibleDelta.noConfusionType P t t'",
+      "typeHash": "15e4764cb31e6f39d5110ed98bacd9bfe9492086fe410ce7b93c149b65477bfa",
+      "valueHash": "d8e48866bd9fe860d39fd19a8e9298967441c9a7962e34d8606601016c47ecc2"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureWakeReplay.VisibleDelta → TemperatureWakeReplay.VisibleDelta → Sort u",
+      "typeHash": "8042bd27ae53762b222e874eb613c162d2ddb13eee83efd189f872d8472df00d",
+      "valueHash": "c2b5bc6995cb6dd94ececb856985039496ae73287857ac1f1bd5257a506cecf4"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.ownerSignals",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.VisibleDelta → Bool",
+      "typeHash": "d19b2717c2b7ed91380e1f3c473c14b95f874e6018b3fdc4a2568e04e7367412",
+      "valueHash": "8970ebe4fee4f5b9f276cb13e86aaedc7aa0ed70f8506a60916035ac05143edd"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.publisherStartsTurn",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.VisibleDelta → Bool",
+      "typeHash": "d19b2717c2b7ed91380e1f3c473c14b95f874e6018b3fdc4a2568e04e7367412",
+      "valueHash": "5973fde034968cead06766b0aba73f3b8873a6808a66692f1d0183562676ad52"
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureWakeReplay.VisibleDelta → Sort u} → ((admissionChanged callerStartsClose publisherStartsTurn ownerSignals : Bool) → motive { admissionChanged := admissionChanged, callerStartsClose := callerStartsClose, publisherStartsTurn := publisherStartsTurn, ownerSignals := ownerSignals }) → (t : TemperatureWakeReplay.VisibleDelta) → motive t",
+      "typeHash": "824c2ad9907c421c95eb4137ad29d651e612519be89c2d3d3fdb3ec9052305e2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.VisibleDelta.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.VisibleDelta → Sort u} → (t : TemperatureWakeReplay.VisibleDelta) → ((admissionChanged callerStartsClose publisherStartsTurn ownerSignals : Bool) → motive { admissionChanged := admissionChanged, callerStartsClose := callerStartsClose, publisherStartsTurn := publisherStartsTurn, ownerSignals := ownerSignals }) → motive t",
+      "typeHash": "c6b8ceadd077a37941046316734f20f48fb6709b1c3bf9ff0daac40c41534688",
+      "valueHash": "a169f763bd323115e0c479dde555209c3d9833be6e4d8b5780393cd35f2b0795"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.apply",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.WakeMode → Bool → Bool",
+      "typeHash": "689c2b0604acb18fd8dcc91ef93ac6e29699b4e5a8d2214d2f306bef81dfcf23",
+      "valueHash": "7eb826065f7098c106c16101eb66cc12b8db4d9a3449d13d5eed4d6c3c34900b"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.apply.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.WakeMode → Bool → Sort u_1) → (x : TemperatureWakeReplay.WakeMode) → (x_1 : Bool) → ((wake : Bool) → motive TemperatureWakeReplay.WakeMode.frame wake) → ((x : Bool) → motive TemperatureWakeReplay.WakeMode.signal x) → ((x : Bool) → motive TemperatureWakeReplay.WakeMode.clear x) → motive x x_1",
+      "typeHash": "c2479fae139998234de822b6fa70a2f7f0a96ccba2aa533cf9900430a7a1a22d",
+      "valueHash": "f5495f16828ec833e788f20de1f9c828f98463184e718ab3435b7976af29de17"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → (t : TemperatureWakeReplay.WakeMode) → motive TemperatureWakeReplay.WakeMode.frame → motive TemperatureWakeReplay.WakeMode.signal → motive TemperatureWakeReplay.WakeMode.clear → motive t",
+      "typeHash": "dfed16bcab7fefdc3d63efdfb6766740900007b4ea4ae48da2bb82453ab738a9",
+      "valueHash": "45d1da5597ad24b0d40ef319be6543acb8e8a552b9ac23c4c639cfce7348f4a7"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.clear",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.WakeMode",
+      "typeHash": "991d27e928ba0faa3f812fa322254b728ac64fef7e3bfd0c82e01921e28547b7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.clear.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → (t : TemperatureWakeReplay.WakeMode) → t.ctorIdx = 2 → motive TemperatureWakeReplay.WakeMode.clear → motive t",
+      "typeHash": "41abcf49df47b953360cbb5383f04b000bcee7ae808ecf61e307c7d3e1dff853",
+      "valueHash": "27d28d690208777b0149aff15b9a7f67fd997c4741f765a5bac925d9f31bdf9e"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.clear.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.WakeMode.clear = 1",
+      "typeHash": "91fd952d23f69721b0987bd09d149569e6e23cebba029a2945c3887368f939c5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → (ctorIdx : Nat) → (t : TemperatureWakeReplay.WakeMode) → ctorIdx = t.ctorIdx → TemperatureWakeReplay.WakeMode.ctorElimType ctorIdx → motive t",
+      "typeHash": "38866d8c9b480a96efff0b5898784b6f23939216357eae05c66c9313d3b187c3",
+      "valueHash": "cb2c18fdc74ccda9a3c6abe4f8f8adc7937bc46b669314008fb4602a2319c6d0"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "6490201a1f000e447720bcdd67fbe540e44b01a74746c04118cfb4d6aee093db",
+      "valueHash": "e4deefbfaed6ef1ad961c6dcf11e9968eb8a64c163707d7d9d46bec29113759d"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.WakeMode → Nat",
+      "typeHash": "f1aad044a2c52ac0d9c7f83035311e8d53f8c8fac6930eee907d077db15f23bc",
+      "valueHash": "bc29a5fd72a81598383da4cce5931f468ee453966a872355d8b79e0f12b2ea0e"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.frame",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.WakeMode",
+      "typeHash": "991d27e928ba0faa3f812fa322254b728ac64fef7e3bfd0c82e01921e28547b7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.frame.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → (t : TemperatureWakeReplay.WakeMode) → t.ctorIdx = 0 → motive TemperatureWakeReplay.WakeMode.frame → motive t",
+      "typeHash": "aaef4370fee0723da0308f63501046f6f54eacbdf12977d38dd586a56189ac26",
+      "valueHash": "31bf533859970d36d057751d7cc17eea18e7fd3bfa3e6cf3e177c386e6076fe4"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.frame.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.WakeMode.frame = 1",
+      "typeHash": "666912c477fbd99ada68d84a38df62236c1b420c0ad235350ef550a8b6276b07",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureWakeReplay.WakeMode} → x = y → TemperatureWakeReplay.WakeMode.noConfusionType P x y",
+      "typeHash": "87878d000064a241ae27eeeb36eff95ad0cc3726ddbf04e323f80e9b9526eabd",
+      "valueHash": "44a9e69e683e414ff0a1136d860a5e0c40435ecaa2a36e4d7d8a2bedd4f9c2b4"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureWakeReplay.WakeMode → TemperatureWakeReplay.WakeMode → Sort v✝",
+      "typeHash": "2741b7038feacfad618fff6eab663473220709ea969b961d1f5debb9a91d9338",
+      "valueHash": "3944e4bae9376e1eae27198ef4443d9df058a273b3397be1f829d05066b8281c"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureWakeReplay.WakeMode",
+      "typeHash": "2f283f3a1ba219f345037809c5861bcb0e2a1ee2408077a3569b1545d91e8b57",
+      "valueHash": "4b1b86fdd6f4467d8fc3c17bd4471d14c0e9b83c8c70f628799f69df73fac542"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureWakeReplay.WakeMode), TemperatureWakeReplay.WakeMode.ofNat x.ctorIdx = x",
+      "typeHash": "4470ff58dea8598a777881309601cddaf24bbb538a2604dcc45b05171b056d43",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → motive TemperatureWakeReplay.WakeMode.frame → motive TemperatureWakeReplay.WakeMode.signal → motive TemperatureWakeReplay.WakeMode.clear → (t : TemperatureWakeReplay.WakeMode) → motive t",
+      "typeHash": "ca4ce184e74db43d14552eff1e84da2fe01cc19facd013add696e6f99f89d021",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → (t : TemperatureWakeReplay.WakeMode) → motive TemperatureWakeReplay.WakeMode.frame → motive TemperatureWakeReplay.WakeMode.signal → motive TemperatureWakeReplay.WakeMode.clear → motive t",
+      "typeHash": "dfed16bcab7fefdc3d63efdfb6766740900007b4ea4ae48da2bb82453ab738a9",
+      "valueHash": "45d1da5597ad24b0d40ef319be6543acb8e8a552b9ac23c4c639cfce7348f4a7"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.signal",
+      "kind": "constructor",
+      "type": "TemperatureWakeReplay.WakeMode",
+      "typeHash": "991d27e928ba0faa3f812fa322254b728ac64fef7e3bfd0c82e01921e28547b7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.signal.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureWakeReplay.WakeMode → Sort u} → (t : TemperatureWakeReplay.WakeMode) → t.ctorIdx = 1 → motive TemperatureWakeReplay.WakeMode.signal → motive t",
+      "typeHash": "00eef42c1471643c395b7cc72919f0fb8f036229cc2afe420f558d56a8ee94ed",
+      "valueHash": "3a52c7895a2cb8a049f9e2eccdc8d29cc1e0e9e942462d5372b2c744b889b4c3"
+    },
+    {
+      "name": "TemperatureWakeReplay.WakeMode.signal.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureWakeReplay.WakeMode.signal = 1",
+      "typeHash": "d3e656a25a921af7bc7f2397d98d01c1ad2e00331ea47fd9494f2bdec3ea576e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.booleans",
+      "kind": "definition",
+      "type": "List Bool",
+      "typeHash": "42f0537e0978a7f01e5b11d68589707594dd57acf16301381fd6228a3e28c115",
+      "valueHash": "1a7bddd19dd49c494491ea39178a9a4cfa311f2c1cb59595a9828066f14dfb0d"
+    },
+    {
+      "name": "TemperatureWakeReplay.hasSignature",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → TemperatureWakeReplay.VisibleDelta → Bool",
+      "typeHash": "94d2afb9dce9d0562106667fb51462b8e8d3d7ca15d64faab078ec6aa1068e11",
+      "valueHash": "ba7d78590e761ea0e96e56f73bbe83ea1961264d1914d9459f891f9879d49c8a"
+    },
+    {
+      "name": "TemperatureWakeReplay.instDecidableEqRetainedAction",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureWakeReplay.RetainedAction",
+      "typeHash": "df8021a16afd4b0b568d62f4f2dbccaf1d88919e42ad34146481f842c703d118",
+      "valueHash": "54652a80f7b10a8aa4eeddd014341da96925f6564be91217d6770493af5366aa"
+    },
+    {
+      "name": "TemperatureWakeReplay.instDecidableEqWakeMode",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureWakeReplay.WakeMode",
+      "typeHash": "388e9208e278eb1fcdf5e992402658ef52f7a2501ed7ebef1ac82d58f6c02a2f",
+      "valueHash": "a0b93a811354e1dff738931813a88c2d2da574ef3d21915e90f36e5cc4c10540"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprRetainedAction",
+      "kind": "definition",
+      "type": "Repr TemperatureWakeReplay.RetainedAction",
+      "typeHash": "464234a4c1825c278998a496c003da53aa2cfc84413da3f655e7d00619b545ef",
+      "valueHash": "b1807828158064bf9b7bd94e90f1b456677c1876ebddd66cdb6605e63b7471a7"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprRetainedAction.repr",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.RetainedAction → Nat → Format",
+      "typeHash": "68f5910e2b475c56c02318ee560a182de492b40bef218b32305688e6031ea6eb",
+      "valueHash": "212af5beb4520edadcab23cbb0e0fbe5f02fabdfc8388745b8f63ba4742d77e7"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprRetainedAction.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.RetainedAction → Sort u_1) → (x : TemperatureWakeReplay.RetainedAction) → (Unit → motive TemperatureWakeReplay.RetainedAction.produce) → (Unit → motive TemperatureWakeReplay.RetainedAction.freeze) → (Unit → motive TemperatureWakeReplay.RetainedAction.accept) → (Unit → motive TemperatureWakeReplay.RetainedAction.reject) → (Unit → motive TemperatureWakeReplay.RetainedAction.resolve) → (Unit → motive TemperatureWakeReplay.RetainedAction.take) → (Unit → motive TemperatureWakeReplay.RetainedAction.data) → (Unit → motive TemperatureWakeReplay.RetainedAction.recover) → (Unit → motive TemperatureWakeReplay.RetainedAction.recoverBeforeData) → (Unit → motive TemperatureWakeReplay.RetainedAction.recoveredData) → (Unit → motive TemperatureWakeReplay.RetainedAction.publish) → (Unit → motive TemperatureWakeReplay.RetainedAction.release) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.initFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.nativeDeath) → (Unit → motive TemperatureWakeReplay.RetainedAction.countNativeFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.closeNativeSource) → (Unit → motive TemperatureWakeReplay.RetainedAction.turnStart) → (Unit → motive TemperatureWakeReplay.RetainedAction.acknowledge) → (Unit → motive TemperatureWakeReplay.RetainedAction.flushFailure) → (Unit → motive TemperatureWakeReplay.RetainedAction.flushSuccess) → (Unit → motive TemperatureWakeReplay.RetainedAction.flushEmpty) → (Unit → motive TemperatureWakeReplay.RetainedAction.terminal) → (Unit → motive TemperatureWakeReplay.RetainedAction.stopAppend) → (Unit → motive TemperatureWakeReplay.RetainedAction.stopExisting) → (Unit → motive TemperatureWakeReplay.RetainedAction.stopRefuse) → (Unit → motive TemperatureWakeReplay.RetainedAction.summaryAppend) → (Unit → motive TemperatureWakeReplay.RetainedAction.summaryExisting) → (Unit → motive TemperatureWakeReplay.RetainedAction.summaryRefuse) → (Unit → motive TemperatureWakeReplay.RetainedAction.confirm) → (Unit → motive TemperatureWakeReplay.RetainedAction.callClose) → (Unit → motive TemperatureWakeReplay.RetainedAction.callerReturn) → (Unit → motive TemperatureWakeReplay.RetainedAction.done) → motive x",
+      "typeHash": "2f53122cf901106fb2df703e789909ab1e6a384ea44895ebc858c2d542bc99bb",
+      "valueHash": "d381143b52ac88fd1fe8723315011385409fa0f45ca43e858092761649792a6d"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprVisibleDelta",
+      "kind": "definition",
+      "type": "Repr TemperatureWakeReplay.VisibleDelta",
+      "typeHash": "808884a07b25bb1341085209702cbf75f87e539a845634caa74c9650c5fd173f",
+      "valueHash": "1c12ac680252903577a3d6bf4fe1491492ef18a015d50eebceb2b939c9bafdef"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprVisibleDelta.repr",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.VisibleDelta → Nat → Format",
+      "typeHash": "074d056694bc54f4b9f17e76f0c305d44edf07ef7ffb64b2a00c9f7a14d59d81",
+      "valueHash": "b30dcc125f7302aa20e5d026e4193ce1c1ab804b24459365434ba9f71a78dfbf"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprWakeMode",
+      "kind": "definition",
+      "type": "Repr TemperatureWakeReplay.WakeMode",
+      "typeHash": "54b17bd810df19677930363b486930d569c358ef5917e4d82e47464c37fd9630",
+      "valueHash": "ab7c5f7309226f79c2c6e1adc86354f76bd53b6b044e4eadc9f98c628d60ccd3"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprWakeMode.repr",
+      "kind": "definition",
+      "type": "TemperatureWakeReplay.WakeMode → Nat → Format",
+      "typeHash": "362544ef1f031a55717ba5d9c3fd17bd97b8440d91d277fc32d6a577344560a9",
+      "valueHash": "33b89d943e6fb01ded39fa9048db9c15f2bc29092c994952d5bf415c60fa99e1"
+    },
+    {
+      "name": "TemperatureWakeReplay.instReprWakeMode.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.WakeMode → Sort u_1) → (x : TemperatureWakeReplay.WakeMode) → (Unit → motive TemperatureWakeReplay.WakeMode.frame) → (Unit → motive TemperatureWakeReplay.WakeMode.signal) → (Unit → motive TemperatureWakeReplay.WakeMode.clear) → motive x",
+      "typeHash": "cbb825d6fdeecf640c89de145edc93102293aa4da9a65066b09aacb1c50e36c9",
+      "valueHash": "82111d8c9142fb2785564574657e5607a0df73a0e9c6ab19269e32d23b5d8144"
+    },
+    {
+      "name": "TemperatureWakeReplay.matchingPairs",
+      "kind": "definition",
+      "type": "List (TemperatureWakeReplay.RetainedAction × TemperatureWakeReplay.VisibleDelta)",
+      "typeHash": "15524cf702b10c65a2c92ceffcd0541559dc1150b4b4c4d35fd4a3341af04c81",
+      "valueHash": "d21baef9c7729083da1fda2a545cbf1c9d03f1877eb2f026bfc92a334f4d081b"
+    },
+    {
+      "name": "TemperatureWakeReplay.matching_updates_agree",
+      "kind": "theorem",
+      "type": "∀ {left right : TemperatureWakeReplay.RetainedAction} {delta : TemperatureWakeReplay.VisibleDelta}, TemperatureWakeReplay.hasSignature left delta = true → TemperatureWakeReplay.hasSignature right delta = true → left.mode = right.mode",
+      "typeHash": "a6ebc668cf0ef0fb091aa7be5ffbec5dc6fc7f62b5a2873cdd25d92ed123791a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.mode_of_match",
+      "kind": "theorem",
+      "type": "∀ {move : TemperatureWakeReplay.RetainedAction} {delta : TemperatureWakeReplay.VisibleDelta}, TemperatureWakeReplay.hasSignature move delta = true → move.mode = delta.mode",
+      "typeHash": "b707ecf52b8e3d977444b394d88a4095ea80af85d306ad8be132c20b1689ff2e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.moves",
+      "kind": "definition",
+      "type": "List TemperatureWakeReplay.RetainedAction",
+      "typeHash": "8d7816a36da80424e9ab3a557afa129260bd6ef2bab80664d3f830b274038b2d",
+      "valueHash": "d143c398ca7de739632f134164b27f4ee982b27887f6283b7b4b0e22d4e7bb1b"
+    },
+    {
+      "name": "TemperatureWakeReplay.replayExample",
+      "kind": "definition",
+      "type": "List Bool",
+      "typeHash": "42f0537e0978a7f01e5b11d68589707594dd57acf16301381fd6228a3e28c115",
+      "valueHash": "c15b142893d396c130179e29f53aee5cc0e2d54457ce28788694253d8a54d3d4"
+    },
+    {
+      "name": "TemperatureWakeReplay.replay_compact_behavior",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {A : Type v} {G : Type w} {K : Type x} (rules : TemperatureWakeReplay.Rules S A G), (∀ (move : A) (before after : S), rules.edge move before after → TemperatureWakeReplay.hasSignature (rules.sourceAction move) (rules.delta before after) = true) → (∀ (move : A) (group : G) (before after : S), rules.edge move before after → rules.inGroup group move → before ≠ after) → ∀ {compressed : TemperatureProjectionFairness.Graph K G} {key : S → K}, TemperatureProjectionFairness.Projection (TemperatureWakeReplay.Core rules) compressed key → ∀ {run : Nat → K}, TemperatureProjectionFairness.Behavior compressed run → TemperatureProjectionFairness.FairTrace compressed run → ∃ raw, TemperatureProjectionFairness.Behavior (TemperatureWakeReplay.Raw rules) raw ∧ TemperatureProjectionFairness.FairTrace (TemperatureWakeReplay.Raw rules) raw ∧ ∀ (n : Nat), key (raw n).fst = run n",
+      "typeHash": "e1a194d1741ca5fafd71e30950860ecbc881a1e1dcf146069e83753e33b3f3cb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureWakeReplay.signatureErrors",
+      "kind": "definition",
+      "type": "List (TemperatureWakeReplay.RetainedAction × TemperatureWakeReplay.VisibleDelta)",
+      "typeHash": "15524cf702b10c65a2c92ceffcd0541559dc1150b4b4c4d35fd4a3341af04c81",
+      "valueHash": "e10354b55e8b3a8a518b0472ff8ad4948e8e06c8ac3a0f82f2a22d8aff00af06"
+    },
+    {
+      "name": "TemperatureWakeReplay.signatureErrors.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureWakeReplay.RetainedAction × TemperatureWakeReplay.VisibleDelta → Sort u_1) → (x : TemperatureWakeReplay.RetainedAction × TemperatureWakeReplay.VisibleDelta) → ((move : TemperatureWakeReplay.RetainedAction) → (delta : TemperatureWakeReplay.VisibleDelta) → motive (move, delta)) → motive x",
+      "typeHash": "8aeb42d4a37057e074ef9176a1b38c318a1d507214da2e59082ef3ffc8663fbd",
+      "valueHash": "8f8f2717be320da1398819567ffb36a3e7de9ba6b08f3dd7c1c75f92f4633627"
+    },
+    {
+      "name": "TemperatureWakeReplay.signatures",
+      "kind": "definition",
+      "type": "List TemperatureWakeReplay.VisibleDelta",
+      "typeHash": "f6bffbeaef9c5af5a406a9d7ff9e5a103f01f207f5f9e5ab949fb921f56ee786",
+      "valueHash": "49e9bb65539037c29da2a03889d9bf3f24f5299306ac762962c605192e2cd827"
+    },
+    {
+      "name": "TemperatureWakeReplay.wake_projection",
+      "kind": "theorem",
+      "type": "∀ {S : Type u} {A : Type v} {G : Type w} (rules : TemperatureWakeReplay.Rules S A G), (∀ (move : A) (before after : S), rules.edge move before after → TemperatureWakeReplay.hasSignature (rules.sourceAction move) (rules.delta before after) = true) → (∀ (move : A) (group : G) (before after : S), rules.edge move before after → rules.inGroup group move → before ≠ after) → TemperatureProjectionFairness.Projection (TemperatureWakeReplay.Raw rules) (TemperatureWakeReplay.Core rules) Prod.fst",
+      "typeHash": "589ac0276a652d4502ce9d134c20ccf5be982e2fb8d2ec1e51abfeefe7f69f8b",
+      "valueHash": null
+    }
+  ]
+}

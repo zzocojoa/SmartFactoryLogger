@@ -1,0 +1,101 @@
+mutation invalid lease cardinality
+detects TypeOK
+only distinct
+-     !.lease=1, !.leases=@+1, !.obj={Primary(i)}, !.args={Primary(i)},
++     !.lease=2, !.leases=@+1, !.obj={Primary(i)}, !.args={Primary(i)},
+
+mutation original unreserved retained input
+detects QuotaCoversOwned
+only distinct
+- Refund == /\ h.pc="refund" /\ h'=[h EXCEPT !.lease=0, !.refunds=@+1, !.pc="retain"]
++ Refund == /\ h.pc="refund" /\ h'=[h EXCEPT !.lease=0, !.refunds=@+1, !.obj={Primary(h.i)}, !.pc="retain"]
+
+mutation omit object clearing
+detects AliasesCleared
+only distinct
+- Object == /\ h.pc="object" /\ h'=[h EXCEPT !.obj={}, !.pc="args"]
++ Object == /\ h.pc="object" /\ h'=[h EXCEPT !.pc="args"]
+
+mutation omit args clearing
+detects AliasesCleared
+only distinct
+- Args == /\ h.pc="args" /\ h'=[h EXCEPT !.args={}, !.pc="note"]
++ Args == /\ h.pc="args" /\ h'=[h EXCEPT !.pc="note"]
+
+mutation omit inactive input roots
+detects AliasesCleared
+only distinct
+- ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.input={}, !.data={}, !.selfbuf={}, !.pc="raise"]
++ ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.data={}, !.selfbuf={}, !.pc="raise"]
+
+mutation omit inactive data roots
+detects AliasesCleared
+only distinct
+- ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.input={}, !.data={}, !.selfbuf={}, !.pc="raise"]
++ ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.input={}, !.selfbuf={}, !.pc="raise"]
+
+mutation omit inactive self buffer roots
+detects AliasesCleared
+only distinct
+- ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.input={}, !.data={}, !.selfbuf={}, !.pc="raise"]
++ ClearFrames == /\ h.pc="frames" /\ h'=[h EXCEPT !.input={}, !.data={}, !.pc="raise"]
+
+mutation omit active handle detach
+detects ActiveCleanup
+only distinct
+- Detach == /\ h.pc="detach" /\ h'=[h EXCEPT !.handle={}, !.pc="close"]
++ Detach == /\ h.pc="detach" /\ h'=[h EXCEPT !.pc="close"]
+
+mutation skip active finally
+detects ActiveCleanup
+only distinct
+- LineFinally == /\ h.pc="line" /\ h'=[h EXCEPT !.lineClean=TRUE, !.pc="detach"]
++ LineFinally == /\ h.pc="line" /\ h'=[h EXCEPT !.pc="detach"]
+
+mutation replace original error
+detects IdentityPreserved
+only distinct
+- Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.pc="line"]
++ Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.id=0, !.pc="line"]
+
+mutation change chunk relative positions
+detects PositionsPreserved
+only distinct
+- Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.pc="line"]
++ Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.end=@+1, !.pc="line"]
+
+mutation erase foreign cause
+detects ForeignPreserved
+only repeated
+- Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.pc="line"]
++ Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.cause=FALSE, !.pc="line"]
+
+mutation leave dynamically allocated encoding
+detects StaticDiagnostics
+only distinct
+- Encoding == /\ h.pc="encoding" /\ h'=[h EXCEPT !.enc=0, !.pc="reason"]
++ Encoding == /\ h.pc="encoding" /\ h'=[h EXCEPT !.pc="reason"]
+
+mutation falsely succeed after decode error
+detects FailurePropagates
+only distinct
+- Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.pc="line"]
++ Raise == /\ h.pc="raise" /\ h'=[h EXCEPT !.raised=TRUE, !.success=TRUE, !.pc="line"]
+
+mutation return same lease twice
+detects RefundOnce
+only repeated
+- Refund == /\ h.pc="refund" /\ h'=[h EXCEPT !.lease=0, !.refunds=@+1, !.pc="retain"]
++ Refund == /\ h.pc="refund" /\ h'=[h EXCEPT !.lease=0, !.refunds=@+2, !.pc="retain"]
+
+mutation retain wrong error after clean exit
+detects RepeatedClean
+only repeated
+- Retain == /\ h.pc="retain" /\ h'=[h EXCEPT !.old=Owned, !.errors=Append(@,h.id),
++ Retain == /\ h.pc="retain" /\ h'=[h EXCEPT !.old=Owned, !.errors=Append(@,0),
+
+mutation endless active cleanup
+detects Progress
+only distinct
+- Close == /\ h.pc="close" /\ h'=[h EXCEPT !.closed=TRUE, !.pc="refund"]
++ Close == /\ h.pc="close" /\ h'=[h EXCEPT !.closed=TRUE, !.pc="close"]

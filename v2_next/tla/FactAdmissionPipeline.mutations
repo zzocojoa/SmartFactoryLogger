@@ -1,0 +1,171 @@
+# Frozen protocol properties are challenged by plausible implementation bugs.
+# Each checked invariant/property has at least one explicitly named mutation.
+mutation refund count twice
+detects TypeOK
+only preparation-fail
+- !.count=@-1, !.chars=@-Minimum(i), !.bytes=@-events[i].bytes,
++ !.count=@-2, !.chars=@-Minimum(i), !.bytes=@-events[i].bytes,
+
+mutation forget source character registration charge
+detects LeaseAccounting
+only safety-basic
+- !.count=@+1, !.chars=@+Minimum(i), !.preparing[g]=@+1
++ !.count=@+1, !.chars=@, !.preparing[g]=@+1
+
+mutation take admission head without removing it
+detects ResourceOwnership
+only safety-basic
+- /\ rawQ'=TakeAdmission(rawQ).rest
++ /\ rawQ'=rawQ
+
+mutation refund while nested exception traceback owns source
+detects ResourceOwnership
+only unexpected-encoder
+- events'=[events EXCEPT ![admission.item].traceback=FALSE]
++ events'=[events EXCEPT ![admission.item].traceback=events[admission.item].traceback]
+
+mutation publication leaves admission-local byte aliases until return
+detects ResourceOwnership
+only safety-basic
+- ![i].sourceLease=FALSE, ![i].admissionRef=FALSE,
++ ![i].sourceLease=FALSE, ![i].admissionRef=TRUE,
+
+mutation file result row survives refund
+detects ResourceOwnership
+only safety-basic
+- ![files[g].item].storedRef=FALSE,
++ ![files[g].item].storedRef=events[files[g].item].storedRef,
+
+mutation admit one above count capacity
+detects BudgetBounds
+only count-full
+- /\ producer.valid /\ ledger.count<Capacity
++ /\ producer.valid /\ ledger.count<=Capacity
+
+mutation ignore aggregate source limit
+detects BudgetBounds
+only source-full
+- /\ ledger.chars+Minimum(producer.next)<=Limit
++ /\ TRUE
+
+mutation encode without checking shared workspace
+detects BudgetBounds
+only safety-basic
+- IF ledger.bytes+Workspace(i)<=Limit
++ IF TRUE
+
+mutation decode without checking shared workspace
+detects BudgetBounds
+only decode-tight
+- IF ledger.bytes+2*Text(i)<=Limit
++ IF TRUE
+
+mutation file scratch without shared byte check
+detects BudgetBounds
+only scratch-tight
+- IF ledger.bytes+Scratch<=Limit
++ IF TRUE
+
+mutation publish while retaining detached source
+detects SourceRelease
+only safety-basic
+- ![admission.item].source=FALSE, ![admission.item].stage="sourceReleased"
++ ![admission.item].source=TRUE, ![admission.item].stage="sourceReleased"
+
+mutation relabel published owner with current generation
+detects OwnerIdentity
+only generation-old
+- ![i].native="accepted", ![i].owner=events[i].owner
++ ![i].native="accepted", ![i].owner=control.current
+
+mutation reject already registered work because owner was sealed
+detects SealedAdmission
+only sealed-close
+- RefuseSealed(admission.item,FALSE)
++ RefuseSealed(admission.item,TRUE)
+
+mutation relabel original observation key
+detects OwnerIdentity
+only safety-basic
+- ![i].stage="queued", ![i].sourceLease=FALSE,
++ ![i].stage="queued", ![i].sourceLease=FALSE, ![i].key=0,
+
+mutation shared admission becomes LIFO
+detects FIFOPublication
+only safety-basic
+- TakeAdmission(q) == [item |-> Head(q), rest |-> Tail(q)]
++ TakeAdmission(q) == [item |-> q[Len(q)], rest |-> SubSeq(q,1,Len(q)-1)]
+
+mutation report clean during active notification
+detects DrainSafety
+only sealed-close
+- CleanDrain(g) == Pending(g)=0 /\ ~PublicErrors(g) /\ ~Active(g) /\ (~admission.failed \/ control.released[g])
++ CleanDrain(g) == Pending(g)=0 /\ ~PublicErrors(g) /\ (~admission.failed \/ control.released[g])
+
+mutation release old owner while native admission remains active
+detects PhysicalReleaseSafety
+only sealed-close
+- /\ ~files[g].alive /\ ReleaseReady(g)
++ /\ TRUE
+
+mutation release after shared service failure is known
+detects PhysicalReleaseSafety
+only generation-fatal
+- ReleaseReady(g) == Pending(g)=0 /\ ~Active(g) /\ ~admission.failed /\ BytesOf(g)=0
++ ReleaseReady(g) == Pending(g)=0 /\ ~Active(g) /\ BytesOf(g)=0
+
+mutation archived public state aliases mutable live owner counters
+detects FailureRetention
+only sealed-close
+- PublicErrors(g) == IF control.released[g] THEN control.archivedErrors[g] ELSE ledger.errors[g]
++ PublicErrors(g) == ledger.errors[g]
+
+mutation close reports success before native joins return
+detects CloseResultSafety
+only sealed-close
+- clean==~outstanding /\ (\A g \in 1..control.closeTarget: CleanDrain(g)) IN
++ clean==(\A g \in 1..control.closeTarget: CleanDrain(g)) IN
+
+mutation cancelled waiter cancels native future
+detects FutureIsolation
+only sealed-close
+- events'=[events EXCEPT ![i].cancelled=TRUE]
++ events'=[events EXCEPT ![i].cancelled=TRUE, ![i].future="cancelled"]
+
+mutation later completion erases earlier timeout evidence
+detects FailureRetention
+only sealed-close
+- !.releaseErrorAt[control.target]=ledger.errors[control.target], !.op="none"]
++ !.releaseErrorAt[control.target]=ledger.errors[control.target], !.op="none", !.timeoutRecord=FALSE]
+
+mutation restart gate ignores native workers
+detects RestartSafety
+only sealed-close
+- !.restartTried=TRUE, !.restarted=CloseClean,
++ !.restartTried=TRUE, !.restarted=TRUE,
+
+mutation registered work stalls after owner is sealed
+detects Progress
+only live-one
+- Preflight ==
+-  /\ admission.pc="preflight"
++ Preflight ==
++  /\ admission.pc="preflight" /\ ~control.sealed[events[admission.item].owner]
+
+mutation close join never returns
+detects CloseReturns
+only live-empty
+- /\ control.close="join"
++ /\ control.close="join" /\ FALSE
+
+mutation admission stop flag is never forwarded
+detects ServiceStops
+only live-one
+- !.stop=IF control.target=control.current THEN TRUE ELSE @
++ !.stop=IF control.target=control.current THEN FALSE ELSE @
+
+mutation preflight restores the stale free-space quota
+detects NoStalePreflightRejection
+only safety-basic
+- PreflightLimit == Limit
++ PreflightLimit == admission.available

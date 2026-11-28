@@ -1,0 +1,266 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.MetadataEvidenceReadBudget",
+  "declarations": [
+    {
+      "name": "MetadataEvidenceReadBudget.Admissible",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Prop",
+      "typeHash": "f972469fb8f8df4df3930601d3263e927721e7167227d29bb98784743874dd3c",
+      "valueHash": "d49a367d22025fd483b35582aa581412ea1b144827ed8dfb16fcaf3bd2b4f5b5"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.buffer",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat",
+      "typeHash": "92ddd1a66799c9ff177b76b1c5e99ce5915d765fb067ea3ddecd438872af9f5f",
+      "valueHash": "9462392a334416863ae5a9efcb370ded0268087866011e0905e12a19684cca73"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : MetadataEvidenceReadBudget.Input → Sort u} → (t : MetadataEvidenceReadBudget.Input) → ((characters width encoded buffer : Nat) → motive { characters := characters, width := width, encoded := encoded, buffer := buffer }) → motive t",
+      "typeHash": "496022d25065f9e3443c498141f5829c992c5acd49936f605e577d41a4809a33",
+      "valueHash": "4701a20d879dfeb885a5c6b504c30372824452e75f15e47f492ec138adf0ac37"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.characters",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat",
+      "typeHash": "92ddd1a66799c9ff177b76b1c5e99ce5915d765fb067ea3ddecd438872af9f5f",
+      "valueHash": "cb7c695437017ed831023576e2d0ad47d5bd141b8579d30f3fb9b15cde5db639"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.ctorIdx",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat",
+      "typeHash": "e517e1f6b1b72ffdf9a15c6c863182f32bbbe6dcd2de3c9080f2768ad81bcfc9",
+      "valueHash": "e374dc10225ce5c50ebbea09568601dd1806d216978463da169f47618c6f169e"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.encoded",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat",
+      "typeHash": "92ddd1a66799c9ff177b76b1c5e99ce5915d765fb067ea3ddecd438872af9f5f",
+      "valueHash": "c36943cca7ad9538355b6b61b35d890e374f5e2877d73061b914d715fdfe34e4"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → MetadataEvidenceReadBudget.Input",
+      "typeHash": "79197301f61b74290271d03ebadd18e4de0d496630178e8e94db8366690a838d",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {characters width encoded buffer characters_1 width_1 encoded_1 buffer_1 : Nat}, { characters := characters, width := width, encoded := encoded, buffer := buffer } = { characters := characters_1, width := width_1, encoded := encoded_1, buffer := buffer_1 } → characters = characters_1 ∧ width = width_1 ∧ encoded = encoded_1 ∧ buffer = buffer_1",
+      "typeHash": "3e1db2e5dfb6394dc7bbbd78f5f1b3e93c557f4f6b9b601abb085679d8b08533",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (characters width encoded buffer characters_1 width_1 encoded_1 buffer_1 : Nat), ({ characters := characters, width := width, encoded := encoded, buffer := buffer } = { characters := characters_1, width := width_1, encoded := encoded_1, buffer := buffer_1 }) = (characters = characters_1 ∧ width = width_1 ∧ encoded = encoded_1 ∧ buffer = buffer_1)",
+      "typeHash": "e00bc563eab6b314c1a9717b65d12d1271658c264da99a754340f5c6693b9f79",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {characters width encoded buffer characters' width' encoded' buffer' : Nat} → { characters := characters, width := width, encoded := encoded, buffer := buffer } = { characters := characters', width := width', encoded := encoded', buffer := buffer' } → (characters = characters' → width = width' → encoded = encoded' → buffer = buffer' → P) → P",
+      "typeHash": "9e04c9a9b2fbdec74ead5e78e3f0205ba4e92f489c9cc07a0850603053895511",
+      "valueHash": "9778fc103309f179a4d8487d39d3a796ddc6092e42c21274efb5cc40d1da2aa4"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (characters width encoded buffer : Nat), sizeOf { characters := characters, width := width, encoded := encoded, buffer := buffer } = 1 + sizeOf characters + sizeOf width + sizeOf encoded + sizeOf buffer",
+      "typeHash": "3a58159b49ffa00e6829d8bdcb25bdfd40885566cafa3d952b400f75c2ad7e8b",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : MetadataEvidenceReadBudget.Input} → t = t' → MetadataEvidenceReadBudget.Input.noConfusionType P t t'",
+      "typeHash": "255081f2f2d671897cb02921ef63a598bc4a89b6397487923f48c611ac9283e5",
+      "valueHash": "f6b5dca8ffb46e63142d2f9168687cff9510a29635e9ebf0d223d383f0f1cafd"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → MetadataEvidenceReadBudget.Input → MetadataEvidenceReadBudget.Input → Sort u",
+      "typeHash": "f3230188b5c59229aaae92069546294cc938fa0f7b32f680154e6458cd44b91d",
+      "valueHash": "9351e09f5173374094a360089026f9064f7d952dc8d29bdc06c3e6f25b801e08"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : MetadataEvidenceReadBudget.Input → Sort u} → ((characters width encoded buffer : Nat) → motive { characters := characters, width := width, encoded := encoded, buffer := buffer }) → (t : MetadataEvidenceReadBudget.Input) → motive t",
+      "typeHash": "10178e5ca999b0b86d87c93849d271952b1a7aed1bb49d22798cae07ce628472",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : MetadataEvidenceReadBudget.Input → Sort u} → (t : MetadataEvidenceReadBudget.Input) → ((characters width encoded buffer : Nat) → motive { characters := characters, width := width, encoded := encoded, buffer := buffer }) → motive t",
+      "typeHash": "496022d25065f9e3443c498141f5829c992c5acd49936f605e577d41a4809a33",
+      "valueHash": "4e5ab76649c58f45db5d12a9cd9b49ca2eab51342f167158c149ad50a22f1715"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Input.width",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat",
+      "typeHash": "92ddd1a66799c9ff177b76b1c5e99ce5915d765fb067ea3ddecd438872af9f5f",
+      "valueHash": "ee3d0061a8c08ff405ed55ae88ace8258bb56f7f4cc28663322dda4fefdd6c75"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.Invariant",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Prop",
+      "typeHash": "f972469fb8f8df4df3930601d3263e927721e7167227d29bb98784743874dd3c",
+      "valueHash": "7a22b5acb9b4c4285385f57e764a0fc46b6b8b3fd36df2c6269acea6ae90f2d3"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.ReadWindow",
+      "kind": "definition",
+      "type": "Nat → Prop",
+      "typeHash": "2c32a0724c6aaa2157cae23cfd762da268eeb39d2cc00981a334788162b99484",
+      "valueHash": "0c9cf9b4b2d2d569474263644a0fac05d48ca79c1f9c8d9b8714991ff73c6ed9"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.badInputs",
+      "kind": "definition",
+      "type": "Nat → List MetadataEvidenceReadBudget.Input",
+      "typeHash": "8e942d14694c0af707b0d9a8aa14aae2a5101004407f7444dc09ef426ca805af",
+      "valueHash": "51b796c0b9451ef3619a0506c5184149e636f54ec5767f510d019da1a993e84d"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.boundedInputs",
+      "kind": "definition",
+      "type": "Nat → List MetadataEvidenceReadBudget.Input",
+      "typeHash": "8e942d14694c0af707b0d9a8aa14aae2a5101004407f7444dc09ef426ca805af",
+      "valueHash": "f06245a95b2be5605a83f60d3a4fecd9f65ab67cdc638441970848661d18cf62"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.emitVector",
+      "kind": "definition",
+      "type": "String → MetadataEvidenceReadBudget.Input → IO Unit",
+      "typeHash": "f74f35cc8c1c59829a619ec48894ec09cdd68d02ef896a0ddcdf7f378294a06b",
+      "valueHash": "be295747c4b397e08666ffde71d22769dc4fe080c97892c1cfa638730ebbb6d2"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instDecidableAdmissible",
+      "kind": "definition",
+      "type": "(x : MetadataEvidenceReadBudget.Input) → Decidable (MetadataEvidenceReadBudget.Admissible x)",
+      "typeHash": "e31ca99b131edc94f62b17d5cd3a1101235fe9d5ebf649f38ef34d1b1a5fd94c",
+      "valueHash": "82b79a8dfbcbbca773c410cfefc628c2bf6e7e0f4a1e9249cadfe5719890a081"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq MetadataEvidenceReadBudget.Input",
+      "typeHash": "efdcf0389a1a79eb43c2ec94a8b7bce060a8f211acbb67c6cfc83c4a046e8dc9",
+      "valueHash": "d8ebf83cabec60ce667bc10142895f4fb4aa3223243982261c4b800b5aa50ac2"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : MetadataEvidenceReadBudget.Input) → Decidable (x = x_1)",
+      "typeHash": "6734576370a032d9bf1eff828fe097eea0d80f898f89e9fd5b3ffecc797a4bd9",
+      "valueHash": "dbd28fdc4b31396b324b45d5aa611234de8f29c90308c9ff283515b6b733f11f"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : MetadataEvidenceReadBudget.Input → MetadataEvidenceReadBudget.Input → Sort u_1) → (x x_1 : MetadataEvidenceReadBudget.Input) → ((a a_1 a_2 a_3 b b_1 b_2 b_3 : Nat) → motive { characters := a, width := a_1, encoded := a_2, buffer := a_3 } { characters := b, width := b_1, encoded := b_2, buffer := b_3 }) → motive x x_1",
+      "typeHash": "aaa56acf3e6bcb58a26d190c6b5a100b677085ca132d1fdb11231f6c84f469d9",
+      "valueHash": "18c11241833b980c08e54df8b203b2cba208e5900525c61c9139d6c117e10103"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(x : MetadataEvidenceReadBudget.Input) → Decidable (MetadataEvidenceReadBudget.Invariant x)",
+      "typeHash": "e47d6a506d953de1afcd20fdda20743ed3607d67da9a5c740d9759eb44712734",
+      "valueHash": "f7545feeb3646f97a4053a71ad7c390cfd0033576dfe1531624f41cbfb931339"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instDecidableReadWindow",
+      "kind": "definition",
+      "type": "(encoded : Nat) → Decidable (MetadataEvidenceReadBudget.ReadWindow encoded)",
+      "typeHash": "a55de066eb08ad75048476646ece825a7a44a4a85437e83489c098908f483d04",
+      "valueHash": "7b527f7b01cc80985bd6e347663047df60cf0dbde283c958f2b479dfbd06fcbf"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instReprInput",
+      "kind": "definition",
+      "type": "Repr MetadataEvidenceReadBudget.Input",
+      "typeHash": "035cdf60913a92c2c521ba16871b8c75865a0eec66608bbae1d6ae1955cefdaf",
+      "valueHash": "34d892a12c7d5c29d3b345790e56e17bb1fced1aeb93a29ad9523405de7cb5ec"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.instReprInput.repr",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat → Format",
+      "typeHash": "3f995f0937b1441624a80559ce9eb81bb2a64d8c76dfdcf2f0c865a036122b6f",
+      "valueHash": "5ddc005b65d63ec05bb393fb600ed30cf2e366976948d9ad756e416d568dec26"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.read_window",
+      "kind": "theorem",
+      "type": "∀ (encoded : Nat), MetadataEvidenceReadBudget.ReadWindow encoded",
+      "typeHash": "f42d56714fda15b2cb972e4cfdb436a616acf571c18281390dadf1494cf8ff33",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.required",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat",
+      "typeHash": "ef5d56381aabfe0f97e3b5b57298a48ebc631a2ca25e56e1f680e848e3ea8c12",
+      "valueHash": "3cdc66b96a1d32be7fa297869c1331ac5c4046532e0bafec6e43e9ddebfab4e0"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.required_covered",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataEvidenceReadBudget.Input), MetadataEvidenceReadBudget.Admissible x → MetadataEvidenceReadBudget.required x ≤ MetadataEvidenceReadBudget._stage_csv_sidecar_update x",
+      "typeHash": "588a6bc772df2fc61e9b932da8b343e0618f33ca6a80bab0bb169946ef5da93a",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.selectedFootprint",
+      "kind": "definition",
+      "type": "MetadataEvidenceReadBudget.Input → Nat",
+      "typeHash": "ef5d56381aabfe0f97e3b5b57298a48ebc631a2ca25e56e1f680e848e3ea8c12",
+      "valueHash": "436184594a35f82b4b6d7c2f301e8dd19fa444ee20deeb6d251b0d047ae75bbf"
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.selected_read_covered",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataEvidenceReadBudget.Input), MetadataEvidenceReadBudget.Admissible x → MetadataEvidenceReadBudget.selectedFootprint x ≤ MetadataEvidenceReadBudget._stage_csv_sidecar_update x",
+      "typeHash": "9cc9abc305d892eb2a8fdf80db8d176fd79b9af41a9e506b861a54101ecbded7",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.staged_read_safe",
+      "kind": "theorem",
+      "type": "∀ (x : MetadataEvidenceReadBudget.Input), MetadataEvidenceReadBudget.Admissible x → MetadataEvidenceReadBudget.Invariant x",
+      "typeHash": "9147d8b0cc69d65c040e0eeb824521a8c9639eefc72cbd00bfb0205cd304efc4",
+      "valueHash": null
+    },
+    {
+      "name": "MetadataEvidenceReadBudget.vectors",
+      "kind": "definition",
+      "type": "List MetadataEvidenceReadBudget.Input",
+      "typeHash": "d95dd2cb7d2d4fe8badb30d81563aec001f7ecc6733acacb3dfe9a34ea6c9aa6",
+      "valueHash": "424c59ffcb8b19dc468a3d5bdfdc1480e2a73b21fafd6a15ad37cedff1163772"
+    }
+  ]
+}

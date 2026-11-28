@@ -1,0 +1,54 @@
+spec RealtimeCsvAsciiProfile.tla
+check INVARIANTS TypeOK Budget Admission AsciiBeforeDecode BOMBeforeDecode DeliveryBound SourceUntouched CleanupBeforeRefund RefundOnce SameError TerminalOwners
+check PROPERTIES ConditionalProgress
+reach AsciiPath | ascii-r1
+reach GenericPath | generic
+reach SplitBOM | split-bom
+reach ProfileRefused | wide-header
+reach BOMRefused | trunc-bom
+reach HeaderRefused | header-growth
+reach BodyRefused | body-growth
+reach ExactEntry | ascii-r1
+reach NoneOwned | none-grant
+reach ShortEntry | short-parser
+reach DeniedEntry | deny-parser
+reach RawError | raw-error
+reach ConstructorError | constructor
+reach ConsumerError | body-error
+reach DecodeErrorClean | decode-error
+reach EOFCharged | ascii-r1
+reach Early | early
+reach AllClean | ascii-r1
+reach ReadAheadBeyondH | ascii-r1
+reach Repeated | repeated
+run calls-zero | Calls=0 Rows=0 N=3 H=3 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=0 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run ascii-r0 | Calls=1 Rows=0 N=3 H=3 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=0 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run ascii-r1 | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run ascii-r3 | Calls=1 Rows=3 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=1 Change="none" Mode="normal" FailAt={} StopAfter=3 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run split-bom | Calls=1 Rows=1 N=6 H=5 Ascii=TRUE BOM=TRUE Chunk=2 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run bom-chunk1 | Calls=1 Rows=0 N=4 H=4 Ascii=TRUE BOM=TRUE Chunk=1 Change="none" Mode="normal" FailAt={} StopAfter=0 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run bom-chunk3 | Calls=1 Rows=1 N=6 H=5 Ascii=TRUE BOM=TRUE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run generic | Calls=1 Rows=1 N=4 H=3 Ascii=FALSE BOM=FALSE Chunk=2 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run generic-r3 | Calls=1 Rows=3 N=4 H=3 Ascii=FALSE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=3 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run wide-header | Calls=1 Rows=1 N=4 H=3 Ascii=TRUE BOM=FALSE Chunk=2 Change="wideHeader" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run wide-body | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="wideBody" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run bad-bom | Calls=1 Rows=1 N=6 H=5 Ascii=TRUE BOM=TRUE Chunk=2 Change="wrongBom" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run trunc-bom | Calls=1 Rows=1 N=6 H=5 Ascii=TRUE BOM=TRUE Chunk=2 Change="truncBom" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run header-growth | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="headerGrow" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run body-growth | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=2 Change="bodyGrow" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run none-grant | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="none" Other=1 Capacity=9 Scratch=2 Q=8
+run short-parser | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="shortParser" Other=1 Capacity=9 Scratch=2 Q=8
+run short-scan | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="shortScan" Other=1 Capacity=9 Scratch=2 Q=8
+run deny-parser | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=2 Capacity=9 Scratch=2 Q=8
+run deny-scan | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="denyScan" Other=1 Capacity=9 Scratch=2 Q=8
+run constructor | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="constructor" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run constructor-generic | Calls=1 Rows=1 N=4 H=3 Ascii=FALSE BOM=FALSE Chunk=3 Change="none" Mode="constructor" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run raw-error | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="raw" FailAt={0,1} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run body-error | Calls=1 Rows=3 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="body" FailAt={0,1,2} StopAfter=3 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run decode-error | Calls=1 Rows=1 N=4 H=3 Ascii=FALSE BOM=FALSE Chunk=3 Change="badUtf8" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run early | Calls=1 Rows=3 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run early-zero | Calls=1 Rows=3 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=0 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run repeated | Calls=3 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+run scan-error | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=3 Change="none" Mode="scan" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8
+reach ProfileRefused | late-wide-body
+run late-wide-body | Calls=1 Rows=1 N=4 H=2 Ascii=TRUE BOM=FALSE Chunk=1 Change="wideBody" Mode="normal" FailAt={} StopAfter=1 Grant="full" Other=1 Capacity=9 Scratch=2 Q=8

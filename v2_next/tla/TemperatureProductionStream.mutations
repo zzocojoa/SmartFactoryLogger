@@ -1,0 +1,112 @@
+# Plausible integration regressions; frozen acceptance predicates are unchanged.
+mutation evidence append spends beyond trace capacity
+detects TypeOK
+only accepted1-slot1
+-  /\ LET retained==r.alive /\ w.retryDue /\ Len(tr)<Slots /\ w.startWritten /\ p.binding.owner \in Known
++  /\ LET retained==r.alive /\ w.retryDue /\ Len(tr)<=Slots /\ w.startWritten /\ p.binding.owner \in Known
+
+mutation bind ticket but forget bound producer boundary
+detects RawAndDispositionConserved
+only accepted1
+-  /\ r'=[r EXCEPT !.bound=@+1]
++  /\ r'=r
+
+mutation producer evidence uses an invented storage generation
+detects ImmutableBinding
+only accepted1
+-  /\ e'=[e EXCEPT ![p.id].status="P",![p.id].binding=p.binding,![p.id].captured=p.binding]
++  /\ e'=[e EXCEPT ![p.id].status="P",![p.id].binding=[p.binding EXCEPT !.gen=3],![p.id].captured=p.binding]
+
+mutation delegate data when its trace append was refused
+detects AcceptedHasProducerEvidence
+only accepted1
+-                        ELSE IF retained /\ p.binding.owner \in Known THEN "submit" ELSE "local-rejected"]
++                        ELSE IF p.binding.owner \in Known THEN "submit" ELSE "local-rejected"]
+
+mutation silently drop a nonaccepted disposition range
+detects BoundedOutcomeEvidence
+only disabled1
+-  IF Cardinality(ranges)<RangeCap THEN <<ranges\cup{i},omitted>> ELSE <<ranges,omitted\cup{i}>>
++  IF Cardinality(ranges)<RangeCap THEN <<ranges,omitted>> ELSE <<ranges,omitted\cup{i}>>
+
+mutation acknowledge exact claim before its segment commits
+detects ExactClaimCommit
+only disabled1
+-  /\ w.tokenWriter="writer1" /\ w.token<=w.committed
++  /\ w.tokenWriter="writer1"
+
+mutation final stop publishes an off by one raw boundary
+detects FinalBoundaryTruth
+only accepted1
+-  /\ r'=[r EXCEPT !.frozen=TRUE,!.freezeBoundary=r.raw,!.close="waiting"] /\ seen'="ordinary"
++  /\ r'=[r EXCEPT !.frozen=TRUE,!.freezeBoundary=r.raw+1,!.close="waiting"] /\ seen'="ordinary"
+
+mutation fresh start replaces an unreleased recorder
+detects RetainedOwnershipAndRestart
+only accepted1
+-  /\ r'=IF r.released /\ NoResources /\ (r.summaryCommitted \/ r.failureEvidence)
++  /\ r'=IF TRUE
+
+mutation close reports success after summary commit before native worker exit
+detects FinalBoundaryTruth
+only empty0
+-        /\ r'=IF h.kind="summary" THEN [r EXCEPT !.summaryCommitted=TRUE,
+-                !.failureEvidence=r.failed \/ r.historic \/ omitted#{}] ELSE r
++        /\ r'=IF h.kind="summary" THEN [r EXCEPT !.summaryCommitted=TRUE,!.success=TRUE,!.closeResult=TRUE,
++                !.failureEvidence=r.failed \/ r.historic \/ omitted#{}] ELSE r
+
+mutation physically released failed owner replaces without immutable terminal evidence
+detects RetainedOwnershipAndRestart
+only writer-failure1
+-  /\ r'=IF r.released /\ NoResources /\ (r.summaryCommitted \/ r.failureEvidence)
++  /\ r'=IF r.released /\ NoResources
+
+mutation trace writer enters file IO while owning append gate
+detects UnlockedFileIO
+only accepted1
+-  /\ w'=[w EXCEPT !.pc="io"] /\ seen'="ordinary"
+-  /\ UNCHANGED <<r,p,e,tr,ranges,omitted,acked,published,evidence,config,stateLock,gate,cb>>
++  /\ w'=[w EXCEPT !.pc="io"] /\ seen'="ordinary" /\ gate'="writer"
++  /\ UNCHANGED <<r,p,e,tr,ranges,omitted,acked,published,evidence,config,stateLock,cb>>
+
+mutation producer cleanup counts an already terminal callback again
+detects OneShotDisposition
+only accepted1
+-  /\ p'=[p EXCEPT !.pc="idle"]
+-  /\ UNCHANGED <<r,e,w,tr,ranges,omitted,acked,published,evidence,config,stateLock,gate,cb,seen>>
++  /\ p'=[p EXCEPT !.pc="idle"]
++  /\ e'=IF e[p.id].status \in {"A","D","R"} THEN [e EXCEPT ![p.id].count=@+1] ELSE e
++  /\ UNCHANGED <<r,w,tr,ranges,omitted,acked,published,evidence,config,stateLock,gate,cb,seen>>
+
+mutation failed range append discards owned exact claim
+detects ClaimStableThroughRetry
+only disabled1
+-              ELSE [w EXCEPT !.pc="idle"]
++              ELSE [w EXCEPT !.pc="idle",!.claim=0]
+
+mutation a new producer record postpones an already due head
+detects ExistingDueNotPostponed
+only accepted1
+-        /\ w'=IF retained THEN [w EXCEPT !.next=@+1] ELSE w
++        /\ w'=IF retained THEN [w EXCEPT !.next=@+1,!.due=FALSE] ELSE w
+
+mutation waiter cancellation relabels a pending accepted admission
+detects CancelAfterBindingPreservesAdmission
+only accepted1
+-  /\ p'=[p EXCEPT !.cancelAfter=TRUE] /\ seen'="cancel-after"
+-  /\ UNCHANGED <<r,e,w,tr,ranges,omitted,acked,published,evidence,config,stateLock,gate,cb>>
++  /\ p'=[p EXCEPT !.cancelAfter=TRUE] /\ seen'="cancel-after"
++  /\ e'=[e EXCEPT ![p.id].status="D"]
++  /\ UNCHANGED <<r,w,tr,ranges,omitted,acked,published,evidence,config,stateLock,gate,cb>>
+
+mutation close forgets its deadline while callback remains unresolved
+detects CloseReturns
+only lost1
+-  /\ r.close="waiting" /\ ~r.success
++  /\ FALSE /\ r.close="waiting" /\ ~r.success
+
+mutation drained native writer never releases its registered owner
+detects HealthyFrozenEventuallyReleases
+only empty0
+-  /\ r.alive /\ r.summaryCommitted /\ CanFinalize /\ w.pc="idle"
++  /\ FALSE /\ r.alive /\ r.summaryCommitted /\ CanFinalize /\ w.pc="idle"

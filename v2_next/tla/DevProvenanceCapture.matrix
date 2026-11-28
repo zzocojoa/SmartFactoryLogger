@@ -1,0 +1,42 @@
+spec DevProvenanceCapture.tla
+check INVARIANTS TypeOK CapacityBound Conservation Admitted Owned StatusGate BoundedRead ProcessOrder Certified OrdinaryFailure Once EndClean Denial
+check PROPERTIES Progress
+reach Success | clean40
+reach BudgetDenied | aggregate-denial
+reach BudgetDenied | percall-denial
+reach WorkspaceFull | clean40
+reach Rejected | dirty-status
+reach Rejected | bad-status
+reach Rejected | bad-head
+reach WaitTimeout | status-timeout
+reach WaitTimeout | head-timeout
+reach TimeoutClean | status-timeout
+reach TimeoutClean | head-timeout
+reach RawBoundary | excess43
+reach CallerCommitOverlap | clean42
+reach OrdinaryError | read-error
+reach RaisedClean | unexpected-error
+run clean40 | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run clean41 | Capacity=2 Base=1 Length=41 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run clean42 | Capacity=2 Base=1 Length=42 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run peer-space | Capacity=5 Base=3 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run aggregate-denial | Capacity=3 Base=3 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run percall-denial | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=FALSE
+run dirty-status | Capacity=2 Base=1 Length=40 Dirty=TRUE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run bad-status | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=TRUE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run bad-head | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=TRUE Ascii=TRUE Valid=TRUE Fault=0 LimitOK=TRUE
+run empty-head | Capacity=2 Base=1 Length=0 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=FALSE Fault=0 LimitOK=TRUE
+run short39 | Capacity=2 Base=1 Length=39 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=FALSE Fault=0 LimitOK=TRUE
+run excess43 | Capacity=2 Base=1 Length=43 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=FALSE Fault=0 LimitOK=TRUE
+run huge100 | Capacity=2 Base=1 Length=100 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=FALSE Fault=0 LimitOK=TRUE
+run nonascii | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=FALSE Valid=FALSE Fault=0 LimitOK=TRUE
+run invalid-hex | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=FALSE Fault=0 LimitOK=TRUE
+run create-error | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=1 LimitOK=TRUE
+run status-timeout | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=2 LimitOK=TRUE
+run head-timeout | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=3 LimitOK=TRUE
+run status-seek-error | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=4 LimitOK=TRUE
+run head-seek-error | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=5 LimitOK=TRUE
+run read-error | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=6 LimitOK=TRUE
+run close-error | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=7 LimitOK=TRUE
+run unexpected-error | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=8 LimitOK=TRUE
+run subprocess-error | Capacity=2 Base=1 Length=40 Dirty=FALSE StatusBad=FALSE HeadBad=FALSE Ascii=TRUE Valid=TRUE Fault=9 LimitOK=TRUE

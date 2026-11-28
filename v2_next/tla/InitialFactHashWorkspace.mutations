@@ -1,0 +1,95 @@
+mutation invalid mutex owner
+detects TypeOK
+only exact
+- /\ lock'=1 /\ h'=[h EXCEPT !.pc="reserve"]
++ /\ lock'=3 /\ h'=[h EXCEPT !.pc="reserve"]
+
+mutation ignore aggregate peer capacity
+detects BudgetBound
+only peer-race
+- /\ IF charged+Peer<=Capacity
++ /\ IF Peer<=Capacity
+
+mutation subtract peer owned credit
+detects Conservation
+only peer
+- /\ charged'=charged-h.held
++ /\ charged'=charged-h.held-peer.held
+
+mutation return credit before dropping buffer
+detects LiveOwned
+only exact
+- /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE]
++ /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE, !.held=0]
+
+mutation bypass reservation before read
+detects ReadReserved
+only exact
+- /\ h'=[h EXCEPT !.pc="allocate", !.held=Buffer, !.leases=1]
++ /\ h'=[h EXCEPT !.pc="allocate", !.held=0, !.leases=1]
+
+mutation unbounded whole file buffer
+detects FixedBuffer
+only exact
+- /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE]
++ /\ h'=[h EXCEPT !.pc="open", !.buffer=Items, !.window=TRUE]
+
+mutation hash wrong short read byte order
+detects OrderedHash
+only exact
+- !.hashed=IF Mode=3 THEN @ ELSE @ \o h.chunk]
++ !.hashed=IF Mode=3 THEN @ ELSE @ \o <<0>>]
+
+mutation claim success despite update failure
+detects NoFalseSuccess
+only hash-error
+- /\ h'=[h EXCEPT !.pc="done", !.eligible=~h.error, !.manual=h.error]
++ /\ h'=[h EXCEPT !.pc="done", !.eligible=TRUE, !.manual=h.error]
+
+mutation keep released view alias alive at return
+detects CleanDone
+only exact
+- !.buffer=0, !.window=FALSE]
++ !.buffer=0, !.window=TRUE]
+
+mutation refund twice
+detects ReleaseOnce
+only exact
+- /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+1,
++ /\ h'=[h EXCEPT !.pc="caller", !.held=0, !.releases=@+2,
+
+mutation discard manual pending failure
+detects FailurePending
+only open-error
+- /\ h'=[h EXCEPT !.pc="done", !.eligible=~h.error, !.manual=h.error]
++ /\ h'=[h EXCEPT !.pc="done", !.eligible=~h.error, !.manual=FALSE]
+
+mutation prevent cleanup advance
+detects Progress
+only exact
+- /\ h'=[h EXCEPT !.pc=IF h.error \/ Closeout THEN "acquireRelease" ELSE "hex",
++ /\ h'=[h EXCEPT !.pc="dropwindow",
+
+mutation closeout incorrectly enters initial hex phase
+detects CloseoutRoute
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc=IF h.error \/ Closeout THEN "acquireRelease" ELSE "hex",
++ /\ h'=[h EXCEPT !.pc=IF h.error THEN "acquireRelease" ELSE "hex",
+
+mutation closeout returns digest before refund
+detects CloseoutReturnAfterRefund
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE]
++ /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE, !.digest=TRUE]
+
+mutation closeout old oversized allocation
+detects FixedBuffer
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc="open", !.buffer=Buffer, !.window=TRUE]
++ /\ h'=[h EXCEPT !.pc="open", !.buffer=Items, !.window=TRUE]
+
+mutation closeout read without owned credit
+detects ReadReserved
+only closeout-exact
+- /\ h'=[h EXCEPT !.pc="allocate", !.held=Buffer, !.leases=1]
++ /\ h'=[h EXCEPT !.pc="allocate", !.held=0, !.leases=1]

@@ -1,0 +1,189 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.FactDecodeCapacityBounds",
+  "declarations": [
+    {
+      "name": "FactDecodeCapacityBounds.accepts",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "3b73315cc8fc707c761087a59be1f9b6b3ac26f94d1021f5eecb8e03e659a513",
+      "valueHash": "d44fd037b99a2adfddf061c2e3c7a92183c53fbb22e418691e4eadf0c1dc3b44"
+    },
+    {
+      "name": "FactDecodeCapacityBounds.add_claim_delta",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b d : Nat), FactDecodeCapacityBounds._fact_decode_capacity (d :: claims) r b - FactDecodeCapacityBounds._fact_decode_capacity claims r b = d - FactDecodeCapacityBounds._fact_decode_capacity claims r b",
+      "typeHash": "e2b2f59f1c7cf83110298b4d857724469dcdff2c742d7d4464454eace1c106bf",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.add_claim_max",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b d : Nat), FactDecodeCapacityBounds._fact_decode_capacity (d :: claims) r b = max (FactDecodeCapacityBounds._fact_decode_capacity claims r b) d",
+      "typeHash": "78744fc874d20152f9d57a7874de0314b77606096bdb6fed76b116ae34a70469",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.claimMax",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "2537a1a4db3fd7b8ed9f2aa7e6389968ac9877b7c1a7eae4e2a7f983ee069207",
+      "valueHash": "17698297e92479256917538f4c116720d467cc1c00f2dfbe7457d96b1d8d010c"
+    },
+    {
+      "name": "FactDecodeCapacityBounds.claimMax.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat → Sort u_1) → (x : List Nat) → (Unit → motive []) → ((d : Nat) → (rest : List Nat) → motive (d :: rest)) → motive x",
+      "typeHash": "c0a6bc2383841fb1d9499d6f8b063cd0a4a6848d1ccbca8b89b9e1a65e8e4348",
+      "valueHash": "29c2b40bb6ec9549637c1319c276b45f4fc1d446dc3fec6773ce00868c5a1e1a"
+    },
+    {
+      "name": "FactDecodeCapacityBounds.claim_covered",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b d : Nat), d ∈ claims → d ≤ FactDecodeCapacityBounds._fact_decode_capacity claims r b",
+      "typeHash": "df56a93c8fdc935768ab6df2500a7eccc299ebe3dcb8c5e95f1429b26f835d97",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.empty_claims_keep_loans",
+      "kind": "theorem",
+      "type": "∀ (r b : Nat), FactDecodeCapacityBounds._fact_decode_capacity [] r b = r + b",
+      "typeHash": "37f069563d0120acc749348a04c7f57d1ea32965e90da0d5e3efdd6a34bcc4a7",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.floor_covered",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b : Nat), r + b ≤ FactDecodeCapacityBounds._fact_decode_capacity claims r b",
+      "typeHash": "60dc0be4f59e5c2ac3d03bbdfbf68a2aa809ccd69382f7d562d2af91c334da43",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.instDecidableAccepts",
+      "kind": "definition",
+      "type": "(p e s d c l : Nat) → Decidable (FactDecodeCapacityBounds.accepts p e s d c l)",
+      "typeHash": "4778a4bdf98cb1d6c85695c68b715c11b79b2275cdfdff563b8806249a37150c",
+      "valueHash": "4a9df762f2879b61bbbddc39230b8099adc388917473a42d9fefd86de4e4fa79"
+    },
+    {
+      "name": "FactDecodeCapacityBounds.loan_backed",
+      "kind": "theorem",
+      "type": "∀ (size c r b : Nat), r + b ≤ c → r + b + (FactDecodeCapacityBounds._fact_decode_loan size c r b).fst ≤ c",
+      "typeHash": "446b54e76fb92afd0764e2316886a5fcef4e960947ad7e3887454b1f724babb1",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.loan_capacity_stable",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (size r b : Nat), have c := FactDecodeCapacityBounds._fact_decode_capacity claims r b; FactDecodeCapacityBounds._fact_decode_capacity claims r (b + (FactDecodeCapacityBounds._fact_decode_loan size c r b).fst) = c",
+      "typeHash": "46768558f870e2ef10ab53b706971c4ef7e6af49e2cb3e1e3440cf72888df7ff",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.loan_conserved",
+      "kind": "theorem",
+      "type": "∀ (size c r b : Nat), (FactDecodeCapacityBounds._fact_decode_loan size c r b).fst + (FactDecodeCapacityBounds._fact_decode_loan size c r b).snd = size",
+      "typeHash": "e5ed90204b7ac35a20b6ca2ebfa205321325fc07a392014239a564f1a37e487b",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.loan_free_bound",
+      "kind": "theorem",
+      "type": "∀ (size c r b : Nat), (FactDecodeCapacityBounds._fact_decode_loan size c r b).fst ≤ c - r - b ∧ (FactDecodeCapacityBounds._fact_decode_loan size c r b).fst ≤ size",
+      "typeHash": "0f987c56f626eacdce5f054a06964a839124fe3174e9695ceee92106c05ce29e",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.loan_full_content_backed",
+      "kind": "theorem",
+      "type": "∀ (size c r b : Nat), r + b ≤ c → r + b + size ≤ c + (FactDecodeCapacityBounds._fact_decode_loan size c r b).snd",
+      "typeHash": "10c9752f20e76b2f585e339b2d5b88c12470d086619d2d232b852bf5520472e8",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.loan_return_shrinks",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b returned : Nat), FactDecodeCapacityBounds._fact_decode_capacity claims r (b - returned) ≤ FactDecodeCapacityBounds._fact_decode_capacity claims r b",
+      "typeHash": "ff96493eede2d6a952d68e63bb98956027f89d2e4e012335bb729cb9bfc5682d",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.loan_survives_remove",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (size r b : Nat), have loan := (FactDecodeCapacityBounds._fact_decode_loan size (FactDecodeCapacityBounds._fact_decode_capacity claims r b) r b).fst; r + b + loan ≤ FactDecodeCapacityBounds._fact_decode_capacity [] r (b + loan)",
+      "typeHash": "2614b98182bd71f6adaa0746bc290669fdaba21b7f44476d76ddf59bd487e9d6",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.remove_claim_covers",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b d : Nat), d ∈ claims → d ≤ FactDecodeCapacityBounds._fact_decode_capacity claims r b ∧ r + b ≤ FactDecodeCapacityBounds._fact_decode_capacity claims r b",
+      "typeHash": "0f837d4845e74cf0fddf75e969c92546842505aa57c948d26d925ebc9777b753",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.remove_claim_shrinks",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b d : Nat), FactDecodeCapacityBounds._fact_decode_capacity claims r b ≤ FactDecodeCapacityBounds._fact_decode_capacity (d :: claims) r b",
+      "typeHash": "b968ee899d0908dc193d826d75b1b05464e2d55119b85165b7b18957c7a12cc8",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.replace_peak_shrinks",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (peak retained borrowed : Nat), retained ≤ peak → borrowed = 0 → FactDecodeCapacityBounds._fact_decode_capacity claims retained borrowed ≤ FactDecodeCapacityBounds._fact_decode_capacity (peak :: claims) 0 borrowed",
+      "typeHash": "8ddff2cffa759c6bcbc1a8fdfe1de78786efa360038ee455573859d1ff909a95",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.shared_sum_charge",
+      "kind": "theorem",
+      "type": "∀ (other : Nat) (claims : List Nat) (r b d : Nat), other + FactDecodeCapacityBounds._fact_decode_capacity claims r b + (d - FactDecodeCapacityBounds._fact_decode_capacity claims r b) = other + FactDecodeCapacityBounds._fact_decode_capacity (d :: claims) r b",
+      "typeHash": "3d44dfe3db7efdb7641a87f9714efad24237cd410b9283fb7e574bbbe1ccabc0",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.transfer_acceptance_exact",
+      "kind": "theorem",
+      "type": "∀ (p e s d c limit : Nat), e ≤ p → (FactDecodeCapacityBounds.accepts p e s d c limit ↔ p + s + max c d ≤ limit + e + c)",
+      "typeHash": "8287bffaa4fa233ebd17155708b274d0e0e3d0f19084d8b72917a250c455826c",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.transfer_int_exact",
+      "kind": "theorem",
+      "type": "∀ (p e s d c : Nat), e ≤ p → ↑(FactDecodeCapacityBounds._fact_decode_transfer_total p e s d c) = ↑p - ↑e + ↑s + max 0 (↑d - ↑c)",
+      "typeHash": "08d8fbdb40646ee74e84b11ca81c263a7fc9a4e484a7d70c5bc4059face3fa06",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.transfer_ledger",
+      "kind": "theorem",
+      "type": "∀ (p e s d c : Nat), e ≤ p → FactDecodeCapacityBounds._fact_decode_transfer_total p e s d c + e + c = p + s + max c d",
+      "typeHash": "bae41ed33a7580ab5b52c5441b014e59044c9d7c7232114c977f2e9c5317c064",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.transfer_refusal_exact",
+      "kind": "theorem",
+      "type": "∀ (p e s d c limit : Nat), e ≤ p → (¬FactDecodeCapacityBounds.accepts p e s d c limit ↔ limit + e + c < p + s + max c d)",
+      "typeHash": "0d5eaf4fc00ea4ce14e3bb358a6d442a025ac2deb8a07313b3b15687e8d80a61",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.transfer_replace_capacity",
+      "kind": "theorem",
+      "type": "∀ (p e s d c : Nat), e + c ≤ p → FactDecodeCapacityBounds._fact_decode_transfer_total p e s d c = p - e - c + s + max c d",
+      "typeHash": "94ce31aeb2eaaba6033897455f0c0b741135430b89bc3f018cb88c17fd2b9331",
+      "valueHash": null
+    },
+    {
+      "name": "FactDecodeCapacityBounds.zero_capacity_no_loan",
+      "kind": "theorem",
+      "type": "∀ (claims : List Nat) (r b : Nat), FactDecodeCapacityBounds._fact_decode_capacity claims r b = 0 → b = 0",
+      "typeHash": "7d204a8313200877410af5f34f3552dc1e492bcb835244aae44cd0c5df1e6f2c",
+      "valueHash": null
+    }
+  ]
+}

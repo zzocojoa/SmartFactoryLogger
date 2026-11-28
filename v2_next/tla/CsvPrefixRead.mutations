@@ -1,0 +1,102 @@
+# Candidate temporary mutations; no mutation switch exists in the spec.
+mutation uncredited source open
+detects ReadOwned
+only full-budget
+-  /\ c'=[c EXCEPT ![i].seen=failures[PathOf(i)], ![i].pc=IF failures[PathOf(i)]#0 THEN "blocked" ELSE "pre",
++  /\ c'=[c EXCEPT ![i].seen=failures[PathOf(i)], ![i].pc=IF failures[PathOf(i)]#0 THEN "blocked" ELSE "open",
+
+mutation invalid runtime lock owner
+detects TypeOK
+only success
+-  /\ runtimeLock'=i /\ c'=[c EXCEPT ![i].task=c[i].pc, ![i].pc="locked"]
++  /\ runtimeLock'=Callers+2 /\ c'=[c EXCEPT ![i].task=c[i].pc, ![i].pc="locked"]
+
+mutation free unrelated peer credit
+detects BudgetSafe
+only success
+-  /\ charged'=charged-Held(i)
++  /\ charged'=charged-Held(i)-peerHeld
+
+mutation scan complete historical file
+detects PrefixBound
+only success
+-  /\ c'=[c EXCEPT ![i].profileRead=Min(History,Prefix+Window), ![i].windowRoot=TRUE, ![i].framesRoot=TRUE,
++  /\ c'=[c EXCEPT ![i].profileRead=History, ![i].windowRoot=TRUE, ![i].framesRoot=TRUE,
+
+mutation bypass extent view during parser reads
+detects PrefixBound
+only success
+-  /\ c'=[c EXCEPT ![i].recordsRead=Min(Records,Wanted), ![i].parsedRead=Prefix,
++  /\ c'=[c EXCEPT ![i].recordsRead=Min(Records,Wanted), ![i].parsedRead=History,
+
+mutation refund before closing resources
+detects CleanupBeforeRefund
+only success
+-        ![i].parserRoot=FALSE, ![i].linesRoot=FALSE, ![i].framesRoot=FALSE, ![i].pc="closeTop"]
++        ![i].parserRoot=FALSE, ![i].linesRoot=FALSE, ![i].framesRoot=FALSE, ![i].pc="refund"]
+
+mutation forget retained ExitStack owner
+detects RetainedOwned
+only before-top
+-  /\ stacks'=[stacks EXCEPT ![PathOf(i)]=IF c[i].resources#{} THEN i ELSE @]
++  /\ stacks'=[stacks EXCEPT ![PathOf(i)]=0]
+
+mutation hide closed uncertain marker
+detects MarkerTruthful
+only after-raw
+-  /\ failures'=[failures EXCEPT ![PathOf(i)]=IF c[i].uncertain THEN i ELSE @]
++  /\ failures'=[failures EXCEPT ![PathOf(i)]=IF c[i].resources#{} THEN i ELSE @]
+
+mutation reopen a marked path
+detects RetrySafe
+only blocked-later
+-  /\ c'=[c EXCEPT ![i].seen=failures[PathOf(i)], ![i].pc=IF failures[PathOf(i)]#0 THEN "blocked" ELSE "pre",
++  /\ c'=[c EXCEPT ![i].seen=failures[PathOf(i)], ![i].pc="pre",
+
+mutation borrowed view closes actual raw source
+detects BorrowedRaw
+only success
+-     IN c'=[c EXCEPT ![i].resources=IF stuck THEN @ ELSE @ \cap {"raw"},
++     IN c'=[c EXCEPT ![i].resources=IF stuck THEN @ ELSE {},
+
+mutation independently close raw after unclosed wrapper
+detects CloseOrder
+only before-top
+-        ![i].pc=IF where="exitCloseTop" /\ ~c[i].stoppedAtWrapper THEN "closeRaw" ELSE "decide"]
++        ![i].pc=IF where="exitCloseTop" THEN "closeRaw" ELSE "decide"]
+
+mutation fail to restore process field limit
+detects FieldRestored
+only success
+-  /\ c'=[c EXCEPT ![i].fieldOwned=FALSE, ![i].fieldRestored=TRUE, ![i].pc=IF c[i].error THEN "catchBody" ELSE "fstat"]
++  /\ c'=[c EXCEPT ![i].pc=IF c[i].error THEN "catchBody" ELSE "fstat"]
+
+mutation treat parse failure as confirmed schema mismatch
+detects ScalarTruthful
+only parse-error
+-        ![i].windowRoot=FALSE, ![i].unicodeRoot=FALSE, ![i].result=IF c[i].denied THEN "denied" ELSE "error", ![i].pc="exitBody"]
++        ![i].windowRoot=FALSE, ![i].unicodeRoot=FALSE, ![i].result=IF c[i].denied THEN "denied" ELSE "mismatch", ![i].pc="exitBody"]
+
+mutation retain row in refunded canonical error frame
+detects NoEscape
+only parse-error
+-  /\ c'=[c EXCEPT ![i].windowRoot=FALSE, ![i].unicodeRoot=FALSE, ![i].rowRoot=FALSE,
++  /\ c'=[c EXCEPT ![i].windowRoot=FALSE, ![i].unicodeRoot=FALSE,
+
+mutation raise with original except context alive
+detects NoEscape
+only parse-error
+-  /\ c'=[c EXCEPT ![i].exceptActive=FALSE, ![i].errorRoot=FALSE, ![i].pc="clear"]
++  /\ c'=[c EXCEPT ![i].pc="clear"]
+
+mutation return with stale preflight owner
+detects TerminalClean
+only success
+-  /\ c'=[c EXCEPT ![i].pre=0, ![i].uni=0, ![i].parser=0, ![i].owner="free", ![i].refunded=TRUE,
++  /\ c'=[c EXCEPT ![i].uni=0, ![i].parser=0, ![i].owner="free", ![i].refunded=TRUE,
+
+mutation never leave parser cleanup
+detects Progress
+only success
+-        ![i].parserRoot=FALSE, ![i].linesRoot=FALSE, ![i].framesRoot=FALSE, ![i].pc="closeTop"]
++        ![i].parserRoot=FALSE, ![i].linesRoot=FALSE, ![i].framesRoot=FALSE, ![i].pc="clear"]

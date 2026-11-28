@@ -51,7 +51,7 @@ type DeferredWidgetContentProps = {
 const WIDGET_FALLBACK_TEXT = 'Loading...';
 const DEFERRED_WIDGET_TYPES = new Set<DashboardItem['type']>(['timeseries']);
 const GRID_GAP_PX = 4;
-const WIDGET_PLACEHOLDER_CLASS_NAME = 'native-widget-placeholder';
+const WIDGET_PLACEHOLDER_CLASS_NAME = 'card native-widget-placeholder';
 const TIMESERIES_PLACEHOLDER_CLASS_NAME = `${WIDGET_PLACEHOLDER_CLASS_NAME} timeseries-card`;
 
 const resolveNativeGridItemClassName = (itemType: DashboardItem['type']): string => {
@@ -91,7 +91,7 @@ const NativeWidget = ({ item, children }: NativeWidgetProps): JSX.Element => {
         <div className="panel-header grid-drag-handle-dashboard-grid">
           <span className="panel-title-text">{item.title}</span>
         </div>
-        <div className="panel-content" style={{ flex: 1, position: 'relative', overflow: 'visible' }}>
+        <div className="panel-content" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
           {children}
         </div>
       </div>
@@ -287,7 +287,7 @@ const NativeDashboardSurfaceComponent = ({
             item={item}
             onTimeSeriesVisible={onTimeSeriesVisible}
             renderContent={() => (
-              <Suspense fallback={<div className="widget-loading">{WIDGET_FALLBACK_TEXT}</div>}>
+              <Suspense fallback={<div className={resolvePlaceholderClassName(item)} aria-busy="true">{WIDGET_FALLBACK_TEXT}</div>}>
                 {renderWidget(item, onSpotImageLoaded, onSpotImageError, onSpotImageRetry, requestFocus, focusBusy)}
               </Suspense>
             )}

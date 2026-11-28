@@ -1,0 +1,32 @@
+spec MetadataStageAdmission.tla
+check INVARIANTS TypeOK BudgetBound Conservation RenderReserved RetryHonest RetryIntent PriorStagePreserved ManualClassification OfflineHonest HandoffIntact
+check PROPERTIES Progress
+reach NoInvocation | idle
+reach UnrenderedRetry | zero-room
+reach OldStageRetry | old-full
+reach PeerWon | peer-race
+reach ReservedBudgetManual | render-budget
+reach RenderErrorManual | render-error
+reach IdentityManual | identity-error
+reach NoReceiptManual | no-receipt
+reach OfflineDenied | offline
+reach ManualBlocked | manual
+reach PreflightInvalid | preflight-invalid
+reach PreflightBudgetRetry | preflight-budget
+reach Handed | exact-fit
+# One bounded call, one peer; not queue-slot cardinalities. Old credit is 1.
+run idle | Capacity=0 Base=0 Request=1 Peer=0 Old=FALSE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=0 Active=FALSE
+run zero-room | Capacity=0 Base=0 Request=1 Peer=0 Old=FALSE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=0 Active=TRUE
+run old-full | Capacity=1 Base=0 Request=1 Peer=0 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=0 Active=TRUE
+run exact-fit | Capacity=1 Base=0 Request=1 Peer=0 Old=FALSE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=0 Active=TRUE
+run one-short | Capacity=3 Base=1 Request=2 Peer=0 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=0 Active=TRUE
+run peer-race | Capacity=3 Base=0 Request=2 Peer=1 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=0 Active=TRUE
+run extra-room | Capacity=5 Base=1 Request=2 Peer=1 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=0 Active=TRUE
+run preflight-budget | Capacity=3 Base=0 Request=1 Peer=1 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=1 Active=TRUE
+run preflight-invalid | Capacity=3 Base=0 Request=1 Peer=1 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=2 Active=TRUE
+run render-budget | Capacity=3 Base=0 Request=1 Peer=1 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=3 Active=TRUE
+run render-error | Capacity=3 Base=0 Request=1 Peer=1 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=4 Active=TRUE
+run identity-error | Capacity=3 Base=0 Request=1 Peer=1 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=FALSE Outcome=5 Active=TRUE
+run no-receipt | Capacity=1 Base=0 Request=1 Peer=0 Old=TRUE Registered=TRUE Receipt=FALSE InitialManual=FALSE Outcome=0 Active=TRUE
+run offline | Capacity=0 Base=0 Request=1 Peer=0 Old=FALSE Registered=FALSE Receipt=FALSE InitialManual=FALSE Outcome=0 Active=TRUE
+run manual | Capacity=2 Base=0 Request=1 Peer=0 Old=TRUE Registered=TRUE Receipt=TRUE InitialManual=TRUE Outcome=0 Active=TRUE

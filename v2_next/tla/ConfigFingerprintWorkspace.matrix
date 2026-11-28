@@ -1,0 +1,23 @@
+spec ConfigFingerprintWorkspace.tla
+check INVARIANTS TypeOK BudgetBound Conservation LiveOwned RenderReserved DeniedNoRender ReleaseOnce CleanDone SuccessSafe
+check PROPERTIES Progress
+reach Successful | exact
+reach Denied | denied
+reach FaultClean | render-error
+reach FaultClean | encode-error
+reach FaultClean | hash-error
+reach PreflightFailed | preflight-error
+reach PeakExact | exact
+reach PeerOverlap | peer
+run exact | Capacity=2 Base=0 Peer=0 Measured=1 Actual=1 Mode=0
+run zero-capacity | Capacity=0 Base=0 Peer=0 Measured=1 Actual=1 Mode=0
+run denied | Capacity=1 Base=0 Peer=0 Measured=1 Actual=1 Mode=0
+run base-full | Capacity=2 Base=2 Peer=0 Measured=1 Actual=1 Mode=0
+run peer | Capacity=5 Base=1 Peer=2 Measured=1 Actual=1 Mode=0
+run peer-race | Capacity=2 Base=0 Peer=1 Measured=1 Actual=1 Mode=0
+run conservative | Capacity=6 Base=0 Peer=0 Measured=3 Actual=2 Mode=0
+run larger | Capacity=12 Base=1 Peer=1 Measured=5 Actual=5 Mode=0
+run render-error | Capacity=3 Base=0 Peer=1 Measured=1 Actual=1 Mode=1
+run encode-error | Capacity=3 Base=0 Peer=1 Measured=1 Actual=1 Mode=2
+run hash-error | Capacity=3 Base=0 Peer=1 Measured=1 Actual=1 Mode=3
+run preflight-error | Capacity=2 Base=0 Peer=1 Measured=1 Actual=1 Mode=4

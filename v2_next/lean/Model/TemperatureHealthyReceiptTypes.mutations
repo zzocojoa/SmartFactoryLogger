@@ -1,0 +1,11 @@
+mutation reject a valid seven-record active or spent tail
+- def CheckTailUsed (s : State) : Bool := decide (s.tokens.tailUsed ≤ 7)
++ def CheckTailUsed (s : State) : Bool := decide (s.tokens.tailUsed < 7)
+
+mutation hide a summary committed exactly at its token
+-   0 < s.tokens.token 6 ∧ s.tokens.token 6 ≤ s.tokens.committed
++   0 < s.tokens.token 6 ∧ s.tokens.token 6 < s.tokens.committed
+
+mutation allow ACK of a record one token beyond commit
+-   ∀ id ∈ s.receipts.acked, s.tokens.token id ≤ s.tokens.committed
++   ∀ id ∈ s.receipts.acked, s.tokens.token id ≤ s.tokens.committed + 1

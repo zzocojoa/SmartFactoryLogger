@@ -1,0 +1,77 @@
+mutation invalid source reservation extent
+detects TypeOK
+only initial-exact
+-          /\ c'=[c EXCEPT !.sourceHeld=ContentRequest,!.sg=1,!.pc="getter"]
++          /\ c'=[c EXCEPT !.sourceHeld=2*ContentRequest,!.sg=1,!.pc="getter"]
+
+mutation ignore source occupancy on output admission
+detects CapacityBound
+only output-short
+-  /\ IF charged+OutputRequest<=Capacity
++  /\ IF OutputRequest<=Capacity
+
+mutation refund unrelated fixed owner credit
+detects Conservation
+only peer-occupied
+-  /\ charged'=charged-c.sourceHeld
++  /\ charged'=charged-c.sourceHeld-Base
+
+mutation old getter before source admission
+detects SourcePreallocation
+only initial-exact
+-  /\ c=[pc |-> "sourceAdmit",sourceHeld |-> 0,outputHeld |-> 0,
++  /\ c=[pc |-> "getter",sourceHeld |-> 0,outputHeld |-> 0,
+
+mutation serialize before output admission
+detects OutputPreallocation
+only final-exact
+-        !.pc=IF Mode=6 THEN "outerFrames" ELSE "outputAdmit"]
++        !.pc=IF Mode=6 THEN "outerFrames" ELSE "serialize"]
+
+mutation drop source lease at helper return
+detects SourceOwned
+only final-exact
+-  /\ c'=[c EXCEPT !.returned=TRUE,!.root=TRUE,!.local=FALSE,!.pc="preflight"]
++  /\ c'=[c EXCEPT !.returned=TRUE,!.root=TRUE,!.local=FALSE,!.sourceHeld=0,!.pc="preflight"]
+
+mutation drop retained output lease
+detects OutputOwned
+only initial-retained
+-  /\ c'=[c EXCEPT !.outputHeld=IF c.retained THEN @ ELSE 0,
++  /\ c'=[c EXCEPT !.outputHeld=0,
+
+mutation double charge borrowed timestamp
+detects BorrowedUncharged
+only initial-exact
+-  /\ c'=[c EXCEPT !.getter=TRUE,!.local=TRUE,!.borrowCharge=0,
++  /\ c'=[c EXCEPT !.getter=TRUE,!.local=TRUE,!.borrowCharge=1,
+
+mutation omit explicit unfinalized fallback
+detects FallbackHonest
+only initial-getter-error
+-  /\ c'=[c EXCEPT !.unfinalized=Caller="initial",
++  /\ c'=[c EXCEPT !.unfinalized=FALSE,
+
+mutation refund source twice
+detects Once
+only initial-exact
+-  /\ c'=[c EXCEPT !.sourceHeld=0,!.sr=@+(IF c.sourceHeld>0 THEN 1 ELSE 0),!.pc="done"]
++  /\ c'=[c EXCEPT !.sourceHeld=0,!.sr=@+(IF c.sourceHeld>0 THEN 2 ELSE 0),!.pc="done"]
+
+mutation retain completed caller exception frame
+detects EndClean
+only final-serialize-error
+-  /\ c'=[c EXCEPT !.callerFrame=FALSE,!.outputFrame=FALSE,!.helperFrame=FALSE,!.pc="sourceClean"]
++  /\ c'=[c EXCEPT !.outputFrame=FALSE,!.helperFrame=FALSE,!.pc="sourceClean"]
+
+mutation claim final success after helper failure
+detects ResultContract
+only final-getter-error
+-        !.result=IF Caller="final" THEN "error" ELSE @,
++        !.result=IF Caller="final" THEN "written-valid" ELSE @,
+
+mutation loop completed helper cleanup
+detects Progress
+only final-getter-error
+-  /\ c'=[c EXCEPT !.helperFrame=FALSE,!.pc="helperLocals"]
++  /\ c'=[c EXCEPT !.helperFrame=FALSE,!.pc="helperFrames"]

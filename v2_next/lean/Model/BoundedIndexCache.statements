@@ -1,0 +1,504 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.BoundedIndexCache",
+  "declarations": [
+    {
+      "name": "BoundedIndexCache.Clean",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → Prop",
+      "typeHash": "b3d0368f576147305474da0c21ba03fdddd4d28a38ef85eac9072af6b91e19b8",
+      "valueHash": "4a9a50be03d40f0861c2cb0ab431f7eff342b1f82882e5c0327536dd415bad63"
+    },
+    {
+      "name": "BoundedIndexCache.Frame",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.Frame.casesOn",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCache.Frame → Sort u} → (t : BoundedIndexCache.Frame) → ((value : Nat) → (dirty : Bool) → motive { value := value, dirty := dirty }) → motive t",
+      "typeHash": "9ea33b95c38cdbf98f0093e17b2914624366e0417bd63ebc79772f9b4c6c9f15",
+      "valueHash": "5a1051e51f69d76ce249f4afbf34ac4d89bed5b22d77f5add255cc6e99e8e42b"
+    },
+    {
+      "name": "BoundedIndexCache.Frame.ctorIdx",
+      "kind": "definition",
+      "type": "BoundedIndexCache.Frame → Nat",
+      "typeHash": "fde35363e86e46c34e58b7e362b8a4c534aaeec496396162263d193a2c15c6a0",
+      "valueHash": "a05024d50d820bf6784be46d6d55f92777fee874227c300495ab63ebfd91a10b"
+    },
+    {
+      "name": "BoundedIndexCache.Frame.dirty",
+      "kind": "definition",
+      "type": "BoundedIndexCache.Frame → Bool",
+      "typeHash": "736da2b19f37ad1f35a24c6dbf5e0f4ea8842f7a3eaeb59e7a8b2eb0fa769446",
+      "valueHash": "98d750673c2016997866ea7a51f9f07a46e404100dcd4e8db3b4b4808741b9f1"
+    },
+    {
+      "name": "BoundedIndexCache.Frame.mk",
+      "kind": "constructor",
+      "type": "Nat → Bool → BoundedIndexCache.Frame",
+      "typeHash": "d23a6af4a623737f598890a5cba85e5c6401bf75239c05a8221a719197913438",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.Frame.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {value : Nat} {dirty : Bool} {value_1 : Nat} {dirty_1 : Bool}, { value := value, dirty := dirty } = { value := value_1, dirty := dirty_1 } → value = value_1 ∧ dirty = dirty_1",
+      "typeHash": "dc5e1943a3e4859e06622a269a13163f57d043d318fecfab9cd5689448cf16ed",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.Frame.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (value : Nat) (dirty : Bool) (value_1 : Nat) (dirty_1 : Bool), ({ value := value, dirty := dirty } = { value := value_1, dirty := dirty_1 }) = (value = value_1 ∧ dirty = dirty_1)",
+      "typeHash": "078bda7f06b70b312de944175e3c4f6c7d6dbc23a6acf8de2f2bee0cc92bb519",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.Frame.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {value : Nat} → {dirty : Bool} → {value' : Nat} → {dirty' : Bool} → { value := value, dirty := dirty } = { value := value', dirty := dirty' } → (value = value' → dirty = dirty' → P) → P",
+      "typeHash": "28f1028e9c13445f2703e6fc1b2f46794e68f4f2a0d4dc5aae8c318eaabe120f",
+      "valueHash": "d12956454fe058e014b71a68c52623495848172a7d14722a2d4ea8f1efa0ba54"
+    },
+    {
+      "name": "BoundedIndexCache.Frame.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (value : Nat) (dirty : Bool), sizeOf { value := value, dirty := dirty } = 1 + sizeOf value + sizeOf dirty",
+      "typeHash": "5b2b4f31e85b5b2bcf394d6d1e5cf87bc61fb7feb43cfd4ee153b0e88d25d284",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.Frame.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : BoundedIndexCache.Frame} → t = t' → BoundedIndexCache.Frame.noConfusionType P t t'",
+      "typeHash": "c6b5ff8642b203d65c1127f311f4bc1c7b473122d5d5c7f8486feb947d1feac5",
+      "valueHash": "090bf8b53e9061f77dee1d11d70ed22ecaee085d053567e8a37febd9e447d714"
+    },
+    {
+      "name": "BoundedIndexCache.Frame.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → BoundedIndexCache.Frame → BoundedIndexCache.Frame → Sort u",
+      "typeHash": "66aa779154954362670125031ba5d6b6459f11fe688e3934282c793f25af9f37",
+      "valueHash": "ee9f9e8d79bb15d867273fbd651d96d64c629cf90954f5d625954827d73c4d9f"
+    },
+    {
+      "name": "BoundedIndexCache.Frame.rec",
+      "kind": "recursor",
+      "type": "{motive : BoundedIndexCache.Frame → Sort u} → ((value : Nat) → (dirty : Bool) → motive { value := value, dirty := dirty }) → (t : BoundedIndexCache.Frame) → motive t",
+      "typeHash": "eee632f367ba624fd645b40bb340c13adae926f8778d95eaa4d674d7e061eec3",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.Frame.recOn",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCache.Frame → Sort u} → (t : BoundedIndexCache.Frame) → ((value : Nat) → (dirty : Bool) → motive { value := value, dirty := dirty }) → motive t",
+      "typeHash": "9ea33b95c38cdbf98f0093e17b2914624366e0417bd63ebc79772f9b4c6c9f15",
+      "valueHash": "716779d0a86e0a06b159b108ec00c41de6b7014261f3a3245615a0502f137fc5"
+    },
+    {
+      "name": "BoundedIndexCache.Frame.value",
+      "kind": "definition",
+      "type": "BoundedIndexCache.Frame → Nat",
+      "typeHash": "a00da8f81a29825098fd9388610fcc7e32ca46c671f830a901395d75197b1de6",
+      "valueHash": "1f28cb0d2143cd264e64eb007362696d5ff1d8b17d6f86774a43ef024e025b40"
+    },
+    {
+      "name": "BoundedIndexCache.Key",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "6def92781923628851a78888c2498a5fb1bc397cd49a33e06576698f394f0a05"
+    },
+    {
+      "name": "BoundedIndexCache.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.State.cache",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → Option BoundedIndexCache.Frame",
+      "typeHash": "9644d39a26c34cfc8068def18d5a2c830e43844e784be5033f1d5d7690bf2ec8",
+      "valueHash": "738f89ed86fcf31268a9f296ebb6a723b09c9bc95de064308e9725017b2b534f"
+    },
+    {
+      "name": "BoundedIndexCache.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCache.State → Sort u} → (t : BoundedIndexCache.State) → ((disk : BoundedIndexCache.Key → Nat) → (cache : BoundedIndexCache.Key → Option BoundedIndexCache.Frame) → (running : Bool) → (liveStore : Nat → Bool) → motive { disk := disk, cache := cache, running := running, liveStore := liveStore }) → motive t",
+      "typeHash": "5aa07355d7330d49fc633c46373f3a50571f759b8a838cef75d1ad2dc81e46d7",
+      "valueHash": "e36598e4714f5f65f9d80d6f6ce3974455a799dac8f96921e67c7dce7c466bbd"
+    },
+    {
+      "name": "BoundedIndexCache.State.ctorIdx",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → Nat",
+      "typeHash": "60ffbfd6572cb7fa3e4a759d9f08118083cbab25bc317a89a0d43042a99d741d",
+      "valueHash": "f63012e0a64d2453fff0fffe65e3650255a544136a4cc7108ba13cac6dcbe51d"
+    },
+    {
+      "name": "BoundedIndexCache.State.disk",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → Nat",
+      "typeHash": "a954b569c6dad3678481a8b4fe1e66fdbca06ac2144664455ef698bfdc2ef79a",
+      "valueHash": "7cbfd99b4f314669531d17f5e633f5a8ff2041e0074d68a8e0eff0307ec5bc0a"
+    },
+    {
+      "name": "BoundedIndexCache.State.liveStore",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → Nat → Bool",
+      "typeHash": "38219de582160fc4de93ccf61bac9822e90dbcda2c587870fd46a31169462344",
+      "valueHash": "227c9dd8407e3ea814d9ccc6a8915697747fe38db99a889d95d4d671072d8765"
+    },
+    {
+      "name": "BoundedIndexCache.State.mk",
+      "kind": "constructor",
+      "type": "(BoundedIndexCache.Key → Nat) → (BoundedIndexCache.Key → Option BoundedIndexCache.Frame) → Bool → (Nat → Bool) → BoundedIndexCache.State",
+      "typeHash": "148bc25f1bf2ec8ca5d4dfaa92732279e19c861b955cb0bb14f23eb77206c893",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {disk : BoundedIndexCache.Key → Nat} {cache : BoundedIndexCache.Key → Option BoundedIndexCache.Frame} {running : Bool} {liveStore : Nat → Bool} {disk_1 : BoundedIndexCache.Key → Nat} {cache_1 : BoundedIndexCache.Key → Option BoundedIndexCache.Frame} {running_1 : Bool} {liveStore_1 : Nat → Bool}, { disk := disk, cache := cache, running := running, liveStore := liveStore } = { disk := disk_1, cache := cache_1, running := running_1, liveStore := liveStore_1 } → disk = disk_1 ∧ cache = cache_1 ∧ running = running_1 ∧ liveStore = liveStore_1",
+      "typeHash": "be007fbb265b55df15757e211fe20c58539ddd04c442e4f75b84021b884563b9",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (disk : BoundedIndexCache.Key → Nat) (cache : BoundedIndexCache.Key → Option BoundedIndexCache.Frame) (running : Bool) (liveStore : Nat → Bool) (disk_1 : BoundedIndexCache.Key → Nat) (cache_1 : BoundedIndexCache.Key → Option BoundedIndexCache.Frame) (running_1 : Bool) (liveStore_1 : Nat → Bool), ({ disk := disk, cache := cache, running := running, liveStore := liveStore } = { disk := disk_1, cache := cache_1, running := running_1, liveStore := liveStore_1 }) = (disk = disk_1 ∧ cache = cache_1 ∧ running = running_1 ∧ liveStore = liveStore_1)",
+      "typeHash": "bac85b0398c49de1c48173fd15896e1d82a293264799107899430491abedb781",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {disk : BoundedIndexCache.Key → Nat} → {cache : BoundedIndexCache.Key → Option BoundedIndexCache.Frame} → {running : Bool} → {liveStore : Nat → Bool} → {disk' : BoundedIndexCache.Key → Nat} → {cache' : BoundedIndexCache.Key → Option BoundedIndexCache.Frame} → {running' : Bool} → {liveStore' : Nat → Bool} → { disk := disk, cache := cache, running := running, liveStore := liveStore } = { disk := disk', cache := cache', running := running', liveStore := liveStore' } → (disk = disk' → cache = cache' → running = running' → liveStore = liveStore' → P) → P",
+      "typeHash": "d5ba1a40e8df3db110e7b679552ad286b7dae168549e0c8da8d0283c70b7fd73",
+      "valueHash": "4386db47f9349abe177042afa690d5a5bc320eeba9cc76a3e23a5af6cef672d9"
+    },
+    {
+      "name": "BoundedIndexCache.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (disk : BoundedIndexCache.Key → Nat) (cache : BoundedIndexCache.Key → Option BoundedIndexCache.Frame) (running : Bool) (liveStore : Nat → Bool), sizeOf { disk := disk, cache := cache, running := running, liveStore := liveStore } = 1 + sizeOf running",
+      "typeHash": "70a5577b252b934e0bb26cf2f0e54d341886d0485c3013cd202ac13ffbf553e1",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : BoundedIndexCache.State} → t = t' → BoundedIndexCache.State.noConfusionType P t t'",
+      "typeHash": "7035424b3e73991016c0fbac52d6262f8de689dbee6faca877c8cd1396598cd3",
+      "valueHash": "0aa3c8e3937481fbcf24cd6c611c1a50a0973c7a6e6d16f49ae723330e5cdaa7"
+    },
+    {
+      "name": "BoundedIndexCache.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → BoundedIndexCache.State → BoundedIndexCache.State → Sort u",
+      "typeHash": "e73b9d71850deaf00cbbe89d5019b71b5e2b1c089855361fe925d7ff732395cb",
+      "valueHash": "5b7ab7f640d697bdd7c4702e215bf393ef6319a10cfe7b1fa202eb818b850113"
+    },
+    {
+      "name": "BoundedIndexCache.State.rec",
+      "kind": "recursor",
+      "type": "{motive : BoundedIndexCache.State → Sort u} → ((disk : BoundedIndexCache.Key → Nat) → (cache : BoundedIndexCache.Key → Option BoundedIndexCache.Frame) → (running : Bool) → (liveStore : Nat → Bool) → motive { disk := disk, cache := cache, running := running, liveStore := liveStore }) → (t : BoundedIndexCache.State) → motive t",
+      "typeHash": "08836fa3128eca06735d0cacd2ec1341dbb0601b85d1f89b25993dab43e2484b",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.State.recOn",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCache.State → Sort u} → (t : BoundedIndexCache.State) → ((disk : BoundedIndexCache.Key → Nat) → (cache : BoundedIndexCache.Key → Option BoundedIndexCache.Frame) → (running : Bool) → (liveStore : Nat → Bool) → motive { disk := disk, cache := cache, running := running, liveStore := liveStore }) → motive t",
+      "typeHash": "5aa07355d7330d49fc633c46373f3a50571f759b8a838cef75d1ad2dc81e46d7",
+      "valueHash": "97f0ae2d032e0d2368e30999ff0544f493e598ee9d7a7098921bf31bcc47234e"
+    },
+    {
+      "name": "BoundedIndexCache.State.running",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → Bool",
+      "typeHash": "dce7f5a89f15859dfee9dcdb12c70df190abc71f98cb27586a28ad731773ac4e",
+      "valueHash": "502896ab31ae74f3f85d4eac1d6923cf1175536825e0e8fe3933e5858ae6323e"
+    },
+    {
+      "name": "BoundedIndexCache.bad",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "014195e6f82a40d9e01f4979326157f58727c222bfb629729aa5f97c9102f6b9"
+    },
+    {
+      "name": "BoundedIndexCache.bad.match_1",
+      "kind": "definition",
+      "type": "(motive : BoundedIndexCache.State × Nat → Sort u_1) → (x : BoundedIndexCache.State × Nat) → ((s : BoundedIndexCache.State) → (number : Nat) → motive (s, number)) → motive x",
+      "typeHash": "63099ba54b825d9d5bbb532dd17101a14db131c09fc09d8e36f319638abc7aef",
+      "valueHash": "3ff65da5b2da57f048c75ab47eeaaba58c219c3314b0a7d8c73cae9fa510c7a9"
+    },
+    {
+      "name": "BoundedIndexCache.choices",
+      "kind": "definition",
+      "type": "List (Option BoundedIndexCache.Frame)",
+      "typeHash": "44f498bd37371b7770234dca5e2bb7448daf40272493731cc6d1ae1386bbdc0e",
+      "valueHash": "0ea9d390f01cbfbaa2473d4a98000664c633399255c7c02756a798c01a05175a"
+    },
+    {
+      "name": "BoundedIndexCache.cleanAt",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → Bool",
+      "typeHash": "6ed8f6d7b9fab5b2ed1d730975a46ae5465bfca375d8a9b8cf43db03ee09c1fa",
+      "valueHash": "de5c27229dbf85f96d8176c6b0038561d0e73f543ae4155bc29d028db84943a2"
+    },
+    {
+      "name": "BoundedIndexCache.clean_evict",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key : BoundedIndexCache.Key), BoundedIndexCache.Clean s → BoundedIndexCache.Clean (BoundedIndexCache.evict s key)",
+      "typeHash": "e7f1692c20e3b64ee08a7711fa631c8816fcb13e2654109b17df9c75f2b7e021",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.clean_flush",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key : BoundedIndexCache.Key), BoundedIndexCache.Clean s → BoundedIndexCache.Clean (BoundedIndexCache.flush s key)",
+      "typeHash": "50af4e9cf7dabb038698bd06ee6524899155149afb3b2c71cc35c4e44f69023b",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.clean_load",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key : BoundedIndexCache.Key), BoundedIndexCache.Clean s → BoundedIndexCache.Clean (BoundedIndexCache.load s key)",
+      "typeHash": "c04dc9b4347533f1190acfffb37ff270f83dd9e11eb8facdb382bf2a1e3a8827",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.clean_retire",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (store : Nat), BoundedIndexCache.Clean s → BoundedIndexCache.Clean (BoundedIndexCache.retire s store)",
+      "typeHash": "030a101eb6ce5b0da7f47b6237bef953eaed05f20cc519a7ed910f25404518d8",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.clean_write",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key : BoundedIndexCache.Key) (value : Nat), BoundedIndexCache.Clean s → BoundedIndexCache.Clean (BoundedIndexCache.write s key value)",
+      "typeHash": "a7d2aa068556c9f44a5ef0a85e52969c8fbcfee201bc3ff33c833198019e887d",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.evict",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → BoundedIndexCache.State",
+      "typeHash": "6806b5a5af6ad3afe7fa49853b65c4a091c895eea52a69e1a5d63d1267569709",
+      "valueHash": "6e9b6e61a035537d5387b28212dccae63dc1d7a772503810a865f92a660b91c5"
+    },
+    {
+      "name": "BoundedIndexCache.failed_read_rejected",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key : BoundedIndexCache.Key), BoundedIndexCache.read (BoundedIndexCache.failure s) key = none",
+      "typeHash": "ced8e7ffc6d6d9310fbcc995f863f923d5d25a6b1c3802b5ea28b6d28542117a",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.failure",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.State",
+      "typeHash": "e8007570226e9e45f0e6fe779161c30b2dbcc1e2058d95fc66fcaba2a0dbe544",
+      "valueHash": "7af687e7c4c947f06a9200324956c2588c1eeaa0b7c946218516319896e0df52"
+    },
+    {
+      "name": "BoundedIndexCache.flush",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → BoundedIndexCache.State",
+      "typeHash": "6806b5a5af6ad3afe7fa49853b65c4a091c895eea52a69e1a5d63d1267569709",
+      "valueHash": "fb88819d05aeaa6de1c4663ab657868919c7f24adc8127213ad061d9cab53f65"
+    },
+    {
+      "name": "BoundedIndexCache.initial",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State",
+      "typeHash": "666748b77bbcc2e5821d6779ba1ada4bf60068dde67c4125fbc59702e294ad79",
+      "valueHash": "58a169efca444a669d16b8678f7962551ae419fecb6f4753aa8ddf6915f87576"
+    },
+    {
+      "name": "BoundedIndexCache.instDecidableEqFrame",
+      "kind": "definition",
+      "type": "DecidableEq BoundedIndexCache.Frame",
+      "typeHash": "bc2701c9245e3fe0ddcabf5de5089c7168be9146de2f13ccf00df3f9c57e7a66",
+      "valueHash": "e41bb8578595cbc486edc282756121bf8ef70aa4322575f913952ea3fe9400b4"
+    },
+    {
+      "name": "BoundedIndexCache.instDecidableEqFrame.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : BoundedIndexCache.Frame) → Decidable (x = x_1)",
+      "typeHash": "ea01c656a71bd06d12c85178971faa2a4efb7a101d6a529f91663650026f7d38",
+      "valueHash": "bc11fff01a3e8aec1d4f64ec059dd50525fd6f1d03de7e865fcaa6897c9b9a95"
+    },
+    {
+      "name": "BoundedIndexCache.instDecidableEqFrame.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : BoundedIndexCache.Frame → BoundedIndexCache.Frame → Sort u_1) → (x x_1 : BoundedIndexCache.Frame) → ((a : Nat) → (a_1 : Bool) → (b : Nat) → (b_1 : Bool) → motive { value := a, dirty := a_1 } { value := b, dirty := b_1 }) → motive x x_1",
+      "typeHash": "a43392649fb7220211dfb71d9e190f8b3ac100d95a67e6daeec6e5d83834d28e",
+      "valueHash": "01f8594aaaad34ee033b769982c6c2bee757b8e714bbfb7dfaafb285c8c58243"
+    },
+    {
+      "name": "BoundedIndexCache.instReprFrame",
+      "kind": "definition",
+      "type": "Repr BoundedIndexCache.Frame",
+      "typeHash": "646c9cdc23eeb0d3d48239a8b9859b82e628ced50fc0fc976eeae463fc4f4573",
+      "valueHash": "55b4348946f5617a061322f31039b96d72ba1c7cb6571481304eff5b446367e2"
+    },
+    {
+      "name": "BoundedIndexCache.instReprFrame.repr",
+      "kind": "definition",
+      "type": "BoundedIndexCache.Frame → Nat → Format",
+      "typeHash": "c46082827688bfbba13d9c1d18f13f36f9b34e673990e067de05da62513be8b2",
+      "valueHash": "35cfdc17e929b6b0a3e286e1d805d94adaeee4714e62a8eb43f0f8ef56adf401"
+    },
+    {
+      "name": "BoundedIndexCache.keys",
+      "kind": "definition",
+      "type": "List BoundedIndexCache.Key",
+      "typeHash": "c674238bd6dc36be18e715e38597fbb9dee803dc5c5cdcaebb590a77eedcde34",
+      "valueHash": "7f8ae5293ccb65d2c958d597fcfcc021fe6be94f2ed6c2ac8ffcb619722720ec"
+    },
+    {
+      "name": "BoundedIndexCache.load",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → BoundedIndexCache.State",
+      "typeHash": "6806b5a5af6ad3afe7fa49853b65c4a091c895eea52a69e1a5d63d1267569709",
+      "valueHash": "3ad930cd341ea1e8ae1629680f260b0c50007332cdc621efa77154f19d8b0a12"
+    },
+    {
+      "name": "BoundedIndexCache.load.match_1",
+      "kind": "definition",
+      "type": "(motive : Option BoundedIndexCache.Frame → Sort u_1) → (x : Option BoundedIndexCache.Frame) → ((val : BoundedIndexCache.Frame) → motive (some val)) → (Unit → motive none) → motive x",
+      "typeHash": "aac9c953175da98ef924215619f9faddc82d59cde7f621942ca7dcc463b4d27e",
+      "valueHash": "0e60e5c0c73f8392d603a6a687610aa9dac160f0d3e1d6c84097ac274cc3d47a"
+    },
+    {
+      "name": "BoundedIndexCache.other_store_isolated",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (store : Nat) (key : BoundedIndexCache.Key), key.fst ≠ store → BoundedIndexCache.read (BoundedIndexCache.retire s store) key = BoundedIndexCache.read s key",
+      "typeHash": "b784dc14bc62dd87d22ed5af330e7c0905ed25a4c5a6e4dc32e4072c2cb0e1f6",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.read",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → Option Nat",
+      "typeHash": "54599a19d5a95523536000fe4b2ef9d25bcf20f075e77586247a51a97c559bda",
+      "valueHash": "11d71ab3ba8493223f1227999c3a1989e38a693a121bcb80b1db8ec879f71762"
+    },
+    {
+      "name": "BoundedIndexCache.retire",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → Nat → BoundedIndexCache.State",
+      "typeHash": "51a3c0ea8ff70f3a0f4bda731bf60396dcce390e15fbf2eac98043f214ec4968",
+      "valueHash": "125da6af121de30584c583aa96e8edd3bdb13580248c42c31cbb557ac46b3d65"
+    },
+    {
+      "name": "BoundedIndexCache.retired_read_rejected",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (store page : Nat), BoundedIndexCache.read (BoundedIndexCache.retire s store) (store, page) = none",
+      "typeHash": "eace39bfcc2cc17f9cb82fe34e6e93d9aa8adf79ae43b63dfd312670a04adb59",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.sameViews",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.State → Bool",
+      "typeHash": "f2028261c69d4007fda013fa589ea0fe10577f531c5b7ccc6806c610749423cf",
+      "valueHash": "618982573cbf3dd24a1c5cb474271afe4b2748feb9f572351c417f6e47677923"
+    },
+    {
+      "name": "BoundedIndexCache.sampleCache",
+      "kind": "definition",
+      "type": "Option BoundedIndexCache.Frame → Option BoundedIndexCache.Frame → BoundedIndexCache.Key → Option BoundedIndexCache.Frame",
+      "typeHash": "a695d764884bd03901905555b2a3382260a414ae9157a9e69ea26c2c8ba23903",
+      "valueHash": "00feffc00f77a0381941138a900ab9d7c093fd789d176329a7d6181572fe3bcb"
+    },
+    {
+      "name": "BoundedIndexCache.sampleDisk",
+      "kind": "definition",
+      "type": "Nat → BoundedIndexCache.Key → Nat",
+      "typeHash": "5dab05afff15c1503b439fdfa26299f7715d4a1ceb2b853cad9892b60036edf2",
+      "valueHash": "cbf8b9dddd4834e06dba7abbe2e84b02b985b5165e99258dbac6feca2b456517"
+    },
+    {
+      "name": "BoundedIndexCache.samples",
+      "kind": "definition",
+      "type": "List BoundedIndexCache.State",
+      "typeHash": "b1f06aa9bfd52bf27332351cfabbce3eeeeab8cd7fa5a8f2c9f47421fd47651c",
+      "valueHash": "925b0df1dfd4df83cbe641ba0f50584b6b13ee141d50e85fc5012ddfd53a0ed1"
+    },
+    {
+      "name": "BoundedIndexCache.twoDirty",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State",
+      "typeHash": "666748b77bbcc2e5821d6779ba1ada4bf60068dde67c4125fbc59702e294ad79",
+      "valueHash": "3b30f052a830e32ed5727690a742cd11745ec8aa65d83e63962b0fa77f9e7d7d"
+    },
+    {
+      "name": "BoundedIndexCache.update",
+      "kind": "definition",
+      "type": "{α : Sort u_1} → (BoundedIndexCache.Key → α) → BoundedIndexCache.Key → α → BoundedIndexCache.Key → α",
+      "typeHash": "00dc212ce67c6cf9420dec0eae04b6574d58d7f494a7e7a72345e2b4740991d1",
+      "valueHash": "a91142b8bf2ffb43af56ae4121f0965c9e59643be1645ae87492c3de91634c19"
+    },
+    {
+      "name": "BoundedIndexCache.view",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → Nat",
+      "typeHash": "6add790315962e95c46ebc26439c0c615d57467d4e7e83e345421b40157db9f8",
+      "valueHash": "e882a260c56a93890faba75ec4f9f981a6eac9ef8db4470114a9f34e024c6ab3"
+    },
+    {
+      "name": "BoundedIndexCache.view.match_1",
+      "kind": "definition",
+      "type": "(motive : Option BoundedIndexCache.Frame → Sort u_1) → (x : Option BoundedIndexCache.Frame) → (Unit → motive none) → ((frame : BoundedIndexCache.Frame) → motive (some frame)) → motive x",
+      "typeHash": "db742ede33ecadd91cef53789efc2d98ea8120fda4d6692143140ff5ea54fbc2",
+      "valueHash": "4152e6ddb520fff6c177eb03ed7845de36b0bac8f0842b410bfe60e586563cd4"
+    },
+    {
+      "name": "BoundedIndexCache.view_evict",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key q : BoundedIndexCache.Key), BoundedIndexCache.Clean s → BoundedIndexCache.view (BoundedIndexCache.evict s key) q = BoundedIndexCache.view s q",
+      "typeHash": "5d22729e9824cf3c730aaff2e2c68114ba276024fdb87bc83830b9f0f62e0070",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.view_flush",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key q : BoundedIndexCache.Key), BoundedIndexCache.view (BoundedIndexCache.flush s key) q = BoundedIndexCache.view s q",
+      "typeHash": "b60bb95923a1b7d279ebc5a21ab4f43561eaa8c68f27c34dbe31cb2d50565b22",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.view_load",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key q : BoundedIndexCache.Key), BoundedIndexCache.view (BoundedIndexCache.load s key) q = BoundedIndexCache.view s q",
+      "typeHash": "693c4e66a2c078fae184c2eabb45935dca2aa3fa0d401814226870019284d1e9",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.view_write",
+      "kind": "theorem",
+      "type": "∀ (s : BoundedIndexCache.State) (key q : BoundedIndexCache.Key) (value : Nat), BoundedIndexCache.view (BoundedIndexCache.write s key value) q = if q = key then value else BoundedIndexCache.view s q",
+      "typeHash": "0b80bbd3395626e5f9269b88642f0fa1bb5a28f59d2366e6dd94905edfd23163",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCache.write",
+      "kind": "definition",
+      "type": "BoundedIndexCache.State → BoundedIndexCache.Key → Nat → BoundedIndexCache.State",
+      "typeHash": "2d15bf92b0397792de729999705dae39445fbf436147fd7bc8947da1d3f4f3ae",
+      "valueHash": "f2ba431a7cc398d78987b0f48eea369b12603b40c178d43c0106d66cffd2e991"
+    }
+  ]
+}

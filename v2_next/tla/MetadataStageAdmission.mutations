@@ -1,0 +1,65 @@
+mutation restore aggregate render before reserve
+detects RenderReserved
+only peer-race
+- !.preDenied = (Outcome = 1)]
++ !.preDenied = (Outcome = 1), !.renderCalls = 1, !.live = TRUE]
+
+mutation ignore peer at atomic reservation
+detects BudgetBound
+only peer-race
+- IF charged + Request <= Capacity
++ IF Base + OldUnits + Request <= Capacity
+
+mutation forget prior charges during new reservation
+detects Conservation
+only extra-room
+- THEN /\ charged' = charged + Request
++ THEN /\ charged' = Request
+
+mutation classify post-reserve budget as unrendered retry
+detects RetryHonest
+only render-budget
+- /\ o.error = "budget" /\ ~o.reserved
++ /\ o.error = "budget"
+
+mutation retain stale intent on pre-reserve rejection
+detects RetryIntent
+only old-full
+- !.intent = IF retryable THEN 1 ELSE @,
++ !.intent = IF retryable THEN 0 ELSE @,
+
+mutation discard previous owned stage at budget rejection
+detects PriorStagePreserved
+only old-full
+- /\ UNCHANGED <<peerHeld, peerDone, oldHeld, oldStage>>
++ /\ UNCHANGED <<peerHeld, peerDone>> /\ oldHeld' = 0 /\ oldStage' = FALSE
+
+mutation omit manual hold after reserved render exception
+detects ManualClassification
+only render-error
+- !.manual = IF Registered /\ ~retryable THEN TRUE ELSE @]
++ !.manual = IF Registered /\ ~retryable THEN FALSE ELSE @]
+
+mutation invent generation hold for offline caller
+detects OfflineHonest
+only offline
+- !.manual = IF Registered /\ ~retryable THEN TRUE ELSE @]
++ !.manual = IF ~retryable THEN TRUE ELSE @]
+
+mutation handoff without reserved credit
+detects HandoffIntact
+only exact-fit
+- !.handCredit = IF Outcome = 5 THEN 0 ELSE o.held]
++ !.handCredit = 0]
+
+mutation count two aggregate renders
+detects TypeOK
+only exact-fit
+- /\ o' = [o EXCEPT !.renderCalls = 1, !.live = (Outcome \notin {3,4}),
++ /\ o' = [o EXCEPT !.renderCalls = 2, !.live = (Outcome \notin {3,4}),
+
+mutation classification never completes
+detects Progress
+only zero-room
+- IN o' = [o EXCEPT !.pc = "classified", !.retry = retryable,
++ IN o' = [o EXCEPT !.pc = "catch", !.retry = retryable,

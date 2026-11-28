@@ -7,14 +7,11 @@ import threading
 import unittest
 from contextlib import ExitStack
 from datetime import datetime, timezone
-from pathlib import Path
 from unittest.mock import patch
 
 import httpx
 
 from backend.FacilityData.drivers import real_plc, spot_api
-from backend.FacilityData.spot_observation_fact import SpotObservationFactWriter
-from backend.FacilityData.spot_observation_queue import SpotObservationQueue
 from backend.tests.test_temperature_followup import MelsecSocket
 
 
@@ -51,8 +48,6 @@ class TemperaturePollingTests(unittest.IsolatedAsyncioTestCase):
         starts, completions, sleeps, utc_completions = [], [], [], []
         sleeping = asyncio.Event()
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            fact_path = Path(tmp) / "facts.csv"
-            owner = SpotObservationQueue(lambda: SpotObservationFactWriter(fact_path))
             pending_diagnostics = asyncio.get_running_loop().create_future()
             # Preserve global runtime state; the independent diagnostics sweep is
             # already in-flight, exercising its real suppression gate.
@@ -68,10 +63,16 @@ class TemperaturePollingTests(unittest.IsolatedAsyncioTestCase):
                      "_temperature_cache": dict(spot_api._temperature_cache),
                      "_spot_diagnostics_task": pending_diagnostics,
                      "_spot_diagnostics_inflight_suppressed_count": 0,
-                     "_spot_observation_queue": owner, "_spot_observation_queue_path": fact_path.resolve()}
+                     "_spot_temperature_production": None,
+                     "_spot_observation_queue": None, "_spot_observation_queue_path": None,
+                     "_spot_observation_fact_writer": None,
+                     "_spot_observation_storage_generation": 0,
+                     "_spot_observation_fact_write_tasks": set()}
             for name, value in state.items():
                 stack.enter_context(patch.object(spot_api, name, value))
             stack.enter_context(patch.object(spot_api, "_active_spot_http_transport", return_value=None))
+            fact_path = spot_api._spot_observation_fact_path()
+            owner = spot_api._get_spot_observation_queue()
 
             async def request(request):
                 starts.append(clock.mono)
@@ -116,7 +117,12 @@ class TemperaturePollingTests(unittest.IsolatedAsyncioTestCase):
                         except asyncio.CancelledError:
                             pass
                     pending_diagnostics.cancel()
-                    self.assertTrue(await asyncio.to_thread(owner.close, 2))
+                    self.assertTrue(await spot_api.wait_for_spot_observation_fact_writes_drain(2))
+            self.assertIs(spot_api._spot_observation_queue, owner)
+            self.assertEqual(list(owner.owners()), [owner])
+            owner_state = owner.snapshot()
+            self.assertFalse(owner_state["writer_alive"])
+            self.assertFalse(owner_state["admission_worker_alive"])
             with fact_path.open(encoding="utf-8-sig", newline="") as stream:
                 facts = list(csv.DictReader(stream))
             self.assertEqual([int(row["spot_poll_seq"]) for row in facts], list(range(1, len(starts) + 1)))
@@ -124,7 +130,7 @@ class TemperaturePollingTests(unittest.IsolatedAsyncioTestCase):
             for row, stamp in zip(facts, utc_completions):
                 actual = datetime.fromisoformat(row["spot_last_poll_completed_at"].replace("Z", "+00:00"))
                 self.assertAlmostEqual(actual.timestamp(), stamp, places=3)
-            self.assertTrue(owner.snapshot()["writes_drained"])
+            self.assertTrue(owner_state["writes_drained"])
             return starts, completions, sleeps
 
     async def test_wall_backward_forward_repeated_preserve_real_poll_cadence(self):

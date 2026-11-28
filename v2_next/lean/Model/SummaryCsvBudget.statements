@@ -1,0 +1,182 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.SummaryCsvBudget",
+  "declarations": [
+    {
+      "name": "SummaryCsvBudget.Invariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "3531ca88887816d25d89948d1e52acafe5078405d0ce35fab99da4f68b726708",
+      "valueHash": "dadbc3220f9c8eb0b020d13f742ffd43dee5ba39deb9c078040994a656320020"
+    },
+    {
+      "name": "SummaryCsvBudget.actual_growth_within_summary",
+      "kind": "theorem",
+      "type": "∀ (n previous current p fixed : Nat), p ≤ SummaryCsvBudget.capacity n → previous + current ≤ n → p ≤ 2 * current → fixed ≤ 262144 → SummaryCsvBudget.growthContents n previous p + fixed ≤ SummaryCsvBudget._summary_csv_workspace n",
+      "typeHash": "b0b53a1a3a53b9a25073df8ffa94df037564ee93bba1e869b9f5110cd9e320ad",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.admitted",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "ca6d35d419aad6202c659ae3b0229df2ff0516691f60cff534eb2e55d8a74801",
+      "valueHash": "0384bab42977543efd05789f443fc490d4c1a41af954ee601ce87bde0e4ffb94"
+    },
+    {
+      "name": "SummaryCsvBudget.admitted.eq_1",
+      "kind": "theorem",
+      "type": "∀ (n quota : Nat), SummaryCsvBudget.admitted n quota = decide (SummaryCsvBudget._summary_csv_workspace n ≤ quota)",
+      "typeHash": "13b2a9a645cf3a3a860fd4778bb15d500aa416ba05b69986e9ff2991e3f71a98",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.badCapacity",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "f768c01681ca712249c16d5fddb2849012fcb27f51cb0c42da05b3f42455ea6f"
+    },
+    {
+      "name": "SummaryCsvBudget.badGrowth",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "fbd05b209e422b765d28e6bc0d341257e5a180efb00d605497b00a5cfc70e741"
+    },
+    {
+      "name": "SummaryCsvBudget.badGrowth.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat) → ((n a b p : Nat) → motive (n, a, b, p)) → motive x",
+      "typeHash": "f16bdca2c1dd687a8f5a9e1b6f45ffeb760b6d35c1ba19cdcaa42bb9e4dec81f",
+      "valueHash": "4deae0d4761de51bf2bc321f19cf7e36b87977b6f328dfcf45f8802a7fb4bc2d"
+    },
+    {
+      "name": "SummaryCsvBudget.badPhaseVectors",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "c22a777d841684434adbf8a35c0781026574460ccad841bae9f681d3058af91c"
+    },
+    {
+      "name": "SummaryCsvBudget.bitLength",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "3253c02fb3563a87499b3f7770ed1ab6769d8b47c55d04e6cf769318521ef19f"
+    },
+    {
+      "name": "SummaryCsvBudget.bitLength.eq_1",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), SummaryCsvBudget.bitLength n = if n = 0 then 0 else n.log2 + 1",
+      "typeHash": "723a27c4a94dac9163c8f2347b67a5735403bc5f3cf430176f980a1d635fb49a",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.bitLength_bound",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), n < 2 ^ SummaryCsvBudget.bitLength n",
+      "typeHash": "cd5ccd8eb26c7b21d667ef81c17097b3dd54a1e2b74b7b049328467ebd349123",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.boundedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "9628f0904c2073d121310a910074d9c5957300435e55eefb102d246bed7c22ee"
+    },
+    {
+      "name": "SummaryCsvBudget.capacity",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "7f75e3808be7d0e14b4004109dbbd619fe6bcb90b306a3f227f9069ec3661b6f"
+    },
+    {
+      "name": "SummaryCsvBudget.capacity_covers",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), max 1 n ≤ SummaryCsvBudget.capacity n",
+      "typeHash": "ef259f21a0439e738fcfde46919e1d12194e3d4de6ff5492af6fca5bf422f100",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.capacity_minimum",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), 4096 ≤ SummaryCsvBudget.capacity n",
+      "typeHash": "26417ed963fc74ba3153c1365635782c4301cc0c803d8b35ba84f0110c17c189",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.double_growth_phase",
+      "kind": "theorem",
+      "type": "∀ (n previous current p : Nat), previous + current ≤ n → p ≤ 2 * current → SummaryCsvBudget.growthContents n previous p ≤ 8 * n + 4 * p",
+      "typeHash": "a7d68d869043753d9d9145a349ea4d5a340e67a3b70fbfffc5d6011ee6e1a562",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.exact_quota",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), SummaryCsvBudget.admitted n (SummaryCsvBudget._summary_csv_workspace n) = true",
+      "typeHash": "c53db8492fc81b99c551d5589c0681e749b43b11dc99bb1c1d458412cc5c623c",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.growthContents",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "f36bbc7090962cd501a8cc78248c61388084b070c9a7b948c5ae16d7334d809b",
+      "valueHash": "57de06e3386e811cae9e7cba8dd1800d5758bc5420e510e85c0c578dc8188a93"
+    },
+    {
+      "name": "SummaryCsvBudget.growth_with_fixed",
+      "kind": "theorem",
+      "type": "∀ (n previous current p fixed : Nat), previous + current ≤ n → p ≤ 2 * current → fixed ≤ 262144 → SummaryCsvBudget.growthContents n previous p + fixed ≤ SummaryCsvBudget.workspace n p",
+      "typeHash": "9939a3915adb434d88987226f926dba784452de0ee608d1fcb317eb87bb5736d",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(n previous current p : Nat) → Decidable (SummaryCsvBudget.Invariant n previous current p)",
+      "typeHash": "7dc9ef1bd46a701bea338a40eb9fd9bae912757eabf421a6aa52b667112cdf6d",
+      "valueHash": "170ce5c26860f3eaef92d959859cb4d8d1668f00113a2b46ab870c0f49da4dac"
+    },
+    {
+      "name": "SummaryCsvBudget.parsing_and_initial_phase",
+      "kind": "theorem",
+      "type": "∀ (n p line cells field fixed : Nat), line ≤ 4 * n → cells ≤ 4 * n → field ≤ 4 * p → fixed ≤ 262144 → line + cells + field + fixed ≤ SummaryCsvBudget.workspace n p",
+      "typeHash": "ef4023695a3080ed4de47109747232e36131521edbcc7724a4436b5328b30f96",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.physical_phase",
+      "kind": "theorem",
+      "type": "∀ (n p line field fixed : Nat), line ≤ 8 * n → field ≤ 4 * p → fixed ≤ 262144 → line + field + fixed ≤ SummaryCsvBudget.workspace n p",
+      "typeHash": "56037544de0295e3b4ee772f0ddbc586df791a9484475511a8ea97e26baaa98c",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.short_quota",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), SummaryCsvBudget.admitted n (SummaryCsvBudget._summary_csv_workspace n - 1) = false",
+      "typeHash": "22369df7594e2a4ecb1783d4fa0724d281c1a6df424f1405338ff78b251e6c91",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryCsvBudget.vectors",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "94b586ef6e4d69a4121d9cdfa8d376f2d3eb5457bc961fbaed847d2c8cbbc086"
+    },
+    {
+      "name": "SummaryCsvBudget.workspace",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "8c9b63ec4ba567c30a6e32fbd5fa8951cce3330e70315ff74ef30c4bc310e015",
+      "valueHash": "47592e251f860595ba228e763d912fc3de44da35916e585937734d214dfa8a7c"
+    }
+  ]
+}

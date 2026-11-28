@@ -1,0 +1,109 @@
+mutation count one terminal result twice
+detects TypeOK
+only accepted1
+-                IN /\ t'=[t EXCEPT ![i].outcome=status,![i].termCount=@+1]
++                IN /\ t'=[t EXCEPT ![i].outcome=status,![i].termCount=@+2]
+
+mutation forget rejected disposition counter
+detects DispositionConservation
+only binding1
+-                          !.x=@+IF status="R" THEN 1 ELSE 0,
++                          !.x=@,
+
+mutation admit data without original UUID trace credit
+detects AcceptedHasCredit
+only identity1
+-            /\ LET credit==t[i].identity /\ CanAppend /\ ~w.blocked /\ ~(Fault="binding" /\ i=1)
++            /\ LET credit==CanAppend /\ ~w.blocked /\ ~(Fault="binding" /\ i=1)
+
+mutation forget unreconstructable UUID detail loss
+detects IdentityDetailTruth
+only identity1
+-              IN /\ r'=[r EXCEPT !.produced=i,!.missing=IF credit THEN @ ELSE @\cup{i}]
++              IN /\ r'=[r EXCEPT !.produced=i]
+
+mutation silently drop nonaccepted range overflow
+detects RangePartition
+only disabled3-cap1
+-                          !.omitted=IF detail /\ ~room THEN @\cup{i} ELSE @]
++                          !.omitted=@]
+
+mutation allow one trace segment beyond its owned capacity
+detects BoundedOwnership
+only accepted1
+- CanAppend == Len(q)<Slots /\ ~w.failed
++ CanAppend == Len(q)<=Slots /\ ~w.failed
+
+mutation acknowledge a range before its writer token commits
+detects ClaimPublicationTruth
+only disabled1
+-        /\ w.committedToken>=w.claimToken
++        /\ TRUE
+
+mutation report complete despite missing acquisition identity
+detects TerminalTruth
+only identity1
+-          /\ w'=[w EXCEPT !.pc="exit",!.terminal=TRUE,!.complete=r.missing={} /\ r.omitted={}]
++          /\ w'=[w EXCEPT !.pc="exit",!.terminal=TRUE,!.complete=TRUE]
+
+mutation accept a foreign owner capability
+detects InvalidRequestsHonest
+only accepted1
+-     /\ i\in Open /\ owner /\ keymatch
++     /\ i\in Open /\ keymatch
+
+mutation relabel prior acquisition binding using latest configuration
+detects BindingPinned
+only accepted1
+- ChangeConfig == /\ config=1 /\ config'=2 /\ UNCHANGED <<core,history,c,bad>>
++ ChangeConfig == /\ config=1 /\ config'=2 /\ t'=[i\in Ids|->IF t[i].binding#0 THEN [t[i] EXCEPT !.binding=2] ELSE t[i]] /\ UNCHANGED <<r,w,q,ranges,committed,history,c,bad>>
+
+mutation continue acquiring after final producer boundary
+detects FrozenBoundary
+only accepted1
+- Acquire == /\ ~r.frozen /\ r.produced<Items
++ Acquire == /\ r.produced<Items
+
+mutation discard exact claimed segment token on recoverable publication failure
+detects ClaimTokenStable
+only retry1
+-          /\ w'=[w EXCEPT !.pc="retry",!.retried=TRUE,!.retryReady=FALSE,!.io=NoRecord,!.blocked=TRUE]
++          /\ w'=[w EXCEPT !.pc="retry",!.retried=TRUE,!.retryReady=FALSE,!.io=NoRecord,!.blocked=TRUE,!.claimToken=0]
+
+mutation reset existing due time on each new acquisition
+detects DueNotPostponed
+only accepted1
+-                  /\ q'=IF credit THEN Append(q,Record(NewToken,"identity",i,0)) ELSE q
+-                  /\ w'=IF credit THEN [w EXCEPT !.lastToken=NewToken] ELSE w
++                  /\ q'=IF credit THEN Append(q,Record(NewToken,"identity",i,0)) ELSE q
++                  /\ w'=IF credit THEN [w EXCEPT !.lastToken=NewToken,!.due=FALSE] ELSE w
+
+mutation close never returns after its deadline
+detects CloseReturns
+only lost1
+- ReturnClose == /\ c.pc="waiting" /\ (c.expired \/ (w.complete /\ w.released))
++ ReturnClose == /\ FALSE /\ c.pc="waiting" /\ (c.expired \/ (w.complete /\ w.released))
+
+mutation final publisher never releases its native thread
+detects HealthyCompletes
+only empty0
+- Exit == /\ w.pc="exit"
++ Exit == /\ FALSE /\ w.pc="exit"
+
+mutation return successful close from physical release without terminal evidence
+detects TerminalTruth
+only failed-worker0
+-                /\ c'=[c EXCEPT !.pc="returned",!.success=w.complete /\ w.released]
++                /\ c'=[c EXCEPT !.pc="returned",!.success=w.released]
+
+mutation commit omits original acquisition identity
+detects TerminalTruth
+only accepted1
+-                     !.ids=IF record.kind="identity" THEN @\cup{record.id} ELSE @,
++                     !.ids=@,
+
+mutation commit omits retained immutable binding identity
+detects TerminalTruth
+only accepted1
+-                     !.bindings=IF record.kind="binding" THEN @\cup{record.id} ELSE @,
++                     !.bindings=@,

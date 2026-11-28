@@ -263,6 +263,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     commBadges,
     spotTemperatureBadge,
     spotStatusDetails,
+    storageNotice,
     cameraStatus,
   } = useStatusPanel({
     ...statusPanelSource,
@@ -453,8 +454,8 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     setMenuOpen(false);
   };
 
-  return (
-    <header className="app-header">
+  const topbar = (
+    <div className="app-header">
       <div className="app-brand">
         <img
           src={resolveLogoSource(activeCycle)}
@@ -867,6 +868,18 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </div>
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <header className="dashboard-header">
+      {topbar}
+      {storageNotice && (
+        <div className={`storage-notice ${storageNotice.severity}`} role="status">
+          <strong>{storageNotice.label}</strong>
+          <span>{storageNotice.detail}</span>
+        </div>
+      )}
     </header>
   );
 };

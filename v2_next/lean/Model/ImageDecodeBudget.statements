@@ -1,0 +1,301 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.ImageDecodeBudget",
+  "declarations": [
+    {
+      "name": "ImageDecodeBudget.JsonInvariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "4916dbd0027e6d852103766dd1e6f77beb35fe382b5736251e7c6c64a2565f9f",
+      "valueHash": "a55acf8a608b878efa32af49fb7c7fca396080b34c8dd956c7872d88856d0c2e"
+    },
+    {
+      "name": "ImageDecodeBudget.PoolInvariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "143fa22f39b9bcb0a71d124912315086e7d1d5e51157659d4b69e4677b2c060f",
+      "valueHash": "a7cb773f47cc99caef5381d4cb02d62936c9edb8817a842cc5dc1e55aecd7c60"
+    },
+    {
+      "name": "ImageDecodeBudget.admissionFits",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "3e1bf41aab189ca88bd727a40a7878e63996851544d1f60bd1cd7f1dacdfa883",
+      "valueHash": "6cbba48877aa20586daf0f987a6b23f8972395963e3252e59a39ec66132dfd90"
+    },
+    {
+      "name": "ImageDecodeBudget.admissionIncrement",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "521c0b17fd33a157bf862e1e7812a3530c3f26c172638315cd51f01781ea35cf",
+      "valueHash": "7506f616dcfdda3a63ecd9f3cc52a321f212afb43e16eac56504cf4396b373ac"
+    },
+    {
+      "name": "ImageDecodeBudget.allowed_publication_within_capacity",
+      "kind": "theorem",
+      "type": "∀ (charged serial bytes pool demand capacity : Nat), ImageDecodeBudget.publishAllowed charged serial bytes pool demand capacity = true → ImageDecodeBudget.publishCharge charged serial bytes pool demand ≤ capacity",
+      "typeHash": "dcd43a4192b8e9f1153c6a9a8bebb3ead36fec4cf3b6f244f3934d13e438438a",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.badJson",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "8604a56fa107bffe2ada906e414508e55edf28835d02fa2fb6e7fc016ab50fe7"
+    },
+    {
+      "name": "ImageDecodeBudget.badJson.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat) → ((n w c q : Nat) → motive (n, w, c, q)) → motive x",
+      "typeHash": "4995f180893621a0004e93f2c84d9fad5e4e2eef7126aaf426be2c1cb3773925",
+      "valueHash": "d48841a33a52a563f99bbe78dbc25b23d6b27382ad207325bf663f91c163792a"
+    },
+    {
+      "name": "ImageDecodeBudget.badPools",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "a633871bb492665f8eaf54f05bcb1ee6c18eb820734b69c813b4a4f15aa3f4fc"
+    },
+    {
+      "name": "ImageDecodeBudget.current_decoder_covered_left",
+      "kind": "theorem",
+      "type": "∀ (a b : Nat), a ≤ ImageDecodeBudget.decodePool a b",
+      "typeHash": "f831e640c9beaf4f69e607eeace644940c8194908c7f426a8229a4474ec0381c",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.current_decoder_covered_right",
+      "kind": "theorem",
+      "type": "∀ (a b : Nat), b ≤ ImageDecodeBudget.decodePool a b",
+      "typeHash": "359b70f8e2d3cd6c8ab3fdd5373c28396e6432d3651040a4c83188b5a492040e",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.decodePool",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "d798b0b440b4c5261cd524d6a412fb72031c07c8afdb8dbd2ae35b11f746cdda",
+      "valueHash": "1f1e04ef18a7fba3ebeba8981aeed71503ce4b8f9af974c086cc4ef765ba9634"
+    },
+    {
+      "name": "ImageDecodeBudget.earlyReject",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Bool",
+      "typeHash": "2c887613622bd1a6421b7921c783481b314b483c06e655ae71977619a2e4047f",
+      "valueHash": "0afee09d585ad0086c8fb24e09102ca17eda8a5ba0a4bd64bb4870b0efc937c3"
+    },
+    {
+      "name": "ImageDecodeBudget.early_lower_bound",
+      "kind": "theorem",
+      "type": "∀ (n bytes chars width copies : Nat), n + 2 ≤ bytes → n + 2 ≤ chars → 1 ≤ width → (copies + 1) * (n + 2) ≤ ImageDecodeBudget.jsonBudget bytes chars width copies",
+      "typeHash": "9d95e8800a0dc81739b51e1bb610698f8af1bc892eceb781534afac63e4dc92b",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.early_no_false_rejection",
+      "kind": "theorem",
+      "type": "∀ (n bytes chars width copies limit : Nat), n + 2 ≤ bytes → n + 2 ≤ chars → 1 ≤ width → ImageDecodeBudget.jsonBudget bytes chars width copies ≤ limit → ImageDecodeBudget.earlyReject n copies limit = false",
+      "typeHash": "cda788f6b25394b687cd9bb77ef77228778e6b69146608ceccb942f14bbedda6",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.exact_budget_allowed",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width copies : Nat), ImageDecodeBudget.finalReject bytes chars width copies (ImageDecodeBudget.jsonBudget bytes chars width copies) = false",
+      "typeHash": "12e30ef8c925040361b8e8354a8d1ab27ef3b1692da7151c805917b5f840f70c",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.existing_pool_reused",
+      "kind": "theorem",
+      "type": "∀ (bytes pool demand : Nat), demand ≤ pool → ImageDecodeBudget.admissionIncrement bytes pool demand = bytes",
+      "typeHash": "8026cba53a7492b05ffd7691fd40659d2d3f99e1bf8b03ae5bb7bd2702639433",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.finalReject",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "1dfbea1581304db87910183d53db204b68baae5695a6c8ac8cae4e3d3a2bd014",
+      "valueHash": "27fe516f0bd0b80fb4c5349c2132a482100ef24c9c929106ff96d4f767f5593a"
+    },
+    {
+      "name": "ImageDecodeBudget.incremental_charge",
+      "kind": "theorem",
+      "type": "∀ (bytes pool demand : Nat), ImageDecodeBudget.admissionIncrement bytes pool demand + pool = bytes + max pool demand",
+      "typeHash": "038bb2381806d6c0e376e1347496ea7c709f8ecd0046f82b31fba1387c523262",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.instDecidableJsonInvariant",
+      "kind": "definition",
+      "type": "(n width copies limit : Nat) → Decidable (ImageDecodeBudget.JsonInvariant n width copies limit)",
+      "typeHash": "fae53ec52663f481aad514def929c89a449e0aa2eec7bc3851d4af277ac49032",
+      "valueHash": "6803db0900309349adc5f3f31187468c799d54e5f8ded7799331725a13e5bd42"
+    },
+    {
+      "name": "ImageDecodeBudget.instDecidablePoolInvariant",
+      "kind": "definition",
+      "type": "(bytes pool demand free : Nat) → Decidable (ImageDecodeBudget.PoolInvariant bytes pool demand free)",
+      "typeHash": "15c87a336157f25c2162bf6e7a7721540a549ff000a8735284d388183def4721",
+      "valueHash": "54a9a1b1fbc07ade6d1b3b3f0638ac609d744b1b7e0786e95424cb9290c67064"
+    },
+    {
+      "name": "ImageDecodeBudget.jsonBudget",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "88cab6e4c6742729240fae2ee7b8b183015f869dbc327b50b7c6f1e2eb917986",
+      "valueHash": "a303cc562283dd8f2fc7a1bfe54c4dd453020e11b7fe5e4e2d0d32abd8d0d2fa"
+    },
+    {
+      "name": "ImageDecodeBudget.jsonInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "687aa3faeb9b417d1815c1946c2468f880e360b3112fbfec72f78e74eacd27cd"
+    },
+    {
+      "name": "ImageDecodeBudget.jsonVectorInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "0bb94689ee86f7339317905fb126fa8ca372e3751d5111ea87dc90da976a895c"
+    },
+    {
+      "name": "ImageDecodeBudget.jsonVectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "bce336d7f10ccf13affaf6f80d8fa45c5bd09abdcb3e9a1d7aead74464321762"
+    },
+    {
+      "name": "ImageDecodeBudget.jsonVectors.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((n w c : Nat) → motive (n, w, c)) → motive x",
+      "typeHash": "0146f7743ac962109f94be07ad9449d463a7b9dc86baf6c611cbabff8e8cbc61",
+      "valueHash": "51e45dd39cd50e6c7b0432b6e8c55c691a09118521c383e17bbcbaeddfac8319"
+    },
+    {
+      "name": "ImageDecodeBudget.poolDelta",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "019383870a3774814984380012555be1cdfee0a53c1cbc4736952687666be42e",
+      "valueHash": "b8472b1686bf2f5b39c68fb6044273eb9f1ea1876778b42241c1ace38af00497"
+    },
+    {
+      "name": "ImageDecodeBudget.poolInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "d9538cfa4c8f7d9ab9d25791da1a497ebe229a89645423042504b9caf620200e"
+    },
+    {
+      "name": "ImageDecodeBudget.poolVectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "7d87da106e1dfddc5bdb616c5d87fb90a3f849cdbd50772ee319a08542f4bfff"
+    },
+    {
+      "name": "ImageDecodeBudget.pool_delta_conservation",
+      "kind": "theorem",
+      "type": "∀ (pool demand : Nat), pool + ImageDecodeBudget.poolDelta pool demand = max pool demand",
+      "typeHash": "4e1d2d47d7b6121dbd8b552b6caca67bfb385860d12c55a34c76881898f7abd5",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.prepareCapacity",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "32fae9c7727da7d44c353ee7a4138e94d71f4a7bb177cdbf7890df1415b0a2a4",
+      "valueHash": "37b4d26a88e2daaafabe2f9d1571fd7c9d4aef7a6fb63175777e811e5bdbbc6d"
+    },
+    {
+      "name": "ImageDecodeBudget.prepare_check_necessary",
+      "kind": "theorem",
+      "type": "∀ (bytes pool demand free : Nat), ImageDecodeBudget.admissionIncrement bytes pool demand ≤ free → bytes + demand ≤ ImageDecodeBudget.prepareCapacity free pool",
+      "typeHash": "bba46c8d914b49b55f392231263dc15254cbd228bad0241cbb1581195665433b",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.publication_conservation",
+      "kind": "theorem",
+      "type": "∀ (charged serial bytes pool demand : Nat), serial ≤ charged → ImageDecodeBudget.publishCharge charged serial bytes pool demand + serial + pool = charged + bytes + max pool demand",
+      "typeHash": "8ee34879e2c689fa71c769716408d5bfeb5e9f2c63a8e7aff9b0722421b77db7",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.publishAllowed",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "e2668159e52d39be1f315bf64a1fdc2397c9dc0206022a14016afbf15ec0e258",
+      "valueHash": "9e2badcf2a1c01f435a83c7d667d2d67fb09cb79f55dbeff06f3bbb7ce2b3e8a"
+    },
+    {
+      "name": "ImageDecodeBudget.publishCharge",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "a0b73ef25ae8fafd19ee501e1c69bbc754ed280e8376732249739080d418344e",
+      "valueHash": "2a087c690f95f153c554f8bdd1717d714485a72d1f89e7393cf3da56c811f077"
+    },
+    {
+      "name": "ImageDecodeBudget.shortage_rejected",
+      "kind": "theorem",
+      "type": "∀ (bytes chars width copies : Nat), 0 < ImageDecodeBudget.jsonBudget bytes chars width copies → ImageDecodeBudget.finalReject bytes chars width copies (ImageDecodeBudget.jsonBudget bytes chars width copies - 1) = true",
+      "typeHash": "9e54a1e8df7931f92b1061dccacd165ec1b277219e0ab90c129896984eff842c",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.shrinkRefund",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "79b55373f5bc4df11cfe6ea7f779e3d903d48f5c37e394c7b8a4e57911029eda",
+      "valueHash": "9d392a82d3f6ea6755e455356fcbef7f9fc1a2350d1ca80655f89956717f995c"
+    },
+    {
+      "name": "ImageDecodeBudget.shrink_conservation",
+      "kind": "theorem",
+      "type": "∀ (old new : Nat), new ≤ old → new + ImageDecodeBudget.shrinkRefund old new = old",
+      "typeHash": "a94e1b034e567873e64f5c5fb680b019b9d94a86ad8317d7ad7a7abb3663d51a",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.single_pool_not_sum",
+      "kind": "theorem",
+      "type": "∀ (a b : Nat), ImageDecodeBudget.decodePool a b = max a b ∧ ImageDecodeBudget.decodePool a b ≤ a + b",
+      "typeHash": "da21e84a6e85b1ec28614ad5b91a2a672a86db7724c6ebdef449453b0b7df072",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.stringBytes",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "92cd4d23510d0a6bf8e29ebd8dfd39b05323b7f2aaa23f885c570a4196d2051b",
+      "valueHash": "dd674e05b3fe5e9962e39dca4e6004dd9e9eb0feeff6afbbbf1f13ffd8b10587"
+    },
+    {
+      "name": "ImageDecodeBudget.unicodeReject",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "1232c460959fad3657353a28fea3b4c1082d0981a3c1c5478735469860223821",
+      "valueHash": "0738b28832a5a78babc217b6e4711b430f226ce9d8a269db2c621ed382de1556"
+    },
+    {
+      "name": "ImageDecodeBudget.unicode_lower_bound",
+      "kind": "theorem",
+      "type": "∀ (n bytes chars width copies : Nat), n + 2 ≤ bytes → n + 2 ≤ chars → (1 + copies * width) * (n + 2) ≤ ImageDecodeBudget.jsonBudget bytes chars width copies",
+      "typeHash": "26e1c7c08f38450eaea8c73cb233c89b041567c87b861a5cda23091325d19f89",
+      "valueHash": null
+    },
+    {
+      "name": "ImageDecodeBudget.unicode_no_false_rejection",
+      "kind": "theorem",
+      "type": "∀ (n bytes chars width copies limit : Nat), n + 2 ≤ bytes → n + 2 ≤ chars → ImageDecodeBudget.jsonBudget bytes chars width copies ≤ limit → ImageDecodeBudget.unicodeReject n copies width limit = false",
+      "typeHash": "a9384e1712d43d2a147f75a4cfdb2d81d2157f54a886fbae01743013101bc856",
+      "valueHash": null
+    }
+  ]
+}

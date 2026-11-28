@@ -1,0 +1,23 @@
+spec InitialFactBudgetRetry.tla
+check INVARIANTS TypeOK BudgetIsRetryable UnsafeIsManual ReaderSettled OriginalRemembered ReadySafe HistoryUntouched
+check PROPERTIES AttemptReturns ConditionalRecovery
+reach ReadyFirst | no-retry
+reach Recovered | recover-1
+reach RepeatedDenial | recover-3
+reach ChangedDenied | replace
+reach ChangedHeld | replace
+reach ChangedHeld | delete
+reach CloseHeld | denied-close
+reach CloseHeld | csv-close
+reach MalformedHeld | malformed
+run no-retry | RetryLimit=0 Denials=0 Change=0 CloseFault=0 Malformed=FALSE
+run denied-limit | RetryLimit=0 Denials=4 Change=0 CloseFault=0 Malformed=FALSE
+run recover-1 | RetryLimit=1 Denials=1 Change=0 CloseFault=0 Malformed=FALSE
+run recover-2 | RetryLimit=2 Denials=2 Change=0 CloseFault=0 Malformed=FALSE
+run recover-3 | RetryLimit=3 Denials=3 Change=0 CloseFault=0 Malformed=FALSE
+run permanent-denial | RetryLimit=3 Denials=4 Change=0 CloseFault=0 Malformed=FALSE
+run replace | RetryLimit=3 Denials=2 Change=1 CloseFault=0 Malformed=FALSE
+run delete | RetryLimit=2 Denials=1 Change=2 CloseFault=0 Malformed=FALSE
+run denied-close | RetryLimit=3 Denials=2 Change=1 CloseFault=1 Malformed=FALSE
+run csv-close | RetryLimit=1 Denials=0 Change=0 CloseFault=2 Malformed=FALSE
+run malformed | RetryLimit=2 Denials=1 Change=0 CloseFault=0 Malformed=TRUE

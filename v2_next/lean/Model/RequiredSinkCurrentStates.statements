@@ -1,0 +1,672 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.RequiredSinkCurrentStates",
+  "declarations": [
+    {
+      "name": "RequiredSinkCurrentStates.BuildAccounting",
+      "kind": "definition",
+      "type": "Nat → Nat → List RequiredSinkCurrentStates.PendingState → Prop",
+      "typeHash": "cc2dbdefa360187a53af110bb6abda0d38c1b1ab433901972286d681786eb949",
+      "valueHash": "4f1d6bfbb0e8a0c4fa1c9a518bffe08b40cf4fb9cdaddeed38630781711214b6"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.ClassificationPriority",
+      "kind": "definition",
+      "type": "Bool → Bool → Bool → Prop",
+      "typeHash": "70b7b6f53f41ce2b84db6d42e4837a677fc3369c57b06688a066dde8bce176b3",
+      "valueHash": "d100a0c8e6468244708245908ac315e9452e99d82c4e92db475745bec13a1ea7"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.casesOn",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.Counts → Sort u} → (t : RequiredSinkCurrentStates.Counts) → ((committed evidence recovery uncertain pending failed : Nat) → motive { committed := committed, evidence := evidence, recovery := recovery, uncertain := uncertain, pending := pending, failed := failed }) → motive t",
+      "typeHash": "58e8de883795076d39b6b19e4d12e57a18151aeb64b5fffdb0469d8bc57543da",
+      "valueHash": "634821c49bc777bd055f28d5ec7120c009e374773aa3d1206bc7079e7a33de75"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.committed",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "1e96808384e798cd350fac90e2b5cffec12f55ed624680678359b4e4c1072f4f",
+      "valueHash": "6d0e951c54a191ac486cb5ca1272dbcfa8e9215f21208ca594e05516872ce552"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.ctorIdx",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "eb4509b9c4f68ab92c70bfa6dc1895880665f7d2c763fd24105247485a5ff763",
+      "valueHash": "cdb40c23559ec3979a9a015b52feb34d830227084647b22aeca8edc6e8d328c4"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.evidence",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "1e96808384e798cd350fac90e2b5cffec12f55ed624680678359b4e4c1072f4f",
+      "valueHash": "0abffe06426d2c73048b7b721ec6a9a8844f342f94ed776489daaf7a3ea98183"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.failed",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "1e96808384e798cd350fac90e2b5cffec12f55ed624680678359b4e4c1072f4f",
+      "valueHash": "4e859b484bd27a9a3e9a96644c33182a75ec21593ed29f7566d4a8810b9c5ed1"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → RequiredSinkCurrentStates.Counts",
+      "typeHash": "59d25cc89c2e77e65826f05ca741efb3e4118c097f98a19778c01bb2b49a9b92",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {committed evidence recovery uncertain pending failed committed_1 evidence_1 recovery_1 uncertain_1 pending_1 failed_1 : Nat}, { committed := committed, evidence := evidence, recovery := recovery, uncertain := uncertain, pending := pending, failed := failed } = { committed := committed_1, evidence := evidence_1, recovery := recovery_1, uncertain := uncertain_1, pending := pending_1, failed := failed_1 } → committed = committed_1 ∧ evidence = evidence_1 ∧ recovery = recovery_1 ∧ uncertain = uncertain_1 ∧ pending = pending_1 ∧ failed = failed_1",
+      "typeHash": "e0f3e336d73497d2fc961c91408cd9271e234c98947a00cfe27b1664ea8d2c58",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (committed evidence recovery uncertain pending failed committed_1 evidence_1 recovery_1 uncertain_1 pending_1 failed_1 : Nat), ({ committed := committed, evidence := evidence, recovery := recovery, uncertain := uncertain, pending := pending, failed := failed } = { committed := committed_1, evidence := evidence_1, recovery := recovery_1, uncertain := uncertain_1, pending := pending_1, failed := failed_1 }) = (committed = committed_1 ∧ evidence = evidence_1 ∧ recovery = recovery_1 ∧ uncertain = uncertain_1 ∧ pending = pending_1 ∧ failed = failed_1)",
+      "typeHash": "9d78121d4bd08eada0d8df86e125cef568e717def4c29c272f12a70637d53096",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {committed evidence recovery uncertain pending failed committed' evidence' recovery' uncertain' pending' failed' : Nat} → { committed := committed, evidence := evidence, recovery := recovery, uncertain := uncertain, pending := pending, failed := failed } = { committed := committed', evidence := evidence', recovery := recovery', uncertain := uncertain', pending := pending', failed := failed' } → (committed = committed' → evidence = evidence' → recovery = recovery' → uncertain = uncertain' → pending = pending' → failed = failed' → P) → P",
+      "typeHash": "07d862aec5490129cd437188ce36246ba664f1c45a54c3e12561703390d700b7",
+      "valueHash": "95a756510325fe11d9913ae30f23f3e6d66b2850a4b36254f290cc6b73471799"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (committed evidence recovery uncertain pending failed : Nat), sizeOf { committed := committed, evidence := evidence, recovery := recovery, uncertain := uncertain, pending := pending, failed := failed } = 1 + sizeOf committed + sizeOf evidence + sizeOf recovery + sizeOf uncertain + sizeOf pending + sizeOf failed",
+      "typeHash": "e0912149ccb5284d058c5a25739f34c269b2572693dbd357a81a7ffc6027a858",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : RequiredSinkCurrentStates.Counts} → t = t' → RequiredSinkCurrentStates.Counts.noConfusionType P t t'",
+      "typeHash": "a94c6e2b41f55eab95ef0351acb92671affcd2837efd7bcc138baf078bc104f3",
+      "valueHash": "5a4fd16a39101e65a89d805d2e1edfda17a46cad6257793f78490c9facf11b9c"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → RequiredSinkCurrentStates.Counts → RequiredSinkCurrentStates.Counts → Sort u",
+      "typeHash": "1b527c3a3d01e299d38f2941de305482f368612ea9e052e2546c854cbe402b5c",
+      "valueHash": "0dd8ac58095fddf2cda33db4ae1e5de428dfe60d035568003abaeb77e7cc42b3"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.pending",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "1e96808384e798cd350fac90e2b5cffec12f55ed624680678359b4e4c1072f4f",
+      "valueHash": "83253aab23892764d967a49500bb8f48f00ec4d3ccc53d650f84937dd5c6d0dc"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.rec",
+      "kind": "recursor",
+      "type": "{motive : RequiredSinkCurrentStates.Counts → Sort u} → ((committed evidence recovery uncertain pending failed : Nat) → motive { committed := committed, evidence := evidence, recovery := recovery, uncertain := uncertain, pending := pending, failed := failed }) → (t : RequiredSinkCurrentStates.Counts) → motive t",
+      "typeHash": "86d3b785b1391904b625a90efdb884c9e27d752e68835a8159b889b1ba3df729",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.recOn",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.Counts → Sort u} → (t : RequiredSinkCurrentStates.Counts) → ((committed evidence recovery uncertain pending failed : Nat) → motive { committed := committed, evidence := evidence, recovery := recovery, uncertain := uncertain, pending := pending, failed := failed }) → motive t",
+      "typeHash": "58e8de883795076d39b6b19e4d12e57a18151aeb64b5fffdb0469d8bc57543da",
+      "valueHash": "636df9ac5b2a6970766737c9d299a4296eed943b0553a4f2eed2d83c7c09f774"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.recovery",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "1e96808384e798cd350fac90e2b5cffec12f55ed624680678359b4e4c1072f4f",
+      "valueHash": "761be1ef23dcff863611780fb6a710b21dbb087de2fc6a12ab9f29c7bb7fc35b"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.Counts.uncertain",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "1e96808384e798cd350fac90e2b5cffec12f55ed624680678359b4e4c1072f4f",
+      "valueHash": "ebe505f6e7c76bd04832c84b746b0e78a5ae36c34a4b4642b06abd1d8658b061"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.FoldAccounting",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → List RequiredSinkCurrentStates.PendingState → Prop",
+      "typeHash": "11d084308d8d70aec18f828c99be1e76ff0c5d57e8f9310a0dd0f063d7f74a9c",
+      "valueHash": "5971b1db90b37b4a0ca885a718a61c8c809ec46d918c379fec5c596553001581"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.OneItemIncrement",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → RequiredSinkCurrentStates.PendingState → Prop",
+      "typeHash": "0eb1ffdc58d5143ff20fb7ba651ba3bd097256203f876d07271ef4fd29793ed4",
+      "valueHash": "12eb26be5655c7e953428f1a6117be9fb4cfc2ac0276fba21ea146b19fd24443"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.casesOn",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → (t : RequiredSinkCurrentStates.PendingState) → motive RequiredSinkCurrentStates.PendingState.evidence → motive RequiredSinkCurrentStates.PendingState.recovery → motive RequiredSinkCurrentStates.PendingState.uncertain → motive RequiredSinkCurrentStates.PendingState.pending → motive t",
+      "typeHash": "3a63d438dc27068f5655a93588f24a266d4766529e1773d79e9d4329be4ce996",
+      "valueHash": "ccc9dbbd7459c984dc1891ec393c01829a35a545a20e20a12aa4000bf55d3b72"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.ctorElim",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → (ctorIdx : Nat) → (t : RequiredSinkCurrentStates.PendingState) → ctorIdx = t.ctorIdx → RequiredSinkCurrentStates.PendingState.ctorElimType ctorIdx → motive t",
+      "typeHash": "7d505acbb8a77d53f7f27ca101809562490992475c93cc8b0c0546ebe18f36de",
+      "valueHash": "4a1ca72207fba073dbe462b4e8afe91e0c03f39c4f3c4da9fea4aaee1fdb6327"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "b40a9707c324b7fc01691db7fa94292eef262dd3be6b383f5a183e58daa63e81",
+      "valueHash": "fff12f4f8bf62bb74554ced4449135498218e823bcf80acad5db94e033b36a5d"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.ctorIdx",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.PendingState → Nat",
+      "typeHash": "329a728468a9db32179587dbdad6571fada4e2944285aa1cf2225944958784fb",
+      "valueHash": "1a5e4889f9242ea3398167d9932d2d992480be6931cd44eafd523041b2d9bf10"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.evidence",
+      "kind": "constructor",
+      "type": "RequiredSinkCurrentStates.PendingState",
+      "typeHash": "2194405d78e6c7b46a819c1d88d89f64c41fa8bc8fba6f3a7eedcacdb6f43cc3",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.evidence.elim",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → (t : RequiredSinkCurrentStates.PendingState) → t.ctorIdx = 0 → motive RequiredSinkCurrentStates.PendingState.evidence → motive t",
+      "typeHash": "3303d554659dbf5adbf5a8392e24abee89d9688ae98581ff0e2c2fb8cf21478d",
+      "valueHash": "3392dfd3c2d76ffb35b58ed6cfddcaed331c18906f1a806c312b366945448788"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.evidence.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf RequiredSinkCurrentStates.PendingState.evidence = 1",
+      "typeHash": "812b602c13e13a125ef6dcc66167e8667ae8fa836290056e1a751d6afce878b6",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : RequiredSinkCurrentStates.PendingState} → x = y → RequiredSinkCurrentStates.PendingState.noConfusionType P x y",
+      "typeHash": "99dfe1b84273864aca3181bc2ec1fd9e3078161479f657c7d9a27beb0434709b",
+      "valueHash": "152adf54adf0dc8e953dddb7997aee1ee55777bf47057ed87868ebddf30eb156"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → RequiredSinkCurrentStates.PendingState → RequiredSinkCurrentStates.PendingState → Sort v✝",
+      "typeHash": "12266076786cd192420f0d612db53ffb2d920434108b45b79d834a5bd1699cb5",
+      "valueHash": "c0ba73aa4c2da2138f318d3cf41f0d6754957c5e544c2808b38d6e1f07becf28"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.ofNat",
+      "kind": "definition",
+      "type": "Nat → RequiredSinkCurrentStates.PendingState",
+      "typeHash": "5ab20442c35d9ffe0738be1343a6761a3698999979601d29f9198ae3f5b05741",
+      "valueHash": "ff70c152e819aa679314a9cbdfc5d8b34616fe14e8b618e725ef21b395495109"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : RequiredSinkCurrentStates.PendingState), RequiredSinkCurrentStates.PendingState.ofNat x.ctorIdx = x",
+      "typeHash": "14526d04f4d56481db349b3e21b725e48728fd08d776d968dec1dc02737e58ef",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.pending",
+      "kind": "constructor",
+      "type": "RequiredSinkCurrentStates.PendingState",
+      "typeHash": "2194405d78e6c7b46a819c1d88d89f64c41fa8bc8fba6f3a7eedcacdb6f43cc3",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.pending.elim",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → (t : RequiredSinkCurrentStates.PendingState) → t.ctorIdx = 3 → motive RequiredSinkCurrentStates.PendingState.pending → motive t",
+      "typeHash": "407b0045dc1f8c7c8c2122b27876777bc71d36f4c98c40f6e24cce0053fe1210",
+      "valueHash": "f45849ee2e0f7e32a3e41eb189878b599d692542cd7d889e201330a19628193e"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.pending.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf RequiredSinkCurrentStates.PendingState.pending = 1",
+      "typeHash": "c7e1b5527703f1dbc9126a77ecf24bb3de754e5c5cbd19b6892b61e32f898adf",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.rec",
+      "kind": "recursor",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → motive RequiredSinkCurrentStates.PendingState.evidence → motive RequiredSinkCurrentStates.PendingState.recovery → motive RequiredSinkCurrentStates.PendingState.uncertain → motive RequiredSinkCurrentStates.PendingState.pending → (t : RequiredSinkCurrentStates.PendingState) → motive t",
+      "typeHash": "06c933aa039b37290097841a3777514693cc14196c743a3796a943de932621e6",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.recOn",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → (t : RequiredSinkCurrentStates.PendingState) → motive RequiredSinkCurrentStates.PendingState.evidence → motive RequiredSinkCurrentStates.PendingState.recovery → motive RequiredSinkCurrentStates.PendingState.uncertain → motive RequiredSinkCurrentStates.PendingState.pending → motive t",
+      "typeHash": "3a63d438dc27068f5655a93588f24a266d4766529e1773d79e9d4329be4ce996",
+      "valueHash": "ccc9dbbd7459c984dc1891ec393c01829a35a545a20e20a12aa4000bf55d3b72"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.recovery",
+      "kind": "constructor",
+      "type": "RequiredSinkCurrentStates.PendingState",
+      "typeHash": "2194405d78e6c7b46a819c1d88d89f64c41fa8bc8fba6f3a7eedcacdb6f43cc3",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.recovery.elim",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → (t : RequiredSinkCurrentStates.PendingState) → t.ctorIdx = 1 → motive RequiredSinkCurrentStates.PendingState.recovery → motive t",
+      "typeHash": "ae28add6e6b547c4a2797c86c06ddf0f4c15f319cb8f5ec0f9bb07c1c20a3877",
+      "valueHash": "6c3b545fa31fbcbbe05fe3ece5d1db8ab427a1320cda09f6185c8f2514bc4fd3"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.recovery.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf RequiredSinkCurrentStates.PendingState.recovery = 1",
+      "typeHash": "505f28c45a619d2ff36a21dc1e620e5fbc3e9dd1fe5506b2a0aeafcb6a0a609c",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.uncertain",
+      "kind": "constructor",
+      "type": "RequiredSinkCurrentStates.PendingState",
+      "typeHash": "2194405d78e6c7b46a819c1d88d89f64c41fa8bc8fba6f3a7eedcacdb6f43cc3",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.uncertain.elim",
+      "kind": "definition",
+      "type": "{motive : RequiredSinkCurrentStates.PendingState → Sort u} → (t : RequiredSinkCurrentStates.PendingState) → t.ctorIdx = 2 → motive RequiredSinkCurrentStates.PendingState.uncertain → motive t",
+      "typeHash": "36c9388d51dd9cefcd3fc4d136ea1ec05adfcf97f6f028ad76cebca83dea145d",
+      "valueHash": "20c5c28e51aca28cc8a1fb494fca02ce5a363abc679fb0de1e646d0488befbee"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.PendingState.uncertain.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf RequiredSinkCurrentStates.PendingState.uncertain = 1",
+      "typeHash": "5c85260f5e457bb2cd7601301abc8bb59a7999c0030f8db24ff226edf343aa84",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.arbitrary_fold_accounting",
+      "kind": "theorem",
+      "type": "∀ (s : RequiredSinkCurrentStates.Counts) (xs : List RequiredSinkCurrentStates.PendingState), RequiredSinkCurrentStates.FoldAccounting s xs",
+      "typeHash": "448cb9163402f0b84f8dc68885ab8622070151225b10a97df736d839ca5f99f1",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.badBuilds",
+      "kind": "definition",
+      "type": "List (Nat × Nat × List RequiredSinkCurrentStates.PendingState)",
+      "typeHash": "205c321c90d9b17aac724bda27ac919a72d354026c4e8d87240293efd9e8f9d7",
+      "valueHash": "4673fc5ef2f01c5c96cdc5d76bd2fabcef276f99c31df398877c4ad37921c539"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.badBuilds.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat → Sort u_1) → (x : Nat × Nat) → ((c f : Nat) → motive (c, f)) → motive x",
+      "typeHash": "1318380d8ee2310be61ed33d4ab51bb5f177e573e32f35fbbb32e38ea219fda0",
+      "valueHash": "ee027f434d319b18cb110df2c38d07aacb4b8b913f51a391fe959807ae26e06f"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.badClassification",
+      "kind": "definition",
+      "type": "List (Bool × Bool × Bool)",
+      "typeHash": "c1d422ea74719aca1feeff7d142a9cecbaff198c42799ca6d76d62daab496964",
+      "valueHash": "288d91a48dc5da90b71a2eb0a4b9ea382bb5df43ef84cf8c6552f82d5d682494"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.badClassification.match_1",
+      "kind": "definition",
+      "type": "(motive : Bool × Bool × Bool → Sort u_1) → (x : Bool × Bool × Bool) → ((u d r : Bool) → motive (u, d, r)) → motive x",
+      "typeHash": "1159cd2efdb3db26dc69867bbfc6a6300ea53e85813f6c70da63a76f83c35d8b",
+      "valueHash": "b1c079c7ab7a0b9eb4cd09b8a4e6f12020764e36411364324528c2ac1d1cd937"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.badFolds",
+      "kind": "definition",
+      "type": "List (RequiredSinkCurrentStates.Counts × List RequiredSinkCurrentStates.PendingState)",
+      "typeHash": "ebe201c138b7e8c896b621c72f954a2e11dc179cfd39b0779e32ffd11ff22104",
+      "valueHash": "4c57baf0751fd0b370cdd29d8ba497b1701ece119939cdc142000a46a2edc9e3"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.badIncrements",
+      "kind": "definition",
+      "type": "List (RequiredSinkCurrentStates.Counts × RequiredSinkCurrentStates.PendingState)",
+      "typeHash": "4609cfcf1160273b1f361254d44b3b9ac3dad38f39936a983df680f5a866bf33",
+      "valueHash": "3cb97e7f5502172739c1e40ade3584e2d7a2ed14cc473cee4ef27b97ad99e29f"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.badRepeats",
+      "kind": "definition",
+      "type": "List RequiredSinkCurrentStates.PendingState",
+      "typeHash": "f57b479f65a3e4020bcff3f6fd9b11741902234f9b50275598c583997ffe5838",
+      "valueHash": "57879399b60a70ffaa12c7b6e701a11e78edbf8a4ac96cb963967e655c7e66b8"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.binaryCounts",
+      "kind": "definition",
+      "type": "List RequiredSinkCurrentStates.Counts",
+      "typeHash": "0dd1fc6aa9f35ff8abafc8dd39609a5a24de9c64539a633ff9575f4e81abbd8a",
+      "valueHash": "151da08f28cd42daece85b3f9e7d2720d9c11c6bc9c01b5faba193741601a08f"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.boolString",
+      "kind": "definition",
+      "type": "Bool → String",
+      "typeHash": "0a4a04082106f31d69ba20aace52a1bc26686f3c0c9094d84220acd5595c0318",
+      "valueHash": "1f3251a5d8e9a28f0e6cb422d2de8766aa9dca656ae7fad5040ce41a074fe7d9"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.booleanInputs",
+      "kind": "definition",
+      "type": "List (Bool × Bool × Bool)",
+      "typeHash": "c1d422ea74719aca1feeff7d142a9cecbaff198c42799ca6d76d62daab496964",
+      "valueHash": "c1f6d4b97584788c9909b0eb734c11df1b304b9a5487e73898c1126b83cfbf66"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.build_sink_state_counts",
+      "kind": "definition",
+      "type": "Nat → Nat → List RequiredSinkCurrentStates.PendingState → RequiredSinkCurrentStates.Counts",
+      "typeHash": "ea01319645699e3f1d7abe148e82e9a5dab1aecd41e001a9b5f60febb8f7be9b",
+      "valueHash": "30e91391564477e4eaf9118ed4449420247934cb2b6a5cbdc49572e6de90f57c"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.build_sink_state_counts_exact",
+      "kind": "theorem",
+      "type": "∀ (c f : Nat) (xs : List RequiredSinkCurrentStates.PendingState), RequiredSinkCurrentStates.BuildAccounting c f xs",
+      "typeHash": "8bae60a34ff9a571e285e6bbac3f2ddade0df9f5202c98faf037edcf63ebe898",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.classification_priority",
+      "kind": "theorem",
+      "type": "∀ (u d r : Bool), RequiredSinkCurrentStates.ClassificationPriority u d r",
+      "typeHash": "1711f06420944cb9179539b23a76b469a541573391535763271a18065cbe9ca9",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.countInputs",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "aab0b5008b09dc1fa1687be4c369c14f95e5e9b63fb26ee6eaf7886a9c9a6357"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.countPairs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "99771696a094e211fd5526770c8a7fa6d3af87ae7ff88c0cb4b885ff3d7486be"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.countString",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → String",
+      "typeHash": "9baf454283b24a2142994f28ec31b0460de90f08f97f2ad6e93e726e4d27d6a6",
+      "valueHash": "5892f143331ca9cf8650837fe4f3d9cf93041d9c585110a2f05cd407b2e3e276"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.differentialCountInputs",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "341366f42afc7b96031ca1afd1035188c94140e0be7436b589ea8e6d46db94ff"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.differentialLists",
+      "kind": "definition",
+      "type": "List (List RequiredSinkCurrentStates.PendingState)",
+      "typeHash": "d7e79dea4ce95fe8de6f93f92a32e0ad3d56115fa4cde22a628cd94bf7781cbd",
+      "valueHash": "9af38e9dd65e09212526d08b070f79e2c48de15f02d2bd2d146813d024f1057a"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.exact_one_item_increment",
+      "kind": "theorem",
+      "type": "∀ (s : RequiredSinkCurrentStates.Counts) (a : RequiredSinkCurrentStates.PendingState), RequiredSinkCurrentStates.OneItemIncrement s a",
+      "typeHash": "3e0f09d2755fc73973ab61335eae81fe12b67fa0eea66621e2008e0425a17135",
+      "valueHash": null
+    },
+    {
+      "name": "RequiredSinkCurrentStates.foldStarts",
+      "kind": "definition",
+      "type": "List RequiredSinkCurrentStates.Counts",
+      "typeHash": "0dd1fc6aa9f35ff8abafc8dd39609a5a24de9c64539a633ff9575f4e81abbd8a",
+      "valueHash": "dbc2805e405f7ecf799758d69f6d1778e91f55edc09be2c7a754ee5b07ff42cc"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.increment",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → RequiredSinkCurrentStates.PendingState → RequiredSinkCurrentStates.Counts",
+      "typeHash": "defc6a6a1748ebbe5456928835bac2a608fe988f4ba284e45a81190621fb17e6",
+      "valueHash": "e8d5b92e78335384b4ebc986081063cbd7e4d39d873b4ee9707b452934391742"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.initialCounts",
+      "kind": "definition",
+      "type": "Nat → Nat → RequiredSinkCurrentStates.Counts",
+      "typeHash": "15027d10df9f5e01c334de679d37736507de46e695926b1967fba7dcf2f87d06",
+      "valueHash": "5ee462c9c2eb79f49b556a7bed11bfdb3de7335694fc27768dc6898edfd3d305"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instBEqCounts",
+      "kind": "definition",
+      "type": "BEq RequiredSinkCurrentStates.Counts",
+      "typeHash": "64281ef257ca427bf928d9cc6b36cc7b1228f5e9f3f37478bc750a9c1189918e",
+      "valueHash": "fc11c10e9a600c14ef39ab789991ef21ad050206c85904b0e4ad71cfbe43bfe5"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instBEqCounts.beq",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → RequiredSinkCurrentStates.Counts → Bool",
+      "typeHash": "84f0b3a036b9c0a75e3af70a68fae90240394e7bbe59e2cb381ef70880add583",
+      "valueHash": "41bed0c51eb65019c0e458f78ba5fb5cefaef4a29b188039b54b99a2bb3279fc"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instBEqCounts.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : RequiredSinkCurrentStates.Counts → RequiredSinkCurrentStates.Counts → Sort u_1) → (x x_1 : RequiredSinkCurrentStates.Counts) → ((a a_1 a_2 a_3 a_4 a_5 b b_1 b_2 b_3 b_4 b_5 : Nat) → motive { committed := a, evidence := a_1, recovery := a_2, uncertain := a_3, pending := a_4, failed := a_5 } { committed := b, evidence := b_1, recovery := b_2, uncertain := b_3, pending := b_4, failed := b_5 }) → ((x x_2 : RequiredSinkCurrentStates.Counts) → motive x x_2) → motive x x_1",
+      "typeHash": "fb5961dcf490f14354798cbcd5630404aae7e1170eaf6ff65c324c7cb684ebfa",
+      "valueHash": "0eeaa5c0c969ca165ee3d651bf827271a956639237ad2f250a2a485d4404d56a"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instBEqPendingState",
+      "kind": "definition",
+      "type": "BEq RequiredSinkCurrentStates.PendingState",
+      "typeHash": "2f95f52913b812f5bf4a640006eed52294649e8ff5e2426a72096b3cf5082ab8",
+      "valueHash": "26dfd548ef58604e6229b8b8e0e38fb13df350442f205c2ec9fe5f2f4877c9b0"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instBEqPendingState.beq",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.PendingState → RequiredSinkCurrentStates.PendingState → Bool",
+      "typeHash": "29410aac7c16a69a018bb85a0faae50d3b308e2bbb8f03af15aaa2d78e066757",
+      "valueHash": "1056fb4dfb3bd72ea251c9ebac08eabada0744588e3016679ed25d90dc7e8d84"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableBuildAccounting",
+      "kind": "definition",
+      "type": "(c f : Nat) → (xs : List RequiredSinkCurrentStates.PendingState) → Decidable (RequiredSinkCurrentStates.BuildAccounting c f xs)",
+      "typeHash": "fd424bcfa37d1db6745f19c72e8a9bdad3a8cfd05eaa1b143a10bb742a7d9875",
+      "valueHash": "8334118384d604ba99b0d61b20caa56771b8948f6e3d149cb5e4137eeeb2e760"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableClassificationPriority",
+      "kind": "definition",
+      "type": "(u d r : Bool) → Decidable (RequiredSinkCurrentStates.ClassificationPriority u d r)",
+      "typeHash": "19ab677964f4aacfd227a5e3d46cc550a9d5aad63a39ad29422eb6ad0500916b",
+      "valueHash": "41d2fa4d1694c0b37daab011538f3d4bdab476f179bf2a6eb7090699a36aea15"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableEqCounts",
+      "kind": "definition",
+      "type": "DecidableEq RequiredSinkCurrentStates.Counts",
+      "typeHash": "20127a31c2c5e5be87d0713de0df95352e0b729be9b8df947174cb9fb4c63d74",
+      "valueHash": "4b6fc6d9920901045c9a4d0249f68c3d8b49a24f9452c0c7cc916dc328ab0692"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableEqCounts.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : RequiredSinkCurrentStates.Counts) → Decidable (x = x_1)",
+      "typeHash": "7588e4516455f536bf02b396717b827d57ffff32560dc22c34f0602dcc5ce5b1",
+      "valueHash": "7ab6e8523446fb824dae3aa711daa58510ef58dbfc356ccfedc7f34a45306b69"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableEqCounts.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : RequiredSinkCurrentStates.Counts → RequiredSinkCurrentStates.Counts → Sort u_1) → (x x_1 : RequiredSinkCurrentStates.Counts) → ((a a_1 a_2 a_3 a_4 a_5 b b_1 b_2 b_3 b_4 b_5 : Nat) → motive { committed := a, evidence := a_1, recovery := a_2, uncertain := a_3, pending := a_4, failed := a_5 } { committed := b, evidence := b_1, recovery := b_2, uncertain := b_3, pending := b_4, failed := b_5 }) → motive x x_1",
+      "typeHash": "ae5337a5fff5cf10354a27ad64acdfbb9d430b993a4693cf293c2a7cacc91982",
+      "valueHash": "9300855cf06c9afe859bbd3060cd08981ac8c22b1d07be4746e11c14cebc97e8"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableEqPendingState",
+      "kind": "definition",
+      "type": "DecidableEq RequiredSinkCurrentStates.PendingState",
+      "typeHash": "d4e06cd54f8b25d557186b453e366735786c7bd34cb5bb4aa0848b180332f3d5",
+      "valueHash": "44e9121251278ad81207a2010396511f73e6b91f860dda53f1d37917cb0a98ff"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableFoldAccounting",
+      "kind": "definition",
+      "type": "(s : RequiredSinkCurrentStates.Counts) → (xs : List RequiredSinkCurrentStates.PendingState) → Decidable (RequiredSinkCurrentStates.FoldAccounting s xs)",
+      "typeHash": "1ad75768f07c11fb322e92ec095c2264c9318fa49dc3ee1d3593bbd55d13f85f",
+      "valueHash": "2c7931ca2099643aa6f2b5f459bb449657d770e4d25c5f79fcc5f0b19a826d3a"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instDecidableOneItemIncrement",
+      "kind": "definition",
+      "type": "(s : RequiredSinkCurrentStates.Counts) → (a : RequiredSinkCurrentStates.PendingState) → Decidable (RequiredSinkCurrentStates.OneItemIncrement s a)",
+      "typeHash": "4a24d8fefcfeb9d91b31cac1dd282fde6ce96cc7d08d1c62440f88a704673fa3",
+      "valueHash": "f00fc4ebc544b58937ed93e2ac58cd17b40283e004271f6a168c92ad7e99a68c"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instReprCounts",
+      "kind": "definition",
+      "type": "Repr RequiredSinkCurrentStates.Counts",
+      "typeHash": "6ac713edd81e64e271d34fbdeadcf1df14336394ffba9271f4fe7d5fbde87ab6",
+      "valueHash": "98b1fccb03b2de53940087d1516a9499262cdf500a96206c06f310ed2bdb59b0"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instReprCounts.repr",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat → Format",
+      "typeHash": "138bfa1d2e65334c8b8a10b8e541d05a022319dcf5abb20d27ece20bec3271f2",
+      "valueHash": "49bf6849204ad52e199773018260375419772f60d8e30454dafc656bec1a9699"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instReprPendingState",
+      "kind": "definition",
+      "type": "Repr RequiredSinkCurrentStates.PendingState",
+      "typeHash": "f1700fa8e58ca87232907e66a16a49c20b6049e3236d4366e88d467f1b6b1fbc",
+      "valueHash": "65aec15096e9ed48ac42ad82b31247ff206fe7122389a91b35a1aff529d1898c"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instReprPendingState.repr",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.PendingState → Nat → Format",
+      "typeHash": "aa4abc0e074371e33f7e46d6ce7f636a2756e9265fb9c90e04e63a643c3d9f4a",
+      "valueHash": "46508a9904225de5b4e220899cd13d8bf51a801c597a55828dbfc9a107373fed"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.instReprPendingState.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : RequiredSinkCurrentStates.PendingState → Sort u_1) → (x : RequiredSinkCurrentStates.PendingState) → (Unit → motive RequiredSinkCurrentStates.PendingState.evidence) → (Unit → motive RequiredSinkCurrentStates.PendingState.recovery) → (Unit → motive RequiredSinkCurrentStates.PendingState.uncertain) → (Unit → motive RequiredSinkCurrentStates.PendingState.pending) → motive x",
+      "typeHash": "7845c80aa9beb641211c81d372864504f961989625b53eddd45994cbce5bfc8a",
+      "valueHash": "35214e934034caf8f9268adec89db52aec50b7f8923b4d88b1feee7d46fa0b8f"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.listsOfLength",
+      "kind": "definition",
+      "type": "Nat → List (List RequiredSinkCurrentStates.PendingState)",
+      "typeHash": "ff525c98b4a074f6905da6e125d5fc056dda301f8d8d2004bce4987320019ef3",
+      "valueHash": "6de43b0bd3fde306994a665397d141d25a03a522b9af2740f1731034892bbe9b"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.listsOfLength.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (x : Nat) → (Unit → motive 0) → ((n : Nat) → motive n.succ) → motive x",
+      "typeHash": "ede11d3e6fea8b79ea15a44c27b3a701dd58a7d9751d77f73ea9302a2de00962",
+      "valueHash": "a79fcd545fd5791a969c7feafb6a21010f2da32f546a53e2196ffc4c9f956351"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.listsThrough",
+      "kind": "definition",
+      "type": "Nat → List (List RequiredSinkCurrentStates.PendingState)",
+      "typeHash": "e7615a3b3a11ddea03fb4be1fbcd5e66e93afb8d0d0b0991892a265fe17b0ec7",
+      "valueHash": "c75f54b66eeb7a82288aa3106407eb90e7634823defdc2b96a1c58360cdbcf5b"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.pendingStates",
+      "kind": "definition",
+      "type": "List RequiredSinkCurrentStates.PendingState",
+      "typeHash": "f57b479f65a3e4020bcff3f6fd9b11741902234f9b50275598c583997ffe5838",
+      "valueHash": "350d3c1d35a237ed82f09a72b8626a3f1b628ee677a745f6a0ede5e40a80c23f"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.pendingString",
+      "kind": "definition",
+      "type": "List RequiredSinkCurrentStates.PendingState → String",
+      "typeHash": "5e69e3d1e4998ba55dcf641c1d7f2a396da6de830af499c1d5b1d9cd6bbb6b87",
+      "valueHash": "02e58a3da5a37292d1393c1ca10a6a599343c77e7e6bb8d3af047024d489356e"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.pending_output_state",
+      "kind": "definition",
+      "type": "Bool → Bool → Bool → RequiredSinkCurrentStates.PendingState",
+      "typeHash": "199bc006d8821b554b13ce585d0b68d1db34990d5474ffe83c780b1e442d9e0c",
+      "valueHash": "98d368fc8d773da6a86f461627cbf56ac835f6cf077ba2996a25b3b9761020c1"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.shortLists",
+      "kind": "definition",
+      "type": "List (List RequiredSinkCurrentStates.PendingState)",
+      "typeHash": "d7e79dea4ce95fe8de6f93f92a32e0ad3d56115fa4cde22a628cd94bf7781cbd",
+      "valueHash": "7d54c90c971704acc4499b025e0e9117a01abfc22416c0f7ddb5ba80ebe475c7"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.stateString",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.PendingState → String",
+      "typeHash": "b37e420c3490fad5956f255d85d40bb06db1dfe31d1d5983b7eb2c182f4c5d02",
+      "valueHash": "0d481fef33d92e0f082462f686a90c81e6c25c5fa24568803a0223f592031fba"
+    },
+    {
+      "name": "RequiredSinkCurrentStates.total",
+      "kind": "definition",
+      "type": "RequiredSinkCurrentStates.Counts → Nat",
+      "typeHash": "1e856ed94a1ee382fc791d9653aa44bbf11509bd63b4364b75fca7849888872e",
+      "valueHash": "b1b8cc9894bd70e33a77b45f900b3388c05317c132f876fe633f7a0478a018dd"
+    }
+  ]
+}

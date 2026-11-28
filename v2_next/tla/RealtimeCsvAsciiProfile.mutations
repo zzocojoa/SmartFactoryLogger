@@ -1,0 +1,137 @@
+mutation decrement whole chunk instead of remaining BOM prefix
+detects TypeOK
+only split-bom
+- !.prefixLeft=IF Ascii THEN h.prefixLeft-Pfx ELSE @
++ !.prefixLeft=IF Ascii THEN h.prefixLeft-Len(h.chunk) ELSE @
+
+mutation borrow metadata CSV charge
+detects Budget
+only ascii-r1
+- Init == /\ charged=Other
++ Init == /\ charged=0
+
+mutation construct transport after short parser grant
+detects Admission
+only short-parser
+- !.pc=IF a=Q THEN "transport" ELSE "refund",
++ !.pc="transport",
+
+mutation remove ASCII validation after preflight
+detects AsciiBeforeDecode
+only wide-body
+- ELSE IF Ascii /\ ~AsciiOK
++ ELSE IF FALSE
+
+mutation remove expected BOM validation
+detects BOMBeforeDecode
+only bad-bom
+- IF Ascii /\ ~BomOK
++ IF FALSE
+
+mutation allow incomplete BOM EOF into decoder
+detects BOMBeforeDecode
+only trunc-bom
+- BomOK == IF Len(h.chunk)=0 THEN h.prefixLeft=0
++ BomOK == IF Len(h.chunk)=0 THEN TRUE
+
+mutation give first header the body N limit
+detects DeliveryBound
+only header-growth
+- !.decodedRaw= <<>>, !.decodedEOF=FALSE, !.record=0, !.limit=H, !.headerBytes=0,
++ !.decodedRaw= <<>>, !.decodedEOF=FALSE, !.record=0, !.limit=N, !.headerBytes=0,
+
+mutation accept one byte beyond body bound
+detects DeliveryBound
+only body-growth
+- IF h.recordLen>h.limit
++ IF h.recordLen>h.limit+1
+
+mutation rewrite refused input to remove invalid bytes
+detects SourceUntouched
+only wide-body
+- !.frameBytes=TRUE, !.error="asciiChanged", !.pc="errorRoute"
++ !.frameBytes=TRUE, !.error="asciiChanged", !.writes=1, !.pc="errorRoute"
+
+mutation refund immediately at EOF
+detects CleanupBeforeRefund
+only ascii-r1
+- !.pc=IF h.recordLen>0 THEN "checkRecord" ELSE "scopeExit", !.eof=h.recordLen=0
++ !.pc=IF h.recordLen>0 THEN "checkRecord" ELSE "refund", !.eof=h.recordLen=0
+
+mutation refund parser twice
+detects RefundOnce
+only ascii-r1
+- !.quota=0, !.refunds=@+1,
++ !.quota=0, !.refunds=@+2,
+
+mutation replace original read error
+detects SameError
+only raw-error
+- !.raised=h.error, !.raisedContext=h.context
++ !.raised=IF h.error="none" THEN "none" ELSE "newError", !.raisedContext=h.context
+
+mutation forget unbuffered raw close after generic entry failure
+detects TerminalOwners
+only constructor-generic
+- !.raw=FALSE, !.raised=h.error
++ !.raw=@, !.raised=h.error
+
+mutation cleanup cannot enter inner frame clearing
+detects ConditionalProgress
+only ascii-r1
+- InnerClear == /\ h.pc="innerClear"
++ InnerClear == /\ h.pc="neverInnerClear"
+
+mutation decode raw chunk before validation
+detects AsciiBeforeDecode
+only wide-body
+- !.chunkStart=h.offset, !.offset=@+n, !.pc="validate"
++ !.chunkStart=h.offset, !.offset=@+n, !.pc="decode"
+
+mutation retain completed constructor frame before outer yield
+detects CleanupBeforeRefund
+only constructor
+- InnerClear == /\ h.pc="innerClear" /\ h'=ClearedFrames("detachC") /\ UNCHANGED charged
++ InnerClear == /\ h.pc="innerClear" /\ h'=[h EXCEPT !.pc="detachC"] /\ UNCHANGED charged
+
+mutation retain completed read byte frame through both clears
+detects CleanupBeforeRefund
+only raw-error
+- ClearedFrames(nextPc) == [h EXCEPT !.frameRow=0, !.frameBytes=FALSE,
++ ClearedFrames(nextPc) == [h EXCEPT !.frameRow=0,
+
+mutation leave transport open when text construction fails
+detects CleanupBeforeRefund
+only constructor
+- !.transport=FALSE, !.guardAttached=FALSE, !.pc="refund"
++ !.pc="refund"
+
+mutation leave stale retained header contents
+detects TerminalOwners
+only ascii-r1
+- !.header=FALSE, !.pc="restore"
++ !.pc="restore"
+
+mutation leave C field buffer attached
+detects CleanupBeforeRefund
+only ascii-r1
+- !.readerLinked=FALSE, !.cbuf=FALSE, !.recordLen=0,
++ !.recordLen=0,
+
+mutation retain UnicodeDecodeError input object
+detects CleanupBeforeRefund
+only decode-error
+- !.errorInput=FALSE, !.pc="errorRoute"
++ !.pc="errorRoute"
+
+mutation preserve field override after scope exit
+detects CleanupBeforeRefund
+only ascii-r1
+- !.override=FALSE, !.pc="innerClear"
++ !.pc="innerClear"
+
+mutation validate only first raw chunk
+detects AsciiBeforeDecode
+only late-wide-body
+- ELSE IF Ascii /\ ~AsciiOK
++ ELSE IF Ascii /\ h.chunkStart=1 /\ ~AsciiOK

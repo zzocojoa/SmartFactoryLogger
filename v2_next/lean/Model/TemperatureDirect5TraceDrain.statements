@@ -1,0 +1,462 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureDirect5TraceDrain",
+  "declarations": [
+    {
+      "name": "TemperatureDirect5TraceDrain.Drained",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → Prop",
+      "typeHash": "6726e68ba8a0dba9ce4ba81d6af80e7dae167a3fc6564d02938285a9a879d6e5",
+      "valueHash": "46f3294a010c77c67542b6d18c6f3aee41dd80952b1e56df39c090e12825362e"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.InfinitelyOften",
+      "kind": "definition",
+      "type": "(Nat → Prop) → Prop",
+      "typeHash": "9e6e297db458d9b629222ccea7060324366a642dc1bd02ca199a95130fa097d6",
+      "valueHash": "51b91f17ff061239c9809c75e55db72156972dc7a1852b8e5a2e08eb34602528"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.acknowledge",
+      "kind": "constructor",
+      "type": "TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "1b14e20508ecb7f24b5a83e490b16945203a03841eaabec07071f8c508b37446",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.acknowledge.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → (t : TemperatureDirect5TraceDrain.Phase) → t.ctorIdx = 1 → motive TemperatureDirect5TraceDrain.Phase.acknowledge → motive t",
+      "typeHash": "67902849a9490b85026ee77d6603565f3c991f1313e1d31992be4411ede25043",
+      "valueHash": "91c86c257b814cc969d9f748ce0c891187cac6ca296647d2412d071bc23a3119"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.acknowledge.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5TraceDrain.Phase.acknowledge = 1",
+      "typeHash": "e2bac3c93babb123d4e44d6b2b548a42996fbc7f97dd1fedb51b3a98dcb55448",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → (t : TemperatureDirect5TraceDrain.Phase) → motive TemperatureDirect5TraceDrain.Phase.waiting → motive TemperatureDirect5TraceDrain.Phase.acknowledge → motive TemperatureDirect5TraceDrain.Phase.flush → motive TemperatureDirect5TraceDrain.Phase.terminalCheck → motive t",
+      "typeHash": "24cf8b70e0e49b6e52f88d3f9772524f61fa40d2679dfd7cb6e00e88540e86cc",
+      "valueHash": "7ce8f43cf3ff63c17dfa5504805fbdb4137cefef190df890e343fa5fb737caee"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5TraceDrain.Phase) → ctorIdx = t.ctorIdx → TemperatureDirect5TraceDrain.Phase.ctorElimType ctorIdx → motive t",
+      "typeHash": "5224e8e55075d61468706bbb870f8796207ed37df6b0cc73c4ef29c769589de5",
+      "valueHash": "819d60688c1d73e36fff7e77c3f62d2edb084e125aaf30ce018fd65537cb7058"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "c03a555f851180db1b3d1941408febb3486e9b7fbf7d47419efe56302c9ec965",
+      "valueHash": "1406d39c0aab10e95d13d89a0afe644a3a60ab40629c8d173cbe575ad91b0de7"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.Phase → Nat",
+      "typeHash": "e64def10dcc9821557db28c34891c21d6d6e476efa1cc5c28b9d397f94e22fe3",
+      "valueHash": "94f106ef8f7b67358d6fdde734c25c9b03f16fc9573f8a45de837b4a747ea426"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.flush",
+      "kind": "constructor",
+      "type": "TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "1b14e20508ecb7f24b5a83e490b16945203a03841eaabec07071f8c508b37446",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.flush.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → (t : TemperatureDirect5TraceDrain.Phase) → t.ctorIdx = 2 → motive TemperatureDirect5TraceDrain.Phase.flush → motive t",
+      "typeHash": "10828468694f03210b2246e2a88834ea833e19b6ddd0913d5d6879f75d493a6a",
+      "valueHash": "b776be96f95c48ecd279f3636d1144873deb597101ceca24f0c03b504c0d9d69"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.flush.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5TraceDrain.Phase.flush = 1",
+      "typeHash": "e755eaca11c2ff926f2f2738fb8fe75b5b8ccbf8b3932ae264b6c20923684c20",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5TraceDrain.Phase} → x = y → TemperatureDirect5TraceDrain.Phase.noConfusionType P x y",
+      "typeHash": "e06f1b3d5b42f99123f3fce2e5d50944967bd188d9a74444cf9369d616614df4",
+      "valueHash": "0e306b5b2290c4198d6f74bd8772f0af251aa22ddf2d579faa54be38e1e1e731"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5TraceDrain.Phase → TemperatureDirect5TraceDrain.Phase → Sort v✝",
+      "typeHash": "8a4312ddbfc86bea223c7dbc750be866611a729fe543509cd5754fb01f9f1150",
+      "valueHash": "19917526c927abf7bf9b9dba604b724a67ce90c7cb3772e7c45f59c53594db63"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "12322fe9f09abcc81a432db5e33689580e6abe55ff750ebf901c96e29c45b2a8",
+      "valueHash": "412731c249c0acb45932102867c74dcf40587b3e57cce4857dfbcba7ad6dd193"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5TraceDrain.Phase), TemperatureDirect5TraceDrain.Phase.ofNat x.ctorIdx = x",
+      "typeHash": "bbb6b268437b5c9ab2ed2b09caa5d22ff2d054a8a7df04de79751b664d434383",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → motive TemperatureDirect5TraceDrain.Phase.waiting → motive TemperatureDirect5TraceDrain.Phase.acknowledge → motive TemperatureDirect5TraceDrain.Phase.flush → motive TemperatureDirect5TraceDrain.Phase.terminalCheck → (t : TemperatureDirect5TraceDrain.Phase) → motive t",
+      "typeHash": "ca100121d7f9f9b9971d648e005c8e113a86e3a12b14ce90a3331e047e11a12e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → (t : TemperatureDirect5TraceDrain.Phase) → motive TemperatureDirect5TraceDrain.Phase.waiting → motive TemperatureDirect5TraceDrain.Phase.acknowledge → motive TemperatureDirect5TraceDrain.Phase.flush → motive TemperatureDirect5TraceDrain.Phase.terminalCheck → motive t",
+      "typeHash": "24cf8b70e0e49b6e52f88d3f9772524f61fa40d2679dfd7cb6e00e88540e86cc",
+      "valueHash": "7ce8f43cf3ff63c17dfa5504805fbdb4137cefef190df890e343fa5fb737caee"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.terminalCheck",
+      "kind": "constructor",
+      "type": "TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "1b14e20508ecb7f24b5a83e490b16945203a03841eaabec07071f8c508b37446",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.terminalCheck.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → (t : TemperatureDirect5TraceDrain.Phase) → t.ctorIdx = 3 → motive TemperatureDirect5TraceDrain.Phase.terminalCheck → motive t",
+      "typeHash": "a08ee89e3ba9e4f5d6b6082613c8bb8b8deaae238e884783ac4970dc27552017",
+      "valueHash": "1a7b51e3019908e7e892de1a76fb794c44911d6dc01b343fde5486ebae171ff5"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.terminalCheck.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5TraceDrain.Phase.terminalCheck = 1",
+      "typeHash": "e8fbf722491cdc4c7733b23698d14ef27409397a5ea6b18247d39fc4f0d71c8c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.waiting",
+      "kind": "constructor",
+      "type": "TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "1b14e20508ecb7f24b5a83e490b16945203a03841eaabec07071f8c508b37446",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.waiting.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.Phase → Sort u} → (t : TemperatureDirect5TraceDrain.Phase) → t.ctorIdx = 0 → motive TemperatureDirect5TraceDrain.Phase.waiting → motive t",
+      "typeHash": "828fa795b9e3a8535fbe3c4764fec4252e932f44f144a828e751d76e3c4d6f4c",
+      "valueHash": "4e6869d727992abfb154741c1eaf7993256291106b895bdd1b2fd718a84c8212"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.Phase.waiting.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5TraceDrain.Phase.waiting = 1",
+      "typeHash": "f49cc4842c971a889c03b0539b5d51bef26b249c409c27ff01edd7d4d6d91c77",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.PublisherFair",
+      "kind": "definition",
+      "type": "(Nat → TemperatureDirect5TraceDrain.State) → Prop",
+      "typeHash": "08daeffcc567940d1bc94d5f40f6a7cbf1bc0345650457f79c5509500770ff5c",
+      "valueHash": "32a54bea7c5607b55bcebdf61458f4306d792fb89e3055bcd3362a6054e0a9d9"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.PublisherStep",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → TemperatureDirect5TraceDrain.State → Prop",
+      "typeHash": "859893a79782499bf5f47f636651713966390365f7f548a719b8f1bdbe644dcc",
+      "valueHash": "a27210b2cd7afaf91538d7c6cab98d1b63b76cdc87f67e5587599551542076ef"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.PublisherStep.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5TraceDrain.Phase → TemperatureDirect5TraceDrain.Phase → Sort u_1) → (x x_1 : TemperatureDirect5TraceDrain.Phase) → (Unit → motive TemperatureDirect5TraceDrain.Phase.waiting TemperatureDirect5TraceDrain.Phase.acknowledge) → (Unit → motive TemperatureDirect5TraceDrain.Phase.terminalCheck TemperatureDirect5TraceDrain.Phase.waiting) → (Unit → motive TemperatureDirect5TraceDrain.Phase.acknowledge TemperatureDirect5TraceDrain.Phase.flush) → (Unit → motive TemperatureDirect5TraceDrain.Phase.flush TemperatureDirect5TraceDrain.Phase.terminalCheck) → ((x x_2 : TemperatureDirect5TraceDrain.Phase) → motive x x_2) → motive x x_1",
+      "typeHash": "fd24bf26dd26bfe18c34557816ffd532eb58607069cb96e6c951f5137de9f8a4",
+      "valueHash": "4e45ab1e3b112099f606cf32ffe7dcf8d9192bba2af601bbeb2daaae4a73bcbe"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.State → Sort u} → (t : TemperatureDirect5TraceDrain.State) → ((phase : TemperatureDirect5TraceDrain.Phase) → (pendingTrace pendingReceipts : Nat) → motive { phase := phase, pendingTrace := pendingTrace, pendingReceipts := pendingReceipts }) → motive t",
+      "typeHash": "4206a47b64ad2cdacd4a606dfa24c72e32d7f65feca6971f0df374798a985381",
+      "valueHash": "b6e8346b78a4f098c2d91cad834987a3fcc743c3ddec396744b62ccb51cfbb7f"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → Nat",
+      "typeHash": "b43cb139b62d1ecc68b59bb2277cac76695d19d3337e1c35713bd40a81454168",
+      "valueHash": "289b9d6047fec1007e2000bb60363c78680bab55b758664624cfda61fa87b967"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.mk",
+      "kind": "constructor",
+      "type": "TemperatureDirect5TraceDrain.Phase → Nat → Nat → TemperatureDirect5TraceDrain.State",
+      "typeHash": "f8d3beef5a32c07d6c06a26060720f9a2472232721c8f631031bc7a16560311e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {phase : TemperatureDirect5TraceDrain.Phase} {pendingTrace pendingReceipts : Nat} {phase_1 : TemperatureDirect5TraceDrain.Phase} {pendingTrace_1 pendingReceipts_1 : Nat}, { phase := phase, pendingTrace := pendingTrace, pendingReceipts := pendingReceipts } = { phase := phase_1, pendingTrace := pendingTrace_1, pendingReceipts := pendingReceipts_1 } → phase = phase_1 ∧ pendingTrace = pendingTrace_1 ∧ pendingReceipts = pendingReceipts_1",
+      "typeHash": "ad732bdac10aadc825490d6bca03525dd23b568f08a20e8a3dd547c9d18b5347",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (phase : TemperatureDirect5TraceDrain.Phase) (pendingTrace pendingReceipts : Nat) (phase_1 : TemperatureDirect5TraceDrain.Phase) (pendingTrace_1 pendingReceipts_1 : Nat), ({ phase := phase, pendingTrace := pendingTrace, pendingReceipts := pendingReceipts } = { phase := phase_1, pendingTrace := pendingTrace_1, pendingReceipts := pendingReceipts_1 }) = (phase = phase_1 ∧ pendingTrace = pendingTrace_1 ∧ pendingReceipts = pendingReceipts_1)",
+      "typeHash": "fbe617116a7d6dd7ac8acded791f6d1324b71ccbacb633ecf2757f7fa2baacde",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {phase : TemperatureDirect5TraceDrain.Phase} → {pendingTrace pendingReceipts : Nat} → {phase' : TemperatureDirect5TraceDrain.Phase} → {pendingTrace' pendingReceipts' : Nat} → { phase := phase, pendingTrace := pendingTrace, pendingReceipts := pendingReceipts } = { phase := phase', pendingTrace := pendingTrace', pendingReceipts := pendingReceipts' } → (phase = phase' → pendingTrace = pendingTrace' → pendingReceipts = pendingReceipts' → P) → P",
+      "typeHash": "325bfa0eb0cffb4cbbac801edafea8d7cb33bb475df89cd69f734e9187f36130",
+      "valueHash": "f15ff86719f3871b7922b7016b0850766d42e3f2b8c1961669860aa18ad2cc45"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (phase : TemperatureDirect5TraceDrain.Phase) (pendingTrace pendingReceipts : Nat), sizeOf { phase := phase, pendingTrace := pendingTrace, pendingReceipts := pendingReceipts } = 1 + sizeOf phase + sizeOf pendingTrace + sizeOf pendingReceipts",
+      "typeHash": "4138c333b41ef4b4235e414249db5b6f37376d27c89f931ad77e599965184714",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureDirect5TraceDrain.State} → t = t' → TemperatureDirect5TraceDrain.State.noConfusionType P t t'",
+      "typeHash": "d2a5abd415cf4af68ec1f4c4bbbdfaa89583164f281940252515c43208a1ab64",
+      "valueHash": "99b05fea72b911071fe163c75d7dc9417194b11547a555268ec949009964d7c6"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureDirect5TraceDrain.State → TemperatureDirect5TraceDrain.State → Sort u",
+      "typeHash": "6794a16cfe3c3fb8daaf277374597f6e63d115675cc425f84e68913039a03357",
+      "valueHash": "1925b0b09c502635e4aab05d361844d6fa69954b8478419bcb610a18ce67a207"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.pendingReceipts",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → Nat",
+      "typeHash": "683d9d674205aa2c1069804a3cb6dc8570c8e440efa69227b86cd3012318c07d",
+      "valueHash": "c2b18041a613783df98ff414f45846cb22cdb946b223655dab3d0cbb74865220"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.pendingTrace",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → Nat",
+      "typeHash": "683d9d674205aa2c1069804a3cb6dc8570c8e440efa69227b86cd3012318c07d",
+      "valueHash": "e3a03160dc05453ea20f35eb1c2e5343b869f09611573866a9a70b9947d363b5"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.phase",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "f7c320a43feb3905b7216a1a2a33225f9be85da9e463bf04b3c7441a9aa3619c",
+      "valueHash": "c749f8581ae29f059dfe5b81b5f5f385cc618d3efb378c07524501210b5c812f"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5TraceDrain.State → Sort u} → ((phase : TemperatureDirect5TraceDrain.Phase) → (pendingTrace pendingReceipts : Nat) → motive { phase := phase, pendingTrace := pendingTrace, pendingReceipts := pendingReceipts }) → (t : TemperatureDirect5TraceDrain.State) → motive t",
+      "typeHash": "9fddff5bf8179219f887517340ac1103a531c27a2c61442c5db80ef914644618",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.State.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5TraceDrain.State → Sort u} → (t : TemperatureDirect5TraceDrain.State) → ((phase : TemperatureDirect5TraceDrain.Phase) → (pendingTrace pendingReceipts : Nat) → motive { phase := phase, pendingTrace := pendingTrace, pendingReceipts := pendingReceipts }) → motive t",
+      "typeHash": "4206a47b64ad2cdacd4a606dfa24c72e32d7f65feca6971f0df374798a985381",
+      "valueHash": "9f87cae56ae30fa0ecaa580d0348bacc06ed22ecd7b78fbefad71bac3334579b"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.boundedStates",
+      "kind": "definition",
+      "type": "List TemperatureDirect5TraceDrain.State",
+      "typeHash": "e469fd8cd9211d233325240fbdcdc1ab956860bdc99300ae0bbf5b8ecd476a26",
+      "valueHash": "ceac1d132520a839177cea9adc7d79561ce34b77a326287a40e4acf19c5de14d"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.boundedSteps",
+      "kind": "definition",
+      "type": "List (TemperatureDirect5TraceDrain.State × TemperatureDirect5TraceDrain.State)",
+      "typeHash": "d63d55c3fdf8efba1e5cef4a9195e425780653143432c9fab742b4bbd32d76f0",
+      "valueHash": "6d89fb881297add6f27ee14507414f97e707a63bc57c22d59d4d4ea50de40183"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.fair_idle_suffix_drains",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureDirect5TraceDrain.State), (∀ (n : Nat), run (n + 1) = run n ∨ TemperatureDirect5TraceDrain.PublisherStep (run n) (run (n + 1))) → TemperatureDirect5TraceDrain.PublisherFair run → ∃ n, TemperatureDirect5TraceDrain.Drained (run n)",
+      "typeHash": "a13df2afceddb7f92cc63e057abf49f10f3c26ec17e985717f44794c50a2c75c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instDecidableDrained",
+      "kind": "definition",
+      "type": "(s : TemperatureDirect5TraceDrain.State) → Decidable (TemperatureDirect5TraceDrain.Drained s)",
+      "typeHash": "ef00c9c69648cf9ede603d90445e1a8f0bf253d8a2e9ab4665dffa8395911283",
+      "valueHash": "bf58b856048a48c65055f572133f95473d98a79817130c7ef243cad1d9599c6c"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instDecidableEqPhase",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "d30f466e84981413310c51262bfec94eb48e77850609d653f651bd747c2d8a95",
+      "valueHash": "9ebc4b4c8ae3cc07c0cf547f7f8ece7cca5b7bb15143d91d4b0ce5949d12e8b0"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instDecidableEqState",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5TraceDrain.State",
+      "typeHash": "f0770051766d59208a5c87326a86ccb7e11248ef92dd703d4d71414d7144666c",
+      "valueHash": "aeac3b74b7a258c357557f000a7ac268668d9dbec8faf7f8dea7e7d8750d7f50"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instDecidableEqState.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureDirect5TraceDrain.State) → Decidable (x = x_1)",
+      "typeHash": "6ecbaea8d6d8849fc233a3e767e8309b2902c6062b472228c6645d90701f5924",
+      "valueHash": "6d0d561bcc9c720148aaea690ea7e10d7e96c0bca8d031d1f850271dae034389"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instDecidableEqState.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5TraceDrain.State → TemperatureDirect5TraceDrain.State → Sort u_1) → (x x_1 : TemperatureDirect5TraceDrain.State) → ((a : TemperatureDirect5TraceDrain.Phase) → (a_1 a_2 : Nat) → (b : TemperatureDirect5TraceDrain.Phase) → (b_1 b_2 : Nat) → motive { phase := a, pendingTrace := a_1, pendingReceipts := a_2 } { phase := b, pendingTrace := b_1, pendingReceipts := b_2 }) → motive x x_1",
+      "typeHash": "0fe58333acdefe672dce3739356942aee2cf1ce533a92c3cf15bd3da550d3613",
+      "valueHash": "2cd96563e6663dbef9a2ef41b5b1ecb68ed07d8714a5db06fa7467fdb93f6112"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instDecidablePublisherStep",
+      "kind": "definition",
+      "type": "(before after : TemperatureDirect5TraceDrain.State) → Decidable (TemperatureDirect5TraceDrain.PublisherStep before after)",
+      "typeHash": "d5c38a97770799bd0689943749343adddd0516d2364930454264d97bf5010f71",
+      "valueHash": "e5ee03dcb9da4d802048bafde146b347b9943b98c0dfac8b2d4e4de5cfb4ac50"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instReprPhase",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "7996ccc7299b27132a1bde6fe32051ad59e44fd208e3e990d49a00ca5d7ac0ff",
+      "valueHash": "f38ca8da6d323268fb641f1fea8c8b67520ebf48f73fb8c57bb83d0c183eac29"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instReprPhase.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.Phase → Nat → Format",
+      "typeHash": "637892ce491090f7fdf1e20b236b592ff9b3590a89813ebc00097b64c35ded2e",
+      "valueHash": "65cccb28dd9848dd637a0d82e117bbbaf873d4500ceacf774fd925bce54c2ea1"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instReprPhase.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5TraceDrain.Phase → Sort u_1) → (x : TemperatureDirect5TraceDrain.Phase) → (Unit → motive TemperatureDirect5TraceDrain.Phase.waiting) → (Unit → motive TemperatureDirect5TraceDrain.Phase.acknowledge) → (Unit → motive TemperatureDirect5TraceDrain.Phase.flush) → (Unit → motive TemperatureDirect5TraceDrain.Phase.terminalCheck) → motive x",
+      "typeHash": "13d1f5d3947b568ba84b004943d62429c7bc62961d02db38203b1d6622cec969",
+      "valueHash": "ea5bb4c694eb6b19461916224514fbda1f7866cf9391ee782e62d2bde13d8722"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instReprState",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5TraceDrain.State",
+      "typeHash": "3bbf606dd61b69a0225faf6e794ce6d3ee2aeefc3a39e843024a013f5e97789e",
+      "valueHash": "daeb3b339599655c0032b5f1025ee7ea25a1be5ffe93478188c9d70c56fd04cc"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.instReprState.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → Nat → Format",
+      "typeHash": "eb138e3dcc9aa4e8adc0ef116628d8f005a3656843e0f009cd5319480188a375",
+      "valueHash": "fc154b814641cba49f63d1e07f0e21528a1abe13940af3c1a02083ce84d7aa21"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.invalidRanks",
+      "kind": "definition",
+      "type": "List (TemperatureDirect5TraceDrain.State × TemperatureDirect5TraceDrain.State)",
+      "typeHash": "d63d55c3fdf8efba1e5cef4a9195e425780653143432c9fab742b4bbd32d76f0",
+      "valueHash": "567fe507e2f7a1633e769fdbd50fd2638e7a331cdbbb22a00f6544a49050f778"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.invalidRanks.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5TraceDrain.State × TemperatureDirect5TraceDrain.State → Sort u_1) → (x : TemperatureDirect5TraceDrain.State × TemperatureDirect5TraceDrain.State) → ((before after : TemperatureDirect5TraceDrain.State) → motive (before, after)) → motive x",
+      "typeHash": "1075e6bb432b4e3b7a908ae4ef7d46bed8fa05b2cb47ed3245d5ce82f057fb18",
+      "valueHash": "9feb134a09a2f55a8c6151b54855ac066f534867d9904ed59bc931a0081eef70"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.phases",
+      "kind": "definition",
+      "type": "List TemperatureDirect5TraceDrain.Phase",
+      "typeHash": "4ef8a04e953c2d933ab7b5f7a99df68fafe6ead08eb68c7e47f2810cc91d4987",
+      "valueHash": "bc6a875dda4884afd60966ddbcfb38e801c28d7a36ec35d0dde190ae84b3cbb6"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.publisher_enabled",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5TraceDrain.State), ∃ next, TemperatureDirect5TraceDrain.PublisherStep s next",
+      "typeHash": "3e6c5e9f797d4c68a393219c579056130c9461222a0159eb352ae21dc5608921",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.rank",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.State → Nat",
+      "typeHash": "2ddd65df2c491b10fb7cae6354ae3a1a822599c620cd5a7ee4f90b6bc179d3d5",
+      "valueHash": "d980a6a524b1992dece392ea630775131bf2b67117db35313f22adf23e7e77a7"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.step_reduces_rank",
+      "kind": "theorem",
+      "type": "∀ {before after : TemperatureDirect5TraceDrain.State}, TemperatureDirect5TraceDrain.PublisherStep before after → ¬TemperatureDirect5TraceDrain.Drained before → TemperatureDirect5TraceDrain.rank after < TemperatureDirect5TraceDrain.rank before",
+      "typeHash": "52d561dea3af84092a695deb2875922a8eabec2e6d8ddd2e2a4f60519d2c8c46",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.toAck",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.Phase → Nat",
+      "typeHash": "bc45106428e6583e1265ae514c9866a754ed77266f2a851433a2296180109c95",
+      "valueHash": "ca2cf0c932cb0724f6ce839b7ce194443c9a7f363304530accf616cf85393a7c"
+    },
+    {
+      "name": "TemperatureDirect5TraceDrain.toFlush",
+      "kind": "definition",
+      "type": "TemperatureDirect5TraceDrain.Phase → Nat",
+      "typeHash": "bc45106428e6583e1265ae514c9866a754ed77266f2a851433a2296180109c95",
+      "valueHash": "6a9e04a83f3625f4dd15ed23bf9f98359008c0466fcf894c333f531f0c6d37f8"
+    }
+  ]
+}

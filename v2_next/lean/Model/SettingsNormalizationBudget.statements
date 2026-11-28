@@ -1,0 +1,371 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.SettingsNormalizationBudget",
+  "declarations": [
+    {
+      "name": "SettingsNormalizationBudget.Admissible",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Prop",
+      "typeHash": "8c6a0467326af10b794b86e56f95741611903addf97656fccbcb233787dbe3fa",
+      "valueHash": "a4d960433d100fd14dbd15b90dbe403f1be41fb81f5fe127b36bc2553ff33f3c"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : SettingsNormalizationBudget.Input → Sort u} → (t : SettingsNormalizationBudget.Input) → ((m k v fold1 fold2 keyStrip valueStrip width copies : Nat) → motive { m := m, k := k, v := v, fold1 := fold1, fold2 := fold2, keyStrip := keyStrip, valueStrip := valueStrip, width := width, copies := copies }) → motive t",
+      "typeHash": "504ed25c88e07439190e17d0e1cb423c870f875c4259853559727b4cef175fc4",
+      "valueHash": "b5204b2db79b4464757cf3b71e580c3bb0024f6b6c665b4a799025653275b602"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.copies",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "145cb07998b1e5584ce576fe06dbdcf49ede351c90569d3e532b478b29768dfd"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.ctorIdx",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "921f55704fd552a76a46cec20882a8f5433c6a0dce447781925fe8067fc13979",
+      "valueHash": "b05c5ec9a40a85000a8a50618d2f3f3a221e5d2269c2ae037b5eb6dafd81e9c5"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.fold1",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "e5db53aa6c33c2f75a8e9dd71eb94c27f2048c525bdfd414e14b4aaaf03fa1ec"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.fold2",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "f326af0a0db1ca385ae6feb63b39d776f70c2d2309a9b8f264858a0c4258e5a0"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.k",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "b4ff4ed8ca39bb4bbad9657d998d1997402c8ec766f4453de8a55f7d78cfe758"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.keyStrip",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "85c4f79e601fc2ec817060e843274274e3fa380acf635ed0b06835d3514964b3"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.m",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "cb52aacabbdd5831a051124dbeb5f54e30d6a4f2ce5f877ae9d58a4c369319d1"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → SettingsNormalizationBudget.Input",
+      "typeHash": "e78459a3de88db520908ca50686306de0a6b120688a325c239e1b12c790d3ac7",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {m k v fold1 fold2 keyStrip valueStrip width copies m_1 k_1 v_1 fold1_1 fold2_1 keyStrip_1 valueStrip_1 width_1 copies_1 : Nat}, { m := m, k := k, v := v, fold1 := fold1, fold2 := fold2, keyStrip := keyStrip, valueStrip := valueStrip, width := width, copies := copies } = { m := m_1, k := k_1, v := v_1, fold1 := fold1_1, fold2 := fold2_1, keyStrip := keyStrip_1, valueStrip := valueStrip_1, width := width_1, copies := copies_1 } → m = m_1 ∧ k = k_1 ∧ v = v_1 ∧ fold1 = fold1_1 ∧ fold2 = fold2_1 ∧ keyStrip = keyStrip_1 ∧ valueStrip = valueStrip_1 ∧ width = width_1 ∧ copies = copies_1",
+      "typeHash": "78618f7fb4de5d38021a577e325cd9297e5decaf5734c2ee5265e50438e8b7b9",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (m k v fold1 fold2 keyStrip valueStrip width copies m_1 k_1 v_1 fold1_1 fold2_1 keyStrip_1 valueStrip_1 width_1 copies_1 : Nat), ({ m := m, k := k, v := v, fold1 := fold1, fold2 := fold2, keyStrip := keyStrip, valueStrip := valueStrip, width := width, copies := copies } = { m := m_1, k := k_1, v := v_1, fold1 := fold1_1, fold2 := fold2_1, keyStrip := keyStrip_1, valueStrip := valueStrip_1, width := width_1, copies := copies_1 }) = (m = m_1 ∧ k = k_1 ∧ v = v_1 ∧ fold1 = fold1_1 ∧ fold2 = fold2_1 ∧ keyStrip = keyStrip_1 ∧ valueStrip = valueStrip_1 ∧ width = width_1 ∧ copies = copies_1)",
+      "typeHash": "b844cee3b31d096b4a67160fb2e73c7919320b0c3032208e4609173ae5ad8117",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {m k v fold1 fold2 keyStrip valueStrip width copies m' k' v' fold1' fold2' keyStrip' valueStrip' width' copies' : Nat} → { m := m, k := k, v := v, fold1 := fold1, fold2 := fold2, keyStrip := keyStrip, valueStrip := valueStrip, width := width, copies := copies } = { m := m', k := k', v := v', fold1 := fold1', fold2 := fold2', keyStrip := keyStrip', valueStrip := valueStrip', width := width', copies := copies' } → (m = m' → k = k' → v = v' → fold1 = fold1' → fold2 = fold2' → keyStrip = keyStrip' → valueStrip = valueStrip' → width = width' → copies = copies' → P) → P",
+      "typeHash": "45b53cb6b45ef11b94d43aec6664937b4c9078663ab5656d697b5c2f335c6a60",
+      "valueHash": "06738ed472992c691d2174efb69373bb7c7915869f801fa6ef8274ba623821b9"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (m k v fold1 fold2 keyStrip valueStrip width copies : Nat), sizeOf { m := m, k := k, v := v, fold1 := fold1, fold2 := fold2, keyStrip := keyStrip, valueStrip := valueStrip, width := width, copies := copies } = 1 + sizeOf m + sizeOf k + sizeOf v + sizeOf fold1 + sizeOf fold2 + sizeOf keyStrip + sizeOf valueStrip + sizeOf width + sizeOf copies",
+      "typeHash": "25358426a5256953a336ecfd5c864ec47b3ed8015decdc345bbff78aaf2cb5df",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : SettingsNormalizationBudget.Input} → t = t' → SettingsNormalizationBudget.Input.noConfusionType P t t'",
+      "typeHash": "cf6052e64944d89e62e23dc5a142db24373c878e517f74471888330fbc01e9bb",
+      "valueHash": "3d93f76ff713553f700df59e17ae631f9ec1ccf6f4e9639730760544668791f4"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → SettingsNormalizationBudget.Input → SettingsNormalizationBudget.Input → Sort u",
+      "typeHash": "7e0ea95afac8c4377bacc78d756e4326398582e0a05ce48ffa698f3bc5f78efa",
+      "valueHash": "e35bd970f34c6a8dbbea0c8e107d5033c408cd554d80ce5644ef2c1a187a28f7"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : SettingsNormalizationBudget.Input → Sort u} → ((m k v fold1 fold2 keyStrip valueStrip width copies : Nat) → motive { m := m, k := k, v := v, fold1 := fold1, fold2 := fold2, keyStrip := keyStrip, valueStrip := valueStrip, width := width, copies := copies }) → (t : SettingsNormalizationBudget.Input) → motive t",
+      "typeHash": "c4df32972a891f9eb19e41374b69554695c7816eb83d4eb78800ba6890ab8626",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : SettingsNormalizationBudget.Input → Sort u} → (t : SettingsNormalizationBudget.Input) → ((m k v fold1 fold2 keyStrip valueStrip width copies : Nat) → motive { m := m, k := k, v := v, fold1 := fold1, fold2 := fold2, keyStrip := keyStrip, valueStrip := valueStrip, width := width, copies := copies }) → motive t",
+      "typeHash": "504ed25c88e07439190e17d0e1cb423c870f875c4259853559727b4cef175fc4",
+      "valueHash": "7106cef4d7e0ab3ef43250e49d87ce889207c36ab0156cca7f4a4bb18c742622"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.v",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "78f6ad6d081b97b7741fc193142d6440f316dbc064d71fc5e840bba967b038a2"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.valueStrip",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "72077aa9945c05049ea6b25734361c1d99090db6632a4dfb7a8e38917ab83bf1"
+    },
+    {
+      "name": "SettingsNormalizationBudget.Input.width",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "8e6651a1c761b33c9ce191a75b1bd7473ed97053f9b99f8295a357315f541724",
+      "valueHash": "c3d683f6616446625e7fc205013ee89f4b6a73ffac2c3ae1b2b2345d130813ea"
+    },
+    {
+      "name": "SettingsNormalizationBudget.KeyAdmissible",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Prop",
+      "typeHash": "8c6a0467326af10b794b86e56f95741611903addf97656fccbcb233787dbe3fa",
+      "valueHash": "3f514896336105efecee7b7714dd4085ac888aec9cf2164eb2c9c340d37a53f4"
+    },
+    {
+      "name": "SettingsNormalizationBudget.ValueAdmissible",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Prop",
+      "typeHash": "8c6a0467326af10b794b86e56f95741611903addf97656fccbcb233787dbe3fa",
+      "valueHash": "e6b2b2108863934adc70e6e9316f215adda7ee4e8e891593130a898a32519ed5"
+    },
+    {
+      "name": "SettingsNormalizationBudget.badBudget",
+      "kind": "definition",
+      "type": "Nat → List SettingsNormalizationBudget.Input",
+      "typeHash": "de445b6e55c85516c80d2fa72cf555a38dc32f2d35a79b5e8f3263e983f40b78",
+      "valueHash": "b7e995b2d60762dd901f67199b568383bf0c2a0d8f4dde2ae4ab080b3749d3e1"
+    },
+    {
+      "name": "SettingsNormalizationBudget.badCache",
+      "kind": "definition",
+      "type": "Nat → List SettingsNormalizationBudget.Input",
+      "typeHash": "de445b6e55c85516c80d2fa72cf555a38dc32f2d35a79b5e8f3263e983f40b78",
+      "valueHash": "1c94168281d474ed5600d88862c051794e0b7e7ff0040360ab1676d4ae62489f"
+    },
+    {
+      "name": "SettingsNormalizationBudget.badCombined",
+      "kind": "definition",
+      "type": "Nat → List (SettingsNormalizationBudget.Input × Nat × Nat)",
+      "typeHash": "873739b4b1df821fd743bc8c4b6cbec27ffe4b9f964ad91b0f0161c3b816779f",
+      "valueHash": "685635d2f78019150d7178febb79f25401b7adafd51cc34f6671e9018e3f7ab3"
+    },
+    {
+      "name": "SettingsNormalizationBudget.badKey",
+      "kind": "definition",
+      "type": "Nat → List SettingsNormalizationBudget.Input",
+      "typeHash": "de445b6e55c85516c80d2fa72cf555a38dc32f2d35a79b5e8f3263e983f40b78",
+      "valueHash": "60830c4d79f6c5d281e1d2d97e21c450c611cbb15dd64bbd644449d6789b3526"
+    },
+    {
+      "name": "SettingsNormalizationBudget.badValue",
+      "kind": "definition",
+      "type": "Nat → List SettingsNormalizationBudget.Input",
+      "typeHash": "de445b6e55c85516c80d2fa72cf555a38dc32f2d35a79b5e8f3263e983f40b78",
+      "valueHash": "129de0182c1df679a83911195867f5340d958182fcb048eb1fd8b2b15c6dacc8"
+    },
+    {
+      "name": "SettingsNormalizationBudget.boundedInputs",
+      "kind": "definition",
+      "type": "Nat → List SettingsNormalizationBudget.Input",
+      "typeHash": "de445b6e55c85516c80d2fa72cf555a38dc32f2d35a79b5e8f3263e983f40b78",
+      "valueHash": "ae3feecde595cbf9cfcb973bb6efa2f5e10e5c9bad11d29ae1c1da95509f69ad"
+    },
+    {
+      "name": "SettingsNormalizationBudget.cache_once",
+      "kind": "theorem",
+      "type": "∀ (copies payload : Nat), SettingsNormalizationBudget.cachedContents copies payload ≤ payload",
+      "typeHash": "2a21f54840775231436d031eab1849a3854299ebbece7aefd6cef280abdaa87a",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.cachedContents",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "6a123d92b7ccdaa5fe24dfcfd7654b028d785231cee346d77045314e075fbf0c",
+      "valueHash": "cb8aabe60cba1250d0bb7920606183e2a2e007c3d057758f2f2f633a8e92d716"
+    },
+    {
+      "name": "SettingsNormalizationBudget.combinedReservation",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "91df998ed64f13c2e56b4444ab239ac5bfc2f40baf01849eb56fce7096d90852",
+      "valueHash": "654341478f3f73d3f1cd747db40ede0d072549c09c5229986d18605305d819ae"
+    },
+    {
+      "name": "SettingsNormalizationBudget.compute_settings_file_sha256",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "6086c7c33df9351b0562d6fcd5f0543838581d1f6febb5bfb0d09956e0b64c7d",
+      "valueHash": "ece6d73b469055be1148f18e69e785c72b147fc692ad9be180a90574230921ff"
+    },
+    {
+      "name": "SettingsNormalizationBudget.emitVector",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → IO Unit",
+      "typeHash": "2041fd464160d5ed4c84160e1d061e86aa798affb4799478bca16a449bab811a",
+      "valueHash": "7e4a1414541badebbcba9943dbdad8ecdbb62f6e8d89d8dbeb92aba3537b233c"
+    },
+    {
+      "name": "SettingsNormalizationBudget.independent_credits",
+      "kind": "theorem",
+      "type": "∀ (x : SettingsNormalizationBudget.Input) (sourceCredit sourcePayload hashCredit hashPayload : Nat), SettingsNormalizationBudget.Admissible x → sourcePayload ≤ sourceCredit → hashPayload ≤ hashCredit → sourcePayload + SettingsNormalizationBudget.cachedContents x.copies (SettingsNormalizationBudget.required x) + hashPayload ≤ SettingsNormalizationBudget.combinedReservation x.m sourceCredit hashCredit",
+      "typeHash": "e318a3c6110d684a9b0793f9700c0ae13c5b6434c504e9ae018883cf14328f70",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.instDecidableAdmissible",
+      "kind": "definition",
+      "type": "(x : SettingsNormalizationBudget.Input) → Decidable (SettingsNormalizationBudget.Admissible x)",
+      "typeHash": "0c200d732ed1ab3ba01eed9a3765690b165c3fa2e866da184fdd5e07f0ef8064",
+      "valueHash": "e522b665463f204a482cf86fd6383364efb5368bb8c3f4804c98a919ef3793c6"
+    },
+    {
+      "name": "SettingsNormalizationBudget.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq SettingsNormalizationBudget.Input",
+      "typeHash": "abe5de04509d84240e02d19c465e90da5c3f1490fe068fbc9a63614e52150fe9",
+      "valueHash": "f676cfc985a6bc20514c5e54042d6e5d80e5b2dc5fe6817957c76d0bd560d72e"
+    },
+    {
+      "name": "SettingsNormalizationBudget.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : SettingsNormalizationBudget.Input) → Decidable (x = x_1)",
+      "typeHash": "d741255f349c86ff2baeca895a239326f5b0aa9db0383b4c38d4160579b89b5d",
+      "valueHash": "445c3703c5aebd7cb40824524d90197ffdff2d08a1f69ff36cd807f8f35daa79"
+    },
+    {
+      "name": "SettingsNormalizationBudget.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : SettingsNormalizationBudget.Input → SettingsNormalizationBudget.Input → Sort u_1) → (x x_1 : SettingsNormalizationBudget.Input) → ((a a_1 a_2 a_3 a_4 a_5 a_6 a_7 a_8 b b_1 b_2 b_3 b_4 b_5 b_6 b_7 b_8 : Nat) → motive { m := a, k := a_1, v := a_2, fold1 := a_3, fold2 := a_4, keyStrip := a_5, valueStrip := a_6, width := a_7, copies := a_8 } { m := b, k := b_1, v := b_2, fold1 := b_3, fold2 := b_4, keyStrip := b_5, valueStrip := b_6, width := b_7, copies := b_8 }) → motive x x_1",
+      "typeHash": "519d3faf4700348626c84852b047d45ebe951e18ea6e7927f6ca7629021e4eff",
+      "valueHash": "074b338709efcf2f4db9fc1c5176d50ffe6d553a4d6d04e694f73cd0822c7216"
+    },
+    {
+      "name": "SettingsNormalizationBudget.instDecidableKeyAdmissible",
+      "kind": "definition",
+      "type": "(x : SettingsNormalizationBudget.Input) → Decidable (SettingsNormalizationBudget.KeyAdmissible x)",
+      "typeHash": "30f18a4453f02f1c49a1b37984c03e9ed1a48bd0297f59383039d6a9aee9e66c",
+      "valueHash": "2c4724fced08b98b5ad6d4c09e1934884e49d4fe2004216a7579f106dacc9867"
+    },
+    {
+      "name": "SettingsNormalizationBudget.instDecidableValueAdmissible",
+      "kind": "definition",
+      "type": "(x : SettingsNormalizationBudget.Input) → Decidable (SettingsNormalizationBudget.ValueAdmissible x)",
+      "typeHash": "dafd46c7cf01c050f09c5c29461e99d018e1dcd6384c21cc1fccc1a7439f1383",
+      "valueHash": "d95f981da5d2f93d6ba5ceeb7461682d07c6d1593dcbfd032947a1eda9d674e3"
+    },
+    {
+      "name": "SettingsNormalizationBudget.instReprInput",
+      "kind": "definition",
+      "type": "Repr SettingsNormalizationBudget.Input",
+      "typeHash": "7feb2ccee2522540c30292bd33705fef3c37b1254e1499764e12cc48c5df3067",
+      "valueHash": "d0f4a8970b6279718eb705bce20a9413efcc1146ba709cc888688afa41ce26a2"
+    },
+    {
+      "name": "SettingsNormalizationBudget.instReprInput.repr",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat → Format",
+      "typeHash": "35c82f8ee5157ed1735c9a9414692ea7c5a445b352e8ff9001660963072f9800",
+      "valueHash": "1c54da9cb52bdc4a51dcf7fdc6ca291747915d8f63071e86833b35604166e930"
+    },
+    {
+      "name": "SettingsNormalizationBudget.jsonNat",
+      "kind": "definition",
+      "type": "String → Nat → String",
+      "typeHash": "bc7504dfff91d0343e7419f31b9e0d624cf8ac1eceec1eed0ef0438e206bdb0b",
+      "valueHash": "d3c64dc5c562f1f64f78027f929b17ef825afff453dc735a51d570ea09314c30"
+    },
+    {
+      "name": "SettingsNormalizationBudget.keyContents",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "ed9aac7acd491cfbd486acf68c057cdce2dccff815847fa35797ee9e540355aa",
+      "valueHash": "5b666532737c1a85d7b65f9cb9bc056906013d92819d09e4e9bd30c1e0e527bf"
+    },
+    {
+      "name": "SettingsNormalizationBudget.key_covered",
+      "kind": "theorem",
+      "type": "∀ (x : SettingsNormalizationBudget.Input), SettingsNormalizationBudget.KeyAdmissible x → SettingsNormalizationBudget.keyContents x ≤ 28 * x.k",
+      "typeHash": "01052ec272d5cffdd14732c5a2cf3e983c5af00b508467e751b43b6d8960ef32",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.normalization_covered",
+      "kind": "theorem",
+      "type": "∀ (x : SettingsNormalizationBudget.Input), SettingsNormalizationBudget.Admissible x → SettingsNormalizationBudget.required x ≤ SettingsNormalizationBudget.compute_settings_file_sha256 x.m",
+      "typeHash": "ad72b838aa74c3d3d6c8f2ff64b60bdada1cf4819d005ffdd20ea4b182aae236",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.required",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "ed9aac7acd491cfbd486acf68c057cdce2dccff815847fa35797ee9e540355aa",
+      "valueHash": "8cc06aabe2a0e5f9b7ee285911be0ddefc2ee37673ee6de17841b96fcb69fc37"
+    },
+    {
+      "name": "SettingsNormalizationBudget.valueContents",
+      "kind": "definition",
+      "type": "SettingsNormalizationBudget.Input → Nat",
+      "typeHash": "ed9aac7acd491cfbd486acf68c057cdce2dccff815847fa35797ee9e540355aa",
+      "valueHash": "bdd36220ee1e0cd015758d1cc0eba6fb794e586cf1e62cc82b456ef409178aa3"
+    },
+    {
+      "name": "SettingsNormalizationBudget.value_covered",
+      "kind": "theorem",
+      "type": "∀ (x : SettingsNormalizationBudget.Input), SettingsNormalizationBudget.ValueAdmissible x → SettingsNormalizationBudget.valueContents x ≤ 4 * x.v",
+      "typeHash": "5d0eeb9790a916e2b65d5529edb1dcf2b687901f3c793c28dd121b4702943118",
+      "valueHash": null
+    },
+    {
+      "name": "SettingsNormalizationBudget.vectors",
+      "kind": "definition",
+      "type": "List SettingsNormalizationBudget.Input",
+      "typeHash": "0f99f9f316fab2d0350aa93ed56af33e779d1c34b5ef82dd29546362cfef2e5a",
+      "valueHash": "c91e46d03e0fc644ffea23b5163cb5a1b017c7d12fb79eedee644885cc2e14b4"
+    }
+  ]
+}

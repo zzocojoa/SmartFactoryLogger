@@ -1,0 +1,53 @@
+mutation restore old aggregate render before reservation
+detects TextReserved
+only zero-room
+- /\ o' = [o EXCEPT !.pc = IF Outcome = 1 THEN "denied" ELSE "reserve"]
++ /\ o' = [o EXCEPT !.pc = IF Outcome = 1 THEN "denied" ELSE "reserve", !.live = TRUE, !.owner = "local", !.renderCalls = 1]
+
+mutation ignore concurrent peer charge at reservation
+detects BudgetBound
+only peer-race
+- IF charged + Request <= Capacity
++ IF Base + Request <= Capacity
+
+mutation reset whole shared balance during own release
+detects Conservation
+only extra-room
+- /\ charged' = charged - o.held
++ /\ charged' = 0
+
+mutation invoke render even after budget rejection
+detects NoRenderOnDenied
+only zero-room
+- ELSE /\ o' = [o EXCEPT !.pc = "denied"]
++ ELSE /\ o' = [o EXCEPT !.pc = "denied", !.renderCalls = 1]
+
+mutation hand off text without reservation credit
+detects HandoffIntact
+only exact-fit
+- !.handed = TRUE, !.handCredit = o.held]
++ !.handed = TRUE, !.handCredit = 0]
+
+mutation return while rendered text still referenced
+detects TerminalOwnership
+only render-error
+- /\ o' = [o EXCEPT !.pc = "release", !.live = FALSE, !.owner = "none"]
++ /\ o' = [o EXCEPT !.pc = "release"]
+
+mutation retain recovery but lose its reservation
+detects TerminalOwnership
+only retained
+- !.owner = IF Outcome = 3 THEN "recovery" ELSE "local"]
++ !.owner = IF Outcome = 3 THEN "recovery" ELSE "local", !.held = 0]
+
+mutation accidentally call aggregate render twice
+detects TypeOK
+only exact-fit
+- !.live = TRUE, !.owner = "local", !.renderCalls = 1,
++ !.live = TRUE, !.owner = "local", !.renderCalls = 2,
+
+mutation cleanup never advances to release
+detects Progress
+only render-error
+- /\ o' = [o EXCEPT !.pc = "release", !.live = FALSE, !.owner = "none"]
++ /\ o' = [o EXCEPT !.pc = "drop", !.live = FALSE, !.owner = "none"]

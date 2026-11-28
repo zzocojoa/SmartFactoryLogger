@@ -1,0 +1,140 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperaturePropertyCoverage",
+  "declarations": [
+    {
+      "name": "TemperaturePropertyCoverage.CombinedObligations",
+      "kind": "definition",
+      "type": "{Behavior : Type} → (Behavior → Prop) → (Behavior → Prop) → (Behavior → Prop) → Prop",
+      "typeHash": "848efa5d09669ae1d845ca41a37481ab809ade317cc245aec94e5ca573e3d6e9",
+      "valueHash": "57da93a887312eb3908df568ac4e4dbca4f710a56959dd38c3b2fd23ca378a9e"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.ExactRequired",
+      "kind": "definition",
+      "type": "List String → Prop",
+      "typeHash": "1feb4b19b820f8e5b04baaeed4fd8482dda67baafeaa01972dc2fee00380959e",
+      "valueHash": "5502a20259b4e95dab26858fff219ab91faa349f393d6ac7aeeebf7183717918"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.ProjectedObligations",
+      "kind": "definition",
+      "type": "{Behavior : Type} → (Behavior → Prop) → (Behavior → Prop) → (Behavior → Prop) → Prop",
+      "typeHash": "848efa5d09669ae1d845ca41a37481ab809ade317cc245aec94e5ca573e3d6e9",
+      "valueHash": "e92f8bf7e21b740179f309b2926936f4f403f7579cdef1f2bc32c902a88f3fb5"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.alphabet",
+      "kind": "definition",
+      "type": "List String",
+      "typeHash": "9530863598172fb42fb2852fa1a55bb0008754cdf21aff8d80fdeb1067897af9",
+      "valueHash": "e97ec5474d869a307359b62eb51d976d67121b93594693053f01af9254a120a9"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.badInputs",
+      "kind": "definition",
+      "type": "List (List String)",
+      "typeHash": "2b194671ee339ccac666ca527384d9b4200ba6ca5da9f5b2f457ff3f39653444",
+      "valueHash": "816af5b3b382ce8e27f91bf1fed16eb0840fa116af01c8042261ee6b4c344149"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.boundedInputs",
+      "kind": "definition",
+      "type": "List (List String)",
+      "typeHash": "2b194671ee339ccac666ca527384d9b4200ba6ca5da9f5b2f457ff3f39653444",
+      "valueHash": "3b083e14633e65c537b7454783979a4400e51bfc701f90982efa28a7fd3fe351"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.covers_all_properties",
+      "kind": "definition",
+      "type": "List String → Bool",
+      "typeHash": "73f0e2e3259172336acb0a232ee236336c13c35b598eda22b68969fde377ca97",
+      "valueHash": "9d3a195e0453701734594e19d06cd5d15c80bee28f0115baae94a08a46c438cf"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.covers_all_properties_iff_exact",
+      "kind": "theorem",
+      "type": "∀ (names : List String), TemperaturePropertyCoverage.covers_all_properties names = true ↔ TemperaturePropertyCoverage.ExactRequired names",
+      "typeHash": "1b3197015c6d1cffd55bb30276eeb80773df277292573ee0df4bace958e13eb7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperaturePropertyCoverage.differentialInputs",
+      "kind": "definition",
+      "type": "List (List String)",
+      "typeHash": "2b194671ee339ccac666ca527384d9b4200ba6ca5da9f5b2f457ff3f39653444",
+      "valueHash": "b40baddc4c0509431b997074731c5b74d553cc832c6e695934bea40308506e9c"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.exact_iff_orders",
+      "kind": "theorem",
+      "type": "∀ (names : List String), TemperaturePropertyCoverage.ExactRequired names ↔ names = [\"DrainTerminates\", \"CallerReturns\"] ∨ names = [\"CallerReturns\", \"DrainTerminates\"]",
+      "typeHash": "6cb9dd1a6ea8bf7ee302536f5bd8d1713e9a07ce8ea25d5dc0a47e06ac5d74ca",
+      "valueHash": null
+    },
+    {
+      "name": "TemperaturePropertyCoverage.exact_no_missing_unknown_duplicates",
+      "kind": "theorem",
+      "type": "∀ (names : List String), TemperaturePropertyCoverage.ExactRequired names → names.Nodup ∧ ∀ (name : String), name ∈ names → name = \"DrainTerminates\" ∨ name = \"CallerReturns\"",
+      "typeHash": "b066fe8bdcad665d73752e4a48f26dd043afcaa2b65981754aeca58bace0b638",
+      "valueHash": null
+    },
+    {
+      "name": "TemperaturePropertyCoverage.instDecidableExactRequired",
+      "kind": "definition",
+      "type": "(names : List String) → Decidable (TemperaturePropertyCoverage.ExactRequired names)",
+      "typeHash": "46a31df1f49f81c0232be44cb7bb9d1d47d7b04a9ae51f6f8f9ede99704dab31",
+      "valueHash": "593efa577e80cfc104f6069929781345c9bbf9e48b1e34bdf69418ec1e859bf1"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.instDecidableProjectedObligationsBoolOfDecidablePred",
+      "kind": "definition",
+      "type": "(Spec P Q : Bool → Prop) → [DecidablePred Spec] → [DecidablePred P] → [DecidablePred Q] → Decidable (TemperaturePropertyCoverage.ProjectedObligations Spec P Q)",
+      "typeHash": "1038ed8be78022b88e9087e95c91ca5d53e02a6271469cfcda3abe060cd39fbf",
+      "valueHash": "773a0eed78f9657d8a304b27b109d4017fd4ddee1b8c74dd223a631d3b2eb979"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.listsOfLength",
+      "kind": "definition",
+      "type": "Nat → List (List String)",
+      "typeHash": "450704919b4021290a991fdd1f4dca4de9d382223d052bb861734b6f68ca8a0e",
+      "valueHash": "1771137fe28e880b654ccb0097d2e667d9cef84f094604d13c15277e6fde1de0"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.listsOfLength.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (x : Nat) → (Unit → motive 0) → ((n : Nat) → motive n.succ) → motive x",
+      "typeHash": "0ba4c00b69c62dff574f6a4dfe7949b0a5f852d563a8089ec27566e22a8d88b8",
+      "valueHash": "11542dce1fd37d3075a14252df2202905b536271b353afd3e504e7170411adc1"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.reachInputs",
+      "kind": "definition",
+      "type": "List (List String)",
+      "typeHash": "2b194671ee339ccac666ca527384d9b4200ba6ca5da9f5b2f457ff3f39653444",
+      "valueHash": "efcc498ef336c83edc49e98ec57c0884934e0ab418cec31ef25471db9dbbd239"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.same_spec_conjunction",
+      "kind": "theorem",
+      "type": "∀ {Behavior : Type} (Spec P Q : Behavior → Prop), TemperaturePropertyCoverage.CombinedObligations Spec P Q ↔ TemperaturePropertyCoverage.ProjectedObligations Spec P Q",
+      "typeHash": "4867f3b167353f52d798568dcceb919d875efecf4bb293e711f88c252d100080",
+      "valueHash": null
+    },
+    {
+      "name": "TemperaturePropertyCoverage.spellingInputs",
+      "kind": "definition",
+      "type": "List (List String)",
+      "typeHash": "2b194671ee339ccac666ca527384d9b4200ba6ca5da9f5b2f457ff3f39653444",
+      "valueHash": "fafb7c928e30c94c14e504c0523d7e4edb8c7c6c9529ed7bccd10d4ac5abe984"
+    },
+    {
+      "name": "TemperaturePropertyCoverage.vectorLine",
+      "kind": "definition",
+      "type": "List String → String",
+      "typeHash": "8f0c06c576aa2b931538fb6242c748ec71e1da7908ff76db266502ae98b69b17",
+      "valueHash": "8b87af55efbfc41804a88254c50be6417c67ce3c5654822193926412caa618f6"
+    }
+  ]
+}

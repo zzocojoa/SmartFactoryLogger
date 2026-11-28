@@ -1,0 +1,29 @@
+spec MetadataEvidenceRead.tla
+check INVARIANTS TypeOK BudgetBound Conservation ReadBound OriginalLease LiveOwned EvidenceSafe RetainedOwned CleanDone ReleaseOnce
+check PROPERTIES Progress
+reach Successful | exact
+reach ReadAtFull | exact
+reach PeerPresent | peer
+reach Failed | hash
+reach Unclosed | close-before
+reach ClosedUncertain | close-after
+reach BeforeReadDenied | over-limit
+reach RetryDone | retry
+run exact | Expected=1 Limit=4 Credit=4 Capacity=4 Base=0 Peer=0 Mode=0 Retry=FALSE
+run zero | Expected=0 Limit=4 Credit=3 Capacity=3 Base=0 Peer=0 Mode=0 Retry=FALSE
+run peer | Expected=1 Limit=4 Credit=4 Capacity=7 Base=1 Peer=2 Mode=0 Retry=FALSE
+run peer-denied | Expected=1 Limit=4 Credit=4 Capacity=4 Base=0 Peer=1 Mode=0 Retry=FALSE
+run limit | Expected=4 Limit=4 Credit=7 Capacity=7 Base=0 Peer=0 Mode=0 Retry=FALSE
+run over-limit | Expected=5 Limit=4 Credit=8 Capacity=8 Base=0 Peer=0 Mode=0 Retry=FALSE
+run path | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=1 Retry=FALSE
+run open | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=2 Retry=FALSE
+run identity | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=3 Retry=FALSE
+run read | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=4 Retry=FALSE
+run hash | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=5 Retry=FALSE
+run close-before | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=6 Retry=FALSE
+run close-after | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=7 Retry=FALSE
+run post | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=8 Retry=FALSE
+run append | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=9 Retry=FALSE
+run retry | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=0 Retry=TRUE
+run retry-retained | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=6 Retry=TRUE
+run retry-append | Expected=1 Limit=4 Credit=4 Capacity=5 Base=0 Peer=1 Mode=9 Retry=TRUE

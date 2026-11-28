@@ -15,6 +15,7 @@ const {
   createBackendCloseoutGate,
   createBackendRestartController,
   createCloseoutVerifiedStop,
+  createRendererShutdownController,
   stopProcessTree,
 } = require('./backendProcessLifecycle');
 const {
@@ -469,6 +470,13 @@ function createWindow() {
     logStartupEvent('electron.webcontents-did-finish-load');
   });
 
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    logStartupEvent('renderer.process-gone', {
+      reason: details.reason,
+      exit_code: details.exitCode,
+    });
+  });
+
   mainWindow.webContents.on('did-navigate', (_event, url, httpResponseCode) => {
     logStartupEvent('electron.webcontents-did-navigate', {
       protocol: getStartupUrlProtocol(url),
@@ -872,18 +880,27 @@ const backendRestartController = createBackendRestartController({
   },
 });
 
+const rendererShutdownController = createRendererShutdownController({
+  ipcMain,
+  getMainWindow: () => mainWindow,
+  isTrustedSender: (event) => isTrustedStartupSender(event, mainWindow, trustedMainDocumentUrl),
+});
+
 const applicationShutdownController = createApplicationShutdownController({
   setQuitting: (value) => {
     markShutdownDiagnostic('application.set-quitting', { value });
     applicationQuitting = value;
   },
-  prepareShutdown: () => {
+  prepareShutdown: async () => {
     markShutdownDiagnostic('application.prepare-shutdown-start');
     if (backendStartFallbackTimer !== null) {
       clearTimeout(backendStartFallbackTimer);
       backendStartFallbackTimer = null;
     }
     startupCoordinator.dispose();
+    logStartupEvent('renderer.shutdown-prepare-start');
+    await rendererShutdownController.prepare();
+    logStartupEvent('renderer.shutdown-ready');
     markShutdownDiagnostic('application.prepare-shutdown-complete');
   },
   shutdown: async () => {
@@ -914,6 +931,9 @@ const applicationShutdownController = createApplicationShutdownController({
   },
   quitApplication: () => app.quit(),
   onFailure: (error) => {
+    if (!rendererShutdownController.resume()) {
+      logStartupEvent('renderer.shutdown-resume-failed');
+    }
     const message = error instanceof Error ? error.message : String(error);
     logStartupEvent('backend.shutdown-failed', { message });
     log(`Backend shutdown failed: ${message}`);

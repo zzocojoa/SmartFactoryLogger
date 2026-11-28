@@ -1,0 +1,1384 @@
+{
+  "model": "FactDecodeCapacityBounds",
+  "integer_semantics": "Python unbounded nonnegative int / Lean Nat; transfer caller pending >= encoding",
+  "vectors": [
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 0,
+      "borrowed": 0,
+      "expected": 0
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        0
+      ],
+      "retained": 0,
+      "borrowed": 0,
+      "expected": 0
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 3,
+      "borrowed": 2,
+      "expected": 5
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        6,
+        3
+      ],
+      "retained": 0,
+      "borrowed": 0,
+      "expected": 6
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        6,
+        3
+      ],
+      "retained": 1,
+      "borrowed": 2,
+      "expected": 6
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        3
+      ],
+      "retained": 1,
+      "borrowed": 2,
+      "expected": 3
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 1,
+      "borrowed": 2,
+      "expected": 3
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 1,
+      "borrowed": 0,
+      "expected": 1
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 0,
+      "borrowed": 2,
+      "expected": 2
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        6,
+        3
+      ],
+      "retained": 2,
+      "borrowed": 0,
+      "expected": 6
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        3,
+        2
+      ],
+      "retained": 2,
+      "borrowed": 0,
+      "expected": 3
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        2
+      ],
+      "retained": 2,
+      "borrowed": 0,
+      "expected": 2
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 2,
+      "borrowed": 0,
+      "expected": 2
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        2,
+        3,
+        6
+      ],
+      "retained": 1,
+      "borrowed": 2,
+      "expected": 6
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        6,
+        6,
+        3
+      ],
+      "retained": 0,
+      "borrowed": 0,
+      "expected": 6
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        3,
+        6
+      ],
+      "retained": 4,
+      "borrowed": 3,
+      "expected": 7
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        6,
+        3
+      ],
+      "retained": 4,
+      "borrowed": 2,
+      "expected": 6
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        6,
+        3
+      ],
+      "retained": 4,
+      "borrowed": 3,
+      "expected": 7
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        16777216,
+        4194304
+      ],
+      "retained": 0,
+      "borrowed": 0,
+      "expected": 16777216
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        4194304
+      ],
+      "retained": 2097152,
+      "borrowed": 1048576,
+      "expected": 4194304
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 2097152,
+      "borrowed": 1048576,
+      "expected": 3145728
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        67108864,
+        16777216
+      ],
+      "retained": 1,
+      "borrowed": 2,
+      "expected": 67108864
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        9223372036854775808,
+        16777216
+      ],
+      "retained": 3,
+      "borrowed": 2,
+      "expected": 9223372036854775808
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [],
+      "retained": 9223372036854775808,
+      "borrowed": 9223372036854775808,
+      "expected": 18446744073709551616
+    },
+    {
+      "kind": "fact_decode_capacity",
+      "claims": [
+        18446744073709551616
+      ],
+      "retained": 9223372036854775808,
+      "borrowed": 9223372036854775809,
+      "expected": 18446744073709551617
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 0,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 0,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 0,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 0,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 0,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 1,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 0,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 6,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 5,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 6,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 6,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 6,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 7,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 6,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 6,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 7,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 6,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 8,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 6,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 9,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 6,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 3,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 7,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 3,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 8,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 3,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 9,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 2,
+      "required": 3,
+      "capacity": 6,
+      "expected": 8,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 6,
+      "capacity": 4,
+      "expected": 7,
+      "limit": 6,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 6,
+      "capacity": 4,
+      "expected": 7,
+      "limit": 7,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 6,
+      "capacity": 4,
+      "expected": 7,
+      "limit": 8,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 6,
+      "capacity": 4,
+      "expected": 7,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 4,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 4,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 4,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 5,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 4,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 6,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 4,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 3,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 4,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 3,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 5,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 3,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 6,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 2,
+      "payload": 1,
+      "required": 3,
+      "capacity": 4,
+      "expected": 5,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 5,
+      "encoding": 5,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 0,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 5,
+      "encoding": 5,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 0,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 5,
+      "encoding": 5,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 1,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 5,
+      "encoding": 5,
+      "payload": 0,
+      "required": 0,
+      "capacity": 0,
+      "expected": 0,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 4,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 5,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 4,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 6,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 4,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 7,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 4,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 0,
+      "expected": 6,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 6,
+      "limit": 5,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 6,
+      "limit": 6,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 6,
+      "limit": 7,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 6,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 7,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 7,
+      "limit": 6,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 7,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 7,
+      "limit": 7,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 7,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 7,
+      "limit": 8,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 7,
+      "encoding": 4,
+      "payload": 2,
+      "required": 4,
+      "capacity": 2,
+      "expected": 7,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 6,
+      "expected": 6,
+      "limit": 5,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 6,
+      "expected": 6,
+      "limit": 6,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 6,
+      "expected": 6,
+      "limit": 7,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 6,
+      "encoding": 0,
+      "payload": 0,
+      "required": 0,
+      "capacity": 6,
+      "expected": 6,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777216,
+      "limit": 16777215,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777216,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777216,
+      "limit": 16777217,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777216,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194305,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777217,
+      "limit": 16777216,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194305,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777217,
+      "limit": 16777217,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194305,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777217,
+      "limit": 16777218,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194305,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777217,
+      "limit": 16777216,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194303,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777215,
+      "limit": 16777214,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194303,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777215,
+      "limit": 16777215,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194303,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777215,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 4194303,
+      "required": 8388608,
+      "capacity": 8388608,
+      "expected": 16777215,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 2097152,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 18874368,
+      "limit": 18874367,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 2097152,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 18874368,
+      "limit": 18874368,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 2097152,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 18874368,
+      "limit": 18874369,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 4194304,
+      "payload": 2097152,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 18874368,
+      "limit": 16777216,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 8388608,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 16777216,
+      "limit": 16777215,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 8388608,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 16777216,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 8388608,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 16777216,
+      "limit": 16777217,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 16777216,
+      "encoding": 8388608,
+      "payload": 4194304,
+      "required": 8388608,
+      "capacity": 4194304,
+      "expected": 16777216,
+      "limit": 16777216,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 67108864,
+      "encoding": 16777216,
+      "payload": 8388608,
+      "required": 16777216,
+      "capacity": 16777216,
+      "expected": 58720256,
+      "limit": 58720255,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 67108864,
+      "encoding": 16777216,
+      "payload": 8388608,
+      "required": 16777216,
+      "capacity": 16777216,
+      "expected": 58720256,
+      "limit": 58720256,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 67108864,
+      "encoding": 16777216,
+      "payload": 8388608,
+      "required": 16777216,
+      "capacity": 16777216,
+      "expected": 58720256,
+      "limit": 58720257,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 67108864,
+      "encoding": 16777216,
+      "payload": 8388608,
+      "required": 16777216,
+      "capacity": 16777216,
+      "expected": 58720256,
+      "limit": 16777216,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 9223372036854775808,
+      "encoding": 16777216,
+      "payload": 67108864,
+      "required": 67108864,
+      "capacity": 16777216,
+      "expected": 9223372036955439104,
+      "limit": 9223372036955439103,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 9223372036854775808,
+      "encoding": 16777216,
+      "payload": 67108864,
+      "required": 67108864,
+      "capacity": 16777216,
+      "expected": 9223372036955439104,
+      "limit": 9223372036955439104,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 9223372036854775808,
+      "encoding": 16777216,
+      "payload": 67108864,
+      "required": 67108864,
+      "capacity": 16777216,
+      "expected": 9223372036955439104,
+      "limit": 9223372036955439105,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 9223372036854775808,
+      "encoding": 16777216,
+      "payload": 67108864,
+      "required": 67108864,
+      "capacity": 16777216,
+      "expected": 9223372036955439104,
+      "limit": 16777216,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 18446744073709551616,
+      "encoding": 9223372036854775808,
+      "payload": 9223372036854775809,
+      "required": 18446744073709551616,
+      "capacity": 9223372036854775808,
+      "expected": 27670116110564327425,
+      "limit": 27670116110564327424,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 18446744073709551616,
+      "encoding": 9223372036854775808,
+      "payload": 9223372036854775809,
+      "required": 18446744073709551616,
+      "capacity": 9223372036854775808,
+      "expected": 27670116110564327425,
+      "limit": 27670116110564327425,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 18446744073709551616,
+      "encoding": 9223372036854775808,
+      "payload": 9223372036854775809,
+      "required": 18446744073709551616,
+      "capacity": 9223372036854775808,
+      "expected": 27670116110564327425,
+      "limit": 27670116110564327426,
+      "accepted": true
+    },
+    {
+      "kind": "fact_decode_transfer_total",
+      "pending": 18446744073709551616,
+      "encoding": 9223372036854775808,
+      "payload": 9223372036854775809,
+      "required": 18446744073709551616,
+      "capacity": 9223372036854775808,
+      "expected": 27670116110564327425,
+      "limit": 16777216,
+      "accepted": false
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 0,
+      "capacity": 0,
+      "retained": 0,
+      "borrowed": 0,
+      "expected": [
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 1,
+      "capacity": 0,
+      "retained": 0,
+      "borrowed": 0,
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 0,
+      "capacity": 6,
+      "retained": 1,
+      "borrowed": 2,
+      "expected": [
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 1,
+      "capacity": 6,
+      "retained": 1,
+      "borrowed": 2,
+      "expected": [
+        1,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 1,
+      "borrowed": 2,
+      "expected": [
+        2,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 3,
+      "capacity": 6,
+      "retained": 1,
+      "borrowed": 2,
+      "expected": [
+        3,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 4,
+      "capacity": 6,
+      "retained": 1,
+      "borrowed": 2,
+      "expected": [
+        3,
+        1
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 6,
+      "capacity": 6,
+      "retained": 0,
+      "borrowed": 0,
+      "expected": [
+        6,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 7,
+      "capacity": 6,
+      "retained": 0,
+      "borrowed": 0,
+      "expected": [
+        6,
+        1
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 3,
+      "borrowed": 2,
+      "expected": [
+        1,
+        1
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 3,
+      "borrowed": 3,
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 4,
+      "borrowed": 3,
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 2,
+      "retained": 0,
+      "borrowed": 2,
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 0,
+      "retained": 0,
+      "borrowed": 2,
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 2,
+      "borrowed": 0,
+      "expected": [
+        2,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 2,
+      "borrowed": 2,
+      "expected": [
+        2,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 2,
+      "borrowed": 4,
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 2,
+      "capacity": 6,
+      "retained": 0,
+      "borrowed": 0,
+      "expected": [
+        2,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 16777216,
+      "capacity": 16777216,
+      "retained": 0,
+      "borrowed": 0,
+      "expected": [
+        16777216,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 16777217,
+      "capacity": 16777216,
+      "retained": 0,
+      "borrowed": 0,
+      "expected": [
+        16777216,
+        1
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 67108864,
+      "capacity": 16777216,
+      "retained": 4194304,
+      "borrowed": 2097152,
+      "expected": [
+        10485760,
+        56623104
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 16777216,
+      "capacity": 67108864,
+      "retained": 16777216,
+      "borrowed": 16777216,
+      "expected": [
+        16777216,
+        0
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 9223372036854775808,
+      "capacity": 9223372036854775808,
+      "retained": 1,
+      "borrowed": 2,
+      "expected": [
+        9223372036854775805,
+        3
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 18446744073709551616,
+      "capacity": 18446744073709551616,
+      "retained": 9223372036854775808,
+      "borrowed": 0,
+      "expected": [
+        9223372036854775808,
+        9223372036854775808
+      ]
+    },
+    {
+      "kind": "fact_decode_loan",
+      "size": 18446744073709551617,
+      "capacity": 18446744073709551616,
+      "retained": 9223372036854775808,
+      "borrowed": 9223372036854775809,
+      "expected": [
+        0,
+        18446744073709551617
+      ]
+    }
+  ]
+}

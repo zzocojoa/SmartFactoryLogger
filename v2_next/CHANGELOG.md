@@ -2,6 +2,319 @@
 
 All notable changes to Smart Factory Logger V2 are documented here.
 
+## [Unreleased]
+
+- Recheck explicit storage pressure separately from image error retries. Preserve
+  capture metadata and displayed fallback images, release superseded pending
+  URLs, ignore stale callbacks/configuration responses, and clean up timers on
+  visibility changes, shutdown and unmount without cancelling response drains.
+  Runtime writer/monitor integration remains incomplete.
+
+- Add image dispatch suppression for BLOCKED storage decisions, preserving
+  already-dispatched responses and same-sensor cached JPEGs. Separate
+  dispatch from task counts, expose cache/503 pressure headers through
+  CORS, and parse explicit flags and retry seconds in the frontend.
+  Required writer inputs, monitor startup and periodic diagnostics
+  remain incomplete; this does not activate the monitor.
+
+- Reactivate image storage checks on configuration/date changes and retry
+  failed directory probes with bounded backoff. Discard old probe success
+  after reactivation and drain admitted captures before a new destination
+  initializes. Expire stale pressure snapshots without blocking callers;
+  complete runtime pressure integration remains pending.
+
+- Start enabled image persistence before the first capture without blocking
+  temperature startup. The owner probes fact and dated JPEG directories
+  separately and publishes memory-only results while preserving file
+  uncertainty. Complete pressure dispatch integration remains pending.
+
+- Add a memory-only storage pressure controller and independent monitor with
+  spaced recovery, unknown-clock, sampling-failure and stop guards. Production
+  writer, API and frontend integration is still pending.
+
+- Reject over-limit image fact rows before creating a JPEG or appending
+  a fact, and align the recovery parser with admitted long fields.
+
+- Bound image fact recovery to 1 MiB per logical UTF-8 CSV row,
+  including quoted newlines, and reserve at most 4 KiB for digest
+  reads. A digest budget failure preserves the stored capture ID
+  and leaves its manifest unready without appending a duplicate.
+
+- Check image fact path identity before capture, the actual file handle
+  before append, and file ID/expected size after close. Keep detected
+  changes uncertain instead of adopting a replacement as the new
+  baseline; remaining concurrent I/O and metadata recovery are pending.
+
+- Preserve malformed image fact history across writer restart instead of
+  appending to an incomplete tail or rolling an unknown schema aside.
+  Scan for only the requested capture and retain one recent row, avoiding
+  an unbounded history dictionary while keeping retry deduplication. Full
+  file-identity and workspace-budget validation remain pending.
+
+- Retain the original image event and payload reservation across transient I/O
+  errors, with bounded monotonic retry backoff and explicit pending/history
+  counters. Stop new retries at shutdown, preserve uncertainty across writer
+  replacement, and keep original fact files intact after temporary read errors.
+  Per-destination probing, complete integrity reconciliation and API/UI pressure
+  handling are still pending.
+
+- Verify and reuse an existing JPEG when retrying its fact append, without
+  rewriting its bytes or modification time. Compare bounded file windows and
+  identity before/after reading, reserve that workspace in the capture owner's
+  payload budget, and preserve conflicting files. A partial fact write, short
+  write or uncertain close blocks that writer's subsequent captures and final
+  success; complete fact/JPEG reconciliation and storage-pressure control remain pending.
+
+- Bind CSV shutdown state and finalized sidecar bytes to producer evidence.
+  Independently check the sidecar schema, final persisted row identity and
+  SHA256, with bounded reads and unchanged legacy unknown results. Report
+  current-producer CSV integrity separately from broader fact/image integrity;
+  accounted admission rejections cannot pass the CSV check. Add an explicit
+  persistence mode to the CSV QA CLI, which exits nonzero for incomplete or
+  unevaluated proof and never mixes legacy file options into that mode.
+
+- Persist bounded CSV file start/end ownership and link each row receipt to its
+  original file extent. Reconcile first/last and interior byte coverage, normal
+  reopening and final file size. Close failures cannot publish successful ends;
+  the terminal trace follows file closeout. Coverage participates in the scoped
+  CSV integrity check; complete fact/image and release QA integration remain pending.
+
+- Reconcile CSV producer boundaries, trace segments, admission IDs, required
+  output receipts and terminal counts. Under explicit allowed data roots,
+  verify file identity, bounded row bytes, canonical column/value hashes and
+  overlapping physical-row receipts without rewriting evidence. Restore the
+  CSV parser limit after closeout reads so admitted large fields can finish.
+  Bind rows to the original admitted destination, CSV columns/schema and
+  effective configuration intervals. Missing or ambiguous contracts remain
+  incomplete. These per-row checks alone do not establish full data integrity.
+
+- Persist policy-excluded CSV ID ranges within the shared 4,096 outcome-range
+  budget. Add bounded read-only evidence parsing and admission-total checks;
+  broader fact/image and integrated release QA remain incomplete.
+
+- Persist each admitted CSV event's original output contract and per-sink
+  processing failure identity/reason. Retain failure receipts until trace commit,
+  and record accepted IDs left in the queue when uncertain file ownership blocks
+  further writing. Preserve unresolved outcomes and prior failures; the independent
+  per-ID integrity validation remains in development.
+- Track required CSV v1/v2 outputs separately as accepted, committed, failed,
+  or outstanding counts. Complete each logical event only after all required
+  outputs settle, refuse restart with unresolved accepted output ownership, and
+  persist the reconciled counts in terminal admission evidence. These aggregate
+  counts do not replace per-ID validation or establish data integrity PASS.
+- Add per-generation in-memory CSV admission counts and rejection ranges capped
+  at 4,096 entries. Compact only adjacent outcomes with matching reason/settings,
+  retain aggregate counts after detail overflow, and expose missing producer
+  sequences separately through the shutdown boundary. Retain claimed/staged
+  ranges until their trace segments commit, retry publication with the same IDs,
+  and persist terminal admission counts including omitted detail and prior failures.
+  Pin the first rejection's trace settings across save OFF/ON/OFF transitions.
+  Full final-state coverage and the remaining pressure/UI contracts
+  are still in development; recorded admission counts do not imply data integrity PASS.
+- Reject new CSV admission while persistence evidence has two full segments or
+  cannot reserve the workspace needed by a pending trace record. Reopen admission
+  after actual evidence commits release enough capacity, preserving prior failures.
+  Mark record/header workspace that cannot fit even an empty budget incomplete
+  instead of treating it as temporary pressure.
+- Retain admitted CSV rows until their per-sink trace segments are committed.
+  Distinguish data-written/evidence-pending rows, preserve producer-stop evidence
+  before shutdown publication, and retain earlier trace failures after recovery.
+- Bind row evidence to source identity, actual file ID/byte range/digest, and the
+  separate CSV_ROW_CONTENT_V1 canonical column/value hash. Reserve JSON hashing
+  workspace and both retained digests without changing existing CSV columns.
+- Block new CSV files and admission after unresolved file ownership, including
+  date and destination changes. Preserve already admitted deferred rows.
+- Observe actual CSV and committed evidence in rollover integration tests instead
+  of relying on consumed internal flush buffers. The private F01 case still
+  requires its unavailable input fixture and remains unverified.
+- Reconcile pending CSV row locations and byte hashes before retrying partial
+  batches in the same process. Preserve complete v1/v2 rows and v2 sequence
+  numbers without appending the already written prefix a second time.
+- Keep unexpectedly removed or changed CSV records uncertain. Preserve close
+  failures and unclosed handle ownership, reject restart with unresolved file
+  state, and close v2 files before publishing their final observation manifest.
+  Recovery does not erase earlier write failures. Full admission/outcome
+  reconciliation and destination/recovery/pressure contracts remain in development.
+- Add bounded persistence trace segments with retained publish retries and a
+  first-record monotonic flush deadline. Preserve short writes as uncertain
+  pending files instead of publishing an incomplete final segment.
+- Connect CSV producer start/stop and admitted configuration intervals to these
+  traces. Freeze the stop boundary before later closed-admission requests and
+  reject a clean shutdown when boundary evidence remains unresolved. Coverage
+  now also includes per-row byte/content receipts; full event reconciliation,
+  remaining partial-data recovery and storage-pressure control are incomplete.
+- Begin the HTTP persistence-integrity plan: bounded queued/in-flight payloads,
+  immutable CSV inputs and admitted settings, explicit fact/CSV rejection results,
+  and image destination binding across runtime configuration changes.
+- Publish prepared image storage settings atomically with capture admission while
+  keeping path preparation and reconnect work outside the admission lock.
+- Bound fact spool recovery to 20 rows / 1 MiB per call and count pending rows
+  without reading an unlimited line. Report oversized rows with their original
+  location, and reject new spool writes above the 64 MiB unresolved-byte budget.
+  Rotate new writes into segments of at most 4 MiB while preserving legacy spool
+  files unchanged. Reject new rows larger than the 1 MiB recovery limit.
+- Keep partial writes and close failures uncertain: preserve the bytes and stop
+  further writes or automatic recovery by that writer. Offline manifests include
+  unresolved archived spools and propagate read failures instead of reporting zero.
+- Reserve fact-admission serialization space before creating the JSON text and
+  UTF-8 bytes, including Python's wider Unicode character storage. Reserve JSON
+  decoding space before allocation and retain the original observation identity
+  on budget failure. Shared decoded string references are counted once.
+- Count worker processing failures and disk failures separately; later successful
+  writes or spool recovery do not erase their identities or failure history.
+- Reserve owner-backed fact CSV rendering and spool serialization workspace;
+  preflight oversized spool rows before allocating their JSON copies. Share the
+  JSON sizing logic between admission and spool writes.
+- Reserve bounded spool reads, JSON decoding and retained recovery fields with
+  other queued fact payloads. Preserve source bytes and offsets when reservation
+  fails; include expansion of legacy container values before normalization.
+- Start the health executor-backlog test's hold interval after actual submission,
+  including a delayed event-loop scheduling case; retain the 50 ms assertion.
+- Reserve integrated CSV serialization workspace with retained input bytes before
+  allocating JSON text or UTF-8 copies. Preserve canonical payload hashes and
+  transfer admitted source bytes without charging them twice.
+- Classify disabled or closed CSV admission before allocating large payloads;
+  preserve producer identities without reporting a storage-budget failure.
+- Reserve integrated CSV decoding workspace before allocation and retain decoded
+  strings referenced by pending output rows. Preserve the admitted identity and
+  failure history when decoding is invalid or exceeds the shared budget.
+- Complete legacy CSV EMA sizing on the detached input before retaining the
+  canonical JSON bytes, reusing the serialization reservation without changing
+  the EMA formula. Bound JSON chunk joining and UTF-8 encoding in CSV admission,
+  fact admission, and spool output; preserve their existing bytes and hashes.
+- Reserve CSV record encoding and file-output workspace before writing. Release
+  the CSV writer's retained record buffer before returning the reservation, and
+  flush each row inside the existing batch/time drain operation. Record an
+  oversized output against its original producer and sink, continue later rows,
+  and reject clean shutdown after any processing failure.
+- Leave room for the admitted configuration's CSV headers during admission and
+  decoding, so a full queue cannot strand rows before a writer opens. Reserve
+  formula-escape string copies and retain their shared v1/v2 ownership until
+  drained. Normalize only the required prefix of bounded temperature text,
+  preserving its content and truncation indicator.
+- Reserve joined CSV metadata before allocation. Preflight and reserve image
+  snapshot JSON encoding, then retain its decoding workspace until capture
+  completion. Preserve capture identity and failure history on budget refusal;
+  subsequent successful writes do not erase that history.
+- Anchor the image save interval to successful queue admission, including time
+  spent preparing its snapshot, instead of the start of the admission attempt.
+- Fact construction/readback, CSV row construction/scalar conversion and retained
+  error-path values, and image workspace reservations remain unfinished.
+- These changes are development work after the approved `cd46692a` build. The
+  seven-stage plan, full additional scenario matrix, new installer validation,
+  and deployment are incomplete. The package version alone does not identify
+  the approved operating bytes.
+
+## [1.0.32] - Internal operation approved with limitations, 2026-10-26
+
+- Allocate guarded SPOT ports before rebind queries. The approved build is
+  `cd46692ac9c551080c57d8168fa9ea5abd530206`; its installer and remote `v1.0.32`
+  tag were verified and registered as the next-change rollback baseline.
+- Complete the approved scope using verified installation/recovery, normal
+  shutdown, closed CSV/image records, 120-minute HTTP observations and three-PC
+  display evidence. Promotion reused the already installed exact build.
+- Preserve the historical unresolved timeout, the one-run initial health-latency
+  limitation, and the PC_2 occlusion exception with their original FAIL/INCOMPLETE
+  records. Consolidated retained-evidence QA does not claim a new one-command
+  live QA run. The three display captures were not the same instrumented window.
+- Scope: unsigned internal collection, storage and viewing on three PCs,
+  including the server. Low Signal remains OFF and physically NOT_TESTED;
+  damaged historical material remains excluded from training/quality use.
+- Exact installer identity, evidence, exceptions and rollback references:
+  [final release report](docs/04-report/production-release-risk-validation.report.md).
+  This approval does not cover the subsequent Unreleased source changes.
+
+## [1.0.31] - Historical internal candidate, 2026-10-22
+
+- Reserve dashboard card space while loading to avoid transient layout collapse.
+  Build: `a7e5149b718f56d7dfa75df73bfba4a21d16a758`.
+- Retain its installation, recovery and field evidence separately from 1.0.32.
+  It is the candidate installed immediately before C32, not the current operating
+  baseline. See the [C31 field report](docs/04-report/production-release-risk-validation-c31-field-preparation-20261022.report.md).
+
+## [1.0.30] - Historical internal candidates, 2026-10-16 through 2026-10-19
+
+- Store bounded dashboard history as immutable JSON records and prepare HTTP
+  history responses off the event loop while retaining cursor and clock contracts.
+- Bound image retention work between captures and preserve operator inputs when
+  dashboard surfaces change. The renderer-loss recovery build `8de06431` adds
+  safe backend shutdown when the renderer process has been lost.
+- Multiple exact builds shared this version label. Retain each original build,
+  installer and result separately; the early 120-minute failure is not rewritten
+  by later fixes. See the [history candidate report](docs/04-report/production-release-risk-validation-history-candidate-20261016.report.md)
+  and the [C31 close-readiness report](docs/04-report/production-release-risk-validation-c31-close-readiness-20261022.report.md).
+
+## [1.0.29] - Candidate, 2026-10-15
+
+### Changed
+
+- Add opt-in loopback health timing that separates executor queueing, worker
+  processing and event-loop resumption while preserving the ordinary health body.
+- Bind diagnostic requests to native process/thread creation times and measured
+  performance-counter/QPC anchors. Reject malformed, mismatched or incomplete
+  timing evidence rather than attributing it to another request or process.
+
+### Validation status
+
+- This unsigned internal candidate retains the 200 ms field health limit. Native
+  clock binding is source-tested; it does not establish the cause of the earlier
+  203.1356 ms field result or prove ETW coverage or field performance.
+- Clean-source release-lock, frozen/Electron, installer, recovery and field checks
+  must identify this candidate's own commit and installer hash. Installation and
+  operating promotion are pending; the approved rollback baseline is unchanged.
+
+## [1.0.28] - Candidate, 2026-10-13
+
+### Changed
+
+- Pause renderer image polling and wait for active response processing before
+  requesting backend shutdown. This addresses image requests racing the backend
+  shutdown gate during a normal application close.
+- Require the trusted current renderer to acknowledge a unique shutdown attempt.
+  Failed or timed-out preparation keeps the application open and resumes polling;
+  existing backend closeout, data preservation and native exit checks still apply.
+- Cover asynchronous preparation, bounded preload channels, image draining across
+  unmount, retry/resume and real transport failure reporting with regression tests.
+
+### Validation status
+
+- This is an unsigned internal candidate. The prior 1.0.27 installation/recovery
+  evidence retains its six shutdown image 502 errors and failed error-log review.
+- Source regression checks and a real Electron preload/controller probe passed.
+  Final clean-source release-lock validation, rebuilt package and installed runtime
+  checks must identify this candidate's own commit and installer hash.
+- Server field QA, device profile and full data dispositions remain open. The
+  operating installer and next rollback baseline have not changed.
+
+## [1.0.27] - Candidate, 2026-10-13
+
+### Changed
+
+- Keep image writer initialization and historical fact scans off producer
+  accounting locks; serve nonblocking, coherent manifest availability in SPOT
+  configuration reads. Startup and shutdown integrity checks remain required.
+- Distinguish oversized images from full-queue drops and retain safe capture
+  identity and failure-stage details when a write fails. Clarify shutdown
+  warnings when historical write failures remain after the queue drains.
+- Stream large image-fact validation, add image-file integrity checks, and
+  retain full client response latency, failed requests, and first samples in
+  operational collection. Add read-only inventory and stream-aware copy checks.
+- Update source-map-js to 1.2.2 within the existing dependency range and cover
+  indexed source-map offset limits.
+- Apply the user's ongoing unsigned internal operation policy while retaining
+  exact source identity, installer hashes, payload verification, and technical QA.
+
+### Validation status
+
+- This entry identifies a candidate; installation and operating promotion are
+  pending. The prior operating installer remains the rollback baseline.
+- Earlier isolated tests and performance evidence have explicit limits. Release
+  lock versions differ from the development environment for nine packages.
+  Fresh candidate validation must use the release lock and this source version.
+- Intermittent shutdown receipt timeouts, remaining npm audit findings, device
+  profile and full data dispositions, final package and field QA remain open.
+  Later passing runs do not erase earlier failures or supply missing evidence.
+
 ## [1.0.26] - 2026-09-11
 
 ### Changed

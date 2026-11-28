@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.StringPreflightLowerBound",
+  "declarations": [
+    {
+      "name": "StringPreflightLowerBound.Invariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Prop",
+      "typeHash": "2bb4d33eee3c1457cd41b8e5338522d12f695520caf4ec9bf4035bb2a38ef55e",
+      "valueHash": "7faf8e951b18cc1382ac0e61f22459cb720f5ed6b37b48352c16b26ac5d75a58"
+    },
+    {
+      "name": "StringPreflightLowerBound.badInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "80b150916979b2eefd43d1fb39118a1c225ef8decac0c698f6f648eb31f1e67a"
+    },
+    {
+      "name": "StringPreflightLowerBound.badInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat → Sort u_1) → (x : Nat × Nat) → ((n limit : Nat) → motive (n, limit)) → motive x",
+      "typeHash": "8a15f075625ff6899ab4bca3c05d3532c236dc9e01479cdd22eaf05b5e065d1f",
+      "valueHash": "19442e975dcea15701556dc8f9a8226d4d74c56801a38dbd91fd4af58d9b530e"
+    },
+    {
+      "name": "StringPreflightLowerBound.below_minimum_rejected",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), StringPreflightLowerBound.earlyReject n (StringPreflightLowerBound.minimumBytes n - 1) = true",
+      "typeHash": "36a18d54d167b64d8435e32b0d3b64800f5a7d58b05930b256091d02a7d71fb9",
+      "valueHash": null
+    },
+    {
+      "name": "StringPreflightLowerBound.boundedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "e8a08f4666b745285fc5d9593d2fdc7d13a3d0c29effecf3bbd7dbc3dbcfb8a3"
+    },
+    {
+      "name": "StringPreflightLowerBound.earlyReject",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "497e8409ac679b24532b1015d7a356dc7025c91cbbe3e5efcc26a96539f4bea6",
+      "valueHash": "0c390767988054b098f050ff971177188680d701ba7cf4ed219cafea26851daf"
+    },
+    {
+      "name": "StringPreflightLowerBound.exact_minimum_not_rejected",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), StringPreflightLowerBound.earlyReject n (StringPreflightLowerBound.minimumBytes n) = false",
+      "typeHash": "a765cb01cc10716a6eeb5398aec67cc434227b827778b38048151801fceba498",
+      "valueHash": null
+    },
+    {
+      "name": "StringPreflightLowerBound.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(n limit : Nat) → Decidable (StringPreflightLowerBound.Invariant n limit)",
+      "typeHash": "b97afe5e1d1738993d96f5643164a0b19f7b35ee9befcab3aa27059135d40df5",
+      "valueHash": "35d8352fd913557f7ec691b19a624946d0cf121b26c4b08ccd7c69e902bd08ab"
+    },
+    {
+      "name": "StringPreflightLowerBound.lower_bound",
+      "kind": "theorem",
+      "type": "∀ (n bytes chars width : Nat), n + 2 ≤ bytes → n + 2 ≤ chars → 1 ≤ width → StringPreflightLowerBound.minimumBytes n ≤ bytes + chars * width",
+      "typeHash": "5f8f127e84a5da081ec62762a430c736bac13bde79e3abca6fc306328ea05417",
+      "valueHash": null
+    },
+    {
+      "name": "StringPreflightLowerBound.minimumBytes",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "abf8d9d63e5bf4cd1f6119a9c7d8dadacc6fc1cfc6d12928e4e26c3aabaf7dc7"
+    },
+    {
+      "name": "StringPreflightLowerBound.no_false_rejection",
+      "kind": "theorem",
+      "type": "∀ (n limit bytes chars width : Nat), n + 2 ≤ bytes → n + 2 ≤ chars → 1 ≤ width → bytes + chars * width ≤ limit → StringPreflightLowerBound.earlyReject n limit = false",
+      "typeHash": "7f50d99ae0684edc68790feaf41cfaf509140a5d8fcb7a64132e29fddbe7a646",
+      "valueHash": null
+    },
+    {
+      "name": "StringPreflightLowerBound.too_small_rejected",
+      "kind": "theorem",
+      "type": "∀ (n limit : Nat), limit < StringPreflightLowerBound.minimumBytes n → StringPreflightLowerBound.earlyReject n limit = true",
+      "typeHash": "9f8d03029233ddd7f4bb7a33c874a7120f9a8c68df18e0fef0c6d5e4bde81c59",
+      "valueHash": null
+    },
+    {
+      "name": "StringPreflightLowerBound.vectorLengths",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "92e370218e4f76203ba1e7078bd06c93f3affc91c685b591a0534afdf01e6969"
+    },
+    {
+      "name": "StringPreflightLowerBound.vectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "d8086fe6ad992851972d72eadd517a62918844962fe8b88c68dae1906e3c7b1c"
+    }
+  ]
+}

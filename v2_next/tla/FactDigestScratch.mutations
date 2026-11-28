@@ -1,0 +1,135 @@
+mutation one-allocation counter exceeds its bound
+detects TypeOK
+only short
+-                      !.allocations = @ + 1, !.pc = "target"]
++                      !.allocations = @ + 2, !.pc = "target"]
+
+mutation return reservation before destroying root buffer
+detects MemoryCovered
+only short
+-                /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0,
+-                         !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
++                /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
+
+mutation omit existing aggregate budget check
+detects AggregateBudget
+only partial
+-           THEN /\ charged' = charged + Min(Scratch, Budget - charged)
++           THEN /\ charged' = charged + Scratch
+
+mutation false denial restores pre-adaptive fixed request check
+detects GrantPolicy
+only partial
+-     /\ IF Scratch = 0 \/ Budget - charged > 0
++     /\ IF charged + Scratch <= Budget
+
+mutation zero request is refused at zero capacity
+detects GrantPolicy
+only empty
+-     /\ IF Scratch = 0 \/ Budget - charged > 0
++     /\ IF Budget - charged > 0
+
+mutation allocate requested scratch instead of granted bytes
+detects MemoryCovered
+only partial
+-             /\ r' = [r EXCEPT !.buffer = r.granted, !.window = TRUE,
++             /\ r' = [r EXCEPT !.buffer = Scratch, !.window = TRUE,
+
+mutation read requested scratch instead of granted bytes
+detects ReadExtent
+only partial
+-                   ELSE [r EXCEPT !.target = TRUE, !.request = Min(r.granted,r.remaining), !.pc = "read"]
++                   ELSE [r EXCEPT !.target = TRUE, !.request = Min(Scratch,r.remaining), !.pc = "read"]
+
+mutation enter read loop for empty input
+detects ReadExtent
+only empty
+-           /\ r' = IF r.remaining = 0 THEN [r EXCEPT !.pc = "cleanupViews"]
++           /\ r' = IF FALSE THEN [r EXCEPT !.pc = "cleanupViews"]
+
+mutation denied reservation still allocates
+detects DeniedNoAllocation
+only denied
+-                  /\ r' = [r EXCEPT !.pc = IF r.error = "denied" THEN "done" ELSE "allocate"]
++                  /\ r' = [r EXCEPT !.pc = "allocate"]
+
+mutation advance by requested rather than returned bytes
+detects ReadAccounting
+only short
+-            /\ r' = [r EXCEPT !.consumed = @ + r.count, !.remaining = @ - r.count,
++            /\ r' = [r EXCEPT !.consumed = @ + r.request, !.remaining = @ - r.count,
+
+mutation retain target subview after cleanup
+detects CleanupOrder
+only short
+-                 /\ r' = [r EXCEPT !.chunk = FALSE, !.target = FALSE, !.pc = "cleanupRoot"]
++                 /\ r' = [r EXCEPT !.chunk = FALSE, !.pc = "cleanupRoot"]
+
+mutation never clear reader reservation after release
+detects NoLeaks
+only short
+-            /\ r' = [r EXCEPT !.reserved = 0, !.pc = "unlockReturn"]
++            /\ r' = [r EXCEPT !.pc = "unlockReturn"]
+
+mutation cleanup never returns its reservation
+detects ReaderReturns
+only short
+- Release == /\ r.pc = "releaseLocked" /\ lock = "reader"
+-            /\ charged' = charged - r.reserved
+-            /\ r' = [r EXCEPT !.reserved = 0, !.pc = "unlockReturn"]
+-            /\ UNCHANGED <<peer, lock>>
++ Release == /\ r.pc = "releaseLocked" /\ lock = "reader"
++            /\ UNCHANGED vars
+
+mutation zero credit bypasses its own reservation
+detects ReservationMode
+only one
+-               /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrow" ELSE "reserve"]
++               /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrow" ELSE "allocate"]
+
+mutation borrow beyond caller supplied credit
+detects BorrowCoverage
+only borrowed-one
+-           /\ r' = [r EXCEPT !.borrowed = Min(Scratch,Credit), !.granted = Min(Scratch,Credit),
++           /\ r' = [r EXCEPT !.borrowed = Credit+1, !.granted = Min(Scratch,Credit),
+
+mutation ignore existing CSV workspace and reserve again
+detects GrantPolicy
+only borrowed-full
+-               /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrow" ELSE "reserve"]
++               /\ r' = [r EXCEPT !.pc = "reserve"]
+
+mutation borrowing double charges existing CSV bytes
+detects AggregateBudget
+only borrowed-full
+- Borrow == /\ r.pc = "borrow"
+-           /\ r' = [r EXCEPT !.borrowed = Min(Scratch,Credit), !.granted = Min(Scratch,Credit),
+-                    !.available = Credit, !.checked = TRUE, !.pc = "allocate"]
+-           /\ UNCHANGED <<peer, charged, lock>>
++ Borrow == /\ r.pc = "borrow"
++           /\ r' = [r EXCEPT !.borrowed = Min(Scratch,Credit), !.granted = Min(Scratch,Credit),
++                    !.available = Credit, !.checked = TRUE, !.pc = "allocate"]
++           /\ charged' = charged + r'.borrowed /\ UNCHANGED <<peer, lock>>
+
+mutation helper releases caller owned CSV budget
+detects AggregateBudget
+only borrowed-full
+- BorrowReturn == /\ r.pc = "borrowReturn"
+-                 /\ r' = [r EXCEPT !.borrowed = 0, !.pc = "done"]
+-                 /\ UNCHANGED <<peer, charged, lock>>
++ BorrowReturn == /\ r.pc = "borrowReturn"
++                 /\ r' = [r EXCEPT !.borrowed = 0, !.pc = "done"]
++                 /\ charged' = charged - r.borrowed /\ UNCHANGED <<peer, lock>>
+
+mutation return borrowed authorization with buffer still live
+detects CleanupOrder
+only borrowed-full
+-                /\ r' = [r EXCEPT !.window = FALSE, !.buffer = 0,
+-                         !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
++                /\ r' = [r EXCEPT !.pc = IF Credit > 0 THEN "borrowReturn" ELSE "release"]
+
+mutation helper retains borrowed authorization after return
+detects NoLeaks
+only borrowed-full
+-                 /\ r' = [r EXCEPT !.borrowed = 0, !.pc = "done"]
++                 /\ r' = [r EXCEPT !.pc = "done"]

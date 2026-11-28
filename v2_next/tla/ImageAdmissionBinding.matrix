@@ -1,0 +1,29 @@
+spec ImageAdmissionBinding.tla
+check INVARIANTS TypeOK Ownership SlotsBound Conservation BudgetBound PoolShared BindingPreserved ActivationPreserved FIFO NoLateAdmission FailureNotAdmitted Spacing ProducerCopiesOwned UnlockedPreparation CleanHonest
+check PROPERTIES Progress ActivationMonotone
+reach PreparingBeforeBytes | ample
+reach ConfigOvertakesPreparation | ample
+reach OldBindingPublished | ample
+reach ObservationOvertakesPreparation | ample
+reach SlotsFull | slots-one
+reach TwoPreparing | ample
+reach ClosedBeforeReserve | ample
+reach ClosedWithEncoding | ample
+reach IntervalRejected | interval
+reach RefundBeforeDrop | encode-failure
+reach PreflightFailure | preflight-failure
+reach EncodingFailure | encode-failure
+reach BudgetRejected | budget-short
+reach CleanReleased | ample
+run empty | Attempts=0 Slots=1 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run single | Attempts=1 Slots=1 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run ample | Attempts=3 Slots=2 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run slots-one | Attempts=3 Slots=1 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run shipped-count | Attempts=3 Slots=128 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run five | Attempts=5 Slots=2 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=FALSE ChangeObservation=FALSE
+run interval | Attempts=3 Slots=2 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=1 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run budget-short | Attempts=3 Slots=2 Capacity=2 Base=1 Scratch=2 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run preflight-failure | Attempts=3 Slots=2 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={1} FailMode="preflight" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run encode-failure | Attempts=3 Slots=2 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={1} FailMode="encode" InitiallyClosed=FALSE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run closed | Attempts=3 Slots=2 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=TRUE EnabledB=TRUE ChangeConfig=TRUE ChangeObservation=TRUE
+run disabled-B | Attempts=3 Slots=2 Capacity=8 Base=1 Scratch=3 Decode=2 Gap=0 FailAt={} FailMode="none" InitiallyClosed=FALSE EnabledB=FALSE ChangeConfig=TRUE ChangeObservation=TRUE

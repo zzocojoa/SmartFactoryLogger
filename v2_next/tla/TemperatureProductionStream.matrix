@@ -1,0 +1,47 @@
+# One serial raw producer, two unordered callback actors, one exact trace owner.
+# Phase-normalized due/retry/deadline; every checker capped externally at120s.
+spec TemperatureProductionStream.tla
+check INVARIANTS TypeOK RawAndDispositionConserved ImmutableBinding AcceptedHasProducerEvidence BoundedOutcomeEvidence ExactClaimCommit FinalBoundaryTruth RetainedOwnershipAndRestart UnlockedFileIO
+check PROPERTIES OneShotDisposition ClaimStableThroughRetry ExistingDueNotPostponed CancelAfterBindingPreservesAdmission CloseReturns HealthyFrozenEventuallyReleases
+reach RawBeforeBound | config1
+reach OldBindingAfterConfig | config1
+reach UnknownBinding | unknown1
+reach DisabledOutcome | disabled1
+reach OutOfOrderCallbacks | accepted3
+reach GateRejectedMonitoringContinues | accepted1-slot1
+reach CancelBeforeObservation | disabled1
+reach CancelledAcceptedPending | accepted1
+reach FrozenUnbound | accepted1
+reach LateBinding | accepted1
+reach LateCallback | accepted1
+reach FullTrace | accepted1
+reach RangeOverflowExplicit | rejected3
+reach RetriedExactClaim | rejected3
+reach FailureRetainsClaim | failure1
+reach TimeoutRetainsOwner | accepted1
+reach RecoveredAfterTimeout | accepted1
+reach StartFailureRetained | start-failure0
+reach FailedStartMonitoringContinues | start-failure1
+reach FailedExitWithoutTerminalRetained | writer-failure1
+reach TaskFailureClosesWorker | task-failure0
+reach RestartBlocked | accepted1
+reach RestartAllowed | empty0
+reach EmptyFinal | empty0
+run empty0 | Items=0 Slots=1 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="none" Lost=0
+run accepted1 | Items=1 Slots=2 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="none" Lost=0
+run accepted1-slot1 | Items=1 Slots=1 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="none" Lost=0
+run disabled1 | Items=1 Slots=1 RangeCap=1 InitialConfig=2 Changes=0 Pattern="mixed" Fault="none" Lost=0
+run unknown1 | Items=1 Slots=2 RangeCap=1 InitialConfig=3 Changes=0 Pattern="mixed" Fault="none" Lost=0
+run config1 | Items=1 Slots=2 RangeCap=1 InitialConfig=0 Changes=1 Pattern="mixed" Fault="none" Lost=0
+run failure1 | Items=1 Slots=2 RangeCap=1 InitialConfig=0 Changes=0 Pattern="mixed" Fault="publish" Lost=0
+run mixed3 | Items=3 Slots=2 RangeCap=2 InitialConfig=0 Changes=1 Pattern="mixed" Fault="none" Lost=0
+run accepted3 | Items=3 Slots=2 RangeCap=2 InitialConfig=0 Changes=0 Pattern="accepted" Fault="none" Lost=0
+run rejected3 | Items=3 Slots=1 RangeCap=1 InitialConfig=3 Changes=0 Pattern="mixed" Fault="none" Lost=0
+run failure3 | Items=3 Slots=2 RangeCap=2 InitialConfig=0 Changes=0 Pattern="mixed" Fault="publish" Lost=0
+run actual4096-items5 | Items=5 Slots=2 RangeCap=4096 InitialConfig=0 Changes=0 Pattern="accepted" Fault="none" Lost=0
+run actual4096-ranges5 | Items=5 Slots=2 RangeCap=4096 InitialConfig=3 Changes=0 Pattern="mixed" Fault="none" Lost=0
+run lost1 | Items=1 Slots=2 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="none" Lost=1
+run start-failure0 | Items=0 Slots=2 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="start" Lost=0
+run start-failure1 | Items=1 Slots=2 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="start" Lost=0
+run task-failure0 | Items=0 Slots=2 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="task" Lost=0
+run writer-failure1 | Items=1 Slots=2 RangeCap=1 InitialConfig=0 Changes=0 Pattern="accepted" Fault="writer" Lost=0

@@ -1,0 +1,11 @@
+mutation reverse the selected ACK batch rather than preserving FIFO order
+-   fifo.filter (Ackable fifo classified)
++   (fifo.filter (Ackable fifo classified)).reverse
+
+mutation discard one uncommitted receipt after a partial ACK
+-   else expected.drop batch.length
++   else expected.drop (batch.length + 1)
+
+mutation flush retains the records of the head token
+-   | head :: _ => some (pending.filter (fun cap => decide (token cap ≠ token head)), token head)
++   | head :: _ => some (pending.filter (fun cap => decide (token cap = token head)), token head)

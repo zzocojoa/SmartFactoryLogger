@@ -1,0 +1,98 @@
+# Each replacement applies only to a temporary candidate model after the fix.
+mutation restore trace cap at registered stage
+detects NoSpuriousCap
+only shipped-latin1
+- StageAllows == Bytes <= MetadataLimit
++ StageAllows == Bytes <= TraceLimit
+
+mutation restore trace cap at final commit
+detects NoSpuriousCap
+only shipped-latin1
+- CommitAllows == Bytes <= MetadataLimit
++ CommitAllows == Bytes <= TraceLimit
+
+mutation restore trace cap at reopen registration
+detects NoSpuriousCap
+only shipped-latin1
+- ReopenAllows == Bytes <= MetadataLimit
++ ReopenAllows == Bytes <= TraceLimit
+
+mutation restore trace cap at independent commit index
+detects NoSpuriousCap
+only shipped-latin1
+- IndexAllows == Bytes <= MetadataLimit
++ IndexAllows == Bytes <= TraceLimit
+
+mutation restore trace cap at independent metadata read
+detects NoSpuriousCap
+only shipped-latin1
+- ValidateAllows == Bytes <= MetadataLimit
++ ValidateAllows == Bytes <= TraceLimit
+
+mutation add forbidden initial trace-size refusal
+detects NoSpuriousCap
+only shipped-latin1
+- /\ c'=[c EXCEPT !.pc="initialVerify", !.liveStage=TRUE, !.created=TRUE, !.fileVersion=1]
++ /\ c'=[c EXCEPT !.pc=IF Bytes>TraceLimit THEN "errorClear" ELSE "initialVerify",
++                  !.capRejected=IF Bytes>TraceLimit THEN "initial" ELSE "none",
++                  !.liveStage=TRUE, !.created=TRUE, !.fileVersion=1]
+
+mutation remove independent metadata extent upper bound
+detects SizeBound
+only metadata-above-validate
+- IndexAllows == Bytes <= MetadataLimit
++ IndexAllows == TRUE
+
+mutation corrupt runtime mutex owner
+detects TypeOK
+only trace-below
+- /\ c'=[c EXCEPT !.task=c.pc, !.pc="budgetLock"] /\ lock'=1
++ /\ c'=[c EXCEPT !.task=c.pc, !.pc="budgetLock"] /\ lock'=3
+
+mutation ignore existing aggregate CSV occupancy
+detects BudgetSafe
+only aggregate-above
+- /\ IF charged + amount <= MetadataLimit
++ /\ IF amount <= MetadataLimit
+
+mutation use full trace read against small original stage credit
+detects CreditOwned
+only tiny-original-credit
+-                  !.commitRequest=Bytes+1, !.commitOwner="stage"]
++                  !.commitRequest=TraceLimit+1, !.commitOwner="stage"]
+
+mutation retain decoded-source read credit across queued retry
+detects CreditOwned
+only peer-pressure
+-  \/ Release("releaseRetry","retryPending",TRUE,TRUE)
++  \/ Release("releaseRetry","retryPending",FALSE,TRUE)
+
+mutation append metadata evidence after failed identity check
+detects IdentitySafe
+only commit-identity
+- /\ c'=[c EXCEPT !.pc=IF c.failure#"none" \/ Fault \in {"closeBefore","closeAfter"}
++ /\ c'=[c EXCEPT !.pc=IF Fault \in {"closeBefore","closeAfter"}
+
+mutation claim verified despite validator hash failure
+detects CleanTruthful
+only validation-hash
+-                  !.verified=(c.stopClean /\ ~c.runtimeError /\ c.reopened /\ c.indexed /\ c.validationVerified)]
++                  !.verified=(c.reopened /\ c.indexed)]
+
+mutation report clean close before returning live workspace credit
+detects CleanTruthful
+only trace-below
+- /\ c'=[c EXCEPT !.pc="releaseUpdate", !.liveRead=FALSE, !.liveStage=FALSE, !.receipt=TRUE]
++ /\ c'=[c EXCEPT !.pc="closeCSV", !.liveRead=FALSE, !.liveStage=FALSE, !.receipt=TRUE]
+
+mutation embed whole metadata in trace record
+detects TraceSmall
+only shipped-latin1
+-                  !.traceBytes=IF Fault="append" THEN 0 ELSE TraceEnvelope,
++                  !.traceBytes=IF Fault="append" THEN 0 ELSE Bytes,
+
+mutation closeout never advances to reopen
+detects Progress
+only trace-below
+- /\ c'=[c EXCEPT !.pc="reopenCap", !.closed=TRUE,
++ /\ c'=[c EXCEPT !.pc="closeCSV", !.closed=TRUE,

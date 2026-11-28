@@ -11,7 +11,7 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 
 from backend import app as backend_app
-from backend.FacilityData.repository import CSVLoggerService
+from backend.FacilityData.repository import CSVEventEnvelope, CSVLoggerService
 from backend.FacilityData.schemas import FactoryData
 
 
@@ -238,8 +238,8 @@ class CSVLoggerRuntimeTests(unittest.TestCase):
         enqueue_entered = threading.Event()
         release_enqueue = threading.Event()
 
-        class BlockingQueue(queue.Queue[FactoryData | None]):
-            def put_nowait(self, item: FactoryData | None) -> None:
+        class BlockingQueue(queue.Queue[CSVEventEnvelope | None]):
+            def put_nowait(self, item: CSVEventEnvelope | None) -> None:
                 if item is not None:
                     enqueue_entered.set()
                     release_enqueue.wait(timeout=1.0)
@@ -249,6 +249,7 @@ class CSVLoggerRuntimeTests(unittest.TestCase):
         service.queue = BlockingQueue(maxsize=10)
         service.running = True
         data = create_factory_data()
+        data.plc_source_age_ms = 42.0
         stop_result: list[bool] = []
 
         enqueue_thread = threading.Thread(target=service.enqueue, args=(data,))
@@ -264,7 +265,10 @@ class CSVLoggerRuntimeTests(unittest.TestCase):
         stop_thread.join(timeout=1.0)
 
         self.assertEqual(stop_result, [True])
-        self.assertIs(service.queue.get_nowait(), data)
+        envelope = service.queue.get_nowait()
+        self.assertIsInstance(envelope, CSVEventEnvelope)
+        self.assertEqual(dict(FactoryData.model_validate_json(envelope.payload)), dict(data))
+        self.assertEqual(envelope.producer_seq, 1)
         self.assertIsNone(service.queue.get_nowait())
 
     def test_csv_logger_drop_count_increments_on_full_queue(self) -> None:
@@ -478,27 +482,37 @@ class CSVLoggerRuntimeTests(unittest.TestCase):
                 csv_v2_enabled=True,
             )
             service.start()
-            service.enqueue(create_factory_data())
-            deadline = time.time() + 2.0
-            while service._current_v2_csv_path is None and time.time() < deadline:
-                time.sleep(0.01)
-            csv_path = service._current_v2_csv_path
-            self.assertIsNotNone(csv_path)
-            assert csv_path is not None
-            metadata_path = csv_path.with_suffix(".metadata.json")
-            payload = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
-            payload["spot_observation_fact_manifest"] = {
-                "row_count": 1,
-                "sha256": "unsafe-stale-hash",
-            }
-            metadata_path.write_text(json.dumps(payload), encoding="utf-8")
+            try:
+                service.enqueue(create_factory_data())
+                deadline = time.monotonic() + 2.0
+                while service.get_runtime_state()["pending_event_count"] and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertEqual(service.get_runtime_state()["pending_event_count"], 0)
+                csv_path = service._current_v2_csv_path
+                self.assertIsNotNone(csv_path)
+                assert csv_path is not None
+                original_csv = csv_path.read_bytes()
+                metadata_path = csv_path.with_suffix(".metadata.json")
+                payload = json.loads(metadata_path.read_text(encoding="utf-8-sig"))
+                self.assertIn("spot_observation_fact_manifest", payload)
+                original_open = Path.open
+                denied = []
 
-            with patch.object(
-                service,
-                "refresh_spot_observation_fact_manifest_for_csv",
-                return_value=None,
-            ):
-                self.assertFalse(service.stop(timeout_sec=2.0))
+                def deny_closeout_read(path, mode="r", *args, **kwargs):
+                    if path == metadata_path and mode == "rb" and not service.running and not denied:
+                        denied.append(path)
+                        raise PermissionError("injected final metadata read failure")
+                    return original_open(path, mode, *args, **kwargs)
+
+                # Fail the real refresh read, without changing the owned file
+                # behind its receipt or replacing the refresh implementation.
+                with patch.object(Path, "open", deny_closeout_read):
+                    self.assertFalse(service.stop(timeout_sec=2.0))
+                self.assertEqual(denied, [metadata_path])
+                self.assertEqual(csv_path.read_bytes(), original_csv)
+            finally:
+                if service.running:
+                    service.stop(timeout_sec=2.0)
 
             closeout_payload = json.loads(
                 metadata_path.read_text(encoding="utf-8")

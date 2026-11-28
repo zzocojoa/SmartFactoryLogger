@@ -1,0 +1,1255 @@
+{
+  "schema": "sfl-remaining-code-document-audit-v8",
+  "checked_at": "2026-10-29T12:19:01.602947+09:00",
+  "scope": "Actual source and evidence review; documentation only. Existing Task 4.2 product/test changes preserved.",
+  "base_head": "9f0757667639ae186951e44da59db2fb8ecd799e",
+  "branch": "codex/production-release-risk-validation-20261010",
+  "documents": [
+    {
+      "path": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "sha256": "d2a034e634f37899788723fd750572609ca9bafb3093ba62dcf49731620cfecf"
+    },
+    {
+      "path": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "sha256": "c23f379319ab26357fe108204805837c9f8659b663bf27ccb8eab4cb812e93e3"
+    },
+    {
+      "path": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "sha256": "489fe34d4fb2c6dfa599b53d1482a5501fa2dbb78c43f56c23915d7030a57c80"
+    }
+  ],
+  "task_file_sha256": "8a14d96fbc2dcf1d14a1d759aefa133e1f3f72fb5b73c88f40bff3b7d054c9db",
+  "subtask_counts": {
+    "done": 12,
+    "in-progress": 1,
+    "pending": 32
+  },
+  "remaining_count": 33,
+  "remaining_subtasks": [
+    {
+      "id": "4.2",
+      "title": "이미지 초기 reader 닫기 불확실성 검증",
+      "status": "in-progress"
+    },
+    {
+      "id": "4.3",
+      "title": "이미지 owner 교체 중 이전 정리 실패 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.1",
+      "title": "spool append 직전 파일 교체 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.2",
+      "title": "spool unlink 직전 파일 교체 검증",
+      "status": "pending"
+    },
+    {
+      "id": "5.3",
+      "title": "spool 삭제 실패 재시도와 잔량 일치",
+      "status": "pending"
+    },
+    {
+      "id": "6.1",
+      "title": "journal 초기화 도중 시작 취소 검증",
+      "status": "pending"
+    },
+    {
+      "id": "6.2",
+      "title": "비-poll producer만 남은 재시작 검증",
+      "status": "pending"
+    },
+    {
+      "id": "6.3",
+      "title": "실제 owner로 부분 시작 오류 마감 검증",
+      "status": "pending"
+    },
+    {
+      "id": "7.1",
+      "title": "온도 fact 읽기 scratch 예약 보완",
+      "status": "pending"
+    },
+    {
+      "id": "7.2",
+      "title": "sidecar와 임시 metadata 사본 비용 반영",
+      "status": "pending"
+    },
+    {
+      "id": "7.3",
+      "title": "이력 인덱스·Python 객체 비용 별도 계측",
+      "status": "pending"
+    },
+    {
+      "id": "7.4",
+      "title": "접수 전 직렬화·잠금 지연과 수집 연속성 확인",
+      "status": "pending"
+    },
+    {
+      "id": "8.1",
+      "title": "온도 생산 경계와 제외·거절 ID 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.2",
+      "title": "이미지 생산·정책 제외·거절 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.3",
+      "title": "required 출력별 상태와 evidence pending 연결",
+      "status": "pending"
+    },
+    {
+      "id": "8.4",
+      "title": "독립 validator에서 실제 파일·ID·내용 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.5",
+      "title": "종료 경계·drain·세대별 manifest 대조",
+      "status": "pending"
+    },
+    {
+      "id": "8.6",
+      "title": "추적 한도·legacy·증거 부족의 정직한 판정",
+      "status": "pending"
+    },
+    {
+      "id": "9.1",
+      "title": "설정·build·도구 식별과 공개 계약 정의",
+      "status": "pending"
+    },
+    {
+      "id": "9.2",
+      "title": "현재 가용성·복구·과거 무결성 API/소비부 연결",
+      "status": "pending"
+    },
+    {
+      "id": "9.3",
+      "title": "화면에서 freshness와 저장 실패 구분",
+      "status": "pending"
+    },
+    {
+      "id": "9.4",
+      "title": "새 관측과 반복 참조의 10대10 계약 검증",
+      "status": "pending"
+    },
+    {
+      "id": "9.5",
+      "title": "진단 참고값과 운영 budget의 호환 판정",
+      "status": "pending"
+    },
+    {
+      "id": "10.1",
+      "title": "17개 명세의 기대 결과별 증거 대응표 작성",
+      "status": "pending"
+    },
+    {
+      "id": "10.2",
+      "title": "미충족 경계만 하나씩 보완",
+      "status": "pending"
+    },
+    {
+      "id": "10.3",
+      "title": "계약·상태 전파·민감정보 최종 검토",
+      "status": "pending"
+    },
+    {
+      "id": "11.1",
+      "title": "최종 소스의 전체 health 실행",
+      "status": "pending"
+    },
+    {
+      "id": "11.2",
+      "title": "변경 검증 도구의 독립 검사 실행",
+      "status": "pending"
+    },
+    {
+      "id": "11.3",
+      "title": "최종 프런트·backend·NSIS 산출물 생성과 검산",
+      "status": "pending"
+    },
+    {
+      "id": "11.4",
+      "title": "격리 설치·기동·정상 종료 및 데이터 보존 검증",
+      "status": "pending"
+    },
+    {
+      "id": "12.1",
+      "title": "master 통합 전 변경과 승인 범위 검토",
+      "status": "pending"
+    },
+    {
+      "id": "12.2",
+      "title": "master 통합과 영향 검사",
+      "status": "pending"
+    },
+    {
+      "id": "12.3",
+      "title": "원격 반영과 최종 완료 기록",
+      "status": "pending"
+    }
+  ],
+  "additional_issue": {
+    "id": "A01",
+    "included_in_33": false,
+    "status": "Existing isolated reproduction matches current Configuration manager source; register implementation scope and verify fix"
+  },
+  "sources": [
+    {
+      "path": "backend/Configuration/Configuration_DB_Manager.py",
+      "sha256": "6268cf4e44f7e62c0794a43df2abf0a4847b515e4db72d84fe10ccbeaaaeae58",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/Configuration/service.py",
+      "sha256": "d8eccd80544419def2310e1153be743d9ebd3cb7b93c5bc59f90b9b520016f24",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/FacilityData/drivers/spot_api.py",
+      "sha256": "8ea6a04a8da0447a34fd79d45b775d3b96ce3e2225ff0953a07d45ff6da4ff49",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/FacilityData/metadata_publication.py",
+      "sha256": "52cffa57d16f754577865d0f2bcdff22fa688e8b5c0b62aebae9bbf44c083ad4",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/FacilityData/persistence_validation.py",
+      "sha256": "f1cc19aa72897714a424650aedaac84e9b36dee154825bf3674aa3429dfe3085",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/FacilityData/repository.py",
+      "sha256": "a04c3beaa84c0db171f91d6426cd07688e43c02fe8864e6cf199634d51a44ecc",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/FacilityData/service.py",
+      "sha256": "6c0effd844fe899aa4b6f3d5605784def85c461a93389b5ff3928685d7a5528a",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/FacilityData/spot_image_fact.py",
+      "sha256": "3997f6441337c9b6752ff3558f739e8ca2c327df5e4c3020188f24ef6611027b",
+      "same_as_r7": false
+    },
+    {
+      "path": "backend/FacilityData/spot_observation_fact.py",
+      "sha256": "a1e4cb3805cc087170bee0a0c499aeed7b1ec9fce29ec1fdd09a2dd723b2e9ce",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/FacilityData/spot_observation_queue.py",
+      "sha256": "f14f040d68740c96b1da735c3d349f61da86f200c8d5fbc657557f58c1a6add8",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/tests/test_csv_image_startup.py",
+      "sha256": "b5c7353c43af3686baf872d17abda9f2b41d3102741b894b5c513803c958eb30",
+      "same_as_r7": false
+    },
+    {
+      "path": "backend/tests/test_csv_logger_service.py",
+      "sha256": "553e8cd0de1d0b7eca774100a6a1e1bb5a6792b8a99a02f381e5c686de3838a0",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/tests/test_spot_api.py",
+      "sha256": "8c2013fccf1ad1205a6faf29a5e96f40ddbc73c2e56034807376f371f54c4ee8",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/tests/test_spot_image_retention.py",
+      "sha256": "b9c1a1f20b5a56b1f7d24894f9384f2bb6778a8fc5699387163e9caccaa65c4b",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/tests/test_temperature_fact_queue.py",
+      "sha256": "797a779832bb6180af0aaf6e77f39a27bb4dd7c8c6e6d72e4060d7b935f8fb8e",
+      "same_as_r7": true
+    },
+    {
+      "path": "backend/tests/test_temperature_followup_polling.py",
+      "sha256": "a59d9d5de2ea2383e99c34441d5601679330c330f2f48bae15c8dfcc56289e42",
+      "same_as_r7": true
+    },
+    {
+      "path": "frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx",
+      "sha256": "da38bf290bb3e51411814819872837dadcf7bc010ece4fabaa87d466730c062f",
+      "same_as_r7": true
+    },
+    {
+      "path": "frontend/src/domains/FacilityData/hooks/useSpotViewModelEffects.test.ts",
+      "sha256": "b5ee8f64951aaef50f43a97da722cc712084153bb672eca632384a93d015d29a",
+      "same_as_r7": true
+    },
+    {
+      "path": "frontend/src/domains/Observability/hooks/useSystemViewModel.health.ts",
+      "sha256": "a783b8f44d690f82c7516e748fe820c441ca52d143ee3ec39b907540e8098c9b",
+      "same_as_r7": true
+    },
+    {
+      "path": "package.json",
+      "sha256": "dcfe861125c379e9b7cea8bd1ce288d64733a32c50f7effee76ece9c2a7581b9",
+      "same_as_r7": true
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "cbb9cd3a1faf049f78a6dbc42f0eeb42960f8296f375926ad92f9b4b8db2c28a",
+      "same_as_r7": true
+    },
+    {
+      "path": "scripts/deploy.ps1",
+      "sha256": "76fd4b70a143224b8997a8b902fb5099a4922f3152cf16fa8ddd2949f4cdeb50",
+      "same_as_r7": true
+    },
+    {
+      "path": "scripts/field-v1028/field_operational_assessment.py",
+      "sha256": "06db4693038e827e9bfb3187ee976f814679c30d36b830185932ee2e2685cd06",
+      "same_as_r7": true
+    },
+    {
+      "path": "scripts/run_backend_unittest.cjs",
+      "sha256": "205e3e3251ba716678c3b8fd57822b8dd11688a35bfbb3ea050c98450677c0a8",
+      "same_as_r7": true
+    },
+    {
+      "path": "scripts/validate_spot_image_files.py",
+      "sha256": "217aef8d7f407666afc566de2a23d6563da516069e3ebadfd9434fff4e3e7eba",
+      "same_as_r7": true
+    }
+  ],
+  "in_progress_4_2": {
+    "status": "in-progress",
+    "uncommitted_product": "backend/FacilityData/spot_image_fact.py",
+    "uncommitted_test": "backend/tests/test_csv_image_startup.py",
+    "evidence": [
+      {
+        "receipt": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-red-r1-exit.json",
+        "sha256": "212a66fcd117f84780c82168db61f9ec245d5a793e1d1af70bf65f71dda49dcb",
+        "log": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-red-r1.log",
+        "log_sha256": "d600612259d220a04aa657df99e38b84c1fdd08bb61ec3aaed3cc971f04b12af",
+        "exit_code": 1,
+        "test_targets": "backend.tests.test_csv_image_startup.CsvImageStartupTests.test_initial_reader_close_failure_preserves_resource_and_manual_state",
+        "current_source_comparison": [
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py",
+            "match": false
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_image_startup.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\metadata_publication.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_logger_service.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_fact_queue.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\pyproject.toml",
+            "match": true
+          }
+        ],
+        "summary": [
+          "Ran 1 test in 0.049s",
+          "FAILED (failures=4)"
+        ]
+      },
+      {
+        "receipt": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-green-r1-exit.json",
+        "sha256": "67266213907e3c848f3c91bf4a096a44805edb156455ee329776c6f184eba023",
+        "log": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-green-r1.log",
+        "log_sha256": "f5e36007a4a26d1795da6e7de27d1b8bf6f8b950c4faeab47a57d2e9989e3be2",
+        "exit_code": 0,
+        "test_targets": "backend.tests.test_csv_image_startup.CsvImageStartupTests.test_initial_reader_close_failure_preserves_resource_and_manual_state",
+        "current_source_comparison": [
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_image_startup.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\metadata_publication.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_logger_service.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_fact_queue.py",
+            "match": true
+          },
+          {
+            "path": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\pyproject.toml",
+            "match": true
+          }
+        ],
+        "summary": [
+          "Ran 1 test in 0.046s",
+          "OK"
+        ]
+      }
+    ],
+    "remaining": [
+      "Actual worker retains unresolved reader owner",
+      "Real reservation lifetime and generation/path provenance",
+      "Restart and clean shutdown/status guards",
+      "Read failure plus cleanup failure",
+      "Affected regression and static checks on final implementation"
+    ],
+    "static_observation": "bind_destination_probe_generation assigns config_generation before checking uncertainty; verify actual service guards and failed-generation preservation together"
+  },
+  "historical_4_1": {
+    "path": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.1-image-initial-reader-verification.json",
+    "sha256": "77a9a2dc6f2333ac3fea3554a520083c358a2124f09e05a93071ad0400ecdba6",
+    "regression_tests": 387,
+    "skipped": 0,
+    "exit_code": 0,
+    "log_receipts_verified": true,
+    "applies_to_current_4_2_worktree": false
+  },
+  "fixture": {
+    "path": "C:\\Users\\user\\Downloads\\Codex_Temperature_20260909_Goal_Package\\fixtures\\F01_startup_and_poll1.csv",
+    "bytes": 1303015,
+    "sha256": "bab8f61354124b5fdfa155abdb289255a2514fb710f4fa5e23a7e43418dec4b4",
+    "rows": 940,
+    "purpose": "Original response inputs for initialization-versus-poll/publication/CSV progress test",
+    "user_action_required": false
+  },
+  "frontend_observation_persistence_matches": [],
+  "historical_reproductions": {
+    "interval": {
+      "path": ".tmp_data_quality_audit_20261028/interval-probe.json",
+      "sha256": "96287daf565596e46d1b8adc373a5c11585118f0d93f04350d4d9584f8e96727",
+      "relevant_source_matches": true
+    },
+    "poll_failures": {
+      "path": ".tmp_data_quality_audit_20261028/failure-recheck.log",
+      "sha256": "032955f6edf909e180f9800e93efa1166c357e5bcf1ddfb39e901d1b6e496964",
+      "test_source_matches": true
+    }
+  },
+  "links": [
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r8.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r8.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r7.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r7.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "http-persistence-taskmaster-progress-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-taskmaster-progress-20261028.report.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.taskmaster/tasks/tasks.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\tasks\\tasks.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\01-plan\\features\\http-persistence-taskmaster-20261028.plan.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../01-plan/features/http-persistence-integrity.plan.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\01-plan\\features\\http-persistence-integrity.plan.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "http-persistence-taskmaster-progress-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-taskmaster-progress-20261028.report.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_image_fact.py#L603",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_image_fact.py#L645",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_image_fact.py#L803",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L776",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L969",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L763",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L595",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L569",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4664",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4631",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4670",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/tests/test_csv_image_startup.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_image_startup.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/tests/test_spot_image_retention.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_spot_image_retention.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/tests/test_temperature_fact_queue.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_fact_queue.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/tests/test_spot_api.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.2-image-reader-close-red-r1.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-red-r1.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.2-image-reader-close-green-r1.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-green-r1.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.2-image-reader-close-green-r1-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-green-r1-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_image_fact.py#L314",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_image_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L788",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L1038",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L1132",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/repository.py#L2505",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/repository.py#L1904",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/repository.py#L1861",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\repository.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_observation_queue.py#L286",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_queue.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/persistence_validation.py#L900",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\persistence_validation.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L3100",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../scripts/validate_spot_image_files.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\validate_spot_image_files.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/tests/test_csv_logger_service.py#L4710",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_csv_logger_service.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/service.py#L608",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\service.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../frontend/src/domains/FacilityData/components/widgets/SpotWidget.tsx",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\frontend\\src\\domains\\FacilityData\\components\\widgets\\SpotWidget.tsx"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../frontend/src/domains/Observability/hooks/useSystemViewModel.health.ts",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\frontend\\src\\domains\\Observability\\hooks\\useSystemViewModel.health.ts"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../scripts/field-v1028/field_operational_assessment.py",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\field-v1028\\field_operational_assessment.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../frontend/src/domains/FacilityData/hooks/useSpotViewModelEffects.test.ts",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\frontend\\src\\domains\\FacilityData\\hooks\\useSpotViewModelEffects.test.ts"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../scripts/deploy.ps1",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\deploy.ps1"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../package.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\package.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/tests/test_temperature_followup_polling.py#L54",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_followup_polling.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L3075",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/spot_observation_fact.py#L45",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\spot_observation_fact.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.tmp_data_quality_audit_20261028/failure-recheck.log",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.tmp_data_quality_audit_20261028\\failure-recheck.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.1-image-initial-reader-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.1-image-initial-reader-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "C:/Users/user/Downloads/Codex_Temperature_20260909_Goal_Package/fixtures/F01_startup_and_poll1.csv",
+      "resolved": "C:\\Users\\user\\Downloads\\Codex_Temperature_20260909_Goal_Package\\fixtures\\F01_startup_and_poll1.csv"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/tests/test_temperature_fact_queue.py#L1677",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\tests\\test_temperature_fact_queue.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../scripts/run_backend_unittest.cjs",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\scripts\\run_backend_unittest.cjs"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r6.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r6.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/Configuration/Configuration_DB_Manager.py#L383",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\Configuration\\Configuration_DB_Manager.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/Configuration/Configuration_DB_Manager.py#L475",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\Configuration\\Configuration_DB_Manager.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/Configuration/service.py#L703",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\Configuration\\service.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.tmp_data_quality_audit_20261028/interval-probe.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.tmp_data_quality_audit_20261028\\interval-probe.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.tmp_data_quality_audit_20261028/recheck-source-hashes.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.tmp_data_quality_audit_20261028\\recheck-source-hashes.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/service.py#L161",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\service.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../backend/FacilityData/drivers/spot_api.py#L4558",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\backend\\FacilityData\\drivers\\spot_api.py"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r8.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r8.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "target": "../V2/05_운영_배포/operating_rollback_baseline.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\V2\\05_운영_배포\\operating_rollback_baseline.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "../01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\01-plan\\features\\http-persistence-taskmaster-20261028.plan.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/u01-completion-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\u01-completion-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.1-completion-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.1-completion-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.2-completion-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.2-completion-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-count-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-shared-count-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-bytes-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-shared-bytes-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-previous-pressure-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-previous-pressure-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-shared-occupancy-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-shared-occupancy-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-return-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-path-return-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-path-recovery-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-path-recovery-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-idle-retirement-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-idle-retirement-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-limit-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-owner-limit-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-owner-retention-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-owner-retention-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-destination-alias-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-destination-alias-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "http-persistence-integrity-remaining-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-integrity-remaining-20261028.report.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-stopped-owner-boundary-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-stopped-owner-boundary-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-spool-handoff-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-spool-handoff-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.3-completion-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.3-completion-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-retired-manifest-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-retired-manifest-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-identity-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-manifest-identity-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-csv-destination-closeout-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-csv-destination-closeout-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-manifest-bytes-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-manifest-bytes-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-red.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-destination-history-red.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-regression.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-destination-history-regression.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-destination-history-regression-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-destination-history-regression-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261028-r3.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261028-r3.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-all-destinations-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-all-destinations-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-history-prefix-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-history-prefix-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-root-token-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-root-token-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-publication-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-publication-concurrency-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-publication-concurrency-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-r4-targeted.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\remaining-audit-r4-targeted.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/remaining-audit-r4-targeted-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\remaining-audit-r4-targeted-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "http-persistence-integrity-remaining-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-integrity-remaining-20261028.report.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261028-r4.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261028-r4.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/2.4-completion-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\2.4-completion-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-regression.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.1-sidecar-regression.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-regression-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.1-sidecar-regression-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "http-persistence-integrity-remaining-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-integrity-remaining-20261028.report.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261028-r5.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261028-r5.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-sidecar-refresh-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.1-sidecar-refresh-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.1-completion-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.1-completion-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-idle-red.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-idle-red.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-idle-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-idle-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-foreign-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-foreign-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-readback-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-readback-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-red.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-update-red.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-red-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-update-red-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-update-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-replacement-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-update-replacement-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-red.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-existing-access-red.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-red-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-existing-access-red-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-existing-access-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-existing-access-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-continuous-uncertainty-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-continuous-uncertainty-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-initial-close-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-initial-close-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-initial-write-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-initial-write-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staged-close-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-staged-close-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "http-persistence-integrity-remaining-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-integrity-remaining-20261028.report.md"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staged-write-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-staged-write-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-create-race-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-create-race-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-budget-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-budget-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-reopen-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-reopen-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-enroll-retry-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-enroll-retry-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-enroll-close-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-enroll-close-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-enroll-change-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-enroll-change-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-enroll-budget-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-enroll-budget-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-read-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-update-read-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-refresh-read-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-refresh-read-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-closed-range-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-closed-range-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-range-retire-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-range-retire-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staging-collision-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-staging-collision-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-update-boundaries-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-update-boundaries-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-final-replace-investigation.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-final-replace-investigation.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-handle-publication-regression-r2.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-handle-publication-regression-r2.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-handle-publication-regression-r2-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-handle-publication-regression-r2-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-handle-publication-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-handle-publication-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-unregistered-metadata-read-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-unregistered-metadata-read-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-native-acquisition-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-native-acquisition-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-staging-budget-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-staging-budget-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.2-sidecar-initial-cap-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.2-sidecar-initial-cap-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/3.3-sidecar-validator-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\3.3-sidecar-validator-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.1-image-initial-reader-verification.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.1-image-initial-reader-verification.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.2-image-reader-close-red-r1.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-red-r1.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.2-image-reader-close-green-r1.log",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-green-r1.log"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "C:/Users/user/Desktop/SmartFactory/U01_20261028_ed706747/4.2-image-reader-close-green-r1-exit.json",
+      "resolved": "C:\\Users\\user\\Desktop\\SmartFactory\\U01_20261028_ed706747\\4.2-image-reader-close-green-r1-exit.json"
+    },
+    {
+      "document": "docs/04-report/http-persistence-taskmaster-progress-20261028.report.md",
+      "target": "../../.taskmaster/reports/remaining-code-audit-20261029-r8.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-code-audit-20261029-r8.json"
+    },
+    {
+      "document": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "target": "../../04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-integrity-remaining-20261028.report.md"
+    },
+    {
+      "document": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "target": "../../04-report/http-persistence-integrity-remaining-20261028.report.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\04-report\\http-persistence-integrity-remaining-20261028.report.md"
+    },
+    {
+      "document": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "target": "http-persistence-integrity.plan.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\docs\\01-plan\\features\\http-persistence-integrity.plan.md"
+    },
+    {
+      "document": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "target": "../../../.taskmaster/docs/remaining-work.prd.md",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\docs\\remaining-work.prd.md"
+    },
+    {
+      "document": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "target": "../../../.taskmaster/tasks/tasks.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\tasks\\tasks.json"
+    },
+    {
+      "document": "docs/01-plan/features/http-persistence-taskmaster-20261028.plan.md",
+      "target": "../../../.taskmaster/reports/remaining-plan-validation.json",
+      "resolved": "C:\\Users\\user\\Documents\\GitHub\\SmartFactoryLogger\\v2_next\\.taskmaster\\reports\\remaining-plan-validation.json"
+    }
+  ],
+  "preservation": {
+    "protected_file_sha256": "7e8140c3935ceced7cda34814f03b45d2c247ffbba84b52e960e1e14ed7cd602",
+    "protected_stash": "f470f32d650badc72d684e79a0cdd2fd0dbb32b6",
+    "r7_sha256": "9031b43c4c1a5127826d8e8442835a1b1dbb0203b63cfa26d3cfc06e6c247d6a"
+  },
+  "checks": {
+    "remaining_ids_exactly_match_tasks": true,
+    "source_hashes_checked": 25,
+    "local_links_checked": 154,
+    "fixture_identity": true,
+    "existing_test_logs_and_receipts": true,
+    "diff_check_exit": 0
+  },
+  "limitations": [
+    "No new product/test edits during document audit",
+    "No new tests, full health, build or isolated installer validation",
+    "No server actions, backup, deployment, Git integration or remote ref refresh",
+    "Task 4.2 is partial; active U01-U09 goal is not complete"
+  ]
+}

@@ -1,0 +1,81 @@
+mutation advance twice the bytes actually read
+detects TypeOK
+only one
+-            /\ r' = [r EXCEPT !.pos = @ + r.block, !.block = 0, !.pc = "read"]
++            /\ r' = [r EXCEPT !.pos = @ + 2*r.block, !.block = 0, !.pc = "read"]
+
+mutation original unreserved recovery read
+detects BudgetCovered
+only full
+-          /\ r' = [r EXCEPT !.pc = IF r.writerManual THEN "publish" ELSE "reserve",
++          /\ r' = [r EXCEPT !.pc = IF r.writerManual THEN "publish" ELSE "open", !.grant = Scratch,
+
+mutation deny useful positive partial capacity
+detects GrantPolicy
+only partial
+-                IF Scratch = 0 \/ Budget > charged
++                IF charged + Scratch <= Budget
+
+mutation hash one byte twice
+detects ReadOrder
+only one
+-         /\ r' = [r EXCEPT !.hashed = @ \o [i \in 1..r.block |-> r.pos+i], !.pc = "advance"]
++         /\ r' = [r EXCEPT !.hashed = @ \o [i \in 1..r.block |-> r.pos], !.pc = "advance"]
+
+mutation traceback retains failing hash block after cleanup
+detects CleanupOrder
+only hash-error
+-            /\ r' = [r EXCEPT !.block = 0, !.writerManual = @ \/ r.error = "runtime", !.pc = "release"]
++            /\ r' = [r EXCEPT !.writerManual = @ \/ r.error = "runtime", !.pc = "release"]
+
+mutation reservation remains owned after release
+detects NoScratchLeak
+only one
+-            /\ r' = [r EXCEPT !.reserved = 0, !.pc = "publish"]
++            /\ r' = [r EXCEPT !.pc = "publish"]
+
+mutation budget exception falls through RuntimeError manual handling
+detects RetryNotManual
+only full
+-            /\ r' = [r EXCEPT !.queueManual = r.error = "runtime", !.verified = r.error = "none",
++            /\ r' = [r EXCEPT !.queueManual = r.error \in {"runtime","denied"}, !.verified = r.error = "none",
+
+mutation probe truncates original file
+detects StableOriginal
+only one
+- Open == /\ r.pc = "open"
+-         /\ r' = [r EXCEPT !.handle = TRUE, !.pc = "read"]
+-         /\ UNCHANGED <<peer,charged,lock,stop,original>>
++ Open == /\ r.pc = "open"
++         /\ r' = [r EXCEPT !.handle = TRUE, !.pc = "read"]
++         /\ original' = <<>> /\ UNCHANGED <<peer,charged,lock,stop>>
+
+mutation mark mismatched bytes verified
+detects VerifiedSafe
+only prefix-error
+-            /\ r' = [r EXCEPT !.queueManual = r.error = "runtime", !.verified = r.error = "none",
++            /\ r' = [r EXCEPT !.queueManual = r.error = "runtime", !.verified = TRUE,
+
+mutation reopen an uncertain handle on next retry
+detects ManualGate
+only close-error
+-          /\ r' = [r EXCEPT !.pc = IF r.writerManual THEN "publish" ELSE "reserve",
++          /\ r' = [r EXCEPT !.pc = IF r.writerManual THEN "open" ELSE "reserve",
+
+mutation read requested bytes rather than actual grant
+detects BudgetCovered
+only partial
+-         /\ \E n \in 1..Min(r.grant,Remaining):
++         /\ \E n \in 1..Min(Scratch,Remaining):
+
+mutation timer never permits retry after denial
+detects ConditionalProgress
+only full
+-         /\ r' = [r EXCEPT !.due = "ready"]
++         /\ r' = r
+
+mutation stop during backoff never returns
+detects StopReturns
+only full
+-             /\ r' = [r EXCEPT !.pc = "done"]
++             /\ r' = r

@@ -1,0 +1,89 @@
+mutation decrement unresolved twice
+detects TypeOK
+only single1-cap0
+-  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=l.last] ELSE l
++  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-2,!.boundary=l.last] ELSE l
+
+mutation expose late legacy callback boundary
+detects IndependentBoundary
+only mixed3-cap2
+-  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=l.last] ELSE l
++  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=After+request.ticket] ELSE l
+
+mutation forget unresolved decrement
+detects DispositionConservation
+only single1-cap0
+-  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=l.last] ELSE l
++  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.boundary=l.last] ELSE l
+
+mutation freeze fabricates no unresolved callbacks
+detects ClosureAndSnapshotTruth
+only single1-cap0
+-  /\ l'=[l EXCEPT !.closed=TRUE,!.frozen=l.last]
++  /\ l'=[l EXCEPT !.closed=TRUE,!.frozen=l.last,!.pending=0]
+
+mutation permit production after freeze
+detects ClosureAndSnapshotTruth
+only single1-cap0
+-  /\ l'=IF ValidBegin THEN [l EXCEPT !.last=@+1,!.boundary=@+1,!.pending=@+1] ELSE l
+-  /\ t'=IF ValidBegin THEN [t EXCEPT ![request.ticket]=[state |-> "open",generation |-> Generation(request.ticket)]] ELSE t
++  /\ l'=IF request.ticket=l.last-After+1 /\ request.ticket \in Ids THEN [l EXCEPT !.last=@+1,!.boundary=@+1,!.pending=@+1] ELSE l
++  /\ t'=IF request.ticket=l.last-After+1 /\ request.ticket \in Ids THEN [t EXCEPT ![request.ticket]=[state |-> "open",generation |-> Generation(request.ticket)]] ELSE t
+
+mutation forget claimed object consumes range budget
+detects RangeBudget
+only rejected3-cap1
+-  ELSE IF RangeMembers<Cap THEN [l EXCEPT !.counts=counts,!.ranges=Append(@,NewRange(i,s)),!.rangeCount=@+1]
++  ELSE IF Len(l.ranges)<Cap THEN [l EXCEPT !.counts=counts,!.ranges=Append(@,NewRange(i,s)),!.rangeCount=@+1]
+
+mutation merge across configuration generations
+detects RangeTruth
+only rejected3-cap1
+-  /\ LET r==l.ranges[Len(l.ranges)] IN r.last+1=After+i /\ r.status=s /\ r.generation=t[i].generation
++  /\ LET r==l.ranges[Len(l.ranges)] IN r.last+1=After+i /\ r.status=s
+
+mutation allocate range for accepted result
+detects RangeTruth
+only accepted1-cap0
+-  IN IF s="A" THEN [l EXCEPT !.counts=counts]
++  IN IF s="A" THEN [l EXCEPT !.counts=counts,!.ranges=Append(@,NewRange(i,s)),!.rangeCount=@+1]
+
+mutation silently discard overflow without omission
+detects RangePartition
+only single1-cap0
+-  ELSE [l EXCEPT !.counts=counts,!.omitted=@ \cup {i}]
++  ELSE [l EXCEPT !.counts=counts]
+
+mutation count acknowledged range twice
+detects PublicationAccounting
+only mixed3-cap2
+-  /\ l'=IF ValidAck THEN [l EXCEPT !.committed=@+Cardinality(l.claimed.ids),
++  /\ l'=IF ValidAck THEN [l EXCEPT !.committed=@+2*Cardinality(l.claimed.ids),
+
+mutation foreign ticket accepted by settlement body
+detects InvalidRequestsDoNotMutate
+only single1-cap0
+-  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=l.last] ELSE l
+-  /\ t'=IF ValidResolve THEN [t EXCEPT ![request.ticket].state=request.status] ELSE t
++  /\ l'=IF request.ticket \in Born /\ t[request.ticket].state="open" /\ request.status \in Statuses THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=l.last] ELSE l
++  /\ t'=IF request.ticket \in Born /\ t[request.ticket].state="open" /\ request.status \in Statuses THEN [t EXCEPT ![request.ticket].state=request.status] ELSE t
+
+mutation duplicate callback accepted by settlement body
+detects InvalidRequestsDoNotMutate
+only single1-cap0
+-  /\ l'=IF ValidResolve THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=l.last] ELSE l
+-  /\ t'=IF ValidResolve THEN [t EXCEPT ![request.ticket].state=request.status] ELSE t
++  /\ l'=IF request.ticket \in Born /\ request.owner /\ request.status \in Statuses THEN [Recorded(request.ticket,request.status) EXCEPT !.pending=@-1,!.boundary=l.last] ELSE l
++  /\ t'=IF request.ticket \in Born /\ request.owner /\ request.status \in Statuses THEN [t EXCEPT ![request.ticket].state=request.status] ELSE t
+
+mutation overwrite claimed identity on retry
+detects ClaimIdentityStable
+only mixed3-cap2
+-  /\ LET chosen==IF l.claimed#NoRange THEN l.claimed ELSE IF Len(l.ranges)>0 THEN Head(l.ranges) ELSE NoRange
++  /\ LET chosen==IF Len(l.ranges)>0 THEN Head(l.ranges) ELSE l.claimed
+
+mutation forget lock release path for callback
+detects CallsReturn
+only single1-cap0
+-  /\ lock \in {"r1","r2"} /\ request.op="resolve"
++  /\ lock="missing-callback-owner" /\ request.op="resolve"

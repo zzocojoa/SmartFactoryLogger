@@ -1,0 +1,71 @@
+mutation invalid transition mutex
+detects TypeOK
+only lazy
+- /\ c.pc="createLock" /\ lock=0 /\ lock'=1
++ /\ c.pc="createLock" /\ lock=0 /\ lock'=3
+
+mutation restore strict standalone query
+detects RuntimeAuthority
+only strict-cached
+- IF Query THEN "missing" ELSE "createLock"
++ IF Query THEN "offline" ELSE "createLock"
+
+mutation query incorrectly starts queue
+detects QueryNoBootstrap
+only strict-missing
+- IF Query THEN "missing" ELSE "createLock"
++ IF Query THEN "createLock" ELSE "createLock"
+
+mutation ensure skips queue bootstrap
+detects EnsureBootstrap
+only lazy
+- IF Query THEN "missing" ELSE "createLock"
++ IF Query THEN "missing" ELSE "missing"
+
+mutation worker reads before budget callback binding
+detects WorkerBudget
+only adopt
+- !.pc="read", !.bound=TRUE
++ !.pc="read", !.bound=FALSE
+
+mutation accept nonexistent destination
+detects PathSafe
+only ensure-path
+- !.pc=IF PathMode=2 THEN "done" ELSE "sample"
++ !.pc=IF FALSE THEN "done" ELSE "sample"
+
+mutation publish after root replacement
+detects SummaryStable
+only replaced
+- !.result=IF root=c.captured /\ count=c.before /\ (~Closed \/ AllClosed) THEN "summary" ELSE "pending"
++ !.result=IF (~Closed \/ AllClosed) THEN "summary" ELSE "pending"
+
+mutation ignore undrained prior owners
+detects ClosedGate
+only undrained
+- !.result=IF root=c.captured /\ count=c.before /\ (~Closed \/ AllClosed) THEN "summary" ELSE "pending"
++ !.result=IF root=c.captured /\ count=c.before THEN "summary" ELSE "pending"
+
+mutation stamp wrong owner token
+detects Tokens
+only historical
+- !.token=c.captured, !.tokenCount=c.before
++ !.token=2, !.tokenCount=c.before
+
+mutation final guard accepts replaced root
+detects GuardSafe
+only late-replaced
+- !.guard=(root=c.token /\ count=c.tokenCount /\ AllClosed)
++ !.guard=AllClosed
+
+mutation missing query loops forever
+detects Progress
+only strict-missing
+- c.pc="missing" /\ c'=[c EXCEPT !.pc="done", !.result="pending"]
++ c.pc="missing" /\ c'=[c EXCEPT !.pc="missing", !.result="pending"]
+
+mutation omit strict fallback guard after bootstrap clear
+detects RuntimeAuthority
+only cleared-bootstrap
+- !.pc=IF root=0 THEN "missing" ELSE "capture"
++ !.pc=IF root=0 THEN "offline" ELSE "capture"

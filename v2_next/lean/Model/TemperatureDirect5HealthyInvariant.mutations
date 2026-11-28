@@ -1,0 +1,11 @@
+mutation a healthy data write creates a recovery row
+-   if oldSpool then [.recovery] else if failHere then [.recovery, .uncertain, .failed] else [.data]
++   if oldSpool then [.recovery] else if failHere then [.recovery, .uncertain, .failed] else [.recovery]
+
+mutation an append retains a sealed tail from the previous segment
+-     tailSealed := false
++     tailSealed := s.tailSealed
+
+mutation flushing the head segment keeps its pending records
+-       pending := s.pending.filter (· != token)
++       pending := s.pending.filter (· == token)

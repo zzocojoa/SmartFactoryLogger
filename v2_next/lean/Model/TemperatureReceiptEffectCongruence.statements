@@ -1,0 +1,476 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureReceiptEffectCongruence",
+  "declarations": [
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.ack",
+      "kind": "constructor",
+      "type": "TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "21718853cdd07a9656a08913074835ea72e68c219e854c2ac240273b82c4f635",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.ack.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → (t : TemperatureReceiptEffectCongruence.Action) → t.ctorIdx = 1 → motive TemperatureReceiptEffectCongruence.Action.ack → motive t",
+      "typeHash": "1512a32fcce8abfc425aba9cf00ec9126fd8444b1f08a2184cb5c86e458815f4",
+      "valueHash": "0e13ee7e6a6e33c7191462a11bafcf537123dfcdf9bab542f382af63149fc7f3"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.ack.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureReceiptEffectCongruence.Action.ack = 1",
+      "typeHash": "57625b7afac08c4eedcb18cb09925bd25dd310b861e7a28de88f00ea0d6d0910",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.append",
+      "kind": "constructor",
+      "type": "TemperatureReceiptEnvelope.RecordId → TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "1db93d6f32e1b4c35ce58b73f5c79bb37f465045b18c420cbe7ea6569361d92c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.append.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → (t : TemperatureReceiptEffectCongruence.Action) → t.ctorIdx = 0 → ((id : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append id)) → motive t",
+      "typeHash": "de4bbc2a7aaf77ab9185187dd84cc9a47f1bb06be98414aeac55cb9dfb866086",
+      "valueHash": "d35fb695ca9cc61a4d3024c293d1e582b3747e46a5ae41e9c714d3597646c8e8"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.append.inj",
+      "kind": "theorem",
+      "type": "∀ {id id_1 : TemperatureReceiptEnvelope.RecordId}, TemperatureReceiptEffectCongruence.Action.append id = TemperatureReceiptEffectCongruence.Action.append id_1 → id = id_1",
+      "typeHash": "508f258aa7a5d1dfc41da6284a8be1cdac31363255d1b396abf68f7ff85244d1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.append.injEq",
+      "kind": "theorem",
+      "type": "∀ (id id_1 : TemperatureReceiptEnvelope.RecordId), (TemperatureReceiptEffectCongruence.Action.append id = TemperatureReceiptEffectCongruence.Action.append id_1) = (id = id_1)",
+      "typeHash": "b84a7f7285087d938a5020a9d0a3141b1e26699976d61112b2f9b2f28008a161",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.append.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {id id' : TemperatureReceiptEnvelope.RecordId} → TemperatureReceiptEffectCongruence.Action.append id = TemperatureReceiptEffectCongruence.Action.append id' → (id = id' → P) → P",
+      "typeHash": "7d4376c509918f215bba9e430a565cf8e41eb1c2f8d3417f399fa4420dbc6271",
+      "valueHash": "13c47fc9fb369f8874283709a2e7083e7a47d0a63a60683514ff83aff2ff7f39"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.append.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (id : TemperatureReceiptEnvelope.RecordId), sizeOf (TemperatureReceiptEffectCongruence.Action.append id) = 1 + sizeOf id",
+      "typeHash": "9cf8f7a031bf2f29ce9201140488e2338fd099b41f9d33c39e94babc66d23935",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → (t : TemperatureReceiptEffectCongruence.Action) → ((id : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append id)) → motive TemperatureReceiptEffectCongruence.Action.ack → motive TemperatureReceiptEffectCongruence.Action.flush → motive TemperatureReceiptEffectCongruence.Action.frame → motive t",
+      "typeHash": "d6cde37075635fd2c026052a001aec415d08adb9a7357402c46acd0137f7436d",
+      "valueHash": "29e1b6f66b1957cd6b70bb1cdbab933a218a3608017359b4cca402636c484e54"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → (ctorIdx : Nat) → (t : TemperatureReceiptEffectCongruence.Action) → ctorIdx = t.ctorIdx → TemperatureReceiptEffectCongruence.Action.ctorElimType ctorIdx → motive t",
+      "typeHash": "df6afa9408018077631fb9680df32439ebcd7ff6ea9f40424836a27f8d92ef7f",
+      "valueHash": "ab790bf9c2c48603b791f40aee2dcb33ed09658c14674154e7ac1ad39537d824"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "3d305f7bf14802e3f82b023250b7cd837875d24011f0867db51d70eedde8fda2",
+      "valueHash": "5076aa125d5958c282b58c4821325f99ab08a552583b858c9cf37d93b0873f32"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureReceiptEffectCongruence.Action → Nat",
+      "typeHash": "8e69f09c63e42881adef46cf2bb2d787ebe26aede26bd9e0147ac5afabe71d16",
+      "valueHash": "51117f3ed1eccb642eff11cd645742481fb146edf79376842902ef2f2708555a"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.flush",
+      "kind": "constructor",
+      "type": "TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "21718853cdd07a9656a08913074835ea72e68c219e854c2ac240273b82c4f635",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.flush.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → (t : TemperatureReceiptEffectCongruence.Action) → t.ctorIdx = 2 → motive TemperatureReceiptEffectCongruence.Action.flush → motive t",
+      "typeHash": "dd68202975a103563463b535b34927afe1ca53065b9325538cd9aa46551f85d9",
+      "valueHash": "04dab2e5a4847a5d84c1104427704f7ce90bfbf9223cdbe595972adbb233d0fb"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.flush.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureReceiptEffectCongruence.Action.flush = 1",
+      "typeHash": "ff52b7b9a0f452db3f4fdf71805b5f38a6513e4ad8204710a23a98ff3541f7de",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.frame",
+      "kind": "constructor",
+      "type": "TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "21718853cdd07a9656a08913074835ea72e68c219e854c2ac240273b82c4f635",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.frame.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → (t : TemperatureReceiptEffectCongruence.Action) → t.ctorIdx = 3 → motive TemperatureReceiptEffectCongruence.Action.frame → motive t",
+      "typeHash": "3b957790f4dd33c4e92d380303e0b51e4d434e2a2f3a4302c3cc9a8193c657a4",
+      "valueHash": "7b17cab379f0856c546f529c41acf95220e612d9d7ef4da95dc55d8ed38ca4dd"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.frame.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureReceiptEffectCongruence.Action.frame = 1",
+      "typeHash": "16bfef8e79f406c406792bbd0fd68a4d49aac25ee553346675071e48e44cefdc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureReceiptEffectCongruence.Action} → t = t' → TemperatureReceiptEffectCongruence.Action.noConfusionType P t t'",
+      "typeHash": "20aa37dd10a97de0834a4b46debcd69d0300c32e0eebf1f000fe026afad336f0",
+      "valueHash": "cc45b5571f942f6ec616c153041034ac3ac22738b311f7d00bf14c222ba2f947"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureReceiptEffectCongruence.Action → TemperatureReceiptEffectCongruence.Action → Sort u",
+      "typeHash": "87fa15678f666b980e75c280aa3f6305a6f442cea30e8ae8ca15eab210547235",
+      "valueHash": "306e819b33b29ba5af5b362c3d0988be4a51f538269d97f7557af86344cf8033"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → ((id : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append id)) → motive TemperatureReceiptEffectCongruence.Action.ack → motive TemperatureReceiptEffectCongruence.Action.flush → motive TemperatureReceiptEffectCongruence.Action.frame → (t : TemperatureReceiptEffectCongruence.Action) → motive t",
+      "typeHash": "d2aa6a186fba11ec5df2ee8eeb3f3a0ce0f62317fa8cc74f6cc6f2b1943b1150",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Action.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureReceiptEffectCongruence.Action → Sort u} → (t : TemperatureReceiptEffectCongruence.Action) → ((id : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append id)) → motive TemperatureReceiptEffectCongruence.Action.ack → motive TemperatureReceiptEffectCongruence.Action.flush → motive TemperatureReceiptEffectCongruence.Action.frame → motive t",
+      "typeHash": "d6cde37075635fd2c026052a001aec415d08adb9a7357402c46acd0137f7436d",
+      "valueHash": "ac20f2cca148c15299d4e5e272048592ad9dd1e3f576900b9b7bf3e9dea607df"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Apply",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEffectCongruence.Action → TemperatureReceiptEnvelope.State",
+      "typeHash": "355099ea83655697d1b48695693432235c00aad6227410637d93dfff655666ad",
+      "valueHash": "65ea2cc08ec74e65b479ad0617ce6147cc9675cc02d32c88dce8bbb398e246b2"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.CanAppend",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "b827d8e52dfdee30ce9882c47f439a88a6d6adf1bc6e251a1c9946735babb850"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.CanControlAppend",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "034c760a07d0a483b02812ad4e5b1e27ffaf165c8279750465c30ef143bd1d65",
+      "valueHash": "ec5da6c5c565729c3cfe9d0ffbacfa10f64640d7fb6093e2cdc1524cc3271204"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.CompactKind",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.RecordId → Nat",
+      "typeHash": "9956cea916bae6590604dc3465495672b60e40070b3fb56c607a795a267f6d81",
+      "valueHash": "55c9b040c3cbf77b41572709ce084e8def6077ac50fcc16774024db4a9776632"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.Enabled",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEffectCongruence.Action → Prop",
+      "typeHash": "a803bf0b42729e667eb8e4141284ef5189f0436b2b3322ffc8e6aaeb57758daf",
+      "valueHash": "244a70814cbd84f9230a7a9d6334b4f1610ad19f8806cceac2b71ae8b345959d"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.RawKind",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.RecordId → Nat",
+      "typeHash": "9956cea916bae6590604dc3465495672b60e40070b3fb56c607a795a267f6d81",
+      "valueHash": "d04239edd855177e90124d86a6c0e2a0543206e24aced8bed36ca557b9bb8ecb"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey",
+      "kind": "inductive",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.State → Prop",
+      "typeHash": "1e41831eff6fd9f904a23e2b19042eebeb13b3179b6ed66e10526b0a476d5a9d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.acked",
+      "kind": "theorem",
+      "type": "∀ {left right : TemperatureReceiptEnvelope.State}, TemperatureReceiptEffectCongruence.SameKey left right → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.acked ↔ id ∈ right.receipts.acked",
+      "typeHash": "4cd4600e908a20837be048b663936cd5b01b375619db89dd385320fd04d50c08",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.assigned",
+      "kind": "theorem",
+      "type": "∀ {left right : TemperatureReceiptEnvelope.State}, TemperatureReceiptEffectCongruence.SameKey left right → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.assigned ↔ id ∈ right.tokens.assigned",
+      "typeHash": "6134f10c4d2babc42f93806df39c79a8a837866ef9ed1ee77060d1b6f665016f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.casesOn",
+      "kind": "definition",
+      "type": "{left right : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEffectCongruence.SameKey left right → Sort u} → (t : TemperatureReceiptEffectCongruence.SameKey left right) → ((assigned : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.assigned ↔ id ∈ right.tokens.assigned) → (pending : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.pending ↔ id ∈ right.tokens.pending) → (fifo : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.fifo ↔ id ∈ right.receipts.fifo) → (acked : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.acked ↔ id ∈ right.receipts.acked) → (sticky : left.receipts.sticky = right.receipts.sticky) → motive ⋯) → motive t",
+      "typeHash": "53fa6fb2e9d04dc373af505f2e52c4d0622332f1d4d34a63fb675caa454cf67d",
+      "valueHash": "66a74ad44b9e5892c717807d3944700794f30795c4202458dd5c1ea941591833"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.fifo",
+      "kind": "theorem",
+      "type": "∀ {left right : TemperatureReceiptEnvelope.State}, TemperatureReceiptEffectCongruence.SameKey left right → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.fifo ↔ id ∈ right.receipts.fifo",
+      "typeHash": "1278d95d6326b834401519c30cde4573636f63ed25dafdb1f3c9f43ea495dfde",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.mk",
+      "kind": "constructor",
+      "type": "∀ {left right : TemperatureReceiptEnvelope.State}, (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.assigned ↔ id ∈ right.tokens.assigned) → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.pending ↔ id ∈ right.tokens.pending) → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.fifo ↔ id ∈ right.receipts.fifo) → (∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.acked ↔ id ∈ right.receipts.acked) → left.receipts.sticky = right.receipts.sticky → TemperatureReceiptEffectCongruence.SameKey left right",
+      "typeHash": "42b32e2d85ea254760d648550f26922a074c3cdd32f4b469c5c7b592331798f1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.pending",
+      "kind": "theorem",
+      "type": "∀ {left right : TemperatureReceiptEnvelope.State}, TemperatureReceiptEffectCongruence.SameKey left right → ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.pending ↔ id ∈ right.tokens.pending",
+      "typeHash": "0caceb57e87ce72a70aeeb5837384ba97bc3715e5583ba1af2de0cb09547e9be",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.rec",
+      "kind": "recursor",
+      "type": "{left right : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEffectCongruence.SameKey left right → Sort u} → ((assigned : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.assigned ↔ id ∈ right.tokens.assigned) → (pending : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.pending ↔ id ∈ right.tokens.pending) → (fifo : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.fifo ↔ id ∈ right.receipts.fifo) → (acked : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.acked ↔ id ∈ right.receipts.acked) → (sticky : left.receipts.sticky = right.receipts.sticky) → motive ⋯) → (t : TemperatureReceiptEffectCongruence.SameKey left right) → motive t",
+      "typeHash": "cfa126c17dcb65b7515e0a6e0b60d2ea7c44b9f6b0364f2a2423864e7bc6f3c9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.recOn",
+      "kind": "definition",
+      "type": "{left right : TemperatureReceiptEnvelope.State} → {motive : TemperatureReceiptEffectCongruence.SameKey left right → Sort u} → (t : TemperatureReceiptEffectCongruence.SameKey left right) → ((assigned : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.assigned ↔ id ∈ right.tokens.assigned) → (pending : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.tokens.pending ↔ id ∈ right.tokens.pending) → (fifo : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.fifo ↔ id ∈ right.receipts.fifo) → (acked : ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ left.receipts.acked ↔ id ∈ right.receipts.acked) → (sticky : left.receipts.sticky = right.receipts.sticky) → motive ⋯) → motive t",
+      "typeHash": "53fa6fb2e9d04dc373af505f2e52c4d0622332f1d4d34a63fb675caa454cf67d",
+      "valueHash": "2998f9fd6b041a7d9864426420f66aecfa6a743c726dde82267dbc9b04cb19b8"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.SameKey.sticky",
+      "kind": "theorem",
+      "type": "∀ {left right : TemperatureReceiptEnvelope.State}, TemperatureReceiptEffectCongruence.SameKey left right → left.receipts.sticky = right.receipts.sticky",
+      "typeHash": "72ea1b7fd30a89f7ac495b60402920e9a3f76cf430daa5c1598f4b8da80309fe",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.acknowledge_membership",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), (id ∈ (TemperatureReceiptEnvelope.Acknowledge s).receipts.fifo ↔ id ∈ s.receipts.fifo ∧ id ∈ s.tokens.pending) ∧ (id ∈ (TemperatureReceiptEnvelope.Acknowledge s).receipts.acked ↔ id ∈ s.receipts.acked ∨ id ∈ s.receipts.fifo ∧ ¬id ∈ s.tokens.pending)",
+      "typeHash": "1ff045c7388541496ff5d5ba522d35551592904350f6ce90c2b7190d4ed0c719",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.actionSamples",
+      "kind": "definition",
+      "type": "List TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "888daf8601704336f147609c25422667e4c01c9bee9fa2f8b95400046c8fd8f1",
+      "valueHash": "73710e38eedc7b504f9d05415adce80bfbc7ef0fe897de9fe73ad1e07ece847f"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.agrees",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → TemperatureReceiptEnvelope.State → TemperatureReceiptEffectCongruence.Action → Bool",
+      "typeHash": "4fc1614aac6890af67315e1fbc9d331450ee4ff07837b5c6adcb5c11c39d3f63",
+      "valueHash": "d7a6fab3a73328ccfd52001f698f669fa68da155e6a69c965f274206d6a0cb2d"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.boundedGroups",
+      "kind": "definition",
+      "type": "Std.HashMap (List Bool) (List TemperatureReceiptEnvelope.State)",
+      "typeHash": "4dc7f8226b0aecb393e60e3d6cfbce572b68eb1854aa0eaf4a24ae3fe8694b4e",
+      "valueHash": "fef6b4781ea38e2ba984fc544631d18b768eec1db38cfe22e0b1b513e9753c56"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.equivalent_enabled",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → TemperatureReceiptEnvelope.Envelope t → TemperatureReceiptEffectCongruence.SameKey s t → ∀ (action : TemperatureReceiptEffectCongruence.Action), TemperatureReceiptEffectCongruence.Enabled s action ↔ TemperatureReceiptEffectCongruence.Enabled t action",
+      "typeHash": "7f04de4b7e1e21bfac20f7ca94ee9774cdf9cec02fdf5845789bf784470e3e3d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.groupAgrees",
+      "kind": "definition",
+      "type": "List TemperatureReceiptEnvelope.State → Bool",
+      "typeHash": "ecff8712b7d5aee999636cbb17dcc781b90f1b03d20bc96099253462c617a0d6",
+      "valueHash": "e0fb0c55be5cc042607c2eb9c70164b7550e625ffb34ca0beb56fe3e55a1ea9a"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.groupAgrees.match_1",
+      "kind": "definition",
+      "type": "(motive : List TemperatureReceiptEnvelope.State → Sort u_1) → (x : List TemperatureReceiptEnvelope.State) → (Unit → motive []) → ((first : TemperatureReceiptEnvelope.State) → (rest : List TemperatureReceiptEnvelope.State) → motive (first :: rest)) → motive x",
+      "typeHash": "575d14addfe267fc4c9f04c6f4b93ef0547b1c5d5f9857d2dbb9fcdfcd981513",
+      "valueHash": "07628809ca01b74cfc3641673c2627887d837455e10c556e94e8eda30a3392dd"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instBEqAction",
+      "kind": "definition",
+      "type": "BEq TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "e83f78159beced6f2343ab921ede2088022820910c57c11e0a0fe722a32deab9",
+      "valueHash": "2ef996a797bc8e944b00b9331039448565cf0851c1732c20c587141d2e5a2387"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instBEqAction.beq",
+      "kind": "definition",
+      "type": "TemperatureReceiptEffectCongruence.Action → TemperatureReceiptEffectCongruence.Action → Bool",
+      "typeHash": "362ae94165b44457bf5da2f193633c7c24da34dabf5de3e349b5e46b6a697f04",
+      "valueHash": "05dd076145712d03993713fcf2b1595da3ab842f86dfccdf638643371b942f4f"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instBEqAction.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureReceiptEffectCongruence.Action → TemperatureReceiptEffectCongruence.Action → Sort u_1) → (x x_1 : TemperatureReceiptEffectCongruence.Action) → ((a b : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append a) (TemperatureReceiptEffectCongruence.Action.append b)) → (Unit → motive TemperatureReceiptEffectCongruence.Action.ack TemperatureReceiptEffectCongruence.Action.ack) → (Unit → motive TemperatureReceiptEffectCongruence.Action.flush TemperatureReceiptEffectCongruence.Action.flush) → (Unit → motive TemperatureReceiptEffectCongruence.Action.frame TemperatureReceiptEffectCongruence.Action.frame) → ((x x_2 : TemperatureReceiptEffectCongruence.Action) → motive x x_2) → motive x x_1",
+      "typeHash": "5598211862f5ee5bacd79f91af8e31165c8430c1c2e83281536eed241865943f",
+      "valueHash": "d19a328fb359ab6737b57d155ac2d81a4b2a4e8abfe3fdde549b781dbcc23d24"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instDecidableEnabled",
+      "kind": "definition",
+      "type": "(s : TemperatureReceiptEnvelope.State) → (action : TemperatureReceiptEffectCongruence.Action) → Decidable (TemperatureReceiptEffectCongruence.Enabled s action)",
+      "typeHash": "c999d25d974ba75e0fc156fb061d4ef867df8a4159ee6bf8b4fb796070171471",
+      "valueHash": "cf2e8b818d34e24e7f62baf06991c8b25a33c1e102443465a6b9cead0840fd92"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instDecidableEqAction",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "7f6b5e612dbfde8e67bdcdba4b1f879186a600f851c94067bbc7a91777e2585f",
+      "valueHash": "93934a91fc7180fcad79a16637f31bf95eea2e03b304e2824cd662eb8ac3b056"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instDecidableEqAction.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureReceiptEffectCongruence.Action) → Decidable (x = x_1)",
+      "typeHash": "03fda7e551a23b915d9e9f3cd33c24cbae8261644535244c2d93936d7f02e86e",
+      "valueHash": "79521af3e9ec90d23a8faa994001d9fca7d8703a0cad01e0b09b30c6751209b5"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instDecidableEqAction.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureReceiptEffectCongruence.Action → TemperatureReceiptEffectCongruence.Action → Sort u_1) → (x x_1 : TemperatureReceiptEffectCongruence.Action) → ((a b : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append a) (TemperatureReceiptEffectCongruence.Action.append b)) → ((id : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append id) TemperatureReceiptEffectCongruence.Action.ack) → ((id : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append id) TemperatureReceiptEffectCongruence.Action.flush) → ((id : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append id) TemperatureReceiptEffectCongruence.Action.frame) → ((id : TemperatureReceiptEnvelope.RecordId) → motive TemperatureReceiptEffectCongruence.Action.ack (TemperatureReceiptEffectCongruence.Action.append id)) → (Unit → motive TemperatureReceiptEffectCongruence.Action.ack TemperatureReceiptEffectCongruence.Action.ack) → (Unit → motive TemperatureReceiptEffectCongruence.Action.ack TemperatureReceiptEffectCongruence.Action.flush) → (Unit → motive TemperatureReceiptEffectCongruence.Action.ack TemperatureReceiptEffectCongruence.Action.frame) → ((id : TemperatureReceiptEnvelope.RecordId) → motive TemperatureReceiptEffectCongruence.Action.flush (TemperatureReceiptEffectCongruence.Action.append id)) → (Unit → motive TemperatureReceiptEffectCongruence.Action.flush TemperatureReceiptEffectCongruence.Action.ack) → (Unit → motive TemperatureReceiptEffectCongruence.Action.flush TemperatureReceiptEffectCongruence.Action.flush) → (Unit → motive TemperatureReceiptEffectCongruence.Action.flush TemperatureReceiptEffectCongruence.Action.frame) → ((id : TemperatureReceiptEnvelope.RecordId) → motive TemperatureReceiptEffectCongruence.Action.frame (TemperatureReceiptEffectCongruence.Action.append id)) → (Unit → motive TemperatureReceiptEffectCongruence.Action.frame TemperatureReceiptEffectCongruence.Action.ack) → (Unit → motive TemperatureReceiptEffectCongruence.Action.frame TemperatureReceiptEffectCongruence.Action.flush) → (Unit → motive TemperatureReceiptEffectCongruence.Action.frame TemperatureReceiptEffectCongruence.Action.frame) → motive x x_1",
+      "typeHash": "50a7afd82e155b4544113f50acf651c76917620fa724b5baf2961f4a3cb24abc",
+      "valueHash": "26e460de1359fac714f8b542621e84d16837adb9334a0a3bc765c7ad85c6790b"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instReprAction",
+      "kind": "definition",
+      "type": "Repr TemperatureReceiptEffectCongruence.Action",
+      "typeHash": "77ae4e1b24267ee8073c2a59058a6c943efc3af9b4a1df591cacaa02a4732780",
+      "valueHash": "6b9a0f6c9eb22d29163b06fd9ed98a91d5eb7bf822825f3b5c1cfce78e90c3e2"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instReprAction.repr",
+      "kind": "definition",
+      "type": "TemperatureReceiptEffectCongruence.Action → Nat → Format",
+      "typeHash": "23b268ec8fe46b8e5e4dd2a3beff871572fd5acd82e4247bd5894b04610b4ed0",
+      "valueHash": "737637fff3f54eb6ef8c0d4e417eb187be77d0e210dd25a76dfcf173829eea79"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.instReprAction.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureReceiptEffectCongruence.Action → Sort u_1) → (x : TemperatureReceiptEffectCongruence.Action) → ((a : TemperatureReceiptEnvelope.RecordId) → motive (TemperatureReceiptEffectCongruence.Action.append a)) → (Unit → motive TemperatureReceiptEffectCongruence.Action.ack) → (Unit → motive TemperatureReceiptEffectCongruence.Action.flush) → (Unit → motive TemperatureReceiptEffectCongruence.Action.frame) → motive x",
+      "typeHash": "a3cdd47ff8d4ccba1ce9682bd68cd4c1bb0f8ac53e23ca1aae4c9bfae6f3fb86",
+      "valueHash": "07b2398a0aca0147345f2047605f27993f9db09850503afc787eb3c6f8a32859"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.keyBits",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State → List Bool",
+      "typeHash": "0791e047d9588daa98843d8899877cc28ef20d737322631f2a7553678c695770",
+      "valueHash": "fec4c4b8826122c0a7a961db43f4a873c7b3c77f3a23640d41bbf1090ebb0948"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.new_segment_observable",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → TemperatureReceiptEnvelope.NewSegment s.tokens = s.tokens.pending.isEmpty",
+      "typeHash": "a2a68766f9000000d73125c1f36c6ecdd4f16881f0c47cafee5b31093e3c4e94",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.oneEpoch",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State",
+      "typeHash": "3dc138de26c9a92328fc0a2369f9dabb552c415c1555ec5018786a2faae5676f",
+      "valueHash": "da47ebc198becbd29fd24021423eea75fb57c9511f4c7f3a2484180114ba2df9"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.pendingAB",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State",
+      "typeHash": "3dc138de26c9a92328fc0a2369f9dabb552c415c1555ec5018786a2faae5676f",
+      "valueHash": "d8622cea4f6af40a67c34e78556af946b861e9dc49149a35d2b4007f45b9d4bc"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.pendingBA",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State",
+      "typeHash": "3dc138de26c9a92328fc0a2369f9dabb552c415c1555ec5018786a2faae5676f",
+      "valueHash": "2bb6b386db0b055d47909858c6687c4e8ab3f40d8ee94317f81ee770198a6be8"
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.pending_uniform",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → s.tokens.pending ≠ [] → 0 < s.tokens.tail ∧ ∀ (id : TemperatureReceiptEnvelope.RecordId), id ∈ s.tokens.pending → s.tokens.token id = s.tokens.tail",
+      "typeHash": "54b85efea0b5827962883105febf737a38963ffbdf8ded3a1e7be5c6068c306c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.same_key_successor",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → TemperatureReceiptEnvelope.Envelope t → TemperatureReceiptEffectCongruence.SameKey s t → ∀ (action : TemperatureReceiptEffectCongruence.Action), TemperatureReceiptEffectCongruence.Enabled s action → TemperatureReceiptEffectCongruence.SameKey (TemperatureReceiptEffectCongruence.Apply s action) (TemperatureReceiptEffectCongruence.Apply t action)",
+      "typeHash": "8d4106d3cde5b83cd37af862b233515fdc23107a972cb60943d3d9e841378516",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.token_kind_from_membership",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureReceiptEnvelope.State}, TemperatureReceiptEnvelope.Envelope s → ∀ (id : TemperatureReceiptEnvelope.RecordId), TemperatureReceiptEffectCongruence.RawKind s id = TemperatureReceiptEffectCongruence.CompactKind s id",
+      "typeHash": "f2c50bb36fa4249ed78b4232c357133538fe372eb861083e113eb4649d1dba2e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureReceiptEffectCongruence.twoEpochs",
+      "kind": "definition",
+      "type": "TemperatureReceiptEnvelope.State",
+      "typeHash": "3dc138de26c9a92328fc0a2369f9dabb552c415c1555ec5018786a2faae5676f",
+      "valueHash": "1d5c80c7755c49089c3189ffc95f2b9a1eab8a8748e0656722d77ca6e1aedd3b"
+    },
+    {
+      "name": "match_72",
+      "kind": "definition",
+      "type": "(motive : List Bool × List TemperatureReceiptEnvelope.State → Sort u_1) → (x : List Bool × List TemperatureReceiptEnvelope.State) → ((fst : List Bool) → (rows : List TemperatureReceiptEnvelope.State) → motive (fst, rows)) → motive x",
+      "typeHash": "5917c3a6f4693808308e24350faef5007179cc1848d54503718adb272c0406af",
+      "valueHash": "6681e0da3a4fcbfed80ebaa6efbad9231dd95160f0ea448266ff034116ecec3d"
+    }
+  ]
+}

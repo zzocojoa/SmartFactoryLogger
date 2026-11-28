@@ -1,0 +1,35 @@
+mutation omit separator allowance per part
+- def partTotal (parts : List Nat) : Nat := (parts.map fun n => n+1).sum
++ def partTotal (parts : List Nat) : Nat := (parts.map fun n => n).sum
+
+mutation omit empty relative path dot allowance
+- def pathBound (parts : List Nat) : Nat := max 1 (partTotal parts)
++ def pathBound (parts : List Nat) : Nat := partTotal parts
+
+mutation assume only three bytes per rendered character
+- def pathReservation (parts : List Nat) : Nat := 4 * pathBound parts
++ def pathReservation (parts : List Nat) : Nat := 3 * pathBound parts
+
+mutation underreserve fact SHA contents
+-   pathReservation parts + 64 + (if hasSource then 64+71 else 0)
++   pathReservation parts + 63 + (if hasSource then 64+71 else 0)
+
+mutation underreserve optional source SHA contents
+-   pathReservation parts + 64 + (if hasSource then 64+71 else 0)
++   pathReservation parts + 64 + (if hasSource then 63+71 else 0)
+
+mutation underreserve optional prefixed source ID
+-   pathReservation parts + 64 + (if hasSource then 64+71 else 0)
++   pathReservation parts + 64 + (if hasSource then 64+70 else 0)
+
+mutation charge source contents even when absent
+-   pathReservation parts + 64 + (if hasSource then 64+71 else 0)
++   pathReservation parts + 64 + (64+71)
+
+mutation coverage omits empty normalized parts
+-   let parts := [[]] ++ ((List.range 3).map fun n => [n]) ++
++   let parts := [] ++ ((List.range 3).map fun n => [n]) ++
+
+mutation coverage omits multipart paths
+-     ((List.range 3).flatMap fun a => (List.range 3).map fun b => [a,b]) ++ [[4096]]
++     [[4096]]

@@ -1,0 +1,53 @@
+mutation increment retry count beyond configured bound
+detects TypeOK
+only recover-1
+-         /\ r' = [r EXCEPT !.attempt = @ + 1, !.pc = "preflight",
++         /\ r' = [r EXCEPT !.attempt = @ + 2, !.pc = "preflight",
+
+mutation original RuntimeError superclass misclassifies budget denial as manual
+detects BudgetIsRetryable
+only recover-1
+-            /\ r' = [r EXCEPT !.result = CASE r.cause = "budget" -> "retryable"
++            /\ r' = [r EXCEPT !.result = CASE r.cause = "budget" -> "manual"
+
+mutation unsafe close or malformed exception becomes retryable
+detects UnsafeIsManual
+only denied-close
+-                                           [] OTHER -> "manual",
++                                           [] OTHER -> "retryable",
+
+mutation return closed denial while retaining hash reader
+detects ReaderSettled
+only recover-1
+-                    !.pc = IF r.cause = "budget" THEN "classify" ELSE "openCSV"]
++                    !.owner = "hash", !.pc = IF r.cause = "budget" THEN "classify" ELSE "openCSV"]
+
+mutation forget original identity guard between attempts
+detects OriginalRemembered
+only replace
+-             /\ IF r.remembered # 0 /\ r.current # r.remembered
++             /\ IF FALSE
+
+mutation hash never completes but success path still returns ready
+detects ReadySafe
+only no-retry
+-                         !.hashOK = r.attempt > Denials, !.pc = "closeHash"]
++                         !.hashOK = FALSE, !.pc = "closeHash"]
+
+mutation retry initialization writes to original history
+detects HistoryUntouched
+only recover-1
+-                           !.hashOK = FALSE, !.parseOK = FALSE]
++                           !.hashOK = FALSE, !.parseOK = FALSE, !.writerWrites = @ + 1]
+
+mutation omit progress assumption so an attempt can stall forever
+detects AttemptReturns
+only no-retry
+- Spec == Init /\ [][Next]_vars /\ WF_vars(Internal)
++ Spec == Init /\ [][Next]_vars
+
+mutation completed valid attempt incorrectly returns manual
+detects ConditionalRecovery
+only no-retry
+-                                           [] r.cause = "none" -> "ready"
++                                           [] r.cause = "none" -> "manual"

@@ -1,0 +1,53 @@
+mutation invalid lock owner token
+detects TypeOK
+only exact
+- /\ mutex' = "owner"
++ /\ mutex' = "invalid"
+
+mutation omit peer from reservation capacity check
+detects BudgetBound
+only peer-race
+- IF charged + Request <= Capacity
++ IF Base + OldUnits + Request <= Capacity
+
+mutation return peer credit with own credit
+detects Conservation
+only publish
+- /\ charged' = charged - o.held
++ /\ charged' = charged - o.held - peerHeld
+
+mutation restore pre-fix local text and raw lifetime
+detects LiveHasCredit
+only open-error
+- !.pc = "dropUpdate", !.text = FALSE, !.raw = FALSE
++ !.pc = "dropUpdate", !.text = @, !.raw = @
+
+mutation erase retained recovery text
+detects RetainedIntact
+only manual
+- !.update = IF o.retained THEN @ ELSE FALSE
++ !.update = FALSE
+
+mutation count duplicate own reservation return
+detects ReleaseOnce
+only exact
+- !.pc = "done", !.held = 0, !.releases = @ + 1
++ !.pc = "done", !.held = 0, !.releases = @ + 2
+
+mutation retain update content after normal completion
+detects ReturnClean
+only publish
+- !.update = IF o.retained THEN @ ELSE FALSE
++ !.update = @
+
+mutation discard old ownership on pre-reserve denial
+detects DeniedPreservesOld
+only old-full
+- /\ mutex' = "none" /\ UNCHANGED <<old,peerHeld,peerDone>> \* reserve boundary
++ /\ mutex' = "none" /\ old' = [old EXCEPT !.text = FALSE] /\ UNCHANGED <<peerHeld,peerDone>>
+
+mutation permanently omit selected successful later completion
+detects Progress
+only recover
+- /\ o' = [o EXCEPT !.pc = "takeRelease", !.update = FALSE, !.retained = FALSE]
++ /\ o' = o

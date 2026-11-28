@@ -1,0 +1,15 @@
+# RV06, one physical file, one serialized row, two possible owning handles.
+spec CsvRetryFileExtent.tla
+check INVARIANTS TypeOK NoDuplicateAppend EvidenceInsideExtent FrozenReceipt NoUncertainEvidence
+check PROPERTIES Terminates
+reach NormalWritten | field-sized
+reach AbsentRetried | field-sized
+reach ExistingRetained | field-sized
+reach PartialBlocked | uncertain
+reach CorruptionBlocked | uncertain
+reach ReplacementBlocked | uncertain
+reach ChangedInputBlocked | uncertain
+reach RemovedCompletedBlocked | uncertain
+run minimal | RowOffset=0 RowLength=2 Cases={0,1,2,3,4,5,6,7}
+run field-sized | RowOffset=2263 RowLength=716 Cases={0,1,2}
+run uncertain | RowOffset=2263 RowLength=716 Cases={3,4,5,6,7}

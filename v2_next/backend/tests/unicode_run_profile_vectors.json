@@ -1,0 +1,4993 @@
+{
+  "model": "UnicodeRunProfile",
+  "vectors": [
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 3,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 1,
+      "quota": 4,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [],
+      "copies": 2,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        0,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        2,
+        2,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 15,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 1,
+      "quota": 16,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        3,
+        3,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 23,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127
+      ],
+      "copies": 2,
+      "quota": 24,
+      "asciiFlag": true,
+      "profile": [
+        1,
+        1,
+        false,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 23,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 59,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 60,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 77,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 78,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 23,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 23,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 147,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 1,
+      "quota": 148,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 35,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 36,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 107,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 108,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 125,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 126,
+      "asciiFlag": false,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        30,
+        12,
+        4
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 35,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 36,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 35,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 36,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 221,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        128,
+        255,
+        256,
+        2047,
+        2048,
+        55295,
+        57344,
+        65535,
+        65536,
+        1114111
+      ],
+      "copies": 2,
+      "quota": 222,
+      "asciiFlag": true,
+      "profile": [
+        28,
+        4,
+        false,
+        62
+      ],
+      "dimensions": [
+        74,
+        74,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 25,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 29,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 30,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 41,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 1,
+      "quota": 42,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 44,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 45,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 49,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 50,
+      "asciiFlag": false,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        10,
+        5,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 62,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        55296,
+        65,
+        65536
+      ],
+      "copies": 2,
+      "quota": 63,
+      "asciiFlag": true,
+      "profile": [
+        8,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        21,
+        21,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 19,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 20,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 24,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 25,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 7,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 39,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 1,
+      "quota": 40,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 35,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 36,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 40,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 41,
+      "asciiFlag": false,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        9,
+        4,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 11,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 12,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 59,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        65536,
+        55296
+      ],
+      "copies": 2,
+      "quota": 60,
+      "asciiFlag": true,
+      "profile": [
+        7,
+        4,
+        true,
+        16
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 10,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 11,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 5,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 6,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 15,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 1,
+      "quota": 16,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 14,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 15,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 16,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 17,
+      "asciiFlag": false,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        5,
+        3,
+        2
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 8,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 9,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 23,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        57343
+      ],
+      "copies": 2,
+      "quota": 24,
+      "asciiFlag": true,
+      "profile": [
+        3,
+        2,
+        true,
+        5
+      ],
+      "dimensions": [
+        8,
+        8,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 13,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 14,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 13,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 14,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 39,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 40,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 13,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 14,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 13,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 14,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 39,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 1,
+      "quota": 40,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 20,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 21,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 20,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 21,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 59,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 60,
+      "asciiFlag": false,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 20,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 21,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 20,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 21,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 59,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        0,
+        8,
+        31,
+        34,
+        92
+      ],
+      "copies": 2,
+      "quota": 60,
+      "asciiFlag": true,
+      "profile": [
+        5,
+        1,
+        false,
+        0
+      ],
+      "dimensions": [
+        20,
+        20,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 15,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 16,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 39,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 40,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 48,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 49,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 15,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 16,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 15,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 16,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 87,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 1,
+      "quota": 88,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "OK"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 23,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 24,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 71,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 72,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 80,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 81,
+      "asciiFlag": false,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        17,
+        8,
+        4
+      ],
+      "status": "INVALID"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 23,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 24,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 23,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 24,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 131,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "BUDGET"
+    },
+    {
+      "codepoints": [
+        127,
+        128,
+        256,
+        2048,
+        55296,
+        65536
+      ],
+      "copies": 2,
+      "quota": 132,
+      "asciiFlag": true,
+      "profile": [
+        15,
+        4,
+        true,
+        36
+      ],
+      "dimensions": [
+        44,
+        44,
+        1
+      ],
+      "status": "OK"
+    }
+  ],
+  "recipes": [
+    {
+      "codepoint": 65,
+      "count": 65535,
+      "profile": [
+        65535,
+        1,
+        false,
+        0
+      ]
+    },
+    {
+      "codepoint": 127,
+      "count": 65535,
+      "profile": [
+        65535,
+        1,
+        false,
+        327675
+      ]
+    },
+    {
+      "codepoint": 128,
+      "count": 65535,
+      "profile": [
+        131070,
+        1,
+        false,
+        327675
+      ]
+    },
+    {
+      "codepoint": 256,
+      "count": 65535,
+      "profile": [
+        131070,
+        2,
+        false,
+        327675
+      ]
+    },
+    {
+      "codepoint": 2048,
+      "count": 65535,
+      "profile": [
+        196605,
+        2,
+        false,
+        327675
+      ]
+    },
+    {
+      "codepoint": 55296,
+      "count": 65535,
+      "profile": [
+        196605,
+        2,
+        true,
+        327675
+      ]
+    },
+    {
+      "codepoint": 65536,
+      "count": 65535,
+      "profile": [
+        262140,
+        4,
+        false,
+        720885
+      ]
+    },
+    {
+      "codepoint": 65,
+      "count": 65536,
+      "profile": [
+        65536,
+        1,
+        false,
+        0
+      ]
+    },
+    {
+      "codepoint": 127,
+      "count": 65536,
+      "profile": [
+        65536,
+        1,
+        false,
+        327680
+      ]
+    },
+    {
+      "codepoint": 128,
+      "count": 65536,
+      "profile": [
+        131072,
+        1,
+        false,
+        327680
+      ]
+    },
+    {
+      "codepoint": 256,
+      "count": 65536,
+      "profile": [
+        131072,
+        2,
+        false,
+        327680
+      ]
+    },
+    {
+      "codepoint": 2048,
+      "count": 65536,
+      "profile": [
+        196608,
+        2,
+        false,
+        327680
+      ]
+    },
+    {
+      "codepoint": 55296,
+      "count": 65536,
+      "profile": [
+        196608,
+        2,
+        true,
+        327680
+      ]
+    },
+    {
+      "codepoint": 65536,
+      "count": 65536,
+      "profile": [
+        262144,
+        4,
+        false,
+        720896
+      ]
+    },
+    {
+      "codepoint": 65,
+      "count": 65537,
+      "profile": [
+        65537,
+        1,
+        false,
+        0
+      ]
+    },
+    {
+      "codepoint": 127,
+      "count": 65537,
+      "profile": [
+        65537,
+        1,
+        false,
+        327685
+      ]
+    },
+    {
+      "codepoint": 128,
+      "count": 65537,
+      "profile": [
+        131074,
+        1,
+        false,
+        327685
+      ]
+    },
+    {
+      "codepoint": 256,
+      "count": 65537,
+      "profile": [
+        131074,
+        2,
+        false,
+        327685
+      ]
+    },
+    {
+      "codepoint": 2048,
+      "count": 65537,
+      "profile": [
+        196611,
+        2,
+        false,
+        327685
+      ]
+    },
+    {
+      "codepoint": 55296,
+      "count": 65537,
+      "profile": [
+        196611,
+        2,
+        true,
+        327685
+      ]
+    },
+    {
+      "codepoint": 65536,
+      "count": 65537,
+      "profile": [
+        262148,
+        4,
+        false,
+        720907
+      ]
+    }
+  ]
+}

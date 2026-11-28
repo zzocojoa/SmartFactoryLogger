@@ -1,0 +1,21 @@
+# One profile; all requested client/validity/preexisting-intent boundaries.
+spec NativeShellLaunch.tla
+check INVARIANTS TypeOK AtMostOneDispatch PinnedRequestRequired JobOwnership NativeSuccessOnly
+check PROPERTIES ClientLossContinuity OwnerLossCleanup ObserverEventuallyAccepts
+reach LostReply | c1-valid-fresh
+reach CompetingDenial | c2-valid-fresh
+reach LiveChildAfterClientLoss | c1-valid-fresh
+reach OwnerLossAwaitingCleanup | c1-valid-fresh
+reach OwnerLossCleaned | c1-valid-fresh
+reach ValidAcceptance | c1-valid-fresh
+reach DispatchReceiptWithoutSuccess | c1-valid-fresh
+reach InvalidRejected | c1-invalid-fresh
+reach ExistingIntentDenied | c1-valid-existing
+run c1-valid-fresh | Clients=1 ValidRequest=TRUE InitialIntent=FALSE
+run c2-valid-fresh | Clients=2 ValidRequest=TRUE InitialIntent=FALSE
+run c1-valid-existing | Clients=1 ValidRequest=TRUE InitialIntent=TRUE
+run c2-valid-existing | Clients=2 ValidRequest=TRUE InitialIntent=TRUE
+run c1-invalid-fresh | Clients=1 ValidRequest=FALSE InitialIntent=FALSE
+run c2-invalid-fresh | Clients=2 ValidRequest=FALSE InitialIntent=FALSE
+run c1-invalid-existing | Clients=1 ValidRequest=FALSE InitialIntent=TRUE
+run c2-invalid-existing | Clients=2 ValidRequest=FALSE InitialIntent=TRUE

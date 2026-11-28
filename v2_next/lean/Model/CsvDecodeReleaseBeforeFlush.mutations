@@ -1,0 +1,19 @@
+mutation keep the charge for discarded decoded values
+-   { s with temporary := 0, processing := s.processing - (reservation - retained) }
++   { s with temporary := 0, processing := s.processing }
+
+mutation also refund values shared by the bound output rows
+-   let retained := boundRows s
++   let retained := s.v1Only + s.v2Only
+
+mutation refund the original admitted envelope prematurely
+-   { s with temporary := 0, processing := s.processing - (reservation - retained) }
++   { s with source := 0, temporary := 0, processing := s.processing - (reservation - retained) }
+
+mutation admit a scratch reservation one byte above the quota
+-   if charged s + size ≤ quota then
++   if charged s + size ≤ quota + 1 then
+
+mutation reject a scratch reservation that exactly fits the quota
+-   if charged s + size ≤ quota then
++   if charged s + size < quota then

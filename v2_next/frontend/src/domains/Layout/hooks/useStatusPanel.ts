@@ -7,6 +7,7 @@ import type {
   SpotConfig,
   CommChannelMetrics,
   SettingsFormState,
+  StorageDestinationStatus,
 } from '../../../shared/types';
 import { CommBadge, SpotStatusDetail, buildCommBadge, buildSpotStatusBadges, getCameraStatus } from '../../../shared/utils/commBadge';
 import {
@@ -63,6 +64,8 @@ export type StatusPanelSource = Omit<
   | 'dataPollingFailureCount'
 >;
 
+type StorageNotice = { label: string; detail: string; severity: 'warn' | 'error' };
+
 export interface StatusPanelOutput {
   // Status badge
   statusLabel: string;
@@ -83,6 +86,7 @@ export interface StatusPanelOutput {
   commBadges: CommBadge[];
   spotTemperatureBadge: CommBadge;
   spotStatusDetails: SpotStatusDetail[];
+  storageNotice: StorageNotice | null;
   commDetail: any;
   commSummaryItems: any[];
 
@@ -101,6 +105,52 @@ export interface StatusPanelOutput {
 }
 
 type CommSeverity = 'idle' | 'ok' | 'warn' | 'error';
+
+const resolveStorageNotice = (health: HealthSnapshot | null, refreshDelayed: boolean): StorageNotice | null => {
+  if (!health) return null;
+  const storage = health.storage_persistence;
+  const notice = (label: string, detail: string, severity: StorageNotice['severity'] = 'warn'): StorageNotice => ({
+    label,
+    detail: refreshDelayed ? `마지막으로 받은 상태입니다. ${detail}` : detail,
+    severity,
+  });
+  if (storage) {
+    const destinations = storage.destinations;
+    const hasOutput = (state: keyof NonNullable<StorageDestinationStatus['output_states']>['counts']) =>
+      destinations.some(destination => (destination.output_states?.counts[state] ?? 0) > 0);
+    if (destinations.some(destination => destination.manual_recovery_required)) {
+      return notice('저장 복구 필요', '자동 복구로 처리할 수 없는 기록이 있습니다.', 'error');
+    }
+    if (hasOutput('FAILED')) {
+      return notice('저장 실패 감지', '저장하지 못한 기록이 있습니다.', 'error');
+    }
+    if (storage.current_storage_availability === 'blocked') {
+      return notice('저장 경로 사용 불가', '사용할 수 없는 저장 경로가 있습니다.', 'error');
+    }
+    if (storage.pressure_state === 'PERSISTENCE_BLOCKED' && storage.sample_age_seconds !== null) {
+      return notice('저장 작업 제한', '저장 대기 작업을 보호하기 위해 일부 요청을 제한하고 있습니다.');
+    }
+    if (hasOutput('UNCERTAIN') || destinations.some(destination => destination.output_states?.counts_reconciled === false)) {
+      return notice('저장 결과 확인 필요', '일부 기록의 저장 결과를 확인해야 합니다.');
+    }
+    if ((storage.pending_recovery ?? 0) > 0 || hasOutput('RECOVERY_PENDING')) {
+      return notice('저장 복구 대기', '복구가 필요한 기록이 남아 있습니다.');
+    }
+    if (hasOutput('DATA_WRITTEN_EVIDENCE_PENDING')) {
+      return notice('저장 확인 대기', '파일은 기록됐고 저장을 확인하는 기록은 아직 작성되지 않았습니다.');
+    }
+    if (storage.pressure_state === 'PRESSURED') {
+      return notice('저장 부하 높음', '저장 대기량이나 처리 시간이 제한에 가까워졌습니다.');
+    }
+    if (storage.historical_integrity?.status === 'FAILURE_OBSERVED') {
+      return notice('이전 저장 실패 기록', '이번 앱 실행에서 저장 관련 오류가 기록됐습니다.');
+    }
+  }
+  if (refreshDelayed || storage?.current_storage_availability !== 'available' || storage.sample_age_seconds === null) {
+    return {label: '저장 상태 미확인', detail: '현재 저장 상태를 확인할 수 없습니다.', severity: 'warn'};
+  }
+  return null;
+};
 
 const parseStatusThresholdMs = (
   value: string | null | undefined,
@@ -390,6 +440,7 @@ export function useStatusPanel(input: StatusPanelInput): StatusPanelOutput {
     commBadges,
     spotTemperatureBadge,
     spotStatusDetails,
+    storageNotice: resolveStorageNotice(health, healthPollingDegraded || healthPollingFailureCount > 0),
     commDetail,
     commSummaryItems,
     statsWindow,

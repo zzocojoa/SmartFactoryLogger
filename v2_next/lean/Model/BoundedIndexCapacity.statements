@@ -1,0 +1,469 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.BoundedIndexCapacity",
+  "declarations": [
+    {
+      "name": "BoundedIndexCapacity.Event",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.casesOn",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → (t : BoundedIndexCapacity.Event) → motive BoundedIndexCapacity.Event.miss → motive BoundedIndexCapacity.Event.hit → ((removed : Nat) → motive (BoundedIndexCapacity.Event.retire removed)) → motive BoundedIndexCapacity.Event.clear → motive t",
+      "typeHash": "c3506ea82303b3126ab83c2ad1a7baaeddefaab7c86a08e6099cef3e9c014e32",
+      "valueHash": "ffe40b41fed12bb93ce352e4ad7e1be89988031fb9328062aee4501eaad9969d"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.clear",
+      "kind": "constructor",
+      "type": "BoundedIndexCapacity.Event",
+      "typeHash": "de36f3ae9c6f67366f7464e23d6b9e42727c6176229affb1f1d2ac2d9354b9d3",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.clear.elim",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → (t : BoundedIndexCapacity.Event) → t.ctorIdx = 3 → motive BoundedIndexCapacity.Event.clear → motive t",
+      "typeHash": "bf929f5d8510a59793faa3c4e0400b0ce7687b39d62283fa6eddfbf22c2571aa",
+      "valueHash": "32664e655b5cbe07088bbb6a9cd6fe3ab6bc9755b8de8f1dba74bfef793b75cf"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.clear.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf BoundedIndexCapacity.Event.clear = 1",
+      "typeHash": "af967c1dcedd5a1db0406f5d105fbeab84a6edc482133b811672ea66a2aabad0",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.ctorElim",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → (ctorIdx : Nat) → (t : BoundedIndexCapacity.Event) → ctorIdx = t.ctorIdx → BoundedIndexCapacity.Event.ctorElimType ctorIdx → motive t",
+      "typeHash": "3defa6a6063bc2202e93b4b29721fc1862eabf0c0214f0ff5b02b3892faf0bef",
+      "valueHash": "e312a9e78cba50f3ca5351343689a55d9acdcc2f0c54fbfba02d3754200a2ea8"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "de5999be54f55f82cdbdd81bc9f05a56ed126326027e8e2281b79181f52bb423",
+      "valueHash": "a49c6c1a4d9ee965b2df5476d08d1fed3da8453050bb998eb0380baeb9e824ef"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.ctorIdx",
+      "kind": "definition",
+      "type": "BoundedIndexCapacity.Event → Nat",
+      "typeHash": "f09b260bcbf28a78bfb8c36fbc3ef6855d5ce3195e802e03eb3d9eeea927a698",
+      "valueHash": "22e2cab70bfcea703ea7ae07c4b1cda03619af8e85daad3b19dcf1448601740a"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.hit",
+      "kind": "constructor",
+      "type": "BoundedIndexCapacity.Event",
+      "typeHash": "de36f3ae9c6f67366f7464e23d6b9e42727c6176229affb1f1d2ac2d9354b9d3",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.hit.elim",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → (t : BoundedIndexCapacity.Event) → t.ctorIdx = 1 → motive BoundedIndexCapacity.Event.hit → motive t",
+      "typeHash": "ad0878455268bc2b8483fb789ce36dbc5c5e3a80e4a4525a2fe64b8b178c62ee",
+      "valueHash": "796f991a43471711ac43b881f03eb79fca9180ed2fc1385fca34454e3b7e1db6"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.hit.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf BoundedIndexCapacity.Event.hit = 1",
+      "typeHash": "528450007125bedc7d09043c29b853212e6eb2c33e527265cbe39ccd899bcb2b",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.miss",
+      "kind": "constructor",
+      "type": "BoundedIndexCapacity.Event",
+      "typeHash": "de36f3ae9c6f67366f7464e23d6b9e42727c6176229affb1f1d2ac2d9354b9d3",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.miss.elim",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → (t : BoundedIndexCapacity.Event) → t.ctorIdx = 0 → motive BoundedIndexCapacity.Event.miss → motive t",
+      "typeHash": "2f9d8fe27b5c658b6ef8e54c9dc0e2a0d06a6b9c80e45b0d663d6397969d4add",
+      "valueHash": "61988e1e98344337f9b9d38c609442c45c0487cc3936f6a157305a14ee9d2414"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.miss.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf BoundedIndexCapacity.Event.miss = 1",
+      "typeHash": "0d5927a5b44fd1982debd26f968ef9f437979460275baf381932722b5c6612a9",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : BoundedIndexCapacity.Event} → t = t' → BoundedIndexCapacity.Event.noConfusionType P t t'",
+      "typeHash": "29878726a3cddf0182a0700db01704b12af1f1040e08906c2b65886dcbd56450",
+      "valueHash": "a055ad914c5f148973f8980af349cc6632973b05a139a21303dba6a4041e9d72"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → BoundedIndexCapacity.Event → BoundedIndexCapacity.Event → Sort u",
+      "typeHash": "210d65ca5916c98c4ab5c816141ccb654e4b14dd3aaca7b9b326634bdcea5f2e",
+      "valueHash": "9b98de284bf55eddaf370c50763d3d090a6f26a17337246f9cfcfbb7600f5515"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.rec",
+      "kind": "recursor",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → motive BoundedIndexCapacity.Event.miss → motive BoundedIndexCapacity.Event.hit → ((removed : Nat) → motive (BoundedIndexCapacity.Event.retire removed)) → motive BoundedIndexCapacity.Event.clear → (t : BoundedIndexCapacity.Event) → motive t",
+      "typeHash": "8100ffbd2e2ca7ee447eeb79c06ad0088972d36e51081dd25572f6551afafaea",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.recOn",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → (t : BoundedIndexCapacity.Event) → motive BoundedIndexCapacity.Event.miss → motive BoundedIndexCapacity.Event.hit → ((removed : Nat) → motive (BoundedIndexCapacity.Event.retire removed)) → motive BoundedIndexCapacity.Event.clear → motive t",
+      "typeHash": "c3506ea82303b3126ab83c2ad1a7baaeddefaab7c86a08e6099cef3e9c014e32",
+      "valueHash": "2a2214325fd90341d148c1bd4c62a2ecda82e989b6a1d3d9161013998fd8cc87"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.retire",
+      "kind": "constructor",
+      "type": "Nat → BoundedIndexCapacity.Event",
+      "typeHash": "0b97deb51bbcfb34aaaeb7fe133585575232b3ed4f30bc051fada033d8fad60f",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.retire.elim",
+      "kind": "definition",
+      "type": "{motive : BoundedIndexCapacity.Event → Sort u} → (t : BoundedIndexCapacity.Event) → t.ctorIdx = 2 → ((removed : Nat) → motive (BoundedIndexCapacity.Event.retire removed)) → motive t",
+      "typeHash": "249826b63734ec5e452c3c03c8596d4060a8463660cdc61de33f5801c481d43f",
+      "valueHash": "8c3fde7d66a11d23860a61f835597b23481811fd2f9825dd930d0e5fff99973b"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.retire.inj",
+      "kind": "theorem",
+      "type": "∀ {removed removed_1 : Nat}, BoundedIndexCapacity.Event.retire removed = BoundedIndexCapacity.Event.retire removed_1 → removed = removed_1",
+      "typeHash": "72e9edf8ed4e71f74581b4db7562cfdf26c334e60bd7bb6314dd2b2d47acdcc2",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.retire.injEq",
+      "kind": "theorem",
+      "type": "∀ (removed removed_1 : Nat), (BoundedIndexCapacity.Event.retire removed = BoundedIndexCapacity.Event.retire removed_1) = (removed = removed_1)",
+      "typeHash": "5500c45036beba6209425a75f8956694febf396972b89361f509e8fb02ecbe34",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.retire.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {removed removed' : Nat} → BoundedIndexCapacity.Event.retire removed = BoundedIndexCapacity.Event.retire removed' → (removed = removed' → P) → P",
+      "typeHash": "06b302bf68753328c123312030c2e79ea73fab36b3f57245fbb824d2592e31e1",
+      "valueHash": "ee7407f4f2aad1d1dfa7b538f5124453340a6ffcbd0a4a91fe4516bcc20ec5f8"
+    },
+    {
+      "name": "BoundedIndexCapacity.Event.retire.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (removed : Nat), sizeOf (BoundedIndexCapacity.Event.retire removed) = 1 + sizeOf removed",
+      "typeHash": "ceffdeab1684867d386b26db472ae25aec9252c7893e2dc55e65c2176a826860",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.Invariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Prop",
+      "typeHash": "ae5fe11d8d5f4bb1eee230cc00276c4206bf72a895fa4797b252b7ccddafb3ec",
+      "valueHash": "c9e506354405a02c37906fc8fadc295a74ed013927a94b4682c6cb357f4133ed"
+    },
+    {
+      "name": "BoundedIndexCapacity.admit",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "a7dc4819c4bb134f6e8231e1e757001159a6ae6a09db4946af9937fadea4131a",
+      "valueHash": "ee162f71ba0a2982b9f2116f58e8e0edcaa4b142840d13f03b7ce8dd8bd12808"
+    },
+    {
+      "name": "BoundedIndexCapacity.admit_bounded",
+      "kind": "theorem",
+      "type": "∀ (count limit : Nat), 0 < limit → BoundedIndexCapacity.Invariant limit count → BoundedIndexCapacity.Invariant limit (BoundedIndexCapacity.admit count limit)",
+      "typeHash": "9432f9a2b18a98a1fd9c4b0ce0f51c02795f5e2d41eba7d91a25fffc54a07f8c",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.admitted_count_fits_java",
+      "kind": "theorem",
+      "type": "∀ (count limit : Nat), 0 < limit → limit ≤ BoundedIndexCapacity.javaMax → count ≤ limit → BoundedIndexCapacity.admit count limit ≤ BoundedIndexCapacity.javaMax",
+      "typeHash": "ab3c692ccb95ecda5eb7c5ac7d645dc74bdd97f216df0636a16afeb9cf00cfc9",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.badAdmissions",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "fe5e38de1348695b075dc8cf24de1f9df2bd731e797eaae0133c3378bfc03776"
+    },
+    {
+      "name": "BoundedIndexCapacity.badAdmissions.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat → Sort u_1) → (x : Nat × Nat) → ((limit count : Nat) → motive (limit, count)) → motive x",
+      "typeHash": "a8d1a6b51e467826d1f0982afbf7f1dca9e9283a37b8a8be0cefec0ae7c0dbf2",
+      "valueHash": "da478007376efaaa44b5091d3dde0a201cc94dc7adadac4bd149fc9deff79be2"
+    },
+    {
+      "name": "BoundedIndexCapacity.badPayloads",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "d9aee55f6eabb444b2425ee52470b9efa60cc04e61f83c5e0f20ae53d141230c"
+    },
+    {
+      "name": "BoundedIndexCapacity.badRemovals",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "f8f0ecbdc5d06f98d311ad50ef9de259527e3f44e7cade34771f8b38f2432f94"
+    },
+    {
+      "name": "BoundedIndexCapacity.boundedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "dccb51bb6fe3732ee70c6cc251e48446627cdc70e1424ecae339160544c88e2e"
+    },
+    {
+      "name": "BoundedIndexCapacity.clear",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "f838bc11b9ecf72c1d034205515781cc25df42ac0abf1f5a1addeaf80d5e4c64",
+      "valueHash": "be66859c9bd08214e48186f894191ad3837183649e032ee8fa93911fe2eb526d"
+    },
+    {
+      "name": "BoundedIndexCapacity.clear_is_empty",
+      "kind": "theorem",
+      "type": "∀ (count : Nat), BoundedIndexCapacity.clear count = 0",
+      "typeHash": "14cd238b0b0f69a364467b1e352ab211ac7cf08a55cfdd4bdbd8101ba5926b46",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.filled",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "a0c29d30ae3be1699ba156a9d91db5c6fe127223c85571c70286742431f90877",
+      "valueHash": "aab62acd27d832b6774a61600a40ca2815bd8f99176a03c47de2661046253bf9"
+    },
+    {
+      "name": "BoundedIndexCapacity.finite_history_bounded",
+      "kind": "theorem",
+      "type": "∀ (initial limit : Nat) (events : List BoundedIndexCapacity.Event), 0 < limit → BoundedIndexCapacity.Invariant limit initial → BoundedIndexCapacity.Invariant limit (BoundedIndexCapacity.run limit initial events)",
+      "typeHash": "704a381aa493f43ab728e253c85b705913e762dc352a1bc1f1771d18f8b50ea1",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.fixture_slots_fit_java",
+      "kind": "theorem",
+      "type": "(BoundedIndexCapacity.maxPages + 37) * (BoundedIndexCapacity.pageBytes / 16) ≤ BoundedIndexCapacity.javaMax",
+      "typeHash": "87b6d5c81fc6c994039a08952bf7040731a69f3a0f79ee207a4e71ba4ba82c33",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.hit",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "c52e441f1ad5d9d4aee94bc0210ecfdf3d96b2e329ce13ff897a72be1fa3e853",
+      "valueHash": "687b48971eea6e588ccfc7477f02b244a6248c2eae55ca6548d04ddb04d48c8b"
+    },
+    {
+      "name": "BoundedIndexCapacity.hit_preserves_count",
+      "kind": "theorem",
+      "type": "∀ (count : Nat), BoundedIndexCapacity.hit count = count",
+      "typeHash": "de07fa39c7a3f13b0da35c09bbdac1d81478b2bd1bfe811d8733164008b06253",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.instDecidableEqEvent",
+      "kind": "definition",
+      "type": "DecidableEq BoundedIndexCapacity.Event",
+      "typeHash": "2b8cb6cc6257bf8364361eb0245b08f6b5b7bd5f2d271522affe5548a9a8149d",
+      "valueHash": "dfaae43ecb9926b3d154f1342fad8815117cc238b86201da0ead72ccbca02cd3"
+    },
+    {
+      "name": "BoundedIndexCapacity.instDecidableEqEvent.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : BoundedIndexCapacity.Event) → Decidable (x = x_1)",
+      "typeHash": "7b35734f604f7f0ea587970ff90a0135359825c2b242c3e26281ed744c43a9cb",
+      "valueHash": "dea2f7a7db36411675684133c8d715fdc2c043efb03a76662ff3b5b47a70e53a"
+    },
+    {
+      "name": "BoundedIndexCapacity.instDecidableEqEvent.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : BoundedIndexCapacity.Event → BoundedIndexCapacity.Event → Sort u_1) → (x x_1 : BoundedIndexCapacity.Event) → (Unit → motive BoundedIndexCapacity.Event.miss BoundedIndexCapacity.Event.miss) → (Unit → motive BoundedIndexCapacity.Event.miss BoundedIndexCapacity.Event.hit) → ((removed : Nat) → motive BoundedIndexCapacity.Event.miss (BoundedIndexCapacity.Event.retire removed)) → (Unit → motive BoundedIndexCapacity.Event.miss BoundedIndexCapacity.Event.clear) → (Unit → motive BoundedIndexCapacity.Event.hit BoundedIndexCapacity.Event.miss) → (Unit → motive BoundedIndexCapacity.Event.hit BoundedIndexCapacity.Event.hit) → ((removed : Nat) → motive BoundedIndexCapacity.Event.hit (BoundedIndexCapacity.Event.retire removed)) → (Unit → motive BoundedIndexCapacity.Event.hit BoundedIndexCapacity.Event.clear) → ((removed : Nat) → motive (BoundedIndexCapacity.Event.retire removed) BoundedIndexCapacity.Event.miss) → ((removed : Nat) → motive (BoundedIndexCapacity.Event.retire removed) BoundedIndexCapacity.Event.hit) → ((a b : Nat) → motive (BoundedIndexCapacity.Event.retire a) (BoundedIndexCapacity.Event.retire b)) → ((removed : Nat) → motive (BoundedIndexCapacity.Event.retire removed) BoundedIndexCapacity.Event.clear) → (Unit → motive BoundedIndexCapacity.Event.clear BoundedIndexCapacity.Event.miss) → (Unit → motive BoundedIndexCapacity.Event.clear BoundedIndexCapacity.Event.hit) → ((removed : Nat) → motive BoundedIndexCapacity.Event.clear (BoundedIndexCapacity.Event.retire removed)) → (Unit → motive BoundedIndexCapacity.Event.clear BoundedIndexCapacity.Event.clear) → motive x x_1",
+      "typeHash": "fc4c1d2de9fe4c42b3ba680d6697f35b9eabf8845589438f6e54b072d1dc86ce",
+      "valueHash": "7afef73d18ed3c63d47bbf720e63d17a0b596305eb5a751ea02b6c65aeb1e63c"
+    },
+    {
+      "name": "BoundedIndexCapacity.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(limit count : Nat) → Decidable (BoundedIndexCapacity.Invariant limit count)",
+      "typeHash": "fd81607a5ec222f3ee60182b2767d56d28804f58862c086e0b94cd37cd2aec32",
+      "valueHash": "29346b96772e763cd1688b3c37ae3b02443e4ee54b955426ca24893aa16c36ab"
+    },
+    {
+      "name": "BoundedIndexCapacity.instReprEvent",
+      "kind": "definition",
+      "type": "Repr BoundedIndexCapacity.Event",
+      "typeHash": "3bb850151b184b71ea44fe16f8d39e98f6c1efe0d2099361add341913d705b05",
+      "valueHash": "bf538daaee7b327e0beac01226887df40148f3955ade5fc19ab3a3d8eaccf563"
+    },
+    {
+      "name": "BoundedIndexCapacity.instReprEvent.repr",
+      "kind": "definition",
+      "type": "BoundedIndexCapacity.Event → Nat → Format",
+      "typeHash": "476c109528b282997a64c77c81a737a12cc95fb960e07cbf625c1f664cae6869",
+      "valueHash": "c943915a8de686dc872614e16c5b8a66607b36803fe2e4d7b6d3a003c5744522"
+    },
+    {
+      "name": "BoundedIndexCapacity.instReprEvent.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : BoundedIndexCapacity.Event → Sort u_1) → (x : BoundedIndexCapacity.Event) → (Unit → motive BoundedIndexCapacity.Event.miss) → (Unit → motive BoundedIndexCapacity.Event.hit) → ((a : Nat) → motive (BoundedIndexCapacity.Event.retire a)) → (Unit → motive BoundedIndexCapacity.Event.clear) → motive x",
+      "typeHash": "f0bf7ebf24583eb78ce2b97c94fd3f816ec03c8c05351be87ef613e4acfdd161",
+      "valueHash": "bda038af1027fe2ce09d5090d1459ec4274748671a0be6a89d28b21a4161b748"
+    },
+    {
+      "name": "BoundedIndexCapacity.javaMax",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "3950885e1fbd69ee3ab916fe9aaaedcacd73722dcfb3d4e6df6dc6e8861ea3fc"
+    },
+    {
+      "name": "BoundedIndexCapacity.maxChannels",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "9cef1028d7d214b4dc0085d3934623801dbe6765fa20bfc26bc73cfd2fb3e733"
+    },
+    {
+      "name": "BoundedIndexCapacity.maxPages",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "d7f48809a744f1eb8d6951d04d37e2b9a3ec19147a250595e0cf6dbee07e06a5"
+    },
+    {
+      "name": "BoundedIndexCapacity.pageBytes",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "9e110f77dcbf653ff81951dab524a43589550551dff895391d360773db9a3681"
+    },
+    {
+      "name": "BoundedIndexCapacity.payload",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "c52e441f1ad5d9d4aee94bc0210ecfdf3d96b2e329ce13ff897a72be1fa3e853",
+      "valueHash": "196753dccfe550d2bbe78e256cd35e24609380d3452978ed015ccbbd8da1a5ac"
+    },
+    {
+      "name": "BoundedIndexCapacity.retire",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "eb280c0fb619c29a989ab93c5d005b6462d1e72818b56a6de69cf59285a34cf2",
+      "valueHash": "ca287ebcafd21e0c2fbc541fb7c1777159bbe5c73960192d74852c5dcc8c76c6"
+    },
+    {
+      "name": "BoundedIndexCapacity.retire_never_increases",
+      "kind": "theorem",
+      "type": "∀ (count removed : Nat), BoundedIndexCapacity.retire count removed ≤ count",
+      "typeHash": "732f91e55bba48e893cffe4f0bd7b202b7d783fc69fe2ab45a44998056c55da3",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.roomForEntry",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "a7dc4819c4bb134f6e8231e1e757001159a6ae6a09db4946af9937fadea4131a",
+      "valueHash": "9b05550acb9af7970d9c41c4e12f2c1a7e84273caf21fad511871f851ce4df4f"
+    },
+    {
+      "name": "BoundedIndexCapacity.room_has_space",
+      "kind": "theorem",
+      "type": "∀ (count limit : Nat), 0 < limit → count ≤ limit → BoundedIndexCapacity.roomForEntry count limit < limit",
+      "typeHash": "f23138001a195964b749b54bfa219338b51d08006dccbb2cce9cc0c9bc4c8f9f",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.run",
+      "kind": "definition",
+      "type": "Nat → Nat → List BoundedIndexCapacity.Event → Nat",
+      "typeHash": "3de148c7cfab55be91af04fc361b42fe29388b67e11ab35b11aacdf64a5e0cfe",
+      "valueHash": "e5bbffe92d5497bf09140a8ad69c520c2c0e61ef3eca671cb15a63fa87a722a1"
+    },
+    {
+      "name": "BoundedIndexCapacity.selectedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "436f247f543ceebe3bbba5e6930ed498fe3717006039396462b7acff490fac54"
+    },
+    {
+      "name": "BoundedIndexCapacity.selected_channel_bound",
+      "kind": "theorem",
+      "type": "∀ (count : Nat), count ≤ BoundedIndexCapacity.maxChannels → BoundedIndexCapacity.admit count BoundedIndexCapacity.maxChannels ≤ 32",
+      "typeHash": "9e19a2bbf5aeec9ba35d17b8d464455f5c330f5a7600d75174c72a9b024e24c5",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.selected_page_bound",
+      "kind": "theorem",
+      "type": "∀ (count : Nat), count ≤ BoundedIndexCapacity.maxPages → BoundedIndexCapacity.admit count BoundedIndexCapacity.maxPages ≤ 32768",
+      "typeHash": "81c5e6e949e5ed70acfa17948ae68f9c1a6179aed7a433ae380b30dd0ae85c3e",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.selected_payload_bound",
+      "kind": "theorem",
+      "type": "∀ (count : Nat), count ≤ BoundedIndexCapacity.maxPages → BoundedIndexCapacity.payload (BoundedIndexCapacity.admit count BoundedIndexCapacity.maxPages) ≤ 268435456",
+      "typeHash": "d1528592c7aa8057a7f650c43099a30e69cab981bf49e799128a75fb975bc8b9",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.selected_payload_exact",
+      "kind": "theorem",
+      "type": "BoundedIndexCapacity.payload BoundedIndexCapacity.maxPages = 268435456",
+      "typeHash": "4078a1d1556692d9b47db40efd464e87e391ef89301b28e45930e4d100a506d6",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.smallInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "e6d2d1d298c4bf32190527ddf987b72baaeeaa81b3946bcade75ad8214c53cb8"
+    },
+    {
+      "name": "BoundedIndexCapacity.step",
+      "kind": "definition",
+      "type": "Nat → Nat → BoundedIndexCapacity.Event → Nat",
+      "typeHash": "9bb3a0c287f4d785a89c63986439d5bf980d48199f47e28db1a79268cd1bcdca",
+      "valueHash": "bd3317ed15d469add7b987a1c672324ed490fe69f3ab143c396c71a8b39fc540"
+    },
+    {
+      "name": "BoundedIndexCapacity.step_bounded",
+      "kind": "theorem",
+      "type": "∀ (count limit : Nat) (event : BoundedIndexCapacity.Event), 0 < limit → BoundedIndexCapacity.Invariant limit count → BoundedIndexCapacity.Invariant limit (BoundedIndexCapacity.step limit count event)",
+      "typeHash": "bc509110ff4fda89805099e91134a0bc31495b814a1a437178bfe18e5f13b897",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedIndexCapacity.vectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat)",
+      "typeHash": "f36ec9eb1a6a03a4acca1f7bda790d433ce7445fb9242f15bbbbd83596b845d6",
+      "valueHash": "c7840e10807eb1644cbc5e6545194974e444acf55d8855e5e5c78373dc388b37"
+    }
+  ]
+}

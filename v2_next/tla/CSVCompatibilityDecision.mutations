@@ -1,0 +1,52 @@
+# Applied only to candidate copies after the native propagation fix.
+mutation restore unknown-to-mismatch collapse
+detects NoUnknownAuthorization
+only base-unknown
+- CurrentDecision(result) == result
++ CurrentDecision(result) == IF result="unknown" THEN "mismatch" ELSE result
+
+mutation restore intermediate target unknown-to-mismatch collapse
+detects NoUnknownAuthorization
+only schema-unknown
+- CurrentDecision(result) == result
++ CurrentDecision(result) == IF result="unknown" THEN "mismatch" ELSE result
+
+mutation invalid selected candidate
+detects TypeOK
+only known-schema
+- /\ c'=[c EXCEPT !.selected=path, !.rolloverChosen=TRUE,
++ /\ c'=[c EXCEPT !.selected="invalid", !.rolloverChosen=TRUE,
+
+mutation treat current as confirmed mismatch
+detects RolloverProof
+only current
+- CurrentDecision(result) == result
++ CurrentDecision(result) == IF result="current" THEN "mismatch" ELSE result
+
+mutation bypass final target mismatch refusal
+detects OpenProof
+only schema-existing-mismatch
+-                     !.pc=IF decision="current" THEN "authorize" ELSE "refuse"]
++                     !.pc="authorize"]
+
+mutation bypass known schema proof
+detects RolloverProof
+only known-foreign
+-                   !.pc=IF KnownRead="known"
++                   !.pc=IF TRUE
+
+mutation permit inconclusive final target
+detects NoUnknownAuthorization
+only target-unknown
+-                     !.pc=IF decision="current" THEN "authorize" ELSE "refuse"]
++                     !.pc=IF decision="mismatch" THEN "refuse" ELSE "authorize"]
+
+mutation forbid known legacy rule rollover
+detects reach:RuleRollover
+-                   !.pc=CASE ColumnsRead="same" -> "chooseRule"
++                   !.pc=CASE ColumnsRead="same" -> "refuse"
+
+mutation prevent later resolved caller
+detects reach:LaterResolvedAppend
+- /\ c.pc="done" /\ c.call<Calls /\ c.outcome="refused"
++ /\ c.pc="done" /\ c.call<0 /\ c.outcome="refused"

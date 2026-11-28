@@ -1,0 +1,546 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureDirect5FileOwnerFair",
+  "declarations": [
+    {
+      "name": "TemperatureDirect5FileOwnerFair.External",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → TemperatureDirect5FileOwnerFair.State → Prop",
+      "typeHash": "afd57d0cf94094c527b999a11856493b13505f3d11f82da043b1b43c906977d8",
+      "valueHash": "5fab2d0f5849fe3de59c720e56bbb87b20dbe246c585d0ec8363fc0526bf83ab"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Fair",
+      "kind": "definition",
+      "type": "(Nat → TemperatureDirect5FileOwnerFair.State) → (Nat → Bool) → (Nat → Bool) → Prop",
+      "typeHash": "9c60935d0909784b6396cf228fcaee4351cfb2537fff9d324887ea45d50c9191",
+      "valueHash": "99d887603295bab0736a623e5809a02d9e941dd46d39ecdeb20a4e2b98f29efb"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (t : TemperatureDirect5FileOwnerFair.Phase) → motive TemperatureDirect5FileOwnerFair.Phase.idle → motive TemperatureDirect5FileOwnerFair.Phase.data → motive TemperatureDirect5FileOwnerFair.Phase.handover → motive TemperatureDirect5FileOwnerFair.Phase.release → motive TemperatureDirect5FileOwnerFair.Phase.closed → motive t",
+      "typeHash": "203f641877f95f6bddbf9b7cf0575998fa991523c1cee32ec4db247fba9245cf",
+      "valueHash": "aadc14e9c6a16a99786670c4a52590322bf30e053e7d35b7dacb2e2317a2c688"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.closed",
+      "kind": "constructor",
+      "type": "TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "ebcb63254b3c64b675fb49c514f681f8e555bc6b2dda604ef197e24267aa7d6e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.closed.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (t : TemperatureDirect5FileOwnerFair.Phase) → t.ctorIdx = 4 → motive TemperatureDirect5FileOwnerFair.Phase.closed → motive t",
+      "typeHash": "bc351119aefd5908d35a0faf8dc4de44133dea9e0a73094e68b06d6018778f81",
+      "valueHash": "b3f2d2ab3ea1d430351391bdb6b1d08c5e70c84a53b7f7711fc1c96812f9e526"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.closed.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5FileOwnerFair.Phase.closed = 1",
+      "typeHash": "58201c15d506abfad56143425b9ad0a0d359ae4b5bece2c6467e241ad2977141",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5FileOwnerFair.Phase) → ctorIdx = t.ctorIdx → TemperatureDirect5FileOwnerFair.Phase.ctorElimType ctorIdx → motive t",
+      "typeHash": "a646a3d000aa1e21ceffeee0b0d79555d984fff2d749c67b09a0aa59d58732bb",
+      "valueHash": "9c1671a12217a0921bdcaa12cc76480d93bb9ae2abd4f5833112091f46a7a8b2"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "624411606206a1cd9a4c1997c23c69421ad1752b94aa31916ced04d846c238fc",
+      "valueHash": "76f49810b9556cbdfc1c05ed3b0f02e01fbf1dfbf1558a0c38577b715ed1638c"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.Phase → Nat",
+      "typeHash": "585b80586442deb4c6a7fd17bb51ebf92d9e174c61d766f46034bc32d490bc44",
+      "valueHash": "91e7cdb1a076dcfc0cbdacaec9308c32c26b4158def822ae8996c54c5b7ebd0c"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.data",
+      "kind": "constructor",
+      "type": "TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "ebcb63254b3c64b675fb49c514f681f8e555bc6b2dda604ef197e24267aa7d6e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.data.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (t : TemperatureDirect5FileOwnerFair.Phase) → t.ctorIdx = 1 → motive TemperatureDirect5FileOwnerFair.Phase.data → motive t",
+      "typeHash": "fdff503991a44dbe069729daafe23a7b8e93ad814a41a9544f1c2515e3b5fc13",
+      "valueHash": "5e08b0f512a1d5dbd8c82fb3f7fa5712c32cb49a13d777e876ea017255f21ba5"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.data.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5FileOwnerFair.Phase.data = 1",
+      "typeHash": "d73256869db0cd03434ae0927db6fdc41650400b8e12e655007a3cb6fff6da41",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.handover",
+      "kind": "constructor",
+      "type": "TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "ebcb63254b3c64b675fb49c514f681f8e555bc6b2dda604ef197e24267aa7d6e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.handover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (t : TemperatureDirect5FileOwnerFair.Phase) → t.ctorIdx = 2 → motive TemperatureDirect5FileOwnerFair.Phase.handover → motive t",
+      "typeHash": "ad7fd3ca3dc08e0f3b0b0ba3dcdd95c49e9e4e8a43f493b97db3b5774738f7ea",
+      "valueHash": "1c75fa0c0ecbb91b6203a361aac60dc3dfe99387de917af63506540c78d1930f"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.handover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5FileOwnerFair.Phase.handover = 1",
+      "typeHash": "47aba9efca352943b57a2079a865b147e8f53482593cb3b1c395bbd47c2d19f1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.idle",
+      "kind": "constructor",
+      "type": "TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "ebcb63254b3c64b675fb49c514f681f8e555bc6b2dda604ef197e24267aa7d6e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.idle.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (t : TemperatureDirect5FileOwnerFair.Phase) → t.ctorIdx = 0 → motive TemperatureDirect5FileOwnerFair.Phase.idle → motive t",
+      "typeHash": "be646e786961a9e316f0b5118cc3f9624364efe1ddaf44da97fd711c239efabf",
+      "valueHash": "58d3d498e575a768c93793c992e98399b44e63b2eebf8de8b2f9c232371f5de4"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.idle.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5FileOwnerFair.Phase.idle = 1",
+      "typeHash": "8aad746593e51a640bde9ad32f0d380c7d539e0cdc3c2a7b3f6c350d7f4fa577",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5FileOwnerFair.Phase} → x = y → TemperatureDirect5FileOwnerFair.Phase.noConfusionType P x y",
+      "typeHash": "5f79300581e281c79d32b1bc331273d16453d7791ab442091f5adb831f3227a8",
+      "valueHash": "74fcf8f4af2bf5402cd2a6bed264bcd329fcd37760f8050b21a63df33b7edce4"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5FileOwnerFair.Phase → TemperatureDirect5FileOwnerFair.Phase → Sort v✝",
+      "typeHash": "1240dd2b10f02ef85bf59041bd3e9b196091a82d62b06fdaff26b1d4295051b5",
+      "valueHash": "fc6b11de60068dcaf14d8c01d4f5772db58c67e6bfe53df62ed16477b57f1458"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "e7cdd47157efcff583bce98dc99a46532e53cdfbbaba46f24ead614b916692f1",
+      "valueHash": "a9327dd700db4840b93166d7a8b51e88b905aa54f9107e2ba90890c0e633feca"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5FileOwnerFair.Phase), TemperatureDirect5FileOwnerFair.Phase.ofNat x.ctorIdx = x",
+      "typeHash": "67d3e181d001367a20038f93755cf7f82da3cae05e1eb6dd8269c0e13d34b36d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → motive TemperatureDirect5FileOwnerFair.Phase.idle → motive TemperatureDirect5FileOwnerFair.Phase.data → motive TemperatureDirect5FileOwnerFair.Phase.handover → motive TemperatureDirect5FileOwnerFair.Phase.release → motive TemperatureDirect5FileOwnerFair.Phase.closed → (t : TemperatureDirect5FileOwnerFair.Phase) → motive t",
+      "typeHash": "6726cb768909f718542dbe88d0464080343c9db770de66118d982338b3a86fcd",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (t : TemperatureDirect5FileOwnerFair.Phase) → motive TemperatureDirect5FileOwnerFair.Phase.idle → motive TemperatureDirect5FileOwnerFair.Phase.data → motive TemperatureDirect5FileOwnerFair.Phase.handover → motive TemperatureDirect5FileOwnerFair.Phase.release → motive TemperatureDirect5FileOwnerFair.Phase.closed → motive t",
+      "typeHash": "203f641877f95f6bddbf9b7cf0575998fa991523c1cee32ec4db247fba9245cf",
+      "valueHash": "aadc14e9c6a16a99786670c4a52590322bf30e053e7d35b7dacb2e2317a2c688"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.release",
+      "kind": "constructor",
+      "type": "TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "ebcb63254b3c64b675fb49c514f681f8e555bc6b2dda604ef197e24267aa7d6e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.release.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.Phase → Sort u} → (t : TemperatureDirect5FileOwnerFair.Phase) → t.ctorIdx = 3 → motive TemperatureDirect5FileOwnerFair.Phase.release → motive t",
+      "typeHash": "50918ab764131ce5084610b86b700de633d45f95fa9470a5541f498db3a2c3ca",
+      "valueHash": "19e147b658baf0c0b7642846efa7cae06bf55b29817c194b9dbfe612d8e8ab64"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.Phase.release.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5FileOwnerFair.Phase.release = 1",
+      "typeHash": "34e4dd62ce3273a2f8c8a4688dc055b5467de2c8774a4b7623f9e47b7e7c0a44",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.ProjectedRun",
+      "kind": "definition",
+      "type": "(Nat → TemperatureDirect5FileOwnerFair.State) → (Nat → Bool) → (Nat → Bool) → Prop",
+      "typeHash": "9c60935d0909784b6396cf228fcaee4351cfb2537fff9d324887ea45d50c9191",
+      "valueHash": "b31b9b269ebf442515b7a8141349e3bc8597df4e1414152c4503e9096a5d0664"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.RoomEventually",
+      "kind": "definition",
+      "type": "(Nat → TemperatureDirect5FileOwnerFair.State) → (Nat → Bool) → Prop",
+      "typeHash": "8f596327e317b7cc8979f8154d26de994d1ae792023d44eccc3e13a7025481ea",
+      "valueHash": "dd740cb9f57b17427de13b917c6dc5fe6be685994d08abdf1c615c57ec8c2ad1"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.State → Sort u} → (t : TemperatureDirect5FileOwnerFair.State) → ((phase : TemperatureDirect5FileOwnerFair.Phase) → (item : Nat) → (queue : List Nat) → (refused : Bool) → motive { phase := phase, item := item, queue := queue, refused := refused }) → motive t",
+      "typeHash": "b5be19cf8ca9b987fa98413e9677c0db9dfa152a1c582405cae86ff16dce42ef",
+      "valueHash": "20880a919cae6a363242be98e1872ad73e0834b8db9183e9dc10740acdfb2162"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → Nat",
+      "typeHash": "e22c6ddb56bc7cb3337fb1b5ec36331c4d737fc81722ec4281a1fa79bc3b257d",
+      "valueHash": "23ffb7f7b6bf9ec1de338cc3cd1eef0ec1b6357bc90a1c58d15f60465cf00e6e"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.item",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → Nat",
+      "typeHash": "3d37ff1aafd33c43d09328e86e48c472d5372f1554e7594fe002b72b6e539362",
+      "valueHash": "092a0fe45b001b7e7732a9267ae7ec3d8d5e28017e7f74d0f7422e04e85b4fd9"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.mk",
+      "kind": "constructor",
+      "type": "TemperatureDirect5FileOwnerFair.Phase → Nat → List Nat → Bool → TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "2f1773444fba80def8474405ebb515e439a4e3ccb6b39e183cd8fdd409148966",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {phase : TemperatureDirect5FileOwnerFair.Phase} {item : Nat} {queue : List Nat} {refused : Bool} {phase_1 : TemperatureDirect5FileOwnerFair.Phase} {item_1 : Nat} {queue_1 : List Nat} {refused_1 : Bool}, { phase := phase, item := item, queue := queue, refused := refused } = { phase := phase_1, item := item_1, queue := queue_1, refused := refused_1 } → phase = phase_1 ∧ item = item_1 ∧ queue = queue_1 ∧ refused = refused_1",
+      "typeHash": "bb85baaa52a810d034b87eecb092f5906b6da3a297f5031c28a0ab92c74d3986",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (phase : TemperatureDirect5FileOwnerFair.Phase) (item : Nat) (queue : List Nat) (refused : Bool) (phase_1 : TemperatureDirect5FileOwnerFair.Phase) (item_1 : Nat) (queue_1 : List Nat) (refused_1 : Bool), ({ phase := phase, item := item, queue := queue, refused := refused } = { phase := phase_1, item := item_1, queue := queue_1, refused := refused_1 }) = (phase = phase_1 ∧ item = item_1 ∧ queue = queue_1 ∧ refused = refused_1)",
+      "typeHash": "57140b4285e41462fe7d72f783f9a8b7ee83814df74bc4340c45aa28ab1d6b22",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {phase : TemperatureDirect5FileOwnerFair.Phase} → {item : Nat} → {queue : List Nat} → {refused : Bool} → {phase' : TemperatureDirect5FileOwnerFair.Phase} → {item' : Nat} → {queue' : List Nat} → {refused' : Bool} → { phase := phase, item := item, queue := queue, refused := refused } = { phase := phase', item := item', queue := queue', refused := refused' } → (phase = phase' → item = item' → queue = queue' → refused = refused' → P) → P",
+      "typeHash": "6ca7d9e8ef6dc1d7b5b6a73390e0f7a4875a4d485d4fab080465f71efc238ab8",
+      "valueHash": "932dc53bdf2fa5d0d086c88b52904df38c84fbeb839bec59d31aa53906a77ad3"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (phase : TemperatureDirect5FileOwnerFair.Phase) (item : Nat) (queue : List Nat) (refused : Bool), sizeOf { phase := phase, item := item, queue := queue, refused := refused } = 1 + sizeOf phase + sizeOf item + sizeOf queue + sizeOf refused",
+      "typeHash": "d3dc03d18b081d9e67956430fa9e3f635fc3048bf97ac54df7b352f0e4a12734",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureDirect5FileOwnerFair.State} → t = t' → TemperatureDirect5FileOwnerFair.State.noConfusionType P t t'",
+      "typeHash": "011b3cf49a365682613f84fafb6da4e5adae585da3770767f6c7e914627f1c83",
+      "valueHash": "2ba48f2fcf7ba29a3d14acddd2ddb2148d303edf0a19a3ad5c70edba16517371"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureDirect5FileOwnerFair.State → TemperatureDirect5FileOwnerFair.State → Sort u",
+      "typeHash": "0a732aed865f9305f2de20d87d6a68a75200d8ece7f877f0624c45ad1300796d",
+      "valueHash": "a4f9a49f7e77c1f3c5412732a604ccf155f0cbd3e862f7b345e706185b7f8f0a"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.phase",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "149c272572519bb77536a3f7c19958a3ee169a6c07968b33d45acfa2e229f421",
+      "valueHash": "80495cba10721ab0b7d957111d40933b01631f80f59c0ebb2219785064e266f6"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.queue",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → List Nat",
+      "typeHash": "287ca1087c6b4e6430c5763082a4199980c55281440086047816c113fc3d0850",
+      "valueHash": "3b7fcc9d5a6bd9f3366a259dba1ed43b4a88ae1f5ac0680abd27faed59752802"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.State → Sort u} → ((phase : TemperatureDirect5FileOwnerFair.Phase) → (item : Nat) → (queue : List Nat) → (refused : Bool) → motive { phase := phase, item := item, queue := queue, refused := refused }) → (t : TemperatureDirect5FileOwnerFair.State) → motive t",
+      "typeHash": "cec8a6c211799490c36baa8b86a32bc6cccfe9fb930f385f02f574f317047119",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5FileOwnerFair.State → Sort u} → (t : TemperatureDirect5FileOwnerFair.State) → ((phase : TemperatureDirect5FileOwnerFair.Phase) → (item : Nat) → (queue : List Nat) → (refused : Bool) → motive { phase := phase, item := item, queue := queue, refused := refused }) → motive t",
+      "typeHash": "b5be19cf8ca9b987fa98413e9677c0db9dfa152a1c582405cae86ff16dce42ef",
+      "valueHash": "a2f843849e200c048dabc4dcf8382d6141e10349f2f88c5be558aff43c54c56f"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.State.refused",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → Bool",
+      "typeHash": "86d55c9414a1c5704ecdc85485df14aa481c729a50619a2a32025ea86cd2b190",
+      "valueHash": "d19ef4d50d57b4c7d553b7df4d371fab52a44b90a7232eb83cbfbe3d9f6df03a"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.bounded",
+      "kind": "definition",
+      "type": "List TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "d58fd8972a25b52b7b51df16da8fdf33d9c61104e041ef0faee223b5c3258e72",
+      "valueHash": "8ef5c4f59a89c162e47f950307b253572fbfb9f75ef97461bda80c443e1a97d1"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.close_requires_empty_idle",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureDirect5FileOwnerFair.State} {room : Bool}, t ∈ TemperatureDirect5FileOwnerFair.fileNext room s → t.phase = TemperatureDirect5FileOwnerFair.Phase.closed → s.phase = TemperatureDirect5FileOwnerFair.Phase.idle ∧ s.queue = []",
+      "typeHash": "918ff718b06990b91d86d221e08ecbe9b67fcd83882e823305a1b508deea30d6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.enabled_when_ready",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5FileOwnerFair.State} {room : Bool}, s.phase ≠ TemperatureDirect5FileOwnerFair.Phase.closed → (s.phase = TemperatureDirect5FileOwnerFair.Phase.handover → room = true) → TemperatureDirect5FileOwnerFair.fileNext room s ≠ []",
+      "typeHash": "e6ed6bdb10bfad420bc368e65caf4e799d787bee03fd6f792d272034828a3f30",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.external_nonincreasing",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureDirect5FileOwnerFair.State}, TemperatureDirect5FileOwnerFair.External s t → TemperatureDirect5FileOwnerFair.rank t ≤ TemperatureDirect5FileOwnerFair.rank s",
+      "typeHash": "15072ce44795e80f2f58a3fceac13b3b5a220b2433bc152772653710032f89b0",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.fileNext",
+      "kind": "definition",
+      "type": "Bool → TemperatureDirect5FileOwnerFair.State → List TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "df9364af934207eafb80de65604920d049caec82b865d97cf8ac8419a9d774cf",
+      "valueHash": "e0fbc8269d7547b0f07d9398b1bbd7d87972e64f0d92a6524be87c93722b8be3"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.fileNext.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat → Sort u_1) → (x : List Nat) → (Unit → motive []) → ((head : Nat) → (tail : List Nat) → motive (head :: tail)) → motive x",
+      "typeHash": "102aa6eb68c1e9a7f39b5f112af2211f827662341469d32677953e8efff37662",
+      "valueHash": "083106ea47c1836852e9f3278ac2fdfa525bd0a4414b99329a2017b2b484afb7"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.file_owner_closes",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureDirect5FileOwnerFair.State) (room owned : Nat → Bool), TemperatureDirect5FileOwnerFair.ProjectedRun run room owned → TemperatureDirect5FileOwnerFair.Fair run room owned → TemperatureDirect5FileOwnerFair.RoomEventually run room → ∃ n, (run n).phase = TemperatureDirect5FileOwnerFair.Phase.closed",
+      "typeHash": "5506f0c6dd1850c03e6b6f9ebdd3c362f6a7769047855a4501256a0523a0408f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.file_step_decreases",
+      "kind": "theorem",
+      "type": "∀ {s t : TemperatureDirect5FileOwnerFair.State} {room : Bool}, t ∈ TemperatureDirect5FileOwnerFair.fileNext room s → TemperatureDirect5FileOwnerFair.rank t < TemperatureDirect5FileOwnerFair.rank s",
+      "typeHash": "44a07f3044280c307bafd2dcc2a0eec665b6e6b1506fb2f44df5f2feb8f6f957",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.fixture",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "f22d6b0cc1a655e279842d0e47a8c98c7882ada25083b7543d5fd29ef4ad3fed",
+      "valueHash": "5398b91a4c08abb4ef03032207dff52cdbac69afb9e1454a4ee508858e6121f7"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instBEqPhase",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "a6df54d871ea8fad6feb740f7f63f5c8102b4a93b56759d262de92e7f4929d2d",
+      "valueHash": "169ebfe865e8ea31ee6e123d4044bb9e286c29e0bc1e075ad9cac804d732aef4"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instBEqPhase.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.Phase → TemperatureDirect5FileOwnerFair.Phase → Bool",
+      "typeHash": "de704f4b4aeb3ca3aeaa46b0ee5ccbc34fbc98041b3f42b87829ea4d1c984c75",
+      "valueHash": "763ac43aa13fc24e228d0679e835a5f34683545e9bcec683ff0bfdb67a47546e"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instBEqState",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "380cef40c5b7d314639962c337d62118c9cae0477fc9bfbb386ca46d5579b957",
+      "valueHash": "d735affa614a1fffadc30f45a6461bad08acafa54fbbe6e068920cd8dd71d03e"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instBEqState.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → TemperatureDirect5FileOwnerFair.State → Bool",
+      "typeHash": "2a5fdcc2c70a1334da79ca6601cb2d7d847c02136d714506b06073dcd6232c03",
+      "valueHash": "adb1d282dffbf2651a6595a6f671fe976d82c6c136a09e07558e68ddeac0e45d"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instBEqState.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5FileOwnerFair.State → TemperatureDirect5FileOwnerFair.State → Sort u_1) → (x x_1 : TemperatureDirect5FileOwnerFair.State) → ((a : TemperatureDirect5FileOwnerFair.Phase) → (a_1 : Nat) → (a_2 : List Nat) → (a_3 : Bool) → (b : TemperatureDirect5FileOwnerFair.Phase) → (b_1 : Nat) → (b_2 : List Nat) → (b_3 : Bool) → motive { phase := a, item := a_1, queue := a_2, refused := a_3 } { phase := b, item := b_1, queue := b_2, refused := b_3 }) → ((x x_2 : TemperatureDirect5FileOwnerFair.State) → motive x x_2) → motive x x_1",
+      "typeHash": "bd6f47e4078c3347a047330760dfa7108e94d03b966405f465b3cfe34b65e9e5",
+      "valueHash": "b2d9ac12825dcd6146f3c4356c9fc264eb6f7619f2c665f13cbeaa24d468c0c6"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instDecidableEqPhase",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "3d8fb8330b838e8efc19fa73bee94605257ed9f06382a9346a4eafbd3f48587a",
+      "valueHash": "6992b1c03c50ccd5f7e664a655a09dc5a57a6b158c5ef990043117e585a33f11"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instDecidableEqState",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "005fb3d7eda8fe89466539721111e4084846be7db68dfd266460d43518ec6857",
+      "valueHash": "a28cf0b2a0527273c1d5bb43a5a0633e772274f6f9fc9dc46d7c289452f4ac9c"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instDecidableEqState.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureDirect5FileOwnerFair.State) → Decidable (x = x_1)",
+      "typeHash": "e2a44214a7a7a959e1720b285fa82ad5f1da88e3d8536e16aa12514b2ae070d7",
+      "valueHash": "9e7b33ee6a3dbcff46ab4c2fce96112e13330c6bb3a759c7d27b6ad3ac32596d"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instDecidableEqState.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5FileOwnerFair.State → TemperatureDirect5FileOwnerFair.State → Sort u_1) → (x x_1 : TemperatureDirect5FileOwnerFair.State) → ((a : TemperatureDirect5FileOwnerFair.Phase) → (a_1 : Nat) → (a_2 : List Nat) → (a_3 : Bool) → (b : TemperatureDirect5FileOwnerFair.Phase) → (b_1 : Nat) → (b_2 : List Nat) → (b_3 : Bool) → motive { phase := a, item := a_1, queue := a_2, refused := a_3 } { phase := b, item := b_1, queue := b_2, refused := b_3 }) → motive x x_1",
+      "typeHash": "7e16ad2ab501ffbef4304d54e499702f2bb5f45f8fd6f3a556b2b1596755fe3e",
+      "valueHash": "4e7fb54f342d9e65787a1e6c7289e2a2a2c96ccde4f29cd9a45d6ca3cfa2437b"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instReprPhase",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5FileOwnerFair.Phase",
+      "typeHash": "3e1de6d01cf73d5d58df3b009ab89ee19db2ffc7ec664b879013fadea6a1d73d",
+      "valueHash": "9c99397c73857e83ee368e336cc892e7ad909c6e036e24ad317e9d435e3ad774"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instReprPhase.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.Phase → Nat → Format",
+      "typeHash": "f06aa2997e65bd9713a95f1c3243164731d6afc21ddf1091bfaa8ebe72a407a8",
+      "valueHash": "ef89395ff847ce86ab68cd0d506128641875a8ba41e6242de90bfc26486b75d5"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instReprPhase.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5FileOwnerFair.Phase → Sort u_1) → (x : TemperatureDirect5FileOwnerFair.Phase) → (Unit → motive TemperatureDirect5FileOwnerFair.Phase.idle) → (Unit → motive TemperatureDirect5FileOwnerFair.Phase.data) → (Unit → motive TemperatureDirect5FileOwnerFair.Phase.handover) → (Unit → motive TemperatureDirect5FileOwnerFair.Phase.release) → (Unit → motive TemperatureDirect5FileOwnerFair.Phase.closed) → motive x",
+      "typeHash": "49aca2dc9242c21968f104a588b60d0c80a8b9fa6a8fa0d1dc6aa11812da13fd",
+      "valueHash": "950ae1c0024aa6ed269595ce4dc905f543345f3bcfab7e1eb341087307af46ed"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instReprState",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "b2ad18b8d4bfae43caecb76ecdee3320cdd49d3bba94d24674030ab5333414b0",
+      "valueHash": "acbfa65a1e9845d76bf0af010843b1c3d0643866d001a4e99fd95f28913100ad"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.instReprState.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → Nat → Format",
+      "typeHash": "549d90307d8a2e9d1152a9d73c7352552feb549f269a114555dda589fde728e3",
+      "valueHash": "b01f7a0a804f56afd7f501c0b92360e9a6b2dfadf0d74e37b71244c78c3d1d6f"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.phaseWork",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.Phase → Nat",
+      "typeHash": "32bb76bd402b69fbb584c82490256c4f96e5ebc918006ce182dd4b9838aae61f",
+      "valueHash": "1ae23600f8898db8e747d7de62b796e9fdbcd77edd3a44ecf5b1c09de17eaedb"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.rank",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → Nat",
+      "typeHash": "069b94315049a28a83efcede5008b5c74c5c653c0c80469e215c663a9ee51ea9",
+      "valueHash": "71f4489d2103526301b77ef96cd0ee0d05b22116aafcfffabd6c8aacc03394b2"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.rank_nonincreasing",
+      "kind": "theorem",
+      "type": "∀ {run : Nat → TemperatureDirect5FileOwnerFair.State} {room owned : Nat → Bool}, TemperatureDirect5FileOwnerFair.ProjectedRun run room owned → ∀ {i j : Nat}, i ≤ j → TemperatureDirect5FileOwnerFair.rank (run j) ≤ TemperatureDirect5FileOwnerFair.rank (run i)",
+      "typeHash": "263d3a081183ab17333784097b6468c1f73399c35bc1b904cfa7f266e6513636",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.reachCases",
+      "kind": "definition",
+      "type": "List TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "d58fd8972a25b52b7b51df16da8fdf33d9c61104e041ef0faee223b5c3258e72",
+      "valueHash": "ce14e9ebc1ceb89aa12101b5080cfc6dcf1513fd17c22d3c69de412498cb2cfb"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.statesUntil",
+      "kind": "definition",
+      "type": "Nat → List TemperatureDirect5FileOwnerFair.State",
+      "typeHash": "14350aac5ec5cda1c18079858ca156cc1dc77cf82ff4f70c2abe706ce28b0e65",
+      "valueHash": "48b45b79b284d13b41d28d77bb9afd618a17af60f85b513c540fe13e13260310"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.statesUntil.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (n : Nat) → (Unit → motive 0) → ((n : Nat) → motive n.succ) → motive n",
+      "typeHash": "279c65e819370ce6e4524878885ea6ce7b32ba4efa2c18049867a823ab3b0c93",
+      "valueHash": "28a7471f3b55029ec84e4d0aa0222f8a3ee0f11b63d99429a46913410a324a28"
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.take_smallest",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5FileOwnerFair.State} {head : Nat} {tail : List Nat} (room : Bool), s.phase = TemperatureDirect5FileOwnerFair.Phase.idle → s.queue = head :: tail → List.Pairwise (fun x1 x2 => x1 < x2) s.queue → TemperatureDirect5FileOwnerFair.fileNext room s = [{ phase := TemperatureDirect5FileOwnerFair.Phase.data, item := head, queue := tail, refused := s.refused }] ∧ ∀ (i : Nat), i ∈ tail → head < i",
+      "typeHash": "1e23cf122e243addc20319110631d44aecc43c1850471f13f353ef3ea2bc9e8c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5FileOwnerFair.vector",
+      "kind": "definition",
+      "type": "TemperatureDirect5FileOwnerFair.State → String",
+      "typeHash": "d25b48be998fec54420248dd8999fa775c570856537dff637d018a1e2818527c",
+      "valueHash": "36ff887e41aeab9c0a44ff961ab4268bf6dca5f51d0f5c5f8fcc253d73c50002"
+    }
+  ]
+}

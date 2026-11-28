@@ -1,0 +1,50 @@
+# Each planted arithmetic/guard bug must fail a theorem and/or finite guard.
+mutation drop source string quotes
+- def detach_json_source : Source → Nat
+-   | .text r => runCharacters r + 2
++ def detach_json_source : Source → Nat
++   | .text r => runCharacters r
+
+mutation omit dictionary colon character
+-   | .field k v t => k.characters + 4 + detach_json_source v + detach_json_source t + objectSeparator t
++   | .field k v t => k.characters + 3 + detach_json_source v + detach_json_source t + objectSeparator t
+
+mutation omit default array separator space
+- def arraySeparator : Source → Nat | .nil => 0 | _ => 2
++ def arraySeparator : Source → Nat | .nil => 0 | _ => 1
+
+mutation forget quote escaping
+-   if point = 34 ∨ point = 92 then 1
++   if point = 34 ∨ point = 92 then 0
+
+mutation use BMP storage width for nonBMP
+-   if point > 65535 then 4 else if point > 255 then 2 else 1
++   if point > 65535 then 2 else if point > 255 then 2 else 1
+
+mutation omit doubled minimum on rejection
+- def sourceRejected (minimum limit : Nat) : Bool := decide (2 * minimum > limit)
++ def sourceRejected (minimum limit : Nat) : Bool := decide (minimum > limit)
+
+mutation reject exact minimum boundary
+- def sourceRejected (minimum limit : Nat) : Bool := decide (2 * minimum > limit)
++ def sourceRejected (minimum limit : Nat) : Bool := decide (2 * minimum ≥ limit)
+
+mutation admit item beyond shared capacity
+-   if s.pending ≥ capacity ∨ s.characters + n > limit then none
++   if s.pending > capacity ∨ s.characters + n > limit then none
+
+mutation forget incoming source charge in guard
+-   if s.pending ≥ capacity ∨ s.characters + n > limit then none
++   if s.pending ≥ capacity ∨ s.characters > limit then none
+
+mutation undercharge registered source
+-   else some ⟨s.pending + 1, s.preparing + 1, s.characters + n⟩
++   else some ⟨s.pending + 1, s.preparing + 1, s.characters⟩
+
+mutation release wrong source character count
+-   ⟨s.pending, s.preparing - 1, s.characters - n⟩
++   ⟨s.pending, s.preparing - 1, s.characters - (n + 1)⟩
+
+mutation leak pending item on rejection
+-   { releasePreparation s n with pending := s.pending - 1 }
++   { releasePreparation s n with pending := s.pending }

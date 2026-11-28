@@ -1,0 +1,10 @@
+spec SpotPartialStartup.tla
+check INVARIANTS TypeOK CleanupDispatched PrimaryPreserved StopExceptionSticky ResourceAccounted ReleaseCalled
+check PROPERTIES LifecycleReturns
+reach BeforeMonitorFailure | all-boundaries
+reach MonitorOwnedFailure | all-boundaries
+reach CompleteSnapshotWithStopException | all-boundaries
+reach PreviousCompleteWithStopException | all-boundaries
+reach SuccessfulClose | all-boundaries
+run all-boundaries | FailureStages={0,1,2,3,4,5,6,7} StopModes={0,1,2,3}
+run monitor-focus | FailureStages={4} StopModes={0,2}

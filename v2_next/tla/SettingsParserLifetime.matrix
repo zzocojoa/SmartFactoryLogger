@@ -1,0 +1,38 @@
+spec SettingsParserLifetime.tla
+check INVARIANTS TypeOK LeaseOwnership DefaultClean SectionClean StreamClosed FramesClean ReleaseOrder ReleaseOnce EndClean ResultContract
+check PROPERTIES Progress
+reach Successful | success
+reach DefaultsOnly | default-only
+reach StreamOwned | success
+reach ParsedStreamClosed | success
+reach PartialParser | parse-both
+reach BlankParse | parse-before
+reach BlankParse | parse-default
+reach BlankParse | parse-both
+reach BlankEarly | no-path
+reach BlankEarly | stat-error
+reach BlankEarly | read-error
+reach BlankEarly | decode-error
+reach Propagated | source-denial
+reach Propagated | norm-denial
+reach Propagated | size-error
+reach DownstreamFrame | preflight-error
+reach DownstreamFrame | hash-error
+reach DescendantsOwned | success
+run success | Defaults=1 Sections=1 Input=TRUE Mode=0 ParseAt=2
+run empty | Defaults=0 Sections=0 Input=FALSE Mode=0 ParseAt=2
+run default-only | Defaults=3 Sections=0 Input=TRUE Mode=0 ParseAt=2
+run section-only | Defaults=0 Sections=3 Input=TRUE Mode=0 ParseAt=2
+run five | Defaults=5 Sections=5 Input=TRUE Mode=0 ParseAt=2
+run no-path | Defaults=0 Sections=0 Input=FALSE Mode=1 ParseAt=2
+run stat-error | Defaults=1 Sections=1 Input=TRUE Mode=2 ParseAt=2
+run source-denial | Defaults=1 Sections=1 Input=TRUE Mode=3 ParseAt=2
+run read-error | Defaults=1 Sections=1 Input=TRUE Mode=4 ParseAt=2
+run decode-error | Defaults=1 Sections=1 Input=TRUE Mode=5 ParseAt=2
+run parse-before | Defaults=1 Sections=1 Input=TRUE Mode=6 ParseAt=0
+run parse-default | Defaults=1 Sections=1 Input=TRUE Mode=6 ParseAt=1
+run parse-both | Defaults=1 Sections=1 Input=TRUE Mode=6 ParseAt=2
+run norm-denial | Defaults=1 Sections=1 Input=TRUE Mode=7 ParseAt=2
+run preflight-error | Defaults=1 Sections=1 Input=TRUE Mode=8 ParseAt=2
+run hash-error | Defaults=1 Sections=1 Input=TRUE Mode=9 ParseAt=2
+run size-error | Defaults=1 Sections=1 Input=TRUE Mode=10 ParseAt=2

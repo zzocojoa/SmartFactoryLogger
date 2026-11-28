@@ -1,0 +1,140 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.SummaryJsonBudget",
+  "declarations": [
+    {
+      "name": "SummaryJsonBudget.Invariant",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "10ab5b6b6bf55d4880bb65317ad886e18dbe25d35d9c500e7d68c985f697472f",
+      "valueHash": "e18bb73f5323971e15dd34e87f2def1e5cc145e18209678ca5c5db67d1a4fb06"
+    },
+    {
+      "name": "SummaryJsonBudget.admitted",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "9cc99466cdc23ec1d6889f35a5d6a66da5dbaea4066c9f26c5d4adbc6701f9ac",
+      "valueHash": "2b5745ca5f3e6d6424b8045ce2b4a63ccda422815efb424ed285aa5d9767fa6c"
+    },
+    {
+      "name": "SummaryJsonBudget.badInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "afb414cc8d4905ce42788c1bd49e303502bdecf30fd2f0649a31f7d3e5be72c4"
+    },
+    {
+      "name": "SummaryJsonBudget.badInputs.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat × Nat) → ((n m v p : Nat) → motive (n, m, v, p)) → motive x",
+      "typeHash": "bb4812e7a730a148660eb8a4bf3cdff85442ed9647ff74aafcddcfafc3ed4a09",
+      "valueHash": "9b1d26a0ac1a8d4fe9bf8dc8e4af1b8948aad235389a3be1ab99c1b1382fcc6b"
+    },
+    {
+      "name": "SummaryJsonBudget.baseWorkspace",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "8c9b63ec4ba567c30a6e32fbd5fa8951cce3330e70315ff74ef30c4bc310e015",
+      "valueHash": "47592e251f860595ba228e763d912fc3de44da35916e585937734d214dfa8a7c"
+    },
+    {
+      "name": "SummaryJsonBudget.boundedInputs",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat)",
+      "typeHash": "dea970fb88683597e39fea8306b3dd26334806c3a576c395b54345b23b985011",
+      "valueHash": "5fb4a6ce3f7405ffe37eba655510ecac208a5857cf723a0d5f6db058a4d2c82f"
+    },
+    {
+      "name": "SummaryJsonBudget.combined",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "66811dd425e4eccc8efffebd394bfd10d4e603fbd019459cc2f9ffaa1834496f",
+      "valueHash": "0a2436772a41e6479c80889b2578a57d3dac2764283f8a06152e759942dcccca"
+    },
+    {
+      "name": "SummaryJsonBudget.combined_content",
+      "kind": "theorem",
+      "type": "∀ (n m v p row field json fixed : Nat), row ≤ 4 * n → field ≤ 4 * p → json ≤ 16 * m + 12 * v → fixed ≤ 262144 → row + field + json + fixed ≤ SummaryJsonBudget.combined n m v p",
+      "typeHash": "a12f2ae1dff3b8d3672b5f941cfa5156bd61195377f45780e87d6597d7453bbb",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.exact_quota",
+      "kind": "theorem",
+      "type": "∀ (n m v p : Nat), SummaryJsonBudget.admitted n m v p (SummaryJsonBudget.combined n m v p) = true",
+      "typeHash": "fcb79cc4fdc6a1f3daeb2243c5826fd69c880485b3a26415063bab24c6108c0a",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.exact_signed_formula",
+      "kind": "theorem",
+      "type": "∀ (n m v : Nat), Int.ofNat (SummaryJsonBudget._summary_json_workspace n m v) = max 0 (16 * ↑m + 12 * ↑v - 4 * ↑n)",
+      "typeHash": "3d3d1f190d25ee65071907bd727f0eb3def50f471ff41443e6423f184c194876",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.extra_bounded",
+      "kind": "theorem",
+      "type": "∀ (n m v : Nat), SummaryJsonBudget._summary_json_workspace n m v ≤ 16 * m + 12 * v",
+      "typeHash": "4d5dc9a5d3d280d5941b7a26e7bf5823b649cc8fdacbc6990c693523d3a2e073",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.greater_positive",
+      "kind": "theorem",
+      "type": "∀ (n m v : Nat), 4 * n < 16 * m + 12 * v → 0 < SummaryJsonBudget._summary_json_workspace n m v",
+      "typeHash": "2d3a1c4239c50ac64e485f882fd0e003372a839383ae334b9f2ed44213de4d8f",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.instDecidableInvariant",
+      "kind": "definition",
+      "type": "(n m v p : Nat) → Decidable (SummaryJsonBudget.Invariant n m v p)",
+      "typeHash": "3cd5a77e7a538143d4b583b77dd85e002274a18160c1a14acec3eb84a4d18f13",
+      "valueHash": "d8e17cbba67ece0db6ce916c09e7b8069a12c664cb363f73d7cf58d567570d1a"
+    },
+    {
+      "name": "SummaryJsonBudget.no_json",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), SummaryJsonBudget._summary_json_workspace n 0 0 = 0",
+      "typeHash": "b863598c22aa68838fd1041b5a8dc6f6721687739689cd3ade9a2eaabd011a27",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.shortage_one",
+      "kind": "theorem",
+      "type": "∀ (n m v p : Nat), SummaryJsonBudget.admitted n m v p (SummaryJsonBudget.combined n m v p - 1) = false",
+      "typeHash": "9b45eae74bc6a2a8fdd9dc48445b2c61be2bd5b8fcf3a37ffa037a6da0fe4f54",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.slack_zero",
+      "kind": "theorem",
+      "type": "∀ (n m v : Nat), 16 * m + 12 * v ≤ 4 * n → SummaryJsonBudget._summary_json_workspace n m v = 0",
+      "typeHash": "138929e3cb427f04cdd2179764ccaa7e93121b96e7316ee337e484b6e4c2d3be",
+      "valueHash": null
+    },
+    {
+      "name": "SummaryJsonBudget.vectorCapacity",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "5b660cc786755613a935df68bd028d10993a63ef1e652241f219c58c323b15e0"
+    },
+    {
+      "name": "SummaryJsonBudget.vectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "fa58f1c61c1ba1cdeaa8fd583cf0d438078165c3e81a78212f9a96f9c17a1c24"
+    },
+    {
+      "name": "match_53",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((n m v : Nat) → motive (n, m, v)) → motive x",
+      "typeHash": "0f235bf68970d9444f7a6bc2ee0347a7ed69a950a01568e7f3066e0372d3c76d",
+      "valueHash": "c350598a4bc29af4c1906f708d84eb06860b4bc6ef3833b982dc82db6f2a7115"
+    }
+  ]
+}

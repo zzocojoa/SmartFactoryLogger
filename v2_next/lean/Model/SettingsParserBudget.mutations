@@ -1,0 +1,47 @@
+mutation omit final line from LF count
+- def parser_lines (lf : Nat) : Nat := lf + 1
++ def parser_lines (lf : Nat) : Nat := lf
+
+mutation omit diagnostic fixed prefix
+- def diagnostic_chars (m lines digits : Nat) : Nat := 128 + 10 * m + (digits + 14) * lines
++ def diagnostic_chars (m lines digits : Nat) : Nat := 10 * m + (digits + 14) * lines
+
+mutation underestimate repr expansion
+- def diagnostic_chars (m lines digits : Nat) : Nat := 128 + 10 * m + (digits + 14) * lines
++ def diagnostic_chars (m lines digits : Nat) : Nat := 128 + 9 * m + (digits + 14) * lines
+
+mutation omit one line framing character
+- def diagnostic_chars (m lines digits : Nat) : Nat := 128 + 10 * m + (digits + 14) * lines
++ def diagnostic_chars (m lines digits : Nat) : Nat := 128 + 10 * m + (digits + 13) * lines
+
+mutation underreserve normal contents
+- def compute_settings_file_sha256 (m lf : Nat) : Nat := 48 * m + 16 * diagnosticBudget m lf
++ def compute_settings_file_sha256 (m lf : Nat) : Nat := 47 * m + 16 * diagnosticBudget m lf
+
+mutation underreserve diagnostic copies
+- def compute_settings_file_sha256 (m lf : Nat) : Nat := 48 * m + 16 * diagnosticBudget m lf
++ def compute_settings_file_sha256 (m lf : Nat) : Nat := 48 * m + 15 * diagnosticBudget m lf
+
+mutation lose source credit
+-   source + compute_settings_file_sha256 m lf + norm + hash
++   compute_settings_file_sha256 m lf + norm + hash
+
+mutation lose normalization credit
+-   source + compute_settings_file_sha256 m lf + norm + hash
++   source + compute_settings_file_sha256 m lf + hash
+
+mutation lose hash credit
+-   source + compute_settings_file_sha256 m lf + norm + hash
++   source + compute_settings_file_sha256 m lf + norm
+
+mutation reject exactly available capacity
+- def admitted (m lf limit : Nat) : Bool := decide (compute_settings_file_sha256 m lf ≤ limit)
++ def admitted (m lf limit : Nat) : Bool := decide (compute_settings_file_sha256 m lf < limit)
+
+mutation accept one byte below required capacity
+- def admitted (m lf limit : Nat) : Bool := decide (compute_settings_file_sha256 m lf ≤ limit)
++ def admitted (m lf limit : Nat) : Bool := decide (compute_settings_file_sha256 m lf ≤ limit+1)
+
+mutation omit long text and decimal line boundaries
+-     [(9,8),(10,9),(99,98),(100,99),(999,998),(1000,999),(64,0),(4096,0)]
++     []

@@ -1,0 +1,34 @@
+spec CSVCompatibilityDecision.tla
+check INVARIANTS TypeOK NoUnknownAuthorization RolloverProof OpenProof
+reach ValidAppend | current
+reach KnownRollover | known-schema
+reach RuleRollover | legacy-rule
+reach UnknownRefusal | base-unknown
+reach KnownUnknownRefusal | known-unknown
+reach ColumnsUnknownRefusal | columns-unknown
+reach SchemaUnknownRefusal | schema-unknown
+reach TargetUnknownRefusal | target-unknown
+reach LaterResolvedAppend | later-call
+run current | BaseExtent="existing" BaseRead="current" KnownRead="known" Operational=FALSE ColumnsRead="different" SchemaExtent="absent" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run base-absent | BaseExtent="absent" BaseRead="unknown" KnownRead="unknown" Operational=TRUE ColumnsRead="unknown" SchemaExtent="existing" SchemaRead="unknown" RuleExtent="existing" TargetRead="unknown" Calls=1
+run base-empty | BaseExtent="empty" BaseRead="unknown" KnownRead="unknown" Operational=FALSE ColumnsRead="unknown" SchemaExtent="existing" SchemaRead="unknown" RuleExtent="existing" TargetRead="unknown" Calls=1
+run known-schema | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=FALSE ColumnsRead="unknown" SchemaExtent="absent" SchemaRead="unknown" RuleExtent="existing" TargetRead="unknown" Calls=1
+run schema-empty | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=FALSE ColumnsRead="different" SchemaExtent="empty" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run schema-existing-current | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=FALSE ColumnsRead="different" SchemaExtent="existing" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run schema-existing-mismatch | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=FALSE ColumnsRead="different" SchemaExtent="existing" SchemaRead="mismatch" RuleExtent="absent" TargetRead="mismatch" Calls=1
+run base-unknown | BaseExtent="existing" BaseRead="unknown" KnownRead="known" Operational=FALSE ColumnsRead="different" SchemaExtent="absent" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run base-unknown-operational | BaseExtent="existing" BaseRead="unknown" KnownRead="known" Operational=TRUE ColumnsRead="same" SchemaExtent="absent" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run known-unknown | BaseExtent="existing" BaseRead="mismatch" KnownRead="unknown" Operational=TRUE ColumnsRead="same" SchemaExtent="absent" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run known-foreign | BaseExtent="existing" BaseRead="mismatch" KnownRead="foreign" Operational=FALSE ColumnsRead="same" SchemaExtent="absent" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run legacy-rule | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="same" SchemaExtent="existing" SchemaRead="unknown" RuleExtent="absent" TargetRead="unknown" Calls=1
+run rule-empty | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="same" SchemaExtent="existing" SchemaRead="unknown" RuleExtent="empty" TargetRead="unknown" Calls=1
+run rule-existing-current | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="same" SchemaExtent="existing" SchemaRead="unknown" RuleExtent="existing" TargetRead="current" Calls=1
+run rule-existing-mismatch | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="same" SchemaExtent="existing" SchemaRead="unknown" RuleExtent="existing" TargetRead="mismatch" Calls=1
+run columns-unknown | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="unknown" SchemaExtent="absent" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run schema-preflight-current | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="different" SchemaExtent="existing" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=1
+run schema-preflight-mismatch | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="different" SchemaExtent="existing" SchemaRead="mismatch" RuleExtent="absent" TargetRead="current" Calls=1
+run schema-unknown | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="different" SchemaExtent="existing" SchemaRead="unknown" RuleExtent="absent" TargetRead="current" Calls=1
+run target-unknown | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=FALSE ColumnsRead="different" SchemaExtent="existing" SchemaRead="current" RuleExtent="absent" TargetRead="unknown" Calls=1
+run intermediate-target-unknown | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="different" SchemaExtent="existing" SchemaRead="current" RuleExtent="absent" TargetRead="unknown" Calls=1
+run rule-target-unknown | BaseExtent="existing" BaseRead="mismatch" KnownRead="known" Operational=TRUE ColumnsRead="same" SchemaExtent="absent" SchemaRead="current" RuleExtent="existing" TargetRead="unknown" Calls=1
+run later-call | BaseExtent="existing" BaseRead="unknown" KnownRead="known" Operational=FALSE ColumnsRead="different" SchemaExtent="absent" SchemaRead="current" RuleExtent="absent" TargetRead="current" Calls=2

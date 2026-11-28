@@ -1,0 +1,71 @@
+mutation invalid mutex owner
+detects TypeOK
+only exact
+- /\ c.pc="acquire" /\ lock=0 /\ lock'=1
++ /\ c.pc="acquire" /\ lock=0 /\ lock'=3
+
+mutation peer bypasses aggregate limit
+detects BudgetBound
+only peer-race
+- /\ IF charged+Peer<=Capacity
++ /\ IF Peer<=Capacity
+
+mutation caller refunds peer charge
+detects Conservation
+only peer
+- /\ charged'=charged-c.held[c.stage]
++ /\ charged'=charged-c.held[c.stage]-peer.held
+
+mutation leave finished frame aliases retained
+detects LiveOwned
+only preflight-error
+- /\ c'=[c EXCEPT !.traceAlias=FALSE, !.pc="clearLocals"]
++ /\ c'=[c EXCEPT !.pc="clearLocals"]
+
+mutation normalize without its reservation
+detects Admitted
+only exact
+- /\ c'=[c EXCEPT !.source=5*M, !.pc="acquire", !.stage=2]
++ /\ c'=[c EXCEPT !.source=5*M, !.pc="key", !.stage=2]
+
+mutation duplicate inherited key normalization
+detects CacheUnique
+only defaults
+- !.normBytes=@+IF k \notin c.keys THEN 24 ELSE 0,
++ !.normBytes=@+24,
+
+mutation refund same reservation twice
+detects ReleaseOnce
+only exact
+- !.releases[c.stage]=@+c.leases[c.stage],
++ !.releases[c.stage]=@+2*c.leases[c.stage],
+
+mutation active caller keeps decoded source
+detects CleanDone
+only exact
+- /\ c'=[c EXCEPT !.source=0, !.caches=FALSE, !.locals=FALSE, !.temp=0,
++ /\ c'=[c EXCEPT !.caches=FALSE, !.locals=FALSE, !.temp=0,
+
+mutation release normalization with active local alias
+detects CleanupOrder
+only exact
+- /\ c'=[c EXCEPT !.source=0, !.caches=FALSE, !.locals=FALSE, !.temp=0,
++ /\ c'=[c EXCEPT !.source=0, !.caches=FALSE, !.temp=0,
+
+mutation report hash error as successful
+detects SuccessSafe
+only hash-error
+- !.success=IF c.stage=1 THEN c.hashDone /\ ~c.error ELSE c.success]
++ !.success=IF c.stage=1 THEN TRUE ELSE c.success]
+
+mutation finished frame cleanup loops forever
+detects Progress
+only exact
+- /\ c'=[c EXCEPT !.traceAlias=FALSE, !.pc="clearLocals"]
++ /\ c'=[c EXCEPT !.traceAlias=FALSE, !.pc="frames"]
+
+mutation terminal retains source credit
+detects CleanDone
+only exact
+- /\ c'=[c EXCEPT !.held[c.stage]=0,
++ /\ c'=[c EXCEPT !.held[c.stage]=IF c.stage=1 THEN @ ELSE 0,

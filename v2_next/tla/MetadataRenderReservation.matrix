@@ -1,0 +1,25 @@
+spec MetadataRenderReservation.tla
+check INVARIANTS TypeOK BudgetBound Conservation TextReserved NoRenderOnDenied HandoffIntact TerminalOwnership
+check PROPERTIES Progress
+reach NoInvocation | idle
+reach PreflightRejected | preflight-error
+reach BudgetRejected | zero-room
+reach FullBeforeRender | exact-fit
+reach PeerWonRace | peer-race
+reach RenderFailedClean | render-error
+reach IdentityFailedClean | identity-error
+reach HandedToWriter | exact-fit
+reach RetainedRecovery | retained
+reach CleanReturn | exact-fit
+# One synchronous initial call; no queue slots or item count apply. Peer is
+# aggregate shared-budget interference. Request/remaining-space are normalized.
+run idle | Capacity=0 Base=0 Request=1 Peer=0 Outcome=0 Active=FALSE
+run zero-room | Capacity=1 Base=1 Request=1 Peer=0 Outcome=0 Active=TRUE
+run exact-fit | Capacity=1 Base=0 Request=1 Peer=0 Outcome=0 Active=TRUE
+run one-short | Capacity=2 Base=1 Request=2 Peer=0 Outcome=0 Active=TRUE
+run peer-race | Capacity=3 Base=1 Request=2 Peer=1 Outcome=0 Active=TRUE
+run extra-room | Capacity=5 Base=1 Request=3 Peer=1 Outcome=0 Active=TRUE
+run preflight-error | Capacity=3 Base=1 Request=1 Peer=1 Outcome=1 Active=TRUE
+run render-error | Capacity=3 Base=1 Request=1 Peer=1 Outcome=2 Active=TRUE
+run identity-error | Capacity=3 Base=1 Request=1 Peer=1 Outcome=4 Active=TRUE
+run retained | Capacity=3 Base=1 Request=1 Peer=1 Outcome=3 Active=TRUE

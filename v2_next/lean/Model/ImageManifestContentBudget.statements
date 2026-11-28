@@ -1,0 +1,350 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.ImageManifestContentBudget",
+  "declarations": [
+    {
+      "name": "ImageManifestContentBudget.Admissible",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Prop",
+      "typeHash": "294eceec43fa768ac85179611eb683dc35d8660b24e8b4fe1890c6a36bbd90b4",
+      "valueHash": "fdfff7efb9ca5eaa9cb725e770d7b372deb62f52d0735fe5d653516af315da0f"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.captureChars",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "0235ae5c9dee4da9c440c4b12a69fea83a4649af5aee18dea15da350551a9495"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.captureWidth",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "d4917126599bff547d18845671e370f02cfb567877a63cbb436c6af32cdc8d0b"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : ImageManifestContentBudget.Input → Sort u} → (t : ImageManifestContentBudget.Input) → ((parts : List Nat) → (raw stripped factChars captureChars stripWidth factWidth captureWidth digest1 digest2 ownedMode : Nat) → motive { parts := parts, raw := raw, stripped := stripped, factChars := factChars, captureChars := captureChars, stripWidth := stripWidth, factWidth := factWidth, captureWidth := captureWidth, digest1 := digest1, digest2 := digest2, ownedMode := ownedMode }) → motive t",
+      "typeHash": "8a25b3bbe07a8d3b6e494f8f8a9d115629464d323a2032b3d9cc470ce4180651",
+      "valueHash": "c86dd6b8a04770bed66a79d06c3c6fa1e9dbf0f7c8354d6d38200a0f50f3036f"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.ctorIdx",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "d8151e238c8fae58c655d5973aacec2e09a6ec6e0e27791c9d71482d472329ef",
+      "valueHash": "2ed0940ee1c9939ece3efb9607d5fbc49a45d32c1bb8d76499689da11953ce3a"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.digest1",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "14580d48512a93443d60b5ef01597ad9d071b2a535299d602d2e5804829d6829"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.digest2",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "62bda769a464f652a45d967989930de89d21cce3104dca30c28acc8719a45025"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.factChars",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "c6a0091c893674db6fe503a5e5eb0a69228e2663730e9aa0f5fc2a41c10a70aa"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.factWidth",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "9c730b71387cdba530ea8c4e2aee3bbfc43b828ba82d44b692b9d5385d8e578b"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.mk",
+      "kind": "constructor",
+      "type": "List Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → ImageManifestContentBudget.Input",
+      "typeHash": "e4fcd67028f83df6ee5b46d3f952d62a8253ba1087879f88588627793a70b8ab",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {parts : List Nat} {raw stripped factChars captureChars stripWidth factWidth captureWidth digest1 digest2 ownedMode : Nat} {parts_1 : List Nat} {raw_1 stripped_1 factChars_1 captureChars_1 stripWidth_1 factWidth_1 captureWidth_1 digest1_1 digest2_1 ownedMode_1 : Nat}, { parts := parts, raw := raw, stripped := stripped, factChars := factChars, captureChars := captureChars, stripWidth := stripWidth, factWidth := factWidth, captureWidth := captureWidth, digest1 := digest1, digest2 := digest2, ownedMode := ownedMode } = { parts := parts_1, raw := raw_1, stripped := stripped_1, factChars := factChars_1, captureChars := captureChars_1, stripWidth := stripWidth_1, factWidth := factWidth_1, captureWidth := captureWidth_1, digest1 := digest1_1, digest2 := digest2_1, ownedMode := ownedMode_1 } → parts = parts_1 ∧ raw = raw_1 ∧ stripped = stripped_1 ∧ factChars = factChars_1 ∧ captureChars = captureChars_1 ∧ stripWidth = stripWidth_1 ∧ factWidth = factWidth_1 ∧ captureWidth = captureWidth_1 ∧ digest1 = digest1_1 ∧ digest2 = digest2_1 ∧ ownedMode = ownedMode_1",
+      "typeHash": "9058b05b8177f05ea70716251c9ffcece1cf3220f31de402abd67fe57931c307",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat) (raw stripped factChars captureChars stripWidth factWidth captureWidth digest1 digest2 ownedMode : Nat) (parts_1 : List Nat) (raw_1 stripped_1 factChars_1 captureChars_1 stripWidth_1 factWidth_1 captureWidth_1 digest1_1 digest2_1 ownedMode_1 : Nat), ({ parts := parts, raw := raw, stripped := stripped, factChars := factChars, captureChars := captureChars, stripWidth := stripWidth, factWidth := factWidth, captureWidth := captureWidth, digest1 := digest1, digest2 := digest2, ownedMode := ownedMode } = { parts := parts_1, raw := raw_1, stripped := stripped_1, factChars := factChars_1, captureChars := captureChars_1, stripWidth := stripWidth_1, factWidth := factWidth_1, captureWidth := captureWidth_1, digest1 := digest1_1, digest2 := digest2_1, ownedMode := ownedMode_1 }) = (parts = parts_1 ∧ raw = raw_1 ∧ stripped = stripped_1 ∧ factChars = factChars_1 ∧ captureChars = captureChars_1 ∧ stripWidth = stripWidth_1 ∧ factWidth = factWidth_1 ∧ captureWidth = captureWidth_1 ∧ digest1 = digest1_1 ∧ digest2 = digest2_1 ∧ ownedMode = ownedMode_1)",
+      "typeHash": "9bf47ad0d1e7ca2ddc331c44fdb6e654161c1df7193277092ae04a43721ac500",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {parts : List Nat} → {raw stripped factChars captureChars stripWidth factWidth captureWidth digest1 digest2 ownedMode : Nat} → {parts' : List Nat} → {raw' stripped' factChars' captureChars' stripWidth' factWidth' captureWidth' digest1' digest2' ownedMode' : Nat} → { parts := parts, raw := raw, stripped := stripped, factChars := factChars, captureChars := captureChars, stripWidth := stripWidth, factWidth := factWidth, captureWidth := captureWidth, digest1 := digest1, digest2 := digest2, ownedMode := ownedMode } = { parts := parts', raw := raw', stripped := stripped', factChars := factChars', captureChars := captureChars', stripWidth := stripWidth', factWidth := factWidth', captureWidth := captureWidth', digest1 := digest1', digest2 := digest2', ownedMode := ownedMode' } → (parts = parts' → raw = raw' → stripped = stripped' → factChars = factChars' → captureChars = captureChars' → stripWidth = stripWidth' → factWidth = factWidth' → captureWidth = captureWidth' → digest1 = digest1' → digest2 = digest2' → ownedMode = ownedMode' → P) → P",
+      "typeHash": "ab8183af1e11cfa254000bf40a46ba8bcb8d7d00350f79c43a95e082c85d60d1",
+      "valueHash": "40eebc4f341193ee0bd753a1552c57faa841befc99c4fa3576f345e874ed2a39"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat) (raw stripped factChars captureChars stripWidth factWidth captureWidth digest1 digest2 ownedMode : Nat), sizeOf { parts := parts, raw := raw, stripped := stripped, factChars := factChars, captureChars := captureChars, stripWidth := stripWidth, factWidth := factWidth, captureWidth := captureWidth, digest1 := digest1, digest2 := digest2, ownedMode := ownedMode } = 1 + sizeOf parts + sizeOf raw + sizeOf stripped + sizeOf factChars + sizeOf captureChars + sizeOf stripWidth + sizeOf factWidth + sizeOf captureWidth + sizeOf digest1 + sizeOf digest2 + sizeOf ownedMode",
+      "typeHash": "e69e42605ab6265fc3936d60a13b98bb4336ff010f5eff37d00fdea3f2ea21d1",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : ImageManifestContentBudget.Input} → t = t' → ImageManifestContentBudget.Input.noConfusionType P t t'",
+      "typeHash": "ba263f8010fa1a85b64110b46dd38472e14f0621d483243e98ed147686ce150a",
+      "valueHash": "98eb57bdc61bad3e3a3a1de92229718312a8740038acd9063a4b3d5d2f42de47"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → ImageManifestContentBudget.Input → ImageManifestContentBudget.Input → Sort u",
+      "typeHash": "80cb711221dc8745efe5807017312486ccb353dca68ad6f313ee4c37a50e6bdb",
+      "valueHash": "536c4e32b131a8e546ca72b8965c5e195f109efdac06e9ce9c6861e0f2741594"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.ownedMode",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "55415dabda2c71d0dbccdac3820839877c55a83f6cc288248be06e7c9eaeb9c8"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.parts",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → List Nat",
+      "typeHash": "e5dbe68df5476c553f5e61f5f3470e3c69045d39cd2ca3865278d186a3c21729",
+      "valueHash": "9eec2df42ef96b3d02963c40a9ba120f23184bcf226073ad69d082719f69ab6d"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.raw",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "cc73bda2dbb7cd662d70510215a9f1acf7f568d23dfe213c855d2aa02a34bdc1"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : ImageManifestContentBudget.Input → Sort u} → ((parts : List Nat) → (raw stripped factChars captureChars stripWidth factWidth captureWidth digest1 digest2 ownedMode : Nat) → motive { parts := parts, raw := raw, stripped := stripped, factChars := factChars, captureChars := captureChars, stripWidth := stripWidth, factWidth := factWidth, captureWidth := captureWidth, digest1 := digest1, digest2 := digest2, ownedMode := ownedMode }) → (t : ImageManifestContentBudget.Input) → motive t",
+      "typeHash": "01ded1d2414a7f553765694209928ec08361d856e161488904c55d00afd9dd08",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : ImageManifestContentBudget.Input → Sort u} → (t : ImageManifestContentBudget.Input) → ((parts : List Nat) → (raw stripped factChars captureChars stripWidth factWidth captureWidth digest1 digest2 ownedMode : Nat) → motive { parts := parts, raw := raw, stripped := stripped, factChars := factChars, captureChars := captureChars, stripWidth := stripWidth, factWidth := factWidth, captureWidth := captureWidth, digest1 := digest1, digest2 := digest2, ownedMode := ownedMode }) → motive t",
+      "typeHash": "8a25b3bbe07a8d3b6e494f8f8a9d115629464d323a2032b3d9cc470ce4180651",
+      "valueHash": "7912788a36d7e3085bf3939e243d75cc5aabc2e06beb4d1a455cbee29df8dd90"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.stripWidth",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "831e2177d75c6620b265ccbc26f00cd98a0928600e130cc8c07c268134860be0"
+    },
+    {
+      "name": "ImageManifestContentBudget.Input.stripped",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "1b9a03d0252058187c4459725ffb89a0117c9c5069e6f0f4725c24f56b113b19",
+      "valueHash": "e91f2f637c348918a940194b5c76e27c9c997b81ad1247f7e79c69238c5a13aa"
+    },
+    {
+      "name": "ImageManifestContentBudget.TextAdmissible",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Prop",
+      "typeHash": "294eceec43fa768ac85179611eb683dc35d8660b24e8b4fe1890c6a36bbd90b4",
+      "valueHash": "ba7fc6098225ba214e29488fd6e95d0b2b836c14e25d623fcb12978c8fa137f3"
+    },
+    {
+      "name": "ImageManifestContentBudget.badContents",
+      "kind": "definition",
+      "type": "List ImageManifestContentBudget.Input",
+      "typeHash": "a7a712c200bc0c5744c40f6887d523222e16167cfc0da0ee9e2f2d1ea7eaa91e",
+      "valueHash": "79e9bd47792cae2c4caeb849ec6777e28fe4a2a7ebcd189cb7b506a2ebb54680"
+    },
+    {
+      "name": "ImageManifestContentBudget.badParts",
+      "kind": "definition",
+      "type": "List ImageManifestContentBudget.Input",
+      "typeHash": "a7a712c200bc0c5744c40f6887d523222e16167cfc0da0ee9e2f2d1ea7eaa91e",
+      "valueHash": "fd0f0fc2d4478bc87ade700e9780d13ef96fbfaa215e1b1273b2ee6560372ae4"
+    },
+    {
+      "name": "ImageManifestContentBudget.badText",
+      "kind": "definition",
+      "type": "List ImageManifestContentBudget.Input",
+      "typeHash": "a7a712c200bc0c5744c40f6887d523222e16167cfc0da0ee9e2f2d1ea7eaa91e",
+      "valueHash": "8c72ddb15419d92066266e040b2bb3f8a1f60742f475a481fd11f1b8bdc7b26f"
+    },
+    {
+      "name": "ImageManifestContentBudget.boundedInputs",
+      "kind": "definition",
+      "type": "List ImageManifestContentBudget.Input",
+      "typeHash": "a7a712c200bc0c5744c40f6887d523222e16167cfc0da0ee9e2f2d1ea7eaa91e",
+      "valueHash": "79f9e0c029021b1107581e6a426389ceee8ec83fd6002102954405a41cd957a1"
+    },
+    {
+      "name": "ImageManifestContentBudget.characterBudget",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat",
+      "typeHash": "f51be9b73d3e663b5e60b384cf330984e57415bb100f257720064c36d4de6150",
+      "valueHash": "5ed054453027c1167a7d45a39849dffb2617e0826f9eee09f73d41b78c7cb8b9"
+    },
+    {
+      "name": "ImageManifestContentBudget.contents_covered",
+      "kind": "theorem",
+      "type": "∀ (x : ImageManifestContentBudget.Input), ImageManifestContentBudget.Admissible x → ImageManifestContentBudget.required x ≤ ImageManifestContentBudget._image_manifest_content_capacity x.parts x.raw",
+      "typeHash": "942a032bcf3b608be2c032fe45dd6816b76096fa6e64f0697259ea4f62973925",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.emitVector",
+      "kind": "definition",
+      "type": "List Nat × Nat → IO Unit",
+      "typeHash": "cdbcfe154923fe438d084c2de0b2a6755dd4a4f8a1a39830880a4a85cd74c09f",
+      "valueHash": "9181156c5e3e468876bf420e757f9541dcbf6a12f3786f1ef0af49c13326418d"
+    },
+    {
+      "name": "ImageManifestContentBudget.emitVector.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat × Nat → Sort u_1) → (x : List Nat × Nat) → ((parts : List Nat) → (raw : Nat) → motive (parts, raw)) → motive x",
+      "typeHash": "ccfbb46eca6b48ea1a93af3eacc60c4ebad4e918c1eeb24d61880e20bcec17af",
+      "valueHash": "07cd774df5e16df12a8016c5bf1874b7ae808c973b23cb988437690dd190429a"
+    },
+    {
+      "name": "ImageManifestContentBudget.empty_fallback",
+      "kind": "theorem",
+      "type": "ImageManifestContentBudget._image_manifest_content_capacity [] 0 = 272",
+      "typeHash": "2a75d27f2e77d089ec9f967b6184d59b996191bb2eb2b3938e9d138e12fd6462",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.factFilenameLength",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "a7fe593e0541f1f6e315ad367a205b4b90dbe9196231e69105f70753c5ea49e2"
+    },
+    {
+      "name": "ImageManifestContentBudget.instDecidableAdmissible",
+      "kind": "definition",
+      "type": "(x : ImageManifestContentBudget.Input) → Decidable (ImageManifestContentBudget.Admissible x)",
+      "typeHash": "5830317d3c0f675c6a63df31dbe606fe8c700d191b0903b1bc92881f8423b46f",
+      "valueHash": "a00e14c65551442113b87b3198f34a0d44c3f1d23a56855c96260404d561fc9a"
+    },
+    {
+      "name": "ImageManifestContentBudget.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq ImageManifestContentBudget.Input",
+      "typeHash": "0de0c105293e2f5fbe4acd1398194aff07291373a736ad28b2356612a502be10",
+      "valueHash": "c5774f470cca05abcc7406dc3add4d690f371deaa0c4e8b1080d687d4d54b918"
+    },
+    {
+      "name": "ImageManifestContentBudget.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : ImageManifestContentBudget.Input) → Decidable (x = x_1)",
+      "typeHash": "32621990650708919a90c7e18cecdef757a8bf9d88cf066a8597a451d8a40cbb",
+      "valueHash": "3b87a3e0e19fabf8c11734be303d944e590913b6c2d7bf9eb74a6bba3336df64"
+    },
+    {
+      "name": "ImageManifestContentBudget.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : ImageManifestContentBudget.Input → ImageManifestContentBudget.Input → Sort u_1) → (x x_1 : ImageManifestContentBudget.Input) → ((a : List Nat) → (a_1 a_2 a_3 a_4 a_5 a_6 a_7 a_8 a_9 a_10 : Nat) → (b : List Nat) → (b_1 b_2 b_3 b_4 b_5 b_6 b_7 b_8 b_9 b_10 : Nat) → motive { parts := a, raw := a_1, stripped := a_2, factChars := a_3, captureChars := a_4, stripWidth := a_5, factWidth := a_6, captureWidth := a_7, digest1 := a_8, digest2 := a_9, ownedMode := a_10 } { parts := b, raw := b_1, stripped := b_2, factChars := b_3, captureChars := b_4, stripWidth := b_5, factWidth := b_6, captureWidth := b_7, digest1 := b_8, digest2 := b_9, ownedMode := b_10 }) → motive x x_1",
+      "typeHash": "871304aa5e453879e607d87540e93c8ccdc445b9148b46625f0e364509ad29e8",
+      "valueHash": "e293f6a3813a560d4ca397d895494afc654ee34bddf8202632f6efbe944a91bf"
+    },
+    {
+      "name": "ImageManifestContentBudget.instDecidableTextAdmissible",
+      "kind": "definition",
+      "type": "(x : ImageManifestContentBudget.Input) → Decidable (ImageManifestContentBudget.TextAdmissible x)",
+      "typeHash": "c80d8ac8f533a235ad963d9d22f85d38c13cc0bebf357cbcbe61910879cd4d65",
+      "valueHash": "4b48cd6632176f8b47fc784aadce14c273e2d2794c34321b82718e2a09cfaa68"
+    },
+    {
+      "name": "ImageManifestContentBudget.instReprInput",
+      "kind": "definition",
+      "type": "Repr ImageManifestContentBudget.Input",
+      "typeHash": "38fddf8e5f72e73493d5af0e2326cb8fd423aea99ba576796b7b81fc301f4b7d",
+      "valueHash": "c94a9335db769a994f308c0768dddcd6536bb5458c09de9ffafb9ad5f8afd13d"
+    },
+    {
+      "name": "ImageManifestContentBudget.instReprInput.repr",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat → Format",
+      "typeHash": "b12291dd1fc6a70a776507865086e52332feb7312dcf118c66592a61d1257cff",
+      "valueHash": "a84dbb8af8da3f30df76e4c8e79fb4712a5c83ff0b8413ca6d13694d61a67b1b"
+    },
+    {
+      "name": "ImageManifestContentBudget.jsonNat",
+      "kind": "definition",
+      "type": "String → Nat → String",
+      "typeHash": "bc7504dfff91d0343e7419f31b9e0d624cf8ac1eceec1eed0ef0438e206bdb0b",
+      "valueHash": "d3c64dc5c562f1f64f78027f929b17ef825afff453dc735a51d570ea09314c30"
+    },
+    {
+      "name": "ImageManifestContentBudget.logBound",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "902d1eebfb2e59fe98d33ae8666efdf1688369c0e8d7d5132e409a57a842da1d",
+      "valueHash": "130c89aa7635e8ee35f3c0de850b896d512dd88a2dbfcd5a1c8357963fd10db0"
+    },
+    {
+      "name": "ImageManifestContentBudget.partTotal",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "902d1eebfb2e59fe98d33ae8666efdf1688369c0e8d7d5132e409a57a842da1d",
+      "valueHash": "1c6ea2569a0b4ffec190d54d189a5b91592fa29a99414663b925e8a37a6c1637"
+    },
+    {
+      "name": "ImageManifestContentBudget.parts_accounting",
+      "kind": "theorem",
+      "type": "∀ (parts : List Nat), ImageManifestContentBudget.partTotal parts = parts.sum + parts.length",
+      "typeHash": "e0eecee712217e87dea853e00e58ff3f2e641300787b8df712ec16a3ccc99063",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.required",
+      "kind": "definition",
+      "type": "ImageManifestContentBudget.Input → Nat",
+      "typeHash": "3bb508f69abfa9ce638dc3297769350a692e906509336d7fe49578e7159135d8",
+      "valueHash": "760ec5a86c9e8429e149f9dcc4e2fdc883c6588875de23fd76a6634c4d599f83"
+    },
+    {
+      "name": "ImageManifestContentBudget.text_covered",
+      "kind": "theorem",
+      "type": "∀ (x : ImageManifestContentBudget.Input), ImageManifestContentBudget.TextAdmissible x → x.stripped + x.factChars + x.captureChars ≤ ImageManifestContentBudget.characterBudget x.parts x.raw",
+      "typeHash": "151eb51fa688b48925974e2cf798be241662a9d885fbb1cef9995d9c5ec71cab",
+      "valueHash": null
+    },
+    {
+      "name": "ImageManifestContentBudget.vectors",
+      "kind": "definition",
+      "type": "List (List Nat × Nat)",
+      "typeHash": "f7994a1734b5fb7e5e5bebbe5dd6fba5e1fd04ee05ea914a457e1c4777c00741",
+      "valueHash": "c7a5f838d807fdfe77269f8a772b531f566c64f7f331397c3f8da52d5e6a84c7"
+    }
+  ]
+}

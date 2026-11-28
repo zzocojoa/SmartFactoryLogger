@@ -1,0 +1,469 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.BoundedStringScan",
+  "declarations": [
+    {
+      "name": "BoundedStringScan.asciiExpansion",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9587442aa78d22e9b516891fbaf56dd8bb6124900132858a811889454275dc2f",
+      "valueHash": "8ed063ebafa4806f315e97587e72006349ded7ba4999bcdffbd4f87fbbcc3b83"
+    },
+    {
+      "name": "BoundedStringScan.badCases",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat × Bool)",
+      "typeHash": "43d1d46f449111e95dd14eebf8ac17477ab2a5a9d21f1c852e90161080fa31c6",
+      "valueHash": "4c46f60f687edcf3102f1a4caa16eaa3ded5399813a7809971ffd9e3b6ec08ff"
+    },
+    {
+      "name": "BoundedStringScan.badCases.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat × Nat × Nat × Bool → Sort u_1) → (x : List Nat × Nat × Nat × Bool) → ((xs : List Nat) → (c q : Nat) → (a : Bool) → motive (xs, c, q, a)) → motive x",
+      "typeHash": "07637d0ef02458353219161c2b82ea9ee3d4bd687837d5e502759ffafff054ec",
+      "valueHash": "e022b9c71d9ea4b7b47a8a22f4d8fc9c9f63ac9979b878a5191476c826269b13"
+    },
+    {
+      "name": "BoundedStringScan.boundedWidth",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "a512ad13cda09075c042da8f6059c7df3de355634a74238eb590175cbf31d13a",
+      "valueHash": "7a3d956a756b5e7c180b52964f1f09a9674b1ef4f0626895fad250ab2cbbb87c"
+    },
+    {
+      "name": "BoundedStringScan.cases",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat × Bool)",
+      "typeHash": "43d1d46f449111e95dd14eebf8ac17477ab2a5a9d21f1c852e90161080fa31c6",
+      "valueHash": "88781d1e96fa77b5dcb3b9b7159c18adb3bc02104e5fd3b8585733d14153fab6"
+    },
+    {
+      "name": "BoundedStringScan.classes",
+      "kind": "definition",
+      "type": "List Nat",
+      "typeHash": "80b301ef6c9d59c7d03cad6e3c50ce9efd0b17f8713597f3eed7c178ee58ff1a",
+      "valueHash": "a6a3bf63f9a3c6a5578b59749b3de429b9dc15529488faa9a953ebc2d8eabdd3"
+    },
+    {
+      "name": "BoundedStringScan.codeWidth",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9587442aa78d22e9b516891fbaf56dd8bb6124900132858a811889454275dc2f",
+      "valueHash": "7e371c2254cef0c96cc9318af7235b18b4cd850d0205cd7f537768857f630fe0"
+    },
+    {
+      "name": "BoundedStringScan.code_width_max",
+      "kind": "theorem",
+      "type": "∀ (a b : Nat), BoundedStringScan.codeWidth (max a b) = max (BoundedStringScan.codeWidth a) (BoundedStringScan.codeWidth b)",
+      "typeHash": "e988a9caea4504aa91ea5367336171fff799fb52d010c697140206ba5081624e",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.complete_string_status",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat) (copies quota : Nat) (ascii : Bool), BoundedStringScan.scannedStatus xs copies quota ascii = BoundedStringScan.referenceStatus xs copies quota ascii",
+      "typeHash": "18fcf688bf9ba7bbcbab3bfb1858dc0c6ca4130205e6ae43a5866e25e7a463ce",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.controlCount",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "a512ad13cda09075c042da8f6059c7df3de355634a74238eb590175cbf31d13a",
+      "valueHash": "8bf4ce2d3787021e49c5db8c3a5075e8dc1dfbdc7e19b0d363fd95c7fd8fd6b5"
+    },
+    {
+      "name": "BoundedStringScan.countChar",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat",
+      "typeHash": "9dc9d00de0bb789d72aa1783a0da9b93057f73524457663c3bc5c3d4c7b5b4db",
+      "valueHash": "116f12be4151ae8a804050b9043fd2f36ccfb005a0889b151816713e87ea22a7"
+    },
+    {
+      "name": "BoundedStringScan.count_append",
+      "kind": "theorem",
+      "type": "∀ (xs ys : List Nat) (target : Nat), BoundedStringScan.countChar (xs ++ ys) target = BoundedStringScan.countChar xs target + BoundedStringScan.countChar ys target",
+      "typeHash": "954eb6e8be067ac95e27eae0afb32e7ae81544c4cce1f2b4ded60b11be7ce083",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.deferred_invalid_priority",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat) (copies quota : Nat), BoundedStringScan.widthBudget xs.length copies 1 ≤ quota → BoundedStringScan.scannedPriority xs copies quota = BoundedStringScan.originalPriority xs copies quota",
+      "typeHash": "1ed5d5facf99b3b28d250c5e5ed9f539b3e5ae2c5a02c508a7f3200efb99d2be",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.dimensions",
+      "kind": "definition",
+      "type": "List Nat → Bool → Nat × Nat × Nat",
+      "typeHash": "e78fbc41b0c091c49a5d4086724aab1364dd3eef7741fd1672d8ce531a60caf7",
+      "valueHash": "69711f9de42c974822a218dd05f42ff8e0210172be75d5d2c7ddc15f0149cbb1"
+    },
+    {
+      "name": "BoundedStringScan.escapeExtra",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "a512ad13cda09075c042da8f6059c7df3de355634a74238eb590175cbf31d13a",
+      "valueHash": "58f84efb84fbea99f22de4b87cc2eb17b3513eba700037a1d9c2f4f2e2c3f568"
+    },
+    {
+      "name": "BoundedStringScan.findAny",
+      "kind": "definition",
+      "type": "List Nat → (Nat → Bool) → Bool",
+      "typeHash": "dbe0fddd54bcdd490da979bbe538458315e92ec54033bb4a9b0c259b78cb8413",
+      "valueHash": "562d62ba228563d3bbb386c7d90667b0d35c8528b7fb5a376906d2de27680a2a"
+    },
+    {
+      "name": "BoundedStringScan.flag",
+      "kind": "definition",
+      "type": "Bool → Nat",
+      "typeHash": "f6df337147c963a5aacb6fe8e06af6acf1b9ba49dec25906d86bba4ca55b3552",
+      "valueHash": "1e023593d1a4da3c19f84d5981b14a29fe849f9699c6a36e16f254d12750db75"
+    },
+    {
+      "name": "BoundedStringScan.hasSurrogate",
+      "kind": "definition",
+      "type": "List Nat → Bool",
+      "typeHash": "6ef49d2bee648c306118bbbb833643afa3eb65dafb3e5fa56497ed3cb7531f27",
+      "valueHash": "a330627aab5d0b85c3a4b81fa1ca3c61abd79eafa20aa49f18039c2ea51570ee"
+    },
+    {
+      "name": "BoundedStringScan.isSurrogate",
+      "kind": "definition",
+      "type": "Nat → Bool",
+      "typeHash": "89502d8ebd7fc041b88f093889eb0e36c8ba08bf1e460c1d6bc76c796f2097c4",
+      "valueHash": "996fb2ec902a226cadd059804a693d8ce107db9e730c708acc7730a98a9c1637"
+    },
+    {
+      "name": "BoundedStringScan.legacy_escape_nonnegative",
+      "kind": "theorem",
+      "type": "∀ (controls shorts : Nat), shorts ≤ controls → 5 * controls - 4 * shorts = shorts + 5 * (controls - shorts)",
+      "typeHash": "8402b89a33e958d8ab90d9965dca376c91e895a93b3f204949e103f093562819",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.maximumCode",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "2537a1a4db3fd7b8ed9f2aa7e6389968ac9877b7c1a7eae4e2a7f983ee069207",
+      "valueHash": "d2e9b584a3a53d8fc361a8ce4387c63b70685e3d34b7808098bd2b2787fd3ec2"
+    },
+    {
+      "name": "BoundedStringScan.originalPriority",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → String",
+      "typeHash": "32222f08ab59e29b4ae95d94fc1a3adea095581e8f46e066dde3473a8e50ef04",
+      "valueHash": "b8dd3868e5d531bb7f60f0e7f84b0c3b68b84783c4ed37061127818d1459d6d5"
+    },
+    {
+      "name": "BoundedStringScan.originalUtf8Bytes",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9587442aa78d22e9b516891fbaf56dd8bb6124900132858a811889454275dc2f",
+      "valueHash": "13dc2a461f1fe6e6160fe7ff039042bfc37f3e8fd6773ec3eceb1432bf641f23"
+    },
+    {
+      "name": "BoundedStringScan.partitionAny",
+      "kind": "definition",
+      "type": "List (List Nat) → (Nat → Bool) → Bool",
+      "typeHash": "fc597a471616ecf3253a07b019b6f9a9709c909f7afca06dd46e49a4bd8733d4",
+      "valueHash": "6e0fecf9f7bbe2f170ab3304e347501af3a0845f23ad4b267db110ee5c89f1ec"
+    },
+    {
+      "name": "BoundedStringScan.partitionCount",
+      "kind": "definition",
+      "type": "List (List Nat) → Nat → Nat",
+      "typeHash": "9443a0a7b4fe65338285bf68a5db794fcdc7c789914cf6f3bd1b67879324768b",
+      "valueHash": "b8a311737e87aad961b26e16670798b5bb6b28bdd72265beacc62b7bdb621bd9"
+    },
+    {
+      "name": "BoundedStringScan.partition_any",
+      "kind": "theorem",
+      "type": "∀ (chunks : List (List Nat)) (p : Nat → Bool), BoundedStringScan.partitionAny chunks p = BoundedStringScan.findAny chunks.flatten p",
+      "typeHash": "a7c58da0aeb1a24331b0763ca522ffd3e8267501abad45971c785154da74ffc8",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.partition_count",
+      "kind": "theorem",
+      "type": "∀ (chunks : List (List Nat)) (target : Nat), BoundedStringScan.partitionCount chunks target = BoundedStringScan.countChar chunks.flatten target",
+      "typeHash": "402f933409f256a6a877d8daffa0afeb2276bade2311ce42faaaf5f125373822",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.prefixReject",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → List Nat → Bool",
+      "typeHash": "1d5e61943b097709a2022895a7129f45c3a5bf27b1872e59a7223c3699dc7435",
+      "valueHash": "a285fbd675c99f73ea583a8f15b6f634734cd9a273c901aa9e9a887275545999"
+    },
+    {
+      "name": "BoundedStringScan.prefix_equals_final_width",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat) (length copies quota width : Nat), 1 ≤ width → BoundedStringScan.widthBudget length copies width ≤ quota → BoundedStringScan.prefixReject length copies quota width xs = decide (BoundedStringScan.widthBudget length copies (max width (BoundedStringScan.referenceWidth xs)) > quota)",
+      "typeHash": "33f710ea1a3113e4a055bc03e00b8a9255b321af579bd8070109b34c88e8c486",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.priorityStatus",
+      "kind": "definition",
+      "type": "Bool → Bool → String",
+      "typeHash": "8f32c869d7e17ea2c67c62f362474fdbb3eda1305bee0cd72c6294472ae60891",
+      "valueHash": "0f67592d60fddc165d1455a3fbdee060def44efbf3b8e098ce4e783721a5940a"
+    },
+    {
+      "name": "BoundedStringScan.range_coverage",
+      "kind": "theorem",
+      "type": "∀ (length position : Nat), position < length → BoundedStringScan.windowStart position ≤ position ∧ position < BoundedStringScan.windowEnd length position ∧ BoundedStringScan.windowEnd length position - BoundedStringScan.windowStart position ≤ BoundedStringScan.windowSize",
+      "typeHash": "c33e82634d2de4de5dde969e6165751d42449a5ec052ab467ae2e455ec34007e",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.range_unique",
+      "kind": "theorem",
+      "type": "∀ (position i j : Nat), i * BoundedStringScan.windowSize ≤ position ∧ position < (i + 1) * BoundedStringScan.windowSize → j * BoundedStringScan.windowSize ≤ position ∧ position < (j + 1) * BoundedStringScan.windowSize → i = j",
+      "typeHash": "62ac5b54efbae06affe2da4621f204cec4ca83a1df61e09fc2d54622d8fd8178",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.referenceStatus",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → Bool → String",
+      "typeHash": "3182380155f39c3e77d3fc66cc412c6fff4aa6f2be6d34b2319e0a6385eeaa79",
+      "valueHash": "7cdb8314776b568221f72713c138a08fe030c999399bbdd192c517ae2abea7d2"
+    },
+    {
+      "name": "BoundedStringScan.referenceStatus.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((size chars width : Nat) → motive (size, chars, width)) → motive x",
+      "typeHash": "910a7b4330a1dff3fb882693715d260ef9137d9110bba894a2e6231fe143b1db",
+      "valueHash": "c1158839e791a69f84b62f9a46e04290e86e627f68275c96e1f562bd99500318"
+    },
+    {
+      "name": "BoundedStringScan.referenceWidth",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "2537a1a4db3fd7b8ed9f2aa7e6389968ac9877b7c1a7eae4e2a7f983ee069207",
+      "valueHash": "a6f72bf9db6ff5960bc6e7b5598e6401483394748c4fe914ebd68973e1cfe2cc"
+    },
+    {
+      "name": "BoundedStringScan.referenceWidth.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat → Sort u_1) → (x : List Nat) → (Unit → motive []) → ((x : Nat) → (xs : List Nat) → motive (x :: xs)) → motive x",
+      "typeHash": "08a971e80c741c43acca387730b68daebf1c485229abf41fbdfa5c1bcf8c52fc",
+      "valueHash": "a261701141e4b10d77e2f9cb5791c7aacfbbf5f9827597d5c1e3d004f4397cfa"
+    },
+    {
+      "name": "BoundedStringScan.reference_width_bounds",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), 1 ≤ BoundedStringScan.referenceWidth xs ∧ BoundedStringScan.referenceWidth xs ≤ 4",
+      "typeHash": "e312a2780df6dd23dce9b30660267eff18c2215406923e4bd2a717457ed64a2f",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.scannedPriority",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → String",
+      "typeHash": "32222f08ab59e29b4ae95d94fc1a3adea095581e8f46e066dde3473a8e50ef04",
+      "valueHash": "b9be879ff423025857ada8fdff4b9bdd352e0d7a899a3f772ea2693fd92e0769"
+    },
+    {
+      "name": "BoundedStringScan.scannedStatus",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → Bool → String",
+      "typeHash": "3182380155f39c3e77d3fc66cc412c6fff4aa6f2be6d34b2319e0a6385eeaa79",
+      "valueHash": "1df6994937067efe98ee079267e5c9922a2ce0e6dea97118df10322c2efa8743"
+    },
+    {
+      "name": "BoundedStringScan.segmentDimensions",
+      "kind": "definition",
+      "type": "List (Nat × Nat) → Nat × Nat × Nat",
+      "typeHash": "e6f31500fc2c246f94cca1e1387596d00b1204098180813acaef196ef579a952",
+      "valueHash": "62813c9ec47c1d14ffe4876239a1160c76aab0f6add553c0bda0323f7a0fc653"
+    },
+    {
+      "name": "BoundedStringScan.segmentEscapes",
+      "kind": "definition",
+      "type": "List (Nat × Nat) → Nat",
+      "typeHash": "b9952bb140b009050934b612009cb37bbe57a1051c2a5be8a43ccea6858f9caf",
+      "valueHash": "4fd459bbf3d57d1470fcdc47394bd04277b1a134e9d73b2491ecbe895ff6fed7"
+    },
+    {
+      "name": "BoundedStringScan.segmentInputs",
+      "kind": "definition",
+      "type": "List (List (Nat × Nat))",
+      "typeHash": "e42cf0d6483d2574f59d2644595f324ab9b51653e3a32a565ba0f8c2828352d5",
+      "valueHash": "864d3b20113c68ac650a2f73c3ec573fb0f67967065e466f834cbf15d4fa699b"
+    },
+    {
+      "name": "BoundedStringScan.segmentJson",
+      "kind": "definition",
+      "type": "List (Nat × Nat) × Nat × Nat → String",
+      "typeHash": "24745b48770d209f2602334e27eac044659a4da7c8fa311f400e956393b840e8",
+      "valueHash": "e17959b0a98454086db943be7bae35f43c9943a41a1ca86f85123a3fc15fc038"
+    },
+    {
+      "name": "BoundedStringScan.segmentJson.match_1",
+      "kind": "definition",
+      "type": "(motive : List (Nat × Nat) × Nat × Nat → Sort u_1) → (v : List (Nat × Nat) × Nat × Nat) → ((segments : List (Nat × Nat)) → (copies quota : Nat) → motive (segments, copies, quota)) → motive v",
+      "typeHash": "a4c33d2dda4df5ad17130179bbb0b4b59e1617807e26994838299918833fa6c1",
+      "valueHash": "4888be56adeef2aa733dff2f606604f0398d7fa9b58015ec2e94cc8b83ce0bfc"
+    },
+    {
+      "name": "BoundedStringScan.segmentLength",
+      "kind": "definition",
+      "type": "List (Nat × Nat) → Nat",
+      "typeHash": "b9952bb140b009050934b612009cb37bbe57a1051c2a5be8a43ccea6858f9caf",
+      "valueHash": "d21d222bf2d821ca1f1da5595b3d2571f6c72ef646a874f57b6b1982c24dc727"
+    },
+    {
+      "name": "BoundedStringScan.segmentLength.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat → Sort u_1) → (x : Nat × Nat) → ((fst n : Nat) → motive (fst, n)) → motive x",
+      "typeHash": "7ef5b467bd4e852ee8f47cacfea0b7be8a7bf4b15dd35c822e841ee38e967f89",
+      "valueHash": "fc26105ca20b299b51a510f6237fd8d2bfe2c1bfa992c409b205e5de418d533c"
+    },
+    {
+      "name": "BoundedStringScan.segmentVectors",
+      "kind": "definition",
+      "type": "List (List (Nat × Nat) × Nat × Nat)",
+      "typeHash": "fff8caea98a0cfaaba7b007e01fb7b2bce9589a798a18d045b5e264aa55f4fee",
+      "valueHash": "62c4a5e1525094214a24a8c5b03afc43e8394091d7f3148da8036121908f232e"
+    },
+    {
+      "name": "BoundedStringScan.segmentWidth",
+      "kind": "definition",
+      "type": "List (Nat × Nat) → Nat",
+      "typeHash": "b9952bb140b009050934b612009cb37bbe57a1051c2a5be8a43ccea6858f9caf",
+      "valueHash": "45fcde47c5453282020d1bfb4ed02195c503d76bab76517569683570e080faf7"
+    },
+    {
+      "name": "BoundedStringScan.shortControl",
+      "kind": "definition",
+      "type": "Nat → Bool",
+      "typeHash": "89502d8ebd7fc041b88f093889eb0e36c8ba08bf1e460c1d6bc76c796f2097c4",
+      "valueHash": "a00d1d8e63acd8893afe87b94903f8dd30bc516178a918e737bd4c3a2bae443c"
+    },
+    {
+      "name": "BoundedStringScan.shortCount",
+      "kind": "definition",
+      "type": "List Nat → Nat",
+      "typeHash": "a512ad13cda09075c042da8f6059c7df3de355634a74238eb590175cbf31d13a",
+      "valueHash": "9e57dd3f2a295822c67d2e2e7e434994294e0923975394a63bf4847b91ca8e6c"
+    },
+    {
+      "name": "BoundedStringScan.shortInputs",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "9b28c5157801ba2de075473b66efa3f8be3eddd67016ca3613a0ce3ebfaf11bf"
+    },
+    {
+      "name": "BoundedStringScan.short_subset_controls",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), BoundedStringScan.shortCount xs ≤ BoundedStringScan.controlCount xs",
+      "typeHash": "60567eca52d308b2c18a15deade722f31aa8e9b97cd74ef19100da3e34b33c9a",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.utf8Bytes",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "9587442aa78d22e9b516891fbaf56dd8bb6124900132858a811889454275dc2f",
+      "valueHash": "66f7cc1f685ec669357dc61ed519cbd6fecc373114d6bdd920f873cd6d46d48b"
+    },
+    {
+      "name": "BoundedStringScan.utf8_equivalent",
+      "kind": "theorem",
+      "type": "∀ (code : Nat), BoundedStringScan.utf8Bytes code = BoundedStringScan.originalUtf8Bytes code",
+      "typeHash": "8a4d57d768890572967b65cb8954f0cc9447a7b589e9a9d1676512d5a6a35531",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.vectorInputs",
+      "kind": "definition",
+      "type": "List (List Nat)",
+      "typeHash": "8c376cfd245d0f01dfe612247b5f554d4e0f63ad243e747e60888e61289dd601",
+      "valueHash": "cdaf79b97c0a6099239b543df9aeb114c290ee0d8ad8d64bded9bfb99e1dacb4"
+    },
+    {
+      "name": "BoundedStringScan.vectorJson",
+      "kind": "definition",
+      "type": "List Nat × Nat × Nat × Bool → String",
+      "typeHash": "663e9400aa4cb149c8f8088ce0ad1eadf5d6ff4684d7f885a70574edafa7d162",
+      "valueHash": "b88778fca509ceb6af14443a52ed5a7a82d34c3b556ce43e32aa0815ca988e8e"
+    },
+    {
+      "name": "BoundedStringScan.vectors",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat × Bool)",
+      "typeHash": "43d1d46f449111e95dd14eebf8ac17477ab2a5a9d21f1c852e90161080fa31c6",
+      "valueHash": "a461abab59ecdfc8a046430f913cbf7a1bd213287bfed59c352286a195581629"
+    },
+    {
+      "name": "BoundedStringScan.widthBudget",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat",
+      "typeHash": "a516dadb0060edec9a049386ec15842b4fd92ce966fde8571788b14f4f4ceed3",
+      "valueHash": "f4ffbd8be5841c35764c5e20580a2cbc340573f8eddced0c6bc77d97b70a9002"
+    },
+    {
+      "name": "BoundedStringScan.widthGo",
+      "kind": "definition",
+      "type": "Nat → List Nat → Nat",
+      "typeHash": "cb028a78672c7992685a9c931a8db46ea2c07eefb2cee3074d092171225618bc",
+      "valueHash": "de17dc5eea72d0b91f896e7ffcae42d240697e811985ffe7c1c033d03bb830e4"
+    },
+    {
+      "name": "BoundedStringScan.width_budget_monotone",
+      "kind": "theorem",
+      "type": "∀ (length copies a b : Nat), a ≤ b → BoundedStringScan.widthBudget length copies a ≤ BoundedStringScan.widthBudget length copies b",
+      "typeHash": "fa72fa19df4e2f41a0e393cecd8444bf759df175e908a684ff67f13570d7cf0f",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.width_early_four",
+      "kind": "theorem",
+      "type": "∀ (before after : List Nat) (code : Nat), 65535 < code → BoundedStringScan.boundedWidth (before ++ code :: after) = 4",
+      "typeHash": "8e93d115e9ede4a7f9060b4c396133c85e5f0e30df37bc8fb9fb56b0812a2c30",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.width_from_original_max",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat), BoundedStringScan.referenceWidth xs = BoundedStringScan.codeWidth (BoundedStringScan.maximumCode xs)",
+      "typeHash": "84502e1b0d7c736af0e83ef1cf57e0cbc633ed1cd625c13538f7668a7e73782c",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.width_go_reference",
+      "kind": "theorem",
+      "type": "∀ (xs : List Nat) (width : Nat), width = 1 ∨ width = 2 → BoundedStringScan.widthGo width xs = max width (BoundedStringScan.referenceWidth xs)",
+      "typeHash": "74953e541883402da99e684b1159b21b9efd812e30bcdc29697e3044ec281122",
+      "valueHash": null
+    },
+    {
+      "name": "BoundedStringScan.windowEnd",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "97b5595bc621dca9e508813faa957f8809748f629bb5918029ed171ecd4d0fc4",
+      "valueHash": "26678a14a9bd0be884540649f0e1cee170a48adf3697853952e1b5ae8a295543"
+    },
+    {
+      "name": "BoundedStringScan.windowSize",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "6d09e3871b81e2341bdeabed9140a2778ea8b1610fd5acc5329ff4c26a042210"
+    },
+    {
+      "name": "BoundedStringScan.windowStart",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "e567cc11198da69701a53171212adb6cae33bbd5ed17c9d252ef4e07e37569c7",
+      "valueHash": "56485b066d6a3f013733c30c433c8be7ff1d40aa61e75d66b615e4ad95338cb5"
+    }
+  ]
+}

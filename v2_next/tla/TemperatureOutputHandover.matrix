@@ -1,0 +1,38 @@
+# Final R5: every initially frozen configuration is retained; added cases do not replace them.
+# R5 explicit budget: matrix5400s, eachJava900s, workers4; mutations900s/eachJava120s.
+# All prior timeouts remain NOT VERIFIED in their original preserved logs.
+spec TemperatureOutputHandover.tla
+check INVARIANTS TypeOK StatePartition PayloadOwnership ReceiptOwnership OriginalIdentity MatchingCommit AtMostOnceData SourceLifetime NoPrematureTerminal CompletionSound TerminalRecordMatches TerminalDurable FailureHistoryVisible CleanStopSound NativeAdmissionSafe RestartSound
+check PROPERTIES DrainTerminates CallerReturns
+reach SharedToken | shared2
+reach LateCallback | shared2
+reach RefusedOwned | shared2
+reach SuccessfulTerminal | shared2
+reach QueueFull | shared2
+reach ReceiptsFull | shared2
+reach RecoveredOriginal | recovery2
+reach FailureRecovered | retry2
+reach IncompleteTerminal | source-fail2
+reach TimeoutOwned | held1
+reach TerminalRetry | terminal-retry1
+reach StopWithoutSummary | direct1
+reach DrainRecovery | recovery2
+reach RetiredEarly | shared2
+reach ForeignRejected | direct1
+reach LatePreparedRejected | source-fail2
+reach CompletedThenIdleFailure | source-fail2
+reach NativeCounterLag | source-fail2
+reach InitializationFailure | source-fail2
+run empty | Items=0 Sources=1 QueueCap=1 ReceiptCap=1 SegmentWidth=1 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run direct1 | Items=1 Sources=1 QueueCap=1 ReceiptCap=1 SegmentWidth=1 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run shared2 | Items=2 Sources=2 QueueCap=2 ReceiptCap=2 SegmentWidth=2 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run distinct3 | Items=3 Sources=1 QueueCap=1 ReceiptCap=1 SegmentWidth=1 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run recovery2 | Items=2 Sources=1 QueueCap=2 ReceiptCap=2 SegmentWidth=2 FailAt={1} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run retry2 | Items=2 Sources=2 QueueCap=2 ReceiptCap=2 SegmentWidth=2 FailAt={} FailSources={} TraceFailure=TRUE TerminalFailure=FALSE PermanentRefusal=FALSE
+run source-fail2 | Items=2 Sources=2 QueueCap=2 ReceiptCap=2 SegmentWidth=1 FailAt={} FailSources={1} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run held1 | Items=1 Sources=1 QueueCap=1 ReceiptCap=1 SegmentWidth=1 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=TRUE
+run shipped-small3 | Items=3 Sources=2 QueueCap=256 ReceiptCap=2000 SegmentWidth=1000 FailAt={2} FailSources={} TraceFailure=TRUE TerminalFailure=FALSE PermanentRefusal=FALSE
+run direct5 | Items=5 Sources=3 QueueCap=256 ReceiptCap=2000 SegmentWidth=1000 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run terminal-retry1 | Items=1 Sources=1 QueueCap=1 ReceiptCap=1 SegmentWidth=1 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=TRUE PermanentRefusal=FALSE
+run frozen-two-source-distinct | Items=3 Sources=2 QueueCap=2 ReceiptCap=2 SegmentWidth=1 FailAt={} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE
+run frozen-two-source-recovery | Items=2 Sources=2 QueueCap=2 ReceiptCap=2 SegmentWidth=2 FailAt={1} FailSources={} TraceFailure=FALSE TerminalFailure=FALSE PermanentRefusal=FALSE

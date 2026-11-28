@@ -1,0 +1,35 @@
+spec SummaryCsvWorkspace.tla
+check INVARIANTS TypeOK Budget ScratchCovered DecodeCovered ScanBeforeDecode DeniedNoDecode RecordBound Ordered RowReuse NoFalseSuccess CleanupOrder CleanDone RefundOnce
+check PROPERTIES Progress
+reach Success | normal
+reach ScanDenied | scan-denied
+reach ParserDenied | parser-denied
+reach PartialRejected | partial-scan
+reach PartialRejected | partial-parser
+reach GrowthRejected | growth
+reach Failed | scan-error
+reach Failed | read-error
+reach Failed | parse-error
+reach Failed | close-error
+reach LateFault | consumer-error
+reach EarlyClose | early
+reach EarlyClose | before-first
+reach Multiline | normal
+run normal | Capacity=5 Base=2 Scratch=2 Workspace=3 N=3 Rows=3 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=3
+run empty | Capacity=3 Base=0 Scratch=2 Workspace=3 N=0 Rows=0 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=0
+run bom-empty | Capacity=3 Base=0 Scratch=2 Workspace=3 N=3 Rows=0 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=0
+run one | Capacity=4 Base=1 Scratch=2 Workspace=3 N=1 Rows=1 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=1
+run legacy | Capacity=4 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=0 Legacy=TRUE Mode=0 FailAt={} Growth=FALSE StopAfter=2
+run scan-denied | Capacity=3 Base=2 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=2
+run parser-denied | Capacity=2 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=2
+run partial-scan | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=1 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=2
+run partial-parser | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=2 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=2
+run growth | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=TRUE StopAfter=2
+run scan-error | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=0 Legacy=FALSE Mode=1 FailAt={} Growth=FALSE StopAfter=2
+run read-error | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=3 ShortStage=0 Legacy=FALSE Mode=2 FailAt={0,1,2} Growth=FALSE StopAfter=3
+run parse-error | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=3 ShortStage=0 Legacy=FALSE Mode=3 FailAt={0,1,2} Growth=FALSE StopAfter=3
+run close-error | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=0 Legacy=FALSE Mode=4 FailAt={} Growth=FALSE StopAfter=2
+run raw-close-error | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=2 ShortStage=0 Legacy=FALSE Mode=5 FailAt={} Growth=FALSE StopAfter=2
+run consumer-error | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=3 ShortStage=0 Legacy=FALSE Mode=6 FailAt={0,1,2} Growth=FALSE StopAfter=3
+run early | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=3 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=1
+run before-first | Capacity=3 Base=0 Scratch=2 Workspace=3 N=2 Rows=3 ShortStage=0 Legacy=FALSE Mode=0 FailAt={} Growth=FALSE StopAfter=0

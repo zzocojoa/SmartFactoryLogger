@@ -1,0 +1,392 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.BundledProvenanceBudget",
+  "declarations": [
+    {
+      "name": "BundledProvenanceBudget.Admissible",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Prop",
+      "typeHash": "ce3447036a9cce5531cfbfccdb0ed4d9edc2fccf1a76efef65b2d33995e3b4b8",
+      "valueHash": "c9cbcafcdb14800b1e5457e3ae30a28eb93b5a9ee365e8f119a23229aff91d10"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.casesOn",
+      "kind": "definition",
+      "type": "{motive : BundledProvenanceBudget.Input → Sort u} → (t : BundledProvenanceBudget.Input) → ((n raw decoded parsed margin result : Nat) → motive { n := n, raw := raw, decoded := decoded, parsed := parsed, margin := margin, result := result }) → motive t",
+      "typeHash": "7d223abfa946822c720631870e39f61b98af383085419e1f91d95c2e38f897e1",
+      "valueHash": "440b2892de2d66ad7354a558993477f43812cf966e8f238c67a2c80e0523d464"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.ctorIdx",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "8d6817e9eda119685db0148f5f899ce7d7de3e287c4ed2a13f511e4172214096",
+      "valueHash": "9f99542628b9c380fcbb4a939c950433f0afb657e6f7a90f6c529c2bb2d1e039"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.decoded",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "33d9ebb5ae0680651f62705a5a9f6e6c029f13a938b999b35ab0b4d977daf582",
+      "valueHash": "e218aa4d7fbbc00958f659b7f5bd8ed8f3033650b58d66bfef36bf0ff547ceb0"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.margin",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "33d9ebb5ae0680651f62705a5a9f6e6c029f13a938b999b35ab0b4d977daf582",
+      "valueHash": "f1be30a811385f4540b0bd5d928d1105d67a8dbbe6e567c9e76adb023c2f495f"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.mk",
+      "kind": "constructor",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → BundledProvenanceBudget.Input",
+      "typeHash": "91560893569aa01880075fca7ae1fffd75c0f66fff5bd52aa708daa4cc12b66d",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {n raw decoded parsed margin result n_1 raw_1 decoded_1 parsed_1 margin_1 result_1 : Nat}, { n := n, raw := raw, decoded := decoded, parsed := parsed, margin := margin, result := result } = { n := n_1, raw := raw_1, decoded := decoded_1, parsed := parsed_1, margin := margin_1, result := result_1 } → n = n_1 ∧ raw = raw_1 ∧ decoded = decoded_1 ∧ parsed = parsed_1 ∧ margin = margin_1 ∧ result = result_1",
+      "typeHash": "fdf2eeffd43ac81ad86f11618743eb420e71fd865252f8a65728aa39caf37cd5",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (n raw decoded parsed margin result n_1 raw_1 decoded_1 parsed_1 margin_1 result_1 : Nat), ({ n := n, raw := raw, decoded := decoded, parsed := parsed, margin := margin, result := result } = { n := n_1, raw := raw_1, decoded := decoded_1, parsed := parsed_1, margin := margin_1, result := result_1 }) = (n = n_1 ∧ raw = raw_1 ∧ decoded = decoded_1 ∧ parsed = parsed_1 ∧ margin = margin_1 ∧ result = result_1)",
+      "typeHash": "a3fd18b0b77497fa9a07c6f7d368447e5be1c986acd0a5bb54fa3d2f94ce9238",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {n raw decoded parsed margin result n' raw' decoded' parsed' margin' result' : Nat} → { n := n, raw := raw, decoded := decoded, parsed := parsed, margin := margin, result := result } = { n := n', raw := raw', decoded := decoded', parsed := parsed', margin := margin', result := result' } → (n = n' → raw = raw' → decoded = decoded' → parsed = parsed' → margin = margin' → result = result' → P) → P",
+      "typeHash": "4593c570746a4d5ee2f3cbdf70c41cbfca42f83d573abdcc3268d382fc677701",
+      "valueHash": "d7770913aae99ab6b10e7bf49fcb8f245b639edb83b1f8ec8b107ef09ad1eec2"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (n raw decoded parsed margin result : Nat), sizeOf { n := n, raw := raw, decoded := decoded, parsed := parsed, margin := margin, result := result } = 1 + sizeOf n + sizeOf raw + sizeOf decoded + sizeOf parsed + sizeOf margin + sizeOf result",
+      "typeHash": "0399cb34a665d09ac67b8c9a78692ea9d84bbea8abac43f2807cba38da45bd5a",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.n",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "33d9ebb5ae0680651f62705a5a9f6e6c029f13a938b999b35ab0b4d977daf582",
+      "valueHash": "6cf7b5de762e6d75eb075513ce5f7f123006b630b39e1f84dff9ebbc2bd1a761"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : BundledProvenanceBudget.Input} → t = t' → BundledProvenanceBudget.Input.noConfusionType P t t'",
+      "typeHash": "0ac332a159353b13bdc4cb49affeb3cf5ab048586cac92817bc8356b142fd43a",
+      "valueHash": "af16e8abb2908dcafe3bc29601d5b11b1909527552323c8900f8504feae77898"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → BundledProvenanceBudget.Input → BundledProvenanceBudget.Input → Sort u",
+      "typeHash": "74fd62260dc05e9579787fede0b5c542a9a16e802ac6250cae1c6ae8e0f65b81",
+      "valueHash": "c84fc2276def33da60b90a3c6753d437877d4d1d4503bd9f3341ac98c37bee92"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.parsed",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "33d9ebb5ae0680651f62705a5a9f6e6c029f13a938b999b35ab0b4d977daf582",
+      "valueHash": "f605be7a3db2007ae991fb63ca508e542c6b1702a97c72c314dadb51ea915112"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.raw",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "33d9ebb5ae0680651f62705a5a9f6e6c029f13a938b999b35ab0b4d977daf582",
+      "valueHash": "2306f9b68d22bc4c5f796f763d6bd4b3701b01613f60662a96164f702cda4bc8"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.rec",
+      "kind": "recursor",
+      "type": "{motive : BundledProvenanceBudget.Input → Sort u} → ((n raw decoded parsed margin result : Nat) → motive { n := n, raw := raw, decoded := decoded, parsed := parsed, margin := margin, result := result }) → (t : BundledProvenanceBudget.Input) → motive t",
+      "typeHash": "2cfc333f5f9a4eabe137401aa16fbd6388d8ac60d542dafdbf09566cf53fdc4b",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.recOn",
+      "kind": "definition",
+      "type": "{motive : BundledProvenanceBudget.Input → Sort u} → (t : BundledProvenanceBudget.Input) → ((n raw decoded parsed margin result : Nat) → motive { n := n, raw := raw, decoded := decoded, parsed := parsed, margin := margin, result := result }) → motive t",
+      "typeHash": "7d223abfa946822c720631870e39f61b98af383085419e1f91d95c2e38f897e1",
+      "valueHash": "597ffb577317327a76fe9afdd77551ea627559e42b6b0796811a24ea783c606b"
+    },
+    {
+      "name": "BundledProvenanceBudget.Input.result",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "33d9ebb5ae0680651f62705a5a9f6e6c029f13a938b999b35ab0b4d977daf582",
+      "valueHash": "0d23d568d78082f516458da93cd370359c2504b4f9b66b82942b7b7a467a34c1"
+    },
+    {
+      "name": "BundledProvenanceBudget.admitted_contents",
+      "kind": "theorem",
+      "type": "∀ (x : BundledProvenanceBudget.Input) (other ownedOther limit : Nat), BundledProvenanceBudget.Admissible x → x.result ≤ 40 → ownedOther ≤ other → BundledProvenanceBudget.sharedAccepted x.n other limit = true → BundledProvenanceBudget.required x + x.result + ownedOther ≤ limit",
+      "typeHash": "70b1d0182385f10b77d536ace19be3d041d0952bb8bd246bcd0478856d767c7d",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.badGate",
+      "kind": "definition",
+      "type": "Nat → List (BundledProvenanceBudget.Input × Bool)",
+      "typeHash": "d3c6ccb498f61ad5757d703dec754faa69392906ac80badaaba375364eb675e1",
+      "valueHash": "dacc161ec2533ae2579e43c58a65062a59dd6ce715499d4130244f6a9e90bd71"
+    },
+    {
+      "name": "BundledProvenanceBudget.badLedger",
+      "kind": "definition",
+      "type": "Nat → List BundledProvenanceBudget.Input",
+      "typeHash": "f02599c0e7d824c7b83cadfdadb4f60d5c742afa681eae96c9560b72033fd84c",
+      "valueHash": "64fdc443cbf1ff07f0674e28ceeec0476bbc7d1e331d2d7c8474df46031499a3"
+    },
+    {
+      "name": "BundledProvenanceBudget.badOverlap",
+      "kind": "definition",
+      "type": "Nat → List (BundledProvenanceBudget.Input × Nat)",
+      "typeHash": "d9f7b7098d4aa8f47aeaef68234cd8fd99a0ef599ecd86d465cf64780923d2bf",
+      "valueHash": "5d74747b493e46d7a886a92d9949a77a6e157b2900e2fd1ec7e3baee8b54826d"
+    },
+    {
+      "name": "BundledProvenanceBudget.badPerCall",
+      "kind": "definition",
+      "type": "Nat → List (BundledProvenanceBudget.Input × Nat)",
+      "typeHash": "d9f7b7098d4aa8f47aeaef68234cd8fd99a0ef599ecd86d465cf64780923d2bf",
+      "valueHash": "1c5b469db4ee30cb6ca79dcecaa4db3fa599ab6467f79de00888eba50a3e349e"
+    },
+    {
+      "name": "BundledProvenanceBudget.badRead",
+      "kind": "definition",
+      "type": "Nat → List BundledProvenanceBudget.Input",
+      "typeHash": "f02599c0e7d824c7b83cadfdadb4f60d5c742afa681eae96c9560b72033fd84c",
+      "valueHash": "febfd3ea69639425b3aadf0ec0d053e5e5fe7f1940b8309b6dfb385793f92dde"
+    },
+    {
+      "name": "BundledProvenanceBudget.badResult",
+      "kind": "definition",
+      "type": "Nat → List BundledProvenanceBudget.Input",
+      "typeHash": "f02599c0e7d824c7b83cadfdadb4f60d5c742afa681eae96c9560b72033fd84c",
+      "valueHash": "eb3308f0e215279d0b6358868d8f352be4e0bded6c103f6d1799237eabd69686"
+    },
+    {
+      "name": "BundledProvenanceBudget.badShared",
+      "kind": "definition",
+      "type": "Nat → List (BundledProvenanceBudget.Input × Nat × Nat)",
+      "typeHash": "4493c0766aca340b63bf2f87252d3ff579b0b13477f42a0a612b7d725820727f",
+      "valueHash": "2e3041b2992162428537e164ec46d48900323f4cc4fc63703d87a38572f880b7"
+    },
+    {
+      "name": "BundledProvenanceBudget.badSharedContents",
+      "kind": "definition",
+      "type": "Nat → List (BundledProvenanceBudget.Input × Nat)",
+      "typeHash": "d9f7b7098d4aa8f47aeaef68234cd8fd99a0ef599ecd86d465cf64780923d2bf",
+      "valueHash": "7152bcd59530023c194f35d159da700f9ca9e5c2300d9a1d6d7cdd481645112a"
+    },
+    {
+      "name": "BundledProvenanceBudget.boundedInputs",
+      "kind": "definition",
+      "type": "Nat → List BundledProvenanceBudget.Input",
+      "typeHash": "f02599c0e7d824c7b83cadfdadb4f60d5c742afa681eae96c9560b72033fd84c",
+      "valueHash": "725dd749c2d4b95c6d75ebb50edbb050ef84e6dc5e27d708eed7263d32f838c3"
+    },
+    {
+      "name": "BundledProvenanceBudget.combinedReservation",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat",
+      "typeHash": "4e3d8cbb6bd930ee8945ad7872c7cd457ab5db98424be626920162ded3c0988c",
+      "valueHash": "7daeb163a0ed5e6f76875f61b162d6532fc03c39c420605650944118bcedb59c"
+    },
+    {
+      "name": "BundledProvenanceBudget.emitVector",
+      "kind": "definition",
+      "type": "Nat × Nat × Nat → IO Unit",
+      "typeHash": "0f45698b052717cf351bd6406eaa8c83bf56bf3e0e2643dcf2f114a6c40a4142",
+      "valueHash": "6edc1585a23a44c176f3664feae5f0f25e5786546cf8085de3cc7bc3005b39ad"
+    },
+    {
+      "name": "BundledProvenanceBudget.emitVector.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat × Nat × Nat → Sort u_1) → (x : Nat × Nat × Nat) → ((n observed other : Nat) → motive (n, observed, other)) → motive x",
+      "typeHash": "05333c00adb660bcb85dce0eb459584ff1fb17ac08537bb58265e91954a8b72a",
+      "valueHash": "770102649418a8bbfd26891461f7429d5517bcb0bbd63813cf1af4e735029851"
+    },
+    {
+      "name": "BundledProvenanceBudget.instDecidableAdmissible",
+      "kind": "definition",
+      "type": "(x : BundledProvenanceBudget.Input) → Decidable (BundledProvenanceBudget.Admissible x)",
+      "typeHash": "938059d8b4ae867583a09456af26384fbc6aad4e741379d75a0ca4c124a78246",
+      "valueHash": "2155f259b55b4f82d666027aed2bee262b2c6a893c75f6e6d4378b3aef8256d2"
+    },
+    {
+      "name": "BundledProvenanceBudget.instDecidableEqInput",
+      "kind": "definition",
+      "type": "DecidableEq BundledProvenanceBudget.Input",
+      "typeHash": "d42e967142d640c70f14b46d13f989a82db51cab24f067576b4ae9bfe8b6fa0a",
+      "valueHash": "ec9281ee8d6efeca6425ce261777dfeaaca8aaecaa370b331c47fc4264bfe262"
+    },
+    {
+      "name": "BundledProvenanceBudget.instDecidableEqInput.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : BundledProvenanceBudget.Input) → Decidable (x = x_1)",
+      "typeHash": "5c245a1eb7770e184e9ca281bfc344a8a8cd83e3c82aa824f4f03f32b72bb39d",
+      "valueHash": "54d49e965a89abfdc88c2355f99ae8598d5edeaabead9f958bc977da9fe4868c"
+    },
+    {
+      "name": "BundledProvenanceBudget.instDecidableEqInput.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : BundledProvenanceBudget.Input → BundledProvenanceBudget.Input → Sort u_1) → (x x_1 : BundledProvenanceBudget.Input) → ((a a_1 a_2 a_3 a_4 a_5 b b_1 b_2 b_3 b_4 b_5 : Nat) → motive { n := a, raw := a_1, decoded := a_2, parsed := a_3, margin := a_4, result := a_5 } { n := b, raw := b_1, decoded := b_2, parsed := b_3, margin := b_4, result := b_5 }) → motive x x_1",
+      "typeHash": "166c15d810b60a536eae4140a974a4e6a5bfd311f0d7040ab546c97a928add2d",
+      "valueHash": "7841cf6d4a2670e2c65fb7769fb3545ab36fd620a77c8366fb30abbb0e3fc16d"
+    },
+    {
+      "name": "BundledProvenanceBudget.instReprInput",
+      "kind": "definition",
+      "type": "Repr BundledProvenanceBudget.Input",
+      "typeHash": "0e85eb09c8ab9786d8ea14252817ba585ddee90f003f3134e76751ed119cb574",
+      "valueHash": "3d4b48103a75d67a20cae22a0d758eaa2f4eaea61fc054d2ad6b37b9397fa1c2"
+    },
+    {
+      "name": "BundledProvenanceBudget.instReprInput.repr",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat → Format",
+      "typeHash": "2bb2dbd49663bc0d787f594215e6e99eb98660c6cde75ff72be51775fdc14dfd",
+      "valueHash": "a34babbffcba6a30fa0dbd782f875979888cd813eb3cdd3d187e6fd6c362d7da"
+    },
+    {
+      "name": "BundledProvenanceBudget.jsonNat",
+      "kind": "definition",
+      "type": "String → Nat → String",
+      "typeHash": "bc7504dfff91d0343e7419f31b9e0d624cf8ac1eceec1eed0ef0438e206bdb0b",
+      "valueHash": "d3c64dc5c562f1f64f78027f929b17ef825afff453dc735a51d570ea09314c30"
+    },
+    {
+      "name": "BundledProvenanceBudget.ledger_covered",
+      "kind": "theorem",
+      "type": "∀ (x : BundledProvenanceBudget.Input), BundledProvenanceBudget.Admissible x → BundledProvenanceBudget.required x ≤ BundledProvenanceBudget.read_bundled_git_commit x.n",
+      "typeHash": "c4b7405cefd8252c2a494db576e30fa05e2fd221afaf005f3dba115de65aadfe",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.overlap_covered",
+      "kind": "theorem",
+      "type": "∀ (x : BundledProvenanceBudget.Input) (other ownedOther : Nat), BundledProvenanceBudget.Admissible x → x.result ≤ 40 → ownedOther ≤ other → BundledProvenanceBudget.required x + x.result + ownedOther ≤ BundledProvenanceBudget.combinedReservation x.n other",
+      "typeHash": "de52324aaef095feb8dfcf7a951a3a09907bec7a19715a4ca85b8d8575051336",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.parseAllowed",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool → Bool",
+      "typeHash": "c2ff2bf0c18d29e4854ced185c06253bb3e8ba26d806a4d9d2b21987e2cd752b",
+      "valueHash": "734099eb9a3bda9586bf14e9a55b8da490e3bd566e447bdcaca039803276c7e5"
+    },
+    {
+      "name": "BundledProvenanceBudget.parse_gate",
+      "kind": "theorem",
+      "type": "∀ (n observed : Nat) (admission : Bool), BundledProvenanceBudget.parseAllowed n observed admission = true ↔ admission = true ∧ observed = n",
+      "typeHash": "2e84f84fda7cf2712031653bf7c2a01e507f0a088e26b985ae468224b589b893",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.perCallAccepted",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "497e8409ac679b24532b1015d7a356dc7025c91cbbe3e5efcc26a96539f4bea6",
+      "valueHash": "e563be3acf1c0ca4ff2615d6c8e8a02bbe878c689136a5ae31700f0757e200f8"
+    },
+    {
+      "name": "BundledProvenanceBudget.per_call_exact",
+      "kind": "theorem",
+      "type": "∀ (n limit : Nat), BundledProvenanceBudget.perCallAccepted n limit = true ↔ BundledProvenanceBudget.read_bundled_git_commit n ≤ limit",
+      "typeHash": "8a8666cc1de35913a87a9d9d3f37a07a5688be8d8ab79ba8a8cebd5861fcc8a3",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.readCapacity",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "6cc2cf3846f06d6d729c16a42b39bad1d3a52c27209b213450a9e6779f5df0c1"
+    },
+    {
+      "name": "BundledProvenanceBudget.read_bundled_git_commit",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "191d2202b9760c8420bc9f7f58ec6cacd49c47f403e54b8ca06111e2268a1991",
+      "valueHash": "32c5eac7c53f9bba0c6896d9c6b91df423ea460c274dc984c66c9c570ead64e3"
+    },
+    {
+      "name": "BundledProvenanceBudget.read_window",
+      "kind": "theorem",
+      "type": "∀ (n : Nat), BundledProvenanceBudget.readCapacity n = n + 1",
+      "typeHash": "abb7e7128a6f68c5901c94a57f89c65ff33e7199534e3743a0d441d48843b1de",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.required",
+      "kind": "definition",
+      "type": "BundledProvenanceBudget.Input → Nat",
+      "typeHash": "ee6411894e03764ede325aa6c684627e8861b2c79e99cadb3b3f55f472b44f91",
+      "valueHash": "3309f5afa5c4bc920f8884fac3da13ea7f09c70b1af378f7c8b038304990baa7"
+    },
+    {
+      "name": "BundledProvenanceBudget.resultCredit",
+      "kind": "definition",
+      "type": "Nat",
+      "typeHash": "d38ea4c0b755428100ea00487f1413e32d3d5dd05a51e0e78c9de5d27dd99e38",
+      "valueHash": "13aa2c7264e38c3baa52bb1526ceac472384447eaf1eaee3363177e02c8de4e0"
+    },
+    {
+      "name": "BundledProvenanceBudget.result_covered",
+      "kind": "theorem",
+      "type": "∀ (result : Nat), result ≤ 40 → result ≤ BundledProvenanceBudget.resultCredit",
+      "typeHash": "9d23834dc19a7e16e912e474d378de20c0bf9961823df24f26f39ead3b00a29a",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.sharedAccepted",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Bool",
+      "typeHash": "9414fd2c33e248a61ba21e3c0da1df63a639822695eacb3bfb6da0cfd3ff3ab5",
+      "valueHash": "ed081e0f9dbf8ac02e886b928de45629e6e28d61a80fe1d40da489077e66a2dc"
+    },
+    {
+      "name": "BundledProvenanceBudget.shared_exact",
+      "kind": "theorem",
+      "type": "∀ (n other limit : Nat), BundledProvenanceBudget.sharedAccepted n other limit = true ↔ other + BundledProvenanceBudget.read_bundled_git_commit n + 40 ≤ limit",
+      "typeHash": "b994e4d423afff0387f42953231f511176c4592cb7ca5434ca013ad6877ff837",
+      "valueHash": null
+    },
+    {
+      "name": "BundledProvenanceBudget.sizeAccepted",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "416252a9571fb56b09f792849de084fa000b307eed003063ae848c409b2e8c29",
+      "valueHash": "1ce8a0e3f35e3f5acf169d0060a474542c3e3b33520ecdcd11c76a98d7fda846"
+    },
+    {
+      "name": "BundledProvenanceBudget.vectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat)",
+      "typeHash": "6af7935ec7e0bfb761bda01786cb141911e1959f37acfab1c603b60db7e59124",
+      "valueHash": "9cb556d87f1f8bc479c28b7e84b32e81d740556b1503501139cec35148969f3b"
+    }
+  ]
+}

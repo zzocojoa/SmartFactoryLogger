@@ -1,0 +1,1295 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "module": "Model.TemperatureDirect5HealthyInvariant",
+  "declarations": [
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Append",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "83fca8d6ee76206a16af251a28bd3c7175199de2b8b9fc39847064b18ea5b90a",
+      "valueHash": "6008c92cb6277bbbe6f8bb88ab1e36780868b84c8125aa2ed6adad12d3811c6e"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Append.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), TemperatureDirect5HealthyInvariant.Append s = { pending := s.pending ++ [if TemperatureDirect5HealthyInvariant.NewSegment s = true then s.nextToken else s.tailToken], nextToken := if TemperatureDirect5HealthyInvariant.NewSegment s = true then s.nextToken + 1 else s.nextToken, tailToken := if TemperatureDirect5HealthyInvariant.NewSegment s = true then s.nextToken else s.tailToken, tailUsed := if TemperatureDirect5HealthyInvariant.NewSegment s = true then 1 else s.tailUsed + 1, tailSealed := false, blocked := s.blocked, appended := s.appended + 1 }",
+      "typeHash": "d9294c7d66eadbf5dfa5b9b8fb2ff2ba67599917926aec7675bb7c60930c2b1f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.CanAppend",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Nat → Prop",
+      "typeHash": "7fabd0310d99990ccc3c3c315d0c8aee6939ae96cdd471979779a672f42d872e",
+      "valueHash": "49abf2c6fff1e89f811efd57dcdf4a89688e2abaae0cf2683a567b6ec0d49ea4"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.CanControlAppend",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Prop",
+      "typeHash": "3a1fe4897ba1e41108a610e41e135e204dff11d9c1ea7b95c9a93c7a8b928006",
+      "valueHash": "52c33e1c57d892f40a8704b405b506c7618b95844f270b7393280b2bcae0bcd2"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.DataResults",
+      "kind": "definition",
+      "type": "Bool → Bool → List TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "1a416b4ac10fd0f45cffcbeeb1f681e369047fd1bf98daf56b4585ffa758d2c0",
+      "valueHash": "4ce2372c152a6099c9d46b755185b0d4ac4822d4c4d6034a190a2686db5e9da0"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.DataResults.eq_1",
+      "kind": "theorem",
+      "type": "∀ (oldSpool failHere : Bool), TemperatureDirect5HealthyInvariant.DataResults oldSpool failHere = if oldSpool = true then [TemperatureDirect5HealthyInvariant.Row.recovery] else if failHere = true then [TemperatureDirect5HealthyInvariant.Row.recovery, TemperatureDirect5HealthyInvariant.Row.uncertain, TemperatureDirect5HealthyInvariant.Row.failed] else [TemperatureDirect5HealthyInvariant.Row.data]",
+      "typeHash": "8481e7f4b741e2cf76206a56e5747d1be46dd360eea9bdd6080a40044780b901",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileInit",
+      "kind": "definition",
+      "type": "Nat → Nat → TemperatureDirect5HealthyInvariant.FileView",
+      "typeHash": "65eea73f3fc7db5281dbe279a99f9b4d4183ebacefa1a5c2f67638bf6ff0c230",
+      "valueHash": "354666d3ca88fda951c0edba438683f8719de25f0cddf4354fa08902422ed52f"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileInit.eq_1",
+      "kind": "theorem",
+      "type": "∀ (items owners : Nat), TemperatureDirect5HealthyInvariant.FileInit items owners = { rows := List.replicate items TemperatureDirect5HealthyInvariant.Row.absent, owners := List.replicate owners TemperatureDirect5HealthyInvariant.OwnerPC.idle }",
+      "typeHash": "b5efef9116e83aa317316213926a74e681ca87a46bae926cb85f4025ecf04c43",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep",
+      "kind": "inductive",
+      "type": "TemperatureDirect5HealthyInvariant.FileView → TemperatureDirect5HealthyInvariant.FileView → Prop",
+      "typeHash": "73099dd123f0d68c594c2104a728ba226c024b8f4d9b936c809b14f200e78562",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep.casesOn",
+      "kind": "definition",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView} {motive : TemperatureDirect5HealthyInvariant.FileStep before after → Prop} (t : TemperatureDirect5HealthyInvariant.FileStep before after), (∀ (rowWrites : ∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ TemperatureDirect5HealthyInvariant.HealthyRow r) (ownerWrites : ∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ TemperatureDirect5HealthyInvariant.HealthyOwner p), motive ⋯) → (∀ (oldSpool : Bool) (result : TemperatureDirect5HealthyInvariant.Row) (spoolWitness : oldSpool = true → ∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r) (resultAllowed : result ∈ TemperatureDirect5HealthyInvariant.DataResults oldSpool false) (rowWrites : ∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ r = result) (ownerWrites : ∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ p = TemperatureDirect5HealthyInvariant.OwnerPC.handover), motive ⋯) → (∀ (spoolWitness : ∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r), motive ⋯) → (∀ (recoveryPC : TemperatureDirect5HealthyInvariant.OwnerPC.recover ∈ before.owners), motive ⋯) → motive t",
+      "typeHash": "8562f08b204e4a06326aa630ee5d6a6ad937ea0669db4ed4ee7113af1547e53b",
+      "valueHash": "35cae8a20a58714156c0d77c4a7051159db60b31b6727afe42dbe90c587d7b42"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep.data",
+      "kind": "constructor",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView} (oldSpool : Bool) (result : TemperatureDirect5HealthyInvariant.Row), (oldSpool = true → ∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r) → result ∈ TemperatureDirect5HealthyInvariant.DataResults oldSpool false → (∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ r = result) → (∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ p = TemperatureDirect5HealthyInvariant.OwnerPC.handover) → TemperatureDirect5HealthyInvariant.FileStep before after",
+      "typeHash": "28f8d4462e93604c111a2a16da5108e8c1bb9b21ffffe17e7e74f8331ecf99d4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep.finishRecovery",
+      "kind": "constructor",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView}, TemperatureDirect5HealthyInvariant.OwnerPC.recover ∈ before.owners → TemperatureDirect5HealthyInvariant.FileStep before after",
+      "typeHash": "488af383c7c965bb01ed22d9536148526b3fc1f6ec0144577e6bd15166e6ce61",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep.ordinary",
+      "kind": "constructor",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView}, (∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ TemperatureDirect5HealthyInvariant.HealthyRow r) → (∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ TemperatureDirect5HealthyInvariant.HealthyOwner p) → TemperatureDirect5HealthyInvariant.FileStep before after",
+      "typeHash": "1643d27a2b61e9816c029baeaad64b83181c53bab1ddedc1bd5cd7148313be86",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep.rec",
+      "kind": "recursor",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView} {motive : TemperatureDirect5HealthyInvariant.FileStep before after → Prop}, (∀ (rowWrites : ∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ TemperatureDirect5HealthyInvariant.HealthyRow r) (ownerWrites : ∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ TemperatureDirect5HealthyInvariant.HealthyOwner p), motive ⋯) → (∀ (oldSpool : Bool) (result : TemperatureDirect5HealthyInvariant.Row) (spoolWitness : oldSpool = true → ∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r) (resultAllowed : result ∈ TemperatureDirect5HealthyInvariant.DataResults oldSpool false) (rowWrites : ∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ r = result) (ownerWrites : ∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ p = TemperatureDirect5HealthyInvariant.OwnerPC.handover), motive ⋯) → (∀ (spoolWitness : ∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r), motive ⋯) → (∀ (recoveryPC : TemperatureDirect5HealthyInvariant.OwnerPC.recover ∈ before.owners), motive ⋯) → ∀ (t : TemperatureDirect5HealthyInvariant.FileStep before after), motive t",
+      "typeHash": "380b6a89cb72ad529468c25ba65406f9b44491e7a302769318e7be94dc6ff191",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep.recOn",
+      "kind": "definition",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView} {motive : TemperatureDirect5HealthyInvariant.FileStep before after → Prop} (t : TemperatureDirect5HealthyInvariant.FileStep before after), (∀ (rowWrites : ∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ TemperatureDirect5HealthyInvariant.HealthyRow r) (ownerWrites : ∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ TemperatureDirect5HealthyInvariant.HealthyOwner p), motive ⋯) → (∀ (oldSpool : Bool) (result : TemperatureDirect5HealthyInvariant.Row) (spoolWitness : oldSpool = true → ∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r) (resultAllowed : result ∈ TemperatureDirect5HealthyInvariant.DataResults oldSpool false) (rowWrites : ∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ after.rows → r ∈ before.rows ∨ r = result) (ownerWrites : ∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ after.owners → p ∈ before.owners ∨ p = TemperatureDirect5HealthyInvariant.OwnerPC.handover), motive ⋯) → (∀ (spoolWitness : ∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r), motive ⋯) → (∀ (recoveryPC : TemperatureDirect5HealthyInvariant.OwnerPC.recover ∈ before.owners), motive ⋯) → motive t",
+      "typeHash": "8562f08b204e4a06326aa630ee5d6a6ad937ea0669db4ed4ee7113af1547e53b",
+      "valueHash": "4f10b4be8b413c9c100a858f94e9b7857139fc6a06b9b0d650971b1d0a758848"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileStep.startRecovery",
+      "kind": "constructor",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView}, (∃ r, r ∈ before.rows ∧ ¬TemperatureDirect5HealthyInvariant.HealthyRow r) → TemperatureDirect5HealthyInvariant.FileStep before after",
+      "typeHash": "5e8477d474115251f6db684474d3cf382e1618b0e853a32ad1228820649d0487",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.FileView → Sort u} → (t : TemperatureDirect5HealthyInvariant.FileView) → ((rows : List TemperatureDirect5HealthyInvariant.Row) → (owners : List TemperatureDirect5HealthyInvariant.OwnerPC) → motive { rows := rows, owners := owners }) → motive t",
+      "typeHash": "dab7e501028053d1324c368133fd05096607cb6ad9633b8b1f904a698bf41f92",
+      "valueHash": "734e9b40ff8caa151946f74f8e61d2a5833d174ce07b145b5018d2c9e0904015"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.FileView → Nat",
+      "typeHash": "2c76ba6c2bcfbc25589290ca6c855bd3933bee068adfab7de45caddce017f835",
+      "valueHash": "a8b51286cd9d434658cc15540592c4ffd0a2dc83e66b0f450fc6a27683bdf190"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.mk",
+      "kind": "constructor",
+      "type": "List TemperatureDirect5HealthyInvariant.Row → List TemperatureDirect5HealthyInvariant.OwnerPC → TemperatureDirect5HealthyInvariant.FileView",
+      "typeHash": "db18f94790c32c80d9be02998b76ab702aba789c63958918d684b14494213425",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {rows : List TemperatureDirect5HealthyInvariant.Row} {owners : List TemperatureDirect5HealthyInvariant.OwnerPC} {rows_1 : List TemperatureDirect5HealthyInvariant.Row} {owners_1 : List TemperatureDirect5HealthyInvariant.OwnerPC}, { rows := rows, owners := owners } = { rows := rows_1, owners := owners_1 } → rows = rows_1 ∧ owners = owners_1",
+      "typeHash": "670e8c21347ebf99eb15a590abbfdc76fa021f3eccea50b48f01b9c5b57c84af",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (rows : List TemperatureDirect5HealthyInvariant.Row) (owners : List TemperatureDirect5HealthyInvariant.OwnerPC) (rows_1 : List TemperatureDirect5HealthyInvariant.Row) (owners_1 : List TemperatureDirect5HealthyInvariant.OwnerPC), ({ rows := rows, owners := owners } = { rows := rows_1, owners := owners_1 }) = (rows = rows_1 ∧ owners = owners_1)",
+      "typeHash": "c6ddcdf037af7d8414e9d84dbaad9297f5ea1058d991f0923e8ae83b54b5ffea",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {rows : List TemperatureDirect5HealthyInvariant.Row} → {owners : List TemperatureDirect5HealthyInvariant.OwnerPC} → {rows' : List TemperatureDirect5HealthyInvariant.Row} → {owners' : List TemperatureDirect5HealthyInvariant.OwnerPC} → { rows := rows, owners := owners } = { rows := rows', owners := owners' } → (rows = rows' → owners = owners' → P) → P",
+      "typeHash": "c637c4731d29b2f9240f665cd9132adf6e49e212e5905742ccffcba6bd0cb0a8",
+      "valueHash": "99b1b0f1217920340d5a0e33f472a57c9ce482ab31a6c74552ac324a67da3459"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (rows : List TemperatureDirect5HealthyInvariant.Row) (owners : List TemperatureDirect5HealthyInvariant.OwnerPC), sizeOf { rows := rows, owners := owners } = 1 + sizeOf rows + sizeOf owners",
+      "typeHash": "d4426a2a59c5e3b79e6faa7df839e91c89e37b6b576f91b5a88e1dd16ac2c56f",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureDirect5HealthyInvariant.FileView} → t = t' → TemperatureDirect5HealthyInvariant.FileView.noConfusionType P t t'",
+      "typeHash": "8b6b71a36c4207d3918abf84ae219f5d91e853c33bb9fbfc3b154d94f8792c82",
+      "valueHash": "8a948ccb84b15f1c54a1cf09bcaaa2eabcff3b432254c8bc1e90f96bd9a936f6"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureDirect5HealthyInvariant.FileView → TemperatureDirect5HealthyInvariant.FileView → Sort u",
+      "typeHash": "db52bf3bbc3ad67fb9597de8cb3ad5bd5a774e626144dc18a105e4929542e088",
+      "valueHash": "ebddb2ba2cfd80c5cb90f32a575188b31158ae612c773ea549aaacedf229d7a0"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.owners",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.FileView → List TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "7043a5d32e47fa67dc9460a183c061135981fdc740d5e432644b582703ab980f",
+      "valueHash": "d6be9d9ea3ff75b8a67f8390650bd76cd7ad4401e836d9ec0dca845609ffe7d8"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.FileView → Sort u} → ((rows : List TemperatureDirect5HealthyInvariant.Row) → (owners : List TemperatureDirect5HealthyInvariant.OwnerPC) → motive { rows := rows, owners := owners }) → (t : TemperatureDirect5HealthyInvariant.FileView) → motive t",
+      "typeHash": "d2e85adc58ff76578a0ebc04dae36a11a42020c67cc21046e5fdf439063d8d62",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.FileView → Sort u} → (t : TemperatureDirect5HealthyInvariant.FileView) → ((rows : List TemperatureDirect5HealthyInvariant.Row) → (owners : List TemperatureDirect5HealthyInvariant.OwnerPC) → motive { rows := rows, owners := owners }) → motive t",
+      "typeHash": "dab7e501028053d1324c368133fd05096607cb6ad9633b8b1f904a698bf41f92",
+      "valueHash": "3badbb398a3e8dae35d8a59e53db4abb7d8e2e83edc33a029789cc976545fd2b"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FileView.rows",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.FileView → List TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "2f74d557ec447757a6c461c503a8c5dc57356907f2f6ef95836db443c9e1f994",
+      "valueHash": "40da02acaf0f667d3fd5b51a4299ed70be26ba6b34c81062c2475e218d14240f"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FlushSuccess",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Option TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "bf940806062af3f1c514ebb8ba26c49b84cfb3d213ec73b35043f1454e53b9c8",
+      "valueHash": "24a2ed043460ef0f736d2f8d8efc387b8c998824ae6128bb2a10f23bd65b0335"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FlushSuccess.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), TemperatureDirect5HealthyInvariant.FlushSuccess s = match s.pending with | [] => none | token :: tail => if s.blocked = true then none else some { pending := List.filter (fun x => x != token) s.pending, nextToken := s.nextToken, tailToken := s.tailToken, tailUsed := s.tailUsed, tailSealed := s.tailSealed || token == s.tailToken, blocked := s.blocked, appended := s.appended }",
+      "typeHash": "66fbe295abea9037e5a90ee93521726a377b278f5a1c35dff7bead79f0ecd0b2",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.FlushSuccess.match_1",
+      "kind": "definition",
+      "type": "(motive : List Nat → Sort u_1) → (x : List Nat) → (Unit → motive []) → ((token : Nat) → (tail : List Nat) → motive (token :: tail)) → motive x",
+      "typeHash": "0905813c9a2ab5d3b007140a68083465d569433ca3b592deb5c6f647e21a435c",
+      "valueHash": "c260bedeb0294ee14e90c98fb7d61b9e9d061c9d1fce2ad65f9f49650a28ad69"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyFile",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.FileView → Prop",
+      "typeHash": "9156805f7cfa45983542da169aea2815b9eb4d33322d32001439c33d5d233f0d",
+      "valueHash": "a81787b5e96bcbfffc2c821c13994f6eea0103aef502dbdd7f1aea8b58666abd"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyFile.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.FileView), TemperatureDirect5HealthyInvariant.HealthyFile s = ((∀ (r : TemperatureDirect5HealthyInvariant.Row), r ∈ s.rows → TemperatureDirect5HealthyInvariant.HealthyRow r) ∧ ∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), p ∈ s.owners → TemperatureDirect5HealthyInvariant.HealthyOwner p)",
+      "typeHash": "5fc88848af171f12dd60460456632fda2324d0d64d8371b349c223c061df7871",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyOwner",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC → Prop",
+      "typeHash": "e53381a3f0f76c7aa1c697c34c21fef9f38f83c404237b764403cdbb4eb6f16c",
+      "valueHash": "7eb11f9ea389fafa2a09aa99c9ec79631b187de38fc5a1b62e2416cea030d413"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyOwner.eq_1",
+      "kind": "theorem",
+      "type": "∀ (p : TemperatureDirect5HealthyInvariant.OwnerPC), TemperatureDirect5HealthyInvariant.HealthyOwner p = (p ≠ TemperatureDirect5HealthyInvariant.OwnerPC.recover ∧ p ≠ TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover)",
+      "typeHash": "92dbc3ea54720e405bc1a1eac3230b7cc135e93b296f1e8d664a3442ddc784fc",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyRow",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Row → Prop",
+      "typeHash": "3046b00b135c9225566c6de8d87e4fae38311983692102736103e7b312398b60",
+      "valueHash": "9411d9753c74e7044e1df6ca535032dbc4a642bfaf8506106d4027cdc11fec51"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyRow.eq_1",
+      "kind": "theorem",
+      "type": "∀ (r : TemperatureDirect5HealthyInvariant.Row), TemperatureDirect5HealthyInvariant.HealthyRow r = (r ≠ TemperatureDirect5HealthyInvariant.Row.recovery ∧ r ≠ TemperatureDirect5HealthyInvariant.Row.uncertain)",
+      "typeHash": "b40c1212117517614061632080ac7a3c14c8a2e46e15de9da514b140d546e81e",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyTrace",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Prop",
+      "typeHash": "3a1fe4897ba1e41108a610e41e135e204dff11d9c1ea7b95c9a93c7a8b928006",
+      "valueHash": "4fd2dc4d5fce44463244b7441e9fb2aab613e7066c813d318a43b44088b0ea49"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.HealthyTrace.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), TemperatureDirect5HealthyInvariant.HealthyTrace s = (0 < s.nextToken ∧ s.blocked = false ∧ s.tailUsed ≤ s.appended ∧ s.appended ≤ 7 ∧ (s.pending ≠ [] → 0 < s.tailToken ∧ s.tailSealed = false ∧ ∀ (token : Nat), token ∈ s.pending → token = s.tailToken))",
+      "typeHash": "cf3f4a7188c446c73b1f72c44134a5a13933618b8990098b5da178d020b82e41",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.NewSegment",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Bool",
+      "typeHash": "a90e2d956cc9aeee027f1e10c25b5494fa57441b109d0f5fb3067e9f99e41f30",
+      "valueHash": "20d90d8c140d006e2249a368d5f36b0109d02454732ffe6049ea7a57bb37bb60"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.NewSegment.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), TemperatureDirect5HealthyInvariant.NewSegment s = (s.pending.isEmpty || decide (1000 ≤ s.tailUsed) || s.tailSealed)",
+      "typeHash": "6a8c20dabeb357b4b4572e4a675717b9193d2ee5b53e09ad82a3617cb6127997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → motive TemperatureDirect5HealthyInvariant.OwnerPC.idle → motive TemperatureDirect5HealthyInvariant.OwnerPC.data → motive TemperatureDirect5HealthyInvariant.OwnerPC.handover → motive TemperatureDirect5HealthyInvariant.OwnerPC.recover → motive TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover → motive TemperatureDirect5HealthyInvariant.OwnerPC.release → motive TemperatureDirect5HealthyInvariant.OwnerPC.closed → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose → motive t",
+      "typeHash": "cdee1e05f9fd9fcd3ab0039a38ca6df79dc99f160a110df545413ff5b3750ab1",
+      "valueHash": "0a31795ca5bd0afdcb6711cf7ecc0d8e5837a1dea95f24f7d10f5a60b5ca6174"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.closed",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.closed.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 6 → motive TemperatureDirect5HealthyInvariant.OwnerPC.closed → motive t",
+      "typeHash": "ab43719dca5f1dba05f6ed52cbe7efb1bc3796ad9c6431c28f656bf3ce851e38",
+      "valueHash": "f349cdf1b8ff125648b42f2b61acc9f8fd4e30f736d752895355116432fd51c2"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.closed.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.closed = 1",
+      "typeHash": "31f203c4e7dbd877b8c38252d1ddd052dcadba86c3fb832e4a3fdc5f42af8811",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → ctorIdx = t.ctorIdx → TemperatureDirect5HealthyInvariant.OwnerPC.ctorElimType ctorIdx → motive t",
+      "typeHash": "d68c456ec147860d35dd96e5c9ed79235b788c74b72446093ce0dba9c2d7a58b",
+      "valueHash": "daa0eeb463caf01fd82365a20e5f6329fe2ed8ca77857b3c23d2b1a37602a2ef"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "f5933c6b680b9464e20cc72463968c69bf439a8c71398f4d395784cb43454cef",
+      "valueHash": "bcd804974000b6fac649cd836e3d6442f89d8c3ca6e4adbfa99bd24aec9faa9e"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC → Nat",
+      "typeHash": "4d33bc9c28d528de11018530e5dfd1db7369d143b2bd4bb6d2e60e37498e09ea",
+      "valueHash": "0324f1515697b432a93d22a985b8a959f8fd4bc1b816642fd25d27480071347e"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.data",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.data.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 1 → motive TemperatureDirect5HealthyInvariant.OwnerPC.data → motive t",
+      "typeHash": "f81035b7f7a14ee3fa8f8ba1982cbe947cb943efe7070fc2692c71ad2ae24622",
+      "valueHash": "ae6a10120ae7908c26fe13567d8465847ee877cf19830e2a2abbc9120ebc16b3"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.data.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.data = 1",
+      "typeHash": "19d584c9adf1941a25bf0d05e98336e1a9aaabae3642121f475b272458e58259",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.handover",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.handover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 2 → motive TemperatureDirect5HealthyInvariant.OwnerPC.handover → motive t",
+      "typeHash": "562383556e3faafe58cc9f6486c19ce4e52269d2752c647655da0f8dc8714d64",
+      "valueHash": "07565d6f879a48610d2b1a26bf70b6b9b4857aa98307a57ae713defa21688c03"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.handover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.handover = 1",
+      "typeHash": "f3b721390ec6c5425a83f94ebb0a6102391bcdc97492cd9c7e7795b7b9ae212a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.idle",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.idle.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 0 → motive TemperatureDirect5HealthyInvariant.OwnerPC.idle → motive t",
+      "typeHash": "001e2a5bafbdd2ed32eb419e63aed5bd4a027a854c508f569b23856b18e0eba9",
+      "valueHash": "97baa7ccdd6e8a95ad6dcbfa367a6c07d150f2dc771963b6befc5d727d4c288d"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.idle.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.idle = 1",
+      "typeHash": "28c43b4e545ac5255af1d3ecad47ca356ab5735668657c180197690ce24e5c51",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 8 → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose → motive t",
+      "typeHash": "0c5f2a3f4ef0b2d7d547aefaaa34af6a701961eb12054112db2ce146ff793b05",
+      "valueHash": "9e19a37694fc37b245ec8577bc6afafd41edf6442175dc88fec5f82a76acaa8a"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose = 1",
+      "typeHash": "a2b1999e4f5ab4c1fe2924ce7297fb2c37beae0993d47048bbecf6db6530cd77",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 7 → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount → motive t",
+      "typeHash": "9b065604cafb803173dd64ac54802785d3eb33574f7770c4368c06cf591dd464",
+      "valueHash": "a71055a62a91d1dfc38335698f0b077d353bfd621143c3343554bb0e0a4235f9"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount = 1",
+      "typeHash": "08ce2360bde0697ba7cd046824b3488d372022dd10e0e4f86a58cf2013c64af6",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5HealthyInvariant.OwnerPC} → x = y → TemperatureDirect5HealthyInvariant.OwnerPC.noConfusionType P x y",
+      "typeHash": "52e18c9dcc552de1ff3f2a89022efdfd7a3ea26c5be499b874cf3e6473b3e95c",
+      "valueHash": "a95141408b5f4d722709d35e8ea7548db83604caac38e58de29657e4e54e86af"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5HealthyInvariant.OwnerPC → TemperatureDirect5HealthyInvariant.OwnerPC → Sort v✝",
+      "typeHash": "e9f99dce9463b36a72862f705e47d0350ac50bd522d28df964d1e3f3a089e6d5",
+      "valueHash": "cc58cdc07b69dca26fc17c328eb779043d772a476130a46d8e12bf9fa794a014"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "214fde326acea2ca67f56f003072c3a9fb5330ef91a076b9cb88f6b4dcb0cdf4",
+      "valueHash": "fe52a20a994bca23b02bfc454ff14006632ef480ac4ea120567a429c8d574605"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5HealthyInvariant.OwnerPC), TemperatureDirect5HealthyInvariant.OwnerPC.ofNat x.ctorIdx = x",
+      "typeHash": "0101fdab1f646e901753446918e8d93bb0fb8d5effcfd239bdeb397ddebfb87a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → motive TemperatureDirect5HealthyInvariant.OwnerPC.idle → motive TemperatureDirect5HealthyInvariant.OwnerPC.data → motive TemperatureDirect5HealthyInvariant.OwnerPC.handover → motive TemperatureDirect5HealthyInvariant.OwnerPC.recover → motive TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover → motive TemperatureDirect5HealthyInvariant.OwnerPC.release → motive TemperatureDirect5HealthyInvariant.OwnerPC.closed → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → motive t",
+      "typeHash": "71b2e30416cb3204da628c1be3a3042c2345d6fbf11f8213c28eadc3ad2dad41",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → motive TemperatureDirect5HealthyInvariant.OwnerPC.idle → motive TemperatureDirect5HealthyInvariant.OwnerPC.data → motive TemperatureDirect5HealthyInvariant.OwnerPC.handover → motive TemperatureDirect5HealthyInvariant.OwnerPC.recover → motive TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover → motive TemperatureDirect5HealthyInvariant.OwnerPC.release → motive TemperatureDirect5HealthyInvariant.OwnerPC.closed → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose → motive t",
+      "typeHash": "cdee1e05f9fd9fcd3ab0039a38ca6df79dc99f160a110df545413ff5b3750ab1",
+      "valueHash": "0a31795ca5bd0afdcb6711cf7ecc0d8e5837a1dea95f24f7d10f5a60b5ca6174"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.recover",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.recover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 3 → motive TemperatureDirect5HealthyInvariant.OwnerPC.recover → motive t",
+      "typeHash": "078f2debfdaffcf210e6c585581991676dcb6cb0689d82c8795b0947c06fe6db",
+      "valueHash": "7f9ed083d61e284f3f74c435a2b44581686f02f0c3c6a90bbe8bebbb211a54aa"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.recover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.recover = 1",
+      "typeHash": "0636f40ec3d1f70c7473f38ecb32f0cd17a7865e1b14059465e4c33f299b50a4",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 4 → motive TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover → motive t",
+      "typeHash": "ad3643a75206f83fa89a6855f5c3449261eabba1264fe6ee27a7baf1ac02dfd3",
+      "valueHash": "2b03559a6edf5a2af7d5365bd07d95b561206be919a2b998a8733f8623e34457"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover = 1",
+      "typeHash": "914786c1552c211869fdb4013e5541f6a067fdd55df2d8c755ef28a37e24a0ef",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.release",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "e29ac7ad17adda955140c2f6912e89e67ca07e74f35ebf763d9f66d43806523a",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.release.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u} → (t : TemperatureDirect5HealthyInvariant.OwnerPC) → t.ctorIdx = 5 → motive TemperatureDirect5HealthyInvariant.OwnerPC.release → motive t",
+      "typeHash": "0eeaaaaf1d4aff130700bd3f1c5294a8ca8a8328116d6347f128716da1f147bf",
+      "valueHash": "24a074c44fca67a226fc2db2c570fbea656cdda6cc615d3422a4fbb24c1cc933"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.OwnerPC.release.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.OwnerPC.release = 1",
+      "typeHash": "ba4f0e3060ce19ae6983e8e161baaea4dbf5ec87cc047c263dd514aed88844e9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.absent",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "b27b35e43f3be293179f3fceefd907dd5efa018b7fd3d699d41fdb4e8ec800f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.absent.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → t.ctorIdx = 0 → motive TemperatureDirect5HealthyInvariant.Row.absent → motive t",
+      "typeHash": "24ae38490020e78cceeffdb00fa8a86131555f20d1cf0c29fe22e97cdba8c2dd",
+      "valueHash": "6ea895c7b2bcb6abfad339e81082d64cfc60b9e21b095ce77253f08a697153f9"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.absent.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.Row.absent = 1",
+      "typeHash": "be961bea4d264a04eca23a6ba3f4e2d7588952da79fd86576381aeceac93c90c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → motive TemperatureDirect5HealthyInvariant.Row.absent → motive TemperatureDirect5HealthyInvariant.Row.pending → motive TemperatureDirect5HealthyInvariant.Row.data → motive TemperatureDirect5HealthyInvariant.Row.recovery → motive TemperatureDirect5HealthyInvariant.Row.uncertain → motive TemperatureDirect5HealthyInvariant.Row.failed → motive TemperatureDirect5HealthyInvariant.Row.committed → motive t",
+      "typeHash": "677b64bfa2a20b5bc1c5a7eb8787d3faf79ad442bec17e55415081b977d53b8d",
+      "valueHash": "437f94af462cf0256443f3c7af0054dca105e5d93c4246ec8c6f37bc9f85e38f"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.committed",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "b27b35e43f3be293179f3fceefd907dd5efa018b7fd3d699d41fdb4e8ec800f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.committed.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → t.ctorIdx = 6 → motive TemperatureDirect5HealthyInvariant.Row.committed → motive t",
+      "typeHash": "d529120dcfa88f9bd4fb9048a546c12010d42b945268568d17564eca4b653813",
+      "valueHash": "305ee037a9a746bd2a67855b5c3db66648d4a1587cb2427d869b0110ce07d17a"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.committed.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.Row.committed = 1",
+      "typeHash": "3578225bfa80ab711d3ce2665cb435bd84d1613094b175f8668065e046cc365d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.ctorElim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (ctorIdx : Nat) → (t : TemperatureDirect5HealthyInvariant.Row) → ctorIdx = t.ctorIdx → TemperatureDirect5HealthyInvariant.Row.ctorElimType ctorIdx → motive t",
+      "typeHash": "ecdf9ab758250e0f1d5f234048a2c7bd52248f0d9b920552d96dec088913459c",
+      "valueHash": "105c07d6d0baa0e88a2eb27e15635b6f3d1b34c6d662b683ca618c7e8a62b400"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.ctorElimType",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → Nat → Sort (max 1 u)",
+      "typeHash": "552332788ca6aca301333e0e7cc72cbf64751a36bfff1e2ccc4d64c0ea75279e",
+      "valueHash": "a32bf65fe3fc1833ac264ea2b2611e3ee521fc3bc9e0547d7f675d8658dae8b1"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Row → Nat",
+      "typeHash": "f53164c9bb3282dacc0d9d3632d1d12b2825e7368ec3cbf2fd0e6399f2a224cd",
+      "valueHash": "cb20e6b55f7a578c73dea4d83442d064f8275bdb73b25cbfd52f486e2d0eaf96"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.data",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "b27b35e43f3be293179f3fceefd907dd5efa018b7fd3d699d41fdb4e8ec800f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.data.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → t.ctorIdx = 2 → motive TemperatureDirect5HealthyInvariant.Row.data → motive t",
+      "typeHash": "caf9eec6bf64bb49875ff6d5857db902c1dbdde890b155a341a46a9d30697fd1",
+      "valueHash": "47e948a12c4b6b9933a15d76adf00f779023bc717478705cd565f4d576ba02a6"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.data.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.Row.data = 1",
+      "typeHash": "b21af25f7e2ce01e90c32bb5cfe7d4f549531b84cef4bb90523d320b5afa7555",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.failed",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "b27b35e43f3be293179f3fceefd907dd5efa018b7fd3d699d41fdb4e8ec800f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.failed.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → t.ctorIdx = 5 → motive TemperatureDirect5HealthyInvariant.Row.failed → motive t",
+      "typeHash": "8851db308963e8acdb1e1892e88c1572c49c74d859152c10e583dbd74a556793",
+      "valueHash": "f675368f3069cc396954f946ba089b71200e30677be7a94328a4297ae51aae50"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.failed.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.Row.failed = 1",
+      "typeHash": "1c82e5e0808b369bbb03834de4f1fef90e30284c42bb980c02e308fcaffc629d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort v✝} → {x y : TemperatureDirect5HealthyInvariant.Row} → x = y → TemperatureDirect5HealthyInvariant.Row.noConfusionType P x y",
+      "typeHash": "90ff408d4c91593e5e74dcd41430c48c41e4bd33165410b97f48ff4ec919a02e",
+      "valueHash": "b8afcc1fd38cc408ee84ab425553405361986b74d7ed55c34601d4af2de653d5"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.noConfusionType",
+      "kind": "definition",
+      "type": "Sort v✝ → TemperatureDirect5HealthyInvariant.Row → TemperatureDirect5HealthyInvariant.Row → Sort v✝",
+      "typeHash": "1555c212a0f99e297973f9343cb9f1ef9f34dd2cdff74831cb2a9d623f81cb38",
+      "valueHash": "32fbcec0511a2f44d0b0e043f344b69a1f306c2cb82ff1b34300e73962ffd904"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.ofNat",
+      "kind": "definition",
+      "type": "Nat → TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "204833e422e1aab8baf5c727b00fd7c1f91400d112b3481a0e774fc7f769f97f",
+      "valueHash": "2c257eaf878ebf4d2812b3772dcf47886fa4d75c18e8602256f7e55f3d83d6a0"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.ofNat_ctorIdx",
+      "kind": "theorem",
+      "type": "∀ (x : TemperatureDirect5HealthyInvariant.Row), TemperatureDirect5HealthyInvariant.Row.ofNat x.ctorIdx = x",
+      "typeHash": "8db1f006451a3def96c3a150a6190ef9c86a8c87773793e25932ba74e3f3adc8",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.pending",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "b27b35e43f3be293179f3fceefd907dd5efa018b7fd3d699d41fdb4e8ec800f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.pending.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → t.ctorIdx = 1 → motive TemperatureDirect5HealthyInvariant.Row.pending → motive t",
+      "typeHash": "2c3046d8495fe2eef2818c9331b138f1d43ed3d211c2412077111a463c6c455b",
+      "valueHash": "02674c2bd5d4b8106b1ed87d994ecbaa09d0a23ed900e53a00c4aa183540bf0d"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.pending.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.Row.pending = 1",
+      "typeHash": "cc33c6dbfa09a2961a3d605098eb99c12bb3d11d99cf962baea6c0d9d45afeca",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → motive TemperatureDirect5HealthyInvariant.Row.absent → motive TemperatureDirect5HealthyInvariant.Row.pending → motive TemperatureDirect5HealthyInvariant.Row.data → motive TemperatureDirect5HealthyInvariant.Row.recovery → motive TemperatureDirect5HealthyInvariant.Row.uncertain → motive TemperatureDirect5HealthyInvariant.Row.failed → motive TemperatureDirect5HealthyInvariant.Row.committed → (t : TemperatureDirect5HealthyInvariant.Row) → motive t",
+      "typeHash": "45e5e8a93578ae76f4d1dbe3cee988e393885c6b4d45d53a14d35f2ea0983089",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → motive TemperatureDirect5HealthyInvariant.Row.absent → motive TemperatureDirect5HealthyInvariant.Row.pending → motive TemperatureDirect5HealthyInvariant.Row.data → motive TemperatureDirect5HealthyInvariant.Row.recovery → motive TemperatureDirect5HealthyInvariant.Row.uncertain → motive TemperatureDirect5HealthyInvariant.Row.failed → motive TemperatureDirect5HealthyInvariant.Row.committed → motive t",
+      "typeHash": "677b64bfa2a20b5bc1c5a7eb8787d3faf79ad442bec17e55415081b977d53b8d",
+      "valueHash": "437f94af462cf0256443f3c7af0054dca105e5d93c4246ec8c6f37bc9f85e38f"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.recovery",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "b27b35e43f3be293179f3fceefd907dd5efa018b7fd3d699d41fdb4e8ec800f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.recovery.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → t.ctorIdx = 3 → motive TemperatureDirect5HealthyInvariant.Row.recovery → motive t",
+      "typeHash": "0a689b1254f928703da89f517ad37ce0238ed803722e3472920e22cc30b7f9f7",
+      "valueHash": "71e7e54915aa9ecc7336736d26aab2ab1126699b2b77313a8001eda7585e5c6e"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.recovery.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.Row.recovery = 1",
+      "typeHash": "4834497c93887bee922212ce9af543dcf5614b9b22655b95294c1ce4ad8775e3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.uncertain",
+      "kind": "constructor",
+      "type": "TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "b27b35e43f3be293179f3fceefd907dd5efa018b7fd3d699d41fdb4e8ec800f7",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.uncertain.elim",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Row → Sort u} → (t : TemperatureDirect5HealthyInvariant.Row) → t.ctorIdx = 4 → motive TemperatureDirect5HealthyInvariant.Row.uncertain → motive t",
+      "typeHash": "426daec8ad915978e42019be97b3345b2c0def52d666b87b8fc0071828b653c8",
+      "valueHash": "05ddcfe7377fc1fc54d679c485cbc433bf359737a34fa4c20615371eb329da69"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Row.uncertain.sizeOf_spec",
+      "kind": "theorem",
+      "type": "sizeOf TemperatureDirect5HealthyInvariant.Row.uncertain = 1",
+      "typeHash": "da27255be6fb270acf8b33844295d59994f920bd4d984fd106f7ad93905264c5",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace",
+      "kind": "inductive",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.appended",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Nat",
+      "typeHash": "176f99985cbc3e89946509117c16dff1555f787899039aa6561eebc0bc5682de",
+      "valueHash": "41287bb67163adb65758b3478519a52cebb29ae9554e82e3574386a8a8a61954"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.blocked",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Bool",
+      "typeHash": "58d8f6aa09ff6da9cdda598ab8de970d4dca29adc3f332b714a2a7e488d3f60d",
+      "valueHash": "8ac9203a76c0fe0d08bd67a72df6799be3dd3d8a9f9cd8f4daf43dead4d8e015"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.casesOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Trace → Sort u} → (t : TemperatureDirect5HealthyInvariant.Trace) → ((pending : List Nat) → (nextToken tailToken tailUsed : Nat) → (tailSealed blocked : Bool) → (appended : Nat) → motive { pending := pending, nextToken := nextToken, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed, blocked := blocked, appended := appended }) → motive t",
+      "typeHash": "0db165abdd27a1aedfa59dfede85bc8af124a20768a76e9aa16dbbaae9eb4fbb",
+      "valueHash": "c09666486d0d92e9eb514c441a66f401bc6bef53b601e23f0794dcb11d7d6b8e"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.ctorIdx",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Nat",
+      "typeHash": "c7df678320de6efd45d1fd79533ac61403ef70d5d0fa2224e6ad0e9fd502f8d7",
+      "valueHash": "b17959617b1dc2403e47a8e76cab69ae3d4d369b0cc3bb2f09e19be74a3027c9"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.mk",
+      "kind": "constructor",
+      "type": "List Nat → Nat → Nat → Nat → Bool → Bool → Nat → TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "d35da771fffc4bc3aa07cc4b5ea97740fcc921e5ba8eebec5d74d051f95225ec",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.mk.inj",
+      "kind": "theorem",
+      "type": "∀ {pending : List Nat} {nextToken tailToken tailUsed : Nat} {tailSealed blocked : Bool} {appended : Nat} {pending_1 : List Nat} {nextToken_1 tailToken_1 tailUsed_1 : Nat} {tailSealed_1 blocked_1 : Bool} {appended_1 : Nat}, { pending := pending, nextToken := nextToken, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed, blocked := blocked, appended := appended } = { pending := pending_1, nextToken := nextToken_1, tailToken := tailToken_1, tailUsed := tailUsed_1, tailSealed := tailSealed_1, blocked := blocked_1, appended := appended_1 } → pending = pending_1 ∧ nextToken = nextToken_1 ∧ tailToken = tailToken_1 ∧ tailUsed = tailUsed_1 ∧ tailSealed = tailSealed_1 ∧ blocked = blocked_1 ∧ appended = appended_1",
+      "typeHash": "5d3c1a8d1ad4ed290c9c89942fba4a8d475029ab22d2f4ef397da8f2b95d919d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.mk.injEq",
+      "kind": "theorem",
+      "type": "∀ (pending : List Nat) (nextToken tailToken tailUsed : Nat) (tailSealed blocked : Bool) (appended : Nat) (pending_1 : List Nat) (nextToken_1 tailToken_1 tailUsed_1 : Nat) (tailSealed_1 blocked_1 : Bool) (appended_1 : Nat), ({ pending := pending, nextToken := nextToken, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed, blocked := blocked, appended := appended } = { pending := pending_1, nextToken := nextToken_1, tailToken := tailToken_1, tailUsed := tailUsed_1, tailSealed := tailSealed_1, blocked := blocked_1, appended := appended_1 }) = (pending = pending_1 ∧ nextToken = nextToken_1 ∧ tailToken = tailToken_1 ∧ tailUsed = tailUsed_1 ∧ tailSealed = tailSealed_1 ∧ blocked = blocked_1 ∧ appended = appended_1)",
+      "typeHash": "4b16b989779eabb5d6205bcaf9d45e28175c8ddcf6fd75024da52ce1af240e94",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.mk.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {pending : List Nat} → {nextToken tailToken tailUsed : Nat} → {tailSealed blocked : Bool} → {appended : Nat} → {pending' : List Nat} → {nextToken' tailToken' tailUsed' : Nat} → {tailSealed' blocked' : Bool} → {appended' : Nat} → { pending := pending, nextToken := nextToken, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed, blocked := blocked, appended := appended } = { pending := pending', nextToken := nextToken', tailToken := tailToken', tailUsed := tailUsed', tailSealed := tailSealed', blocked := blocked', appended := appended' } → (pending = pending' → nextToken = nextToken' → tailToken = tailToken' → tailUsed = tailUsed' → tailSealed = tailSealed' → blocked = blocked' → appended = appended' → P) → P",
+      "typeHash": "d996eed865fe19457c56bb672f9c945a604b363a81b0a40b35fed234c5367517",
+      "valueHash": "2017c64d924a5acc438bcd487b5ab977d792fda66e8bc7970c3d1b47ef8bb469"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.mk.sizeOf_spec",
+      "kind": "theorem",
+      "type": "∀ (pending : List Nat) (nextToken tailToken tailUsed : Nat) (tailSealed blocked : Bool) (appended : Nat), sizeOf { pending := pending, nextToken := nextToken, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed, blocked := blocked, appended := appended } = 1 + sizeOf pending + sizeOf nextToken + sizeOf tailToken + sizeOf tailUsed + sizeOf tailSealed + sizeOf blocked + sizeOf appended",
+      "typeHash": "b24bfe8a40ac32f9358969ffd19acc25f3864ce1ed2dc22c7443d46402c11402",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.nextToken",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Nat",
+      "typeHash": "176f99985cbc3e89946509117c16dff1555f787899039aa6561eebc0bc5682de",
+      "valueHash": "9627e65442000ad6076651a12921294e02172ae03b7634585051bc35d8ca4c2a"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.noConfusion",
+      "kind": "definition",
+      "type": "{P : Sort u} → {t t' : TemperatureDirect5HealthyInvariant.Trace} → t = t' → TemperatureDirect5HealthyInvariant.Trace.noConfusionType P t t'",
+      "typeHash": "10aff2185ec715dbb1c96b320203cfa67252d98d3f49b5b4ab5c8e232b78a38f",
+      "valueHash": "9846a0b71856d52323bd84f7b8659c51fd3f200868de5144ada5570c3fb7384b"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.noConfusionType",
+      "kind": "definition",
+      "type": "Sort u → TemperatureDirect5HealthyInvariant.Trace → TemperatureDirect5HealthyInvariant.Trace → Sort u",
+      "typeHash": "1d8cc0a7f0af8736ac3fc1ce56e99fe148d4acec88aaf7b04869f95a9f195ee7",
+      "valueHash": "c1cb7057796405743a197f638a48ce0009561a28c6d6247894bf5cd727a789b8"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.pending",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → List Nat",
+      "typeHash": "809efcb38d0a95fbd05b36a6bbac5cc58d7a58872de0211680fecb5734930260",
+      "valueHash": "a9caf181894d39e6b88d36be9da1c9c9e019a1cfa783864ae02eb8954bae24ed"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.rec",
+      "kind": "recursor",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Trace → Sort u} → ((pending : List Nat) → (nextToken tailToken tailUsed : Nat) → (tailSealed blocked : Bool) → (appended : Nat) → motive { pending := pending, nextToken := nextToken, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed, blocked := blocked, appended := appended }) → (t : TemperatureDirect5HealthyInvariant.Trace) → motive t",
+      "typeHash": "9dfad8af82d99737b0258c5f0c98b34f3bbb818d62e299fa6c285c24fe5def0c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.recOn",
+      "kind": "definition",
+      "type": "{motive : TemperatureDirect5HealthyInvariant.Trace → Sort u} → (t : TemperatureDirect5HealthyInvariant.Trace) → ((pending : List Nat) → (nextToken tailToken tailUsed : Nat) → (tailSealed blocked : Bool) → (appended : Nat) → motive { pending := pending, nextToken := nextToken, tailToken := tailToken, tailUsed := tailUsed, tailSealed := tailSealed, blocked := blocked, appended := appended }) → motive t",
+      "typeHash": "0db165abdd27a1aedfa59dfede85bc8af124a20768a76e9aa16dbbaae9eb4fbb",
+      "valueHash": "d6a44702cb5fa9b1ed64c22e63de93dd6b88d9aaedf21d63eb8591be076e9e2e"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.tailSealed",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Bool",
+      "typeHash": "58d8f6aa09ff6da9cdda598ab8de970d4dca29adc3f332b714a2a7e488d3f60d",
+      "valueHash": "87deeff3c608052a560f54c67fa486ee21e5f24e3830db2c01c36cedb32ea941"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.tailToken",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Nat",
+      "typeHash": "176f99985cbc3e89946509117c16dff1555f787899039aa6561eebc0bc5682de",
+      "valueHash": "09b50a85264c97e7dd2887045c5947eba99f38ee0c524bdfb539285d3ae16acf"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.Trace.tailUsed",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Nat",
+      "typeHash": "176f99985cbc3e89946509117c16dff1555f787899039aa6561eebc0bc5682de",
+      "valueHash": "054023c3f2805e049e55299efa7c6bdbbd59485d64912ab0dc8b8ba28f6cb6e2"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceInit",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "8a5c568074ac03a4b7f943b4cbd8306f7e76930e012c21f7ed74414694c8f8b6",
+      "valueHash": "2ccee696ba0412e0fc2ba664b4bf37125b6df62ea5138cd7e0a60fd83f37bef5"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceInit.eq_1",
+      "kind": "theorem",
+      "type": "TemperatureDirect5HealthyInvariant.TraceInit = { pending := [], nextToken := 1, tailToken := 0, tailUsed := 0, tailSealed := false, blocked := false, appended := 0 }",
+      "typeHash": "54638bf526b46eaef97337dd46c47380f28dd2149833aa26db918b9d1be11d18",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep",
+      "kind": "inductive",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → TemperatureDirect5HealthyInvariant.Trace → Prop",
+      "typeHash": "7311f94ac943f0c9c269bb780b7c6cc7a8a7ed2ef5b8e4e6625504324d3a65e3",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep.append",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), s.appended < 7 → TemperatureDirect5HealthyInvariant.TraceStep s (TemperatureDirect5HealthyInvariant.Append s)",
+      "typeHash": "900683c256ec6f5500f1ab593e869d2666be5105cfaee83e60080fc63aebfd00",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep.casesOn",
+      "kind": "definition",
+      "type": "∀ {a : TemperatureDirect5HealthyInvariant.Trace} {motive : (a_1 : TemperatureDirect5HealthyInvariant.Trace) → TemperatureDirect5HealthyInvariant.TraceStep a a_1 → Prop} {a_1 : TemperatureDirect5HealthyInvariant.Trace} (t : TemperatureDirect5HealthyInvariant.TraceStep a a_1), (∀ (within : a.appended < 7), motive (TemperatureDirect5HealthyInvariant.Append a) ⋯) → (∀ {after : TemperatureDirect5HealthyInvariant.Trace} (applied : TemperatureDirect5HealthyInvariant.FlushSuccess a = some after), motive after ⋯) → motive (TemperatureDirect5HealthyInvariant.TurnStart a) ⋯ → motive a ⋯ → motive a_1 t",
+      "typeHash": "8434423a1d7129b474dbb4ff57b135e81efe7c33382ef9a8e202c9f14276990a",
+      "valueHash": "b9c047e6ee97c350ecf64a57455c04fd303eb25e1bf05bd922d4933be1858fcc"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep.flush",
+      "kind": "constructor",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.Trace}, TemperatureDirect5HealthyInvariant.FlushSuccess before = some after → TemperatureDirect5HealthyInvariant.TraceStep before after",
+      "typeHash": "bcc7d7a1a00965c52401a16376094ee9f32e00ca8328e432d6113ef24c01538d",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep.frame",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), TemperatureDirect5HealthyInvariant.TraceStep s s",
+      "typeHash": "a086c6ac82ef15b2da9b6b1cee0c10c9f66997945a12b6bc9d99f1a570976c58",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep.rec",
+      "kind": "recursor",
+      "type": "∀ {a : TemperatureDirect5HealthyInvariant.Trace} {motive : (a_1 : TemperatureDirect5HealthyInvariant.Trace) → TemperatureDirect5HealthyInvariant.TraceStep a a_1 → Prop}, (∀ (within : a.appended < 7), motive (TemperatureDirect5HealthyInvariant.Append a) ⋯) → (∀ {after : TemperatureDirect5HealthyInvariant.Trace} (applied : TemperatureDirect5HealthyInvariant.FlushSuccess a = some after), motive after ⋯) → motive (TemperatureDirect5HealthyInvariant.TurnStart a) ⋯ → motive a ⋯ → ∀ {a_1 : TemperatureDirect5HealthyInvariant.Trace} (t : TemperatureDirect5HealthyInvariant.TraceStep a a_1), motive a_1 t",
+      "typeHash": "24fd5b1052c94a46cd5b336d9da3233021a4d338d46f7e254ea77c136ca66f2b",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep.recOn",
+      "kind": "definition",
+      "type": "∀ {a : TemperatureDirect5HealthyInvariant.Trace} {motive : (a_1 : TemperatureDirect5HealthyInvariant.Trace) → TemperatureDirect5HealthyInvariant.TraceStep a a_1 → Prop} {a_1 : TemperatureDirect5HealthyInvariant.Trace} (t : TemperatureDirect5HealthyInvariant.TraceStep a a_1), (∀ (within : a.appended < 7), motive (TemperatureDirect5HealthyInvariant.Append a) ⋯) → (∀ {after : TemperatureDirect5HealthyInvariant.Trace} (applied : TemperatureDirect5HealthyInvariant.FlushSuccess a = some after), motive after ⋯) → motive (TemperatureDirect5HealthyInvariant.TurnStart a) ⋯ → motive a ⋯ → motive a_1 t",
+      "typeHash": "8434423a1d7129b474dbb4ff57b135e81efe7c33382ef9a8e202c9f14276990a",
+      "valueHash": "6adceae3b8bec1f0f4e297037509be66713c912ced0df1c4294b438a3b3364f3"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TraceStep.turn",
+      "kind": "constructor",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), TemperatureDirect5HealthyInvariant.TraceStep s (TemperatureDirect5HealthyInvariant.TurnStart s)",
+      "typeHash": "4f4bfdd1f4cd1f65b7519333fc0f2df2c3df45db88f0138dbe10b87c1230c126",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TurnStart",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "83fca8d6ee76206a16af251a28bd3c7175199de2b8b9fc39847064b18ea5b90a",
+      "valueHash": "0db9c785e06dadde8d970908b9bd82423636a314b548e6c7d209acf47ff116e6"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.TurnStart.eq_1",
+      "kind": "theorem",
+      "type": "∀ (s : TemperatureDirect5HealthyInvariant.Trace), TemperatureDirect5HealthyInvariant.TurnStart s = { pending := s.pending, nextToken := s.nextToken, tailToken := s.tailToken, tailUsed := s.tailUsed, tailSealed := s.tailSealed, blocked := false, appended := s.appended }",
+      "typeHash": "6949972004d5f705a851a87a1a713073039d8bd521aed833c462ff4109c6e991",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.append_capacity_open",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5HealthyInvariant.Trace}, TemperatureDirect5HealthyInvariant.HealthyTrace s → ∀ (fifoLength : Nat), fifoLength ≤ 5 → TemperatureDirect5HealthyInvariant.CanAppend s fifoLength",
+      "typeHash": "07c4cca8acc2ffdca0b1419cc33a919385fe1695d9fcb13092e61c693d845a73",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.append_preserves",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5HealthyInvariant.Trace}, TemperatureDirect5HealthyInvariant.HealthyTrace s → s.appended < 7 → TemperatureDirect5HealthyInvariant.HealthyTrace (TemperatureDirect5HealthyInvariant.Append s)",
+      "typeHash": "f50b141e8c3b2c96b5e600b5c026bc8c4e6b59c12d3ecda78be2f1c9f2899807",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.file_init",
+      "kind": "theorem",
+      "type": "∀ (items owners : Nat), TemperatureDirect5HealthyInvariant.HealthyFile (TemperatureDirect5HealthyInvariant.FileInit items owners)",
+      "typeHash": "39faf6e14c68d72d6fbeee95f5235d581425ba3f25ebaef6f00fca39402b6291",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.file_step_preserves",
+      "kind": "theorem",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.FileView}, TemperatureDirect5HealthyInvariant.FileStep before after → TemperatureDirect5HealthyInvariant.HealthyFile before → TemperatureDirect5HealthyInvariant.HealthyFile after",
+      "typeHash": "cdce7e3f6b603f6344908b7579068bd2303a59194340880b765a94d0bd5904bf",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.filter_removes_tail",
+      "kind": "theorem",
+      "type": "∀ (records : List Nat) (token : Nat), (∀ (r : Nat), r ∈ records → r = token) → List.filter (fun x => x != token) records = []",
+      "typeHash": "4ec652facd0fbebe5880b3bea08dc4ac96ac2f9497e573d5b4dfb2ec890b6819",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.flush_preserves",
+      "kind": "theorem",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.Trace}, TemperatureDirect5HealthyInvariant.FlushSuccess before = some after → TemperatureDirect5HealthyInvariant.HealthyTrace before → TemperatureDirect5HealthyInvariant.HealthyTrace after",
+      "typeHash": "b087bcefe4edc9e90e484ceef7d5daac933fc8f7b9962ec0123ae1130a49f307",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.healthy_file_trace",
+      "kind": "theorem",
+      "type": "∀ (items owners : Nat) (run : Nat → TemperatureDirect5HealthyInvariant.FileView), run 0 = TemperatureDirect5HealthyInvariant.FileInit items owners → (∀ (n : Nat), TemperatureDirect5HealthyInvariant.FileStep (run n) (run (n + 1))) → ∀ (n : Nat), TemperatureDirect5HealthyInvariant.HealthyFile (run n)",
+      "typeHash": "6c39c1c63f75e3a18914fd23cf64d41abe88812d31a3e34a89b3b116dd3c75fb",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.healthy_segment_trace",
+      "kind": "theorem",
+      "type": "∀ (run : Nat → TemperatureDirect5HealthyInvariant.Trace), run 0 = TemperatureDirect5HealthyInvariant.TraceInit → (∀ (n : Nat), TemperatureDirect5HealthyInvariant.TraceStep (run n) (run (n + 1))) → ∀ (n : Nat), TemperatureDirect5HealthyInvariant.HealthyTrace (run n)",
+      "typeHash": "a8ae80c9c60486557fd2512dee91a2d8bf912ee22878a150b5f92b53c788f1e9",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instBEqOwnerPC",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "7dc7f370c19db6437b2719791ad30c6fd350ec2c64e943e15ae9327d08d22112",
+      "valueHash": "c14d2991f7e5bac566bf1852fbd688c53814b58ceb24231ac26a0cda2a85e416"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instBEqOwnerPC.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC → TemperatureDirect5HealthyInvariant.OwnerPC → Bool",
+      "typeHash": "9b337f56c2b88db699c591b23393383b426709d14c9b492f7ac2d9826d9ed02c",
+      "valueHash": "843714e546ee2b0fd8e77dd2c9d7c5eee2d3563b5b20a11c310068428ef95840"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instBEqRow",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "42cbe0408bff5e16699e462d3a8148067dd652430ef120165930cc42e3fdcc64",
+      "valueHash": "3a236ee896360da8182d6ffb8f4752a4729f53bafdc60b19da15a17995242007"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instBEqRow.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Row → TemperatureDirect5HealthyInvariant.Row → Bool",
+      "typeHash": "4a2d4067f9d514eef6de6c6303ef27e4ed69be3279a573ca166579251e043702",
+      "valueHash": "de1502ee3a055b55e8db48fbcc94cfb62c534db5aef405664c9b090f49f0cff6"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instBEqTrace",
+      "kind": "definition",
+      "type": "BEq TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "e0f5e728cb099b36c9e4abe2064365d9cc8baa37feeab37cfbf514d17e610ac8",
+      "valueHash": "65d2bdf1d37aa0de9a359b9212cdec6f1cff76560429f1c13277ea1c9250cd62"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instBEqTrace.beq",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → TemperatureDirect5HealthyInvariant.Trace → Bool",
+      "typeHash": "05ac4e74bb8c93e545c273905ce155769ff1bc0846cf45b22022e2b84c277edf",
+      "valueHash": "e2679b621fc885f95689379ad0e2648b2916ce953af31a08128fa2cb5e03ba62"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instBEqTrace.beq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5HealthyInvariant.Trace → TemperatureDirect5HealthyInvariant.Trace → Sort u_1) → (x x_1 : TemperatureDirect5HealthyInvariant.Trace) → ((a : List Nat) → (a_1 a_2 a_3 : Nat) → (a_4 a_5 : Bool) → (a_6 : Nat) → (b : List Nat) → (b_1 b_2 b_3 : Nat) → (b_4 b_5 : Bool) → (b_6 : Nat) → motive { pending := a, nextToken := a_1, tailToken := a_2, tailUsed := a_3, tailSealed := a_4, blocked := a_5, appended := a_6 } { pending := b, nextToken := b_1, tailToken := b_2, tailUsed := b_3, tailSealed := b_4, blocked := b_5, appended := b_6 }) → ((x x_2 : TemperatureDirect5HealthyInvariant.Trace) → motive x x_2) → motive x x_1",
+      "typeHash": "21a2195257219fb0804a6a5b82d2f3f4570f5536a6c497f54aaa9526423ee415",
+      "valueHash": "43dedaf26d4031fdea1cab95925472ace9c4f36f1daa493aa062478e39ddc4f4"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instDecidableEqOwnerPC",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "a7e805593995fcd5669f121bf2b675ef4ac35e393b9cecbbab3935cadff309b2",
+      "valueHash": "b9aceed1979cecbf6db69e06a12304f7ede311ead122a67bf61271a1bc8e2c80"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instDecidableEqRow",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "cf4c6e880b6d2cdaea8f49f39c9b1e4055251dc3bd6d6f0720f5f4a77c90fa9e",
+      "valueHash": "9b4273133602c1ccaabf6f32e410842626532c7e01de3e3915c3735161d76911"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instDecidableEqTrace",
+      "kind": "definition",
+      "type": "DecidableEq TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "7a023322f78ce5cf3c47d7b789821328c0942dfd7936c118fadb79e574d6b149",
+      "valueHash": "e877cfe4952e11ef0dc5f2e1058b0030c8ab2fc900eb09cf784e59b6eec48ba1"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instDecidableEqTrace.decEq",
+      "kind": "definition",
+      "type": "(x x_1 : TemperatureDirect5HealthyInvariant.Trace) → Decidable (x = x_1)",
+      "typeHash": "a7508d809975135f95a502cda669af1a8e6eb743d574726496891237510b3c92",
+      "valueHash": "90102c3e35d7c157fa4e1aa4c99df521d503cd457f98a0882e9d858359687caa"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instDecidableEqTrace.decEq.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5HealthyInvariant.Trace → TemperatureDirect5HealthyInvariant.Trace → Sort u_1) → (x x_1 : TemperatureDirect5HealthyInvariant.Trace) → ((a : List Nat) → (a_1 a_2 a_3 : Nat) → (a_4 a_5 : Bool) → (a_6 : Nat) → (b : List Nat) → (b_1 b_2 b_3 : Nat) → (b_4 b_5 : Bool) → (b_6 : Nat) → motive { pending := a, nextToken := a_1, tailToken := a_2, tailUsed := a_3, tailSealed := a_4, blocked := a_5, appended := a_6 } { pending := b, nextToken := b_1, tailToken := b_2, tailUsed := b_3, tailSealed := b_4, blocked := b_5, appended := b_6 }) → motive x x_1",
+      "typeHash": "b4c663bdac93f81a41a4ec44a0766cc2bd4268ead2d8d1389ebfd70690dc8b73",
+      "valueHash": "1a70ea76c3421131a58db7be44f1a7cb12b089542b6d914ab8baabf1906a8d08"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instDecidableHealthyTrace",
+      "kind": "definition",
+      "type": "(s : TemperatureDirect5HealthyInvariant.Trace) → Decidable (TemperatureDirect5HealthyInvariant.HealthyTrace s)",
+      "typeHash": "cd9ca3ac70dfb76720ff6520984dd0713054833b44950fe5e931d9742cd70a14",
+      "valueHash": "d4ba6896226be8783b27bcae998b631d0b98f094804fb8d7d58c0b320f6dadf8"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instHashableTrace",
+      "kind": "definition",
+      "type": "Hashable TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "4a309f64a1cfa04d7a30da11660847fe60458dabc56adc3764d8354893b48b0f",
+      "valueHash": "3aaf12351d4c7bd5765804a0fcf3745726d5959459baa5c05378455f030a8276"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instHashableTrace.hash",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → UInt64",
+      "typeHash": "3a201c73fbc489645922ba769d06fb5df34d54954e0023fdb303550608eeabf6",
+      "valueHash": "31a1456190d255c2b2dd23f2cf43941e21a6a4dd5d64785a00d358956ac12e6e"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instHashableTrace.hash.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5HealthyInvariant.Trace → Sort u_1) → (x : TemperatureDirect5HealthyInvariant.Trace) → ((a : List Nat) → (a_1 a_2 a_3 : Nat) → (a_4 a_5 : Bool) → (a_6 : Nat) → motive { pending := a, nextToken := a_1, tailToken := a_2, tailUsed := a_3, tailSealed := a_4, blocked := a_5, appended := a_6 }) → motive x",
+      "typeHash": "92c5bd12851b7d8e6bd71ca67db6c903ac1fee5ac818ffcc65e96981b704fe95",
+      "valueHash": "0a286f0123b0f5716085a206ba28bc259bcbb1665766a10b7bd24c662c77405b"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprFileView",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5HealthyInvariant.FileView",
+      "typeHash": "8a3b421e44a9199164202868728e1cc6f7926469df1d87ef9d88a58773dd7b0b",
+      "valueHash": "490f2d2a6a316582132c4784236d9bb9e150bea116b2a8101a1e27825b4e9953"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprFileView.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.FileView → Nat → Format",
+      "typeHash": "99000cb6fdadf690ae9e40590cefa3172c59ab0c9448b20cab21b9b0ae5f2783",
+      "valueHash": "42f645ab152766aca8c37ff7ddd64a51e571c786598e611b0d398268fb45be59"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprOwnerPC",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5HealthyInvariant.OwnerPC",
+      "typeHash": "39633eadede5f4a048f5c5bf124b41f9ee1de0f4486955ccded3a2dba23c0209",
+      "valueHash": "1e7b28249742c66bd2a392521ef9e333389c8ca89aa0cd92d2c5d1549df4c278"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprOwnerPC.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.OwnerPC → Nat → Format",
+      "typeHash": "00fc8da804707d48c9e5af283781146ac37e4f3577c0d5c00678f7285a5e8ebd",
+      "valueHash": "def664b2a64510f9334cac5b76c86fa3c501aa7d2c7a19f6bfcc16a9e7758e62"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprOwnerPC.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5HealthyInvariant.OwnerPC → Sort u_1) → (x : TemperatureDirect5HealthyInvariant.OwnerPC) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.idle) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.data) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.handover) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.recover) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.recoveryHandover) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.release) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.closed) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeCount) → (Unit → motive TemperatureDirect5HealthyInvariant.OwnerPC.nativeClose) → motive x",
+      "typeHash": "047f0b31a3f4be77bd5180df36998e6a28fb0ad073506fc83bc2ad9e9ddf270f",
+      "valueHash": "da00c07be5c6067855096c7be119f6f6ac003d22c8f07d5d8beae4bdb8af4645"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprRow",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5HealthyInvariant.Row",
+      "typeHash": "cf9f5a47789fb9e094f22e7d7e5ed3122eb82da2ae6a60e3caecb3ecfed8a5f2",
+      "valueHash": "2f2ff7cdd3493cc388deaccf96d8b42d7590965f464841f6540bec70d1eb3690"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprRow.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Row → Nat → Format",
+      "typeHash": "f20830469293e53f28d4a43dac680294910aa69c54867613cee760e1428b02a2",
+      "valueHash": "12c8984a18b98e987cf41d6d1efd80f5ec7356edbb1fa9c8b45f85e25253069a"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprRow.repr.match_1",
+      "kind": "definition",
+      "type": "(motive : TemperatureDirect5HealthyInvariant.Row → Sort u_1) → (x : TemperatureDirect5HealthyInvariant.Row) → (Unit → motive TemperatureDirect5HealthyInvariant.Row.absent) → (Unit → motive TemperatureDirect5HealthyInvariant.Row.pending) → (Unit → motive TemperatureDirect5HealthyInvariant.Row.data) → (Unit → motive TemperatureDirect5HealthyInvariant.Row.recovery) → (Unit → motive TemperatureDirect5HealthyInvariant.Row.uncertain) → (Unit → motive TemperatureDirect5HealthyInvariant.Row.failed) → (Unit → motive TemperatureDirect5HealthyInvariant.Row.committed) → motive x",
+      "typeHash": "265e4e1a2c60b1f3f3562326abe784bb65f8f04527860110323c16a1812b64b8",
+      "valueHash": "5f7ebdda8a82929e5cfadf56031fa1f3e6ed288e0d98c72eaf2ab43191e13d8f"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprTrace",
+      "kind": "definition",
+      "type": "Repr TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "0e5a351aa6b77dc6d4b41fcab8e6579619ee6cb32ec27232faa54844ec321ae3",
+      "valueHash": "e08e9a4f18f62d57085d1126da7b3c08530ab265897c27c745cbe38a09d5c557"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.instReprTrace.repr",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → Nat → Format",
+      "typeHash": "470b891c725ca44df6204176ad061297833d84bc4b935e7f6753b65afbe3fc31",
+      "valueHash": "3299916e21a2f6ad9b68d6feae52c098a679e8c324ad129da8a72fe215d77722"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.nonempty_stays_in_segment",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5HealthyInvariant.Trace}, TemperatureDirect5HealthyInvariant.HealthyTrace s → s.pending ≠ [] → TemperatureDirect5HealthyInvariant.NewSegment s = false",
+      "typeHash": "6745ab3e9d1c20d5ae00f4035407d45d20d56954d497466b556ad53dbdb6b9e1",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.pending_token_unique",
+      "kind": "theorem",
+      "type": "∀ {s : TemperatureDirect5HealthyInvariant.Trace}, TemperatureDirect5HealthyInvariant.HealthyTrace s → ∀ {left right : Nat}, left ∈ s.pending → right ∈ s.pending → left = right",
+      "typeHash": "6af417837b186dcd1a3faa9909b15046b18a1d59e6f0f565ba99ee2522c71a5c",
+      "valueHash": null
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.reachable",
+      "kind": "definition",
+      "type": "Nat → List TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "41ab7d744039de34e28078851bb64e9469141a5f59901ee55be2c0d4779792fb",
+      "valueHash": "858064cb12427d0ead656f3642fd253dc9d766fb3faa7837d03ffdca6b2976f2"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.reachable.match_1",
+      "kind": "definition",
+      "type": "(motive : Nat → Sort u_1) → (x : Nat) → (Unit → motive 0) → ((depth : Nat) → motive depth.succ) → motive x",
+      "typeHash": "f69ba2a4930a37a38648ee5c692f26e990bc18a5b0fba858578f973d428f580e",
+      "valueHash": "126ca9441107162c7f202d991b501f86945411105c196d820922ac74b3957bdb"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.successors",
+      "kind": "definition",
+      "type": "TemperatureDirect5HealthyInvariant.Trace → List TemperatureDirect5HealthyInvariant.Trace",
+      "typeHash": "fa843fb0b4dbb540961db0ef7683ff65e5d128ffee92c92988c5c06fe2c63357",
+      "valueHash": "05b823fac46ce6d9a409dfd25c6e7d0b8a425c88f515f619ddb88b81059e84f7"
+    },
+    {
+      "name": "TemperatureDirect5HealthyInvariant.trace_step_preserves",
+      "kind": "theorem",
+      "type": "∀ {before after : TemperatureDirect5HealthyInvariant.Trace}, TemperatureDirect5HealthyInvariant.TraceStep before after → TemperatureDirect5HealthyInvariant.HealthyTrace before → TemperatureDirect5HealthyInvariant.HealthyTrace after",
+      "typeHash": "75e1ab8d55936363d88a3b5f0ba4bf114086b5a2af4380bbb7c9e36ac7e57494",
+      "valueHash": null
+    }
+  ]
+}

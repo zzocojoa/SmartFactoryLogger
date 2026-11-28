@@ -1,0 +1,70 @@
+# Deliberate defects are applied only to temporary copies by mutate.py.
+# Returned-debt arithmetic represents production _decode_borrowed_bytes -= borrowed.
+
+mutation use smallest claim instead of owner maximum
+-   | d :: rest => max d (claimMax rest)
++   | d :: rest => min d (claimMax rest)
+
+mutation forget remaining queued peaks behind first claim
+-   | d :: rest => max d (claimMax rest)
++   | d :: rest => d
+
+mutation choose minimum of demand and retained loan floor
+-   max (claimMax claims) (retained + borrowed)
++   min (claimMax claims) (retained + borrowed)
+
+mutation forget outstanding loans when last claim leaves
+-   max (claimMax claims) (retained + borrowed)
++   max (claimMax claims) retained
+
+mutation forget retained decoded contents in floor
+-   max (claimMax claims) (retained + borrowed)
++   max (claimMax claims) borrowed
+
+mutation share retained and borrowed by maximum instead of sum
+-   max (claimMax claims) (retained + borrowed)
++   max (claimMax claims) (max retained borrowed)
+
+mutation transfer retains reclaimable encoding charge
+-   pending - encoding + payload + (required - capacity)
++   pending + payload + (required - capacity)
+
+mutation transfer charges full peak instead of owner delta
+-   pending - encoding + payload + (required - capacity)
++   pending - encoding + payload + required
+
+mutation transfer omits source payload
+-   pending - encoding + payload + (required - capacity)
++   pending - encoding + (required - capacity)
+
+mutation exact limit is refused
+-   _fact_decode_transfer_total pending encoding payload required capacity ≤ limit
++   _fact_decode_transfer_total pending encoding payload required capacity < limit
+
+mutation loan spends retained decoded contents
+-   let loan := min size (capacity - retained - borrowed)
++   let loan := min size (capacity - borrowed)
+
+mutation nested loan spends already borrowed contents
+-   let loan := min size (capacity - retained - borrowed)
++   let loan := min size (capacity - retained)
+
+mutation loan chooses maximum instead of minimum
+-   let loan := min size (capacity - retained - borrowed)
++   let loan := max size (capacity - retained - borrowed)
+
+mutation loan charges borrowed contents twice
+-   (loan, size - loan)
++   (loan, size)
+
+mutation returning loan adds outstanding debt
+-     _fact_decode_capacity claims r (b-returned) ≤ _fact_decode_capacity claims r b := by
++     _fact_decode_capacity claims r (b+returned) ≤ _fact_decode_capacity claims r b := by
+
+mutation bounded coverage omits empty claim lists
+-   [[]] ++ (List.range 7).map (fun d => [d]) ++
++   [] ++ (List.range 7).map (fun d => [d]) ++
+
+mutation reach trace cannot retain a loan after last removal
+-     (claims,0,loan),([3],0,loan),([],0,loan),([],0,loan-loan)]
++     (claims,0,loan),([3],0,loan),([],0,0),([],0,loan-loan)]
