@@ -14,6 +14,14 @@ from urllib.request import urlopen
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from backend.FacilityData.spot_observation_fact import (
+    SPOT_OBSERVATION_FACT_FILENAME,
+    is_spot_observation_fact_filename,
+)
+
 VALIDATOR_SCRIPT = REPO_ROOT / "scripts" / "validate_csv_v2_shadow.py"
 CLOSEOUT_FILENAME = "server_smoke_closeout_sanitized.json"
 SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME = "spot_image_fact_manifest.final.json"
@@ -419,8 +427,17 @@ def _validator_args(
     mode: str,
     csv_file: Path,
     metadata_file: Path,
+    metadata: Mapping[str, Any] | None = None,
 ) -> tuple[list[str], list[str], dict[str, Path | None]]:
-    spot_observation_fact = _optional_file(bundle_path, "spot_observation_fact.csv")
+    manifest = metadata.get("spot_observation_fact_manifest") if metadata is not None else None
+    observation_filename = manifest.get("path") if isinstance(manifest, Mapping) else None
+    if observation_filename is None:
+        observation_filename = SPOT_OBSERVATION_FACT_FILENAME
+    spot_observation_fact = (
+        _optional_file(bundle_path, observation_filename)
+        if isinstance(observation_filename, str) and is_spot_observation_fact_filename(observation_filename)
+        else None
+    )
     spot_image_fact = _optional_file(bundle_path, "spot_image_fact.csv")
     spot_image_fact_final_manifest = _optional_file(bundle_path, SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME)
     spot_image_linkage_fact = _optional_file(bundle_path, SPOT_IMAGE_LINKAGE_FACT_FILENAME)
@@ -503,12 +520,14 @@ def build_closeout(
     if not metadata_file.exists():
         raise ValueError(f"metadata file not found for {csv_file.name}")
 
+    metadata = json.loads(metadata_file.read_text(encoding="utf-8-sig"))
     validator_args, validator_display, fact_paths = _validator_args(
         python_executable=python_executable,
         bundle_path=bundle_path,
         mode=mode,
         csv_file=csv_file,
         metadata_file=metadata_file,
+        metadata=metadata,
     )
     validator = subprocess.run(
         validator_args,
@@ -521,7 +540,6 @@ def build_closeout(
     parsed = _parse_validator_output(validator_output)
     rows = _read_csv_dicts(csv_file)
     fieldnames = _read_csv_fieldnames(csv_file)
-    metadata = json.loads(metadata_file.read_text(encoding="utf-8-sig"))
     row_time_freshness = _row_time_freshness_summary(
         rows=rows,
         fieldnames=fieldnames,

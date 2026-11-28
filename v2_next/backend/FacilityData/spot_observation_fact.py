@@ -50,6 +50,8 @@ SPOT_OBSERVATION_FACT_SCHEMA_VERSION = "1.4.0"
 SPOT_OBSERVATION_FACT_V1_3_0_SCHEMA_VERSION = "1.3.0"
 SPOT_OBSERVATION_FACT_V1_2_1_SCHEMA_VERSION = "1.2.1"
 SPOT_OBSERVATION_FACT_FILENAME = "spot_observation_fact.csv"
+_FACT_SEGMENT_FILENAME = re.compile(r"spot_observation_fact\.part-([0-9]{8})\.csv")
+FACT_STARTUP_SEGMENT_BYTES = 16 * 1024**2
 _SPOT_OBSERVATION_FACT_FILE_LOCK = threading.Lock()
 _MANIFEST_SQL_BATCH_SIZE = 4096
 FACT_SPOOL_RECOVERY_ROW_LIMIT = 20
@@ -947,7 +949,7 @@ class SpotObservationFactWriter:
     def _effective_spool_path(self) -> Path:
         if self.spool_path is not None:
             return self.spool_path
-        return self.output_path.with_name(f"{self.output_path.name}.failed.jsonl")
+        return _fact_spool_path(self.output_path)
 
     @property
     def spool_write_directory(self) -> Path:
@@ -1392,7 +1394,7 @@ def build_spot_observation_fact_manifest(
         "enabled": bool(enabled),
         "schema_version": historical_version or SPOT_OBSERVATION_FACT_SCHEMA_VERSION,
         **({"spot_poll_duration": spot_poll_duration_metadata()} if historical_version is None else {}),
-        "path": path or fact_path.name,
+        "path": path or resolved_summary.get("_persistence_fact_filename") or fact_path.name,
         "row_count": resolved_summary["row_count"],
         "distinct_observation_key_count": resolved_summary[
             "distinct_observation_key_count"
@@ -2210,6 +2212,10 @@ def _file_sha256_digest(path: Path, *,
     return digest
 
 
+def _fact_spool_path(fact_path: Path) -> Path:
+    return fact_path.with_name(f"{fact_path.name}.failed.jsonl")
+
+
 def _spool_file_stamp(info: os.stat_result) -> tuple[int, int, int, int]:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
@@ -2248,6 +2254,90 @@ def _count_spool_rows(spool_path: Path, offset: int = 0) -> int:
 def _spool_pending_paths(spool_path: Path) -> list[Path]:
     archive_pattern = f"{spool_path.stem}.*.schema-mismatch{spool_path.suffix}"
     return [spool_path, *_spool_segment_paths(spool_path), *_matching_spool_paths(spool_path.parent, archive_pattern)]
+
+
+def _has_retained_fact_spool(fact_path: Path) -> bool:
+    for path in _spool_pending_paths(_fact_spool_path(fact_path)):
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(info.st_mode) or info.st_size:
+            return True
+    return False
+
+
+def is_spot_observation_fact_filename(name: str) -> bool:
+    segment = _FACT_SEGMENT_FILENAME.fullmatch(name)
+    return name == SPOT_OBSERVATION_FACT_FILENAME or (segment is not None and int(segment[1]) > 0)
+
+
+def select_spot_observation_fact_segment(canonical_path: Path) -> Path:
+    """Bind a new runtime owner without rewriting any prior fact or manifest.
+
+    The caller serializes owner creation. A new sibling is published by exclusive
+    creation only; a restart before its header was written reuses the empty file.
+    Prior recovery must stay with its original CSV and duplicate checks.
+    """
+    newest = canonical_path
+    sequence = 0
+    recovery_owners = set()
+    try:
+        with os.scandir(canonical_path.parent) as entries:
+            for entry in entries:
+                match = _FACT_SEGMENT_FILENAME.fullmatch(entry.name)
+                if match is not None and int(match[1]) > sequence:
+                    sequence = int(match[1])
+                    newest = canonical_path.with_name(entry.name)
+                fact_name, separator, _ = entry.name.partition(".failed")
+                if separator and is_spot_observation_fact_filename(fact_name):
+                    recovery_owners.add(fact_name)
+    except FileNotFoundError:
+        return canonical_path
+
+    # An older build or a restored directory can leave recovery at another
+    # segment. The latest writer cannot replay it against a different CSV.
+    for fact_name in recovery_owners - {newest.name}:
+        if _has_retained_fact_spool(canonical_path.with_name(fact_name)):
+            raise RuntimeError("earlier observation fact segment has retained recovery")
+    try:
+        before = newest.lstat()
+    except FileNotFoundError:
+        if sequence:
+            raise RuntimeError("selected observation fact segment disappeared") from None
+        return canonical_path
+    if not stat.S_ISREG(before.st_mode) or not before.st_ino or before.st_nlink != 1:
+        raise RuntimeError("observation fact segment identity unavailable")
+    if before.st_size < FACT_STARTUP_SEGMENT_BYTES or _has_retained_fact_spool(newest):
+        return newest
+
+    # Check the schema and terminal byte without parsing historic rows. This
+    # permits a new independent CSV; it does not certify the historical CSV.
+    stamp = _spool_file_stamp(before)
+    with newest.open("rb") as handle:
+        if _spool_file_stamp(os.fstat(handle.fileno())) != stamp:
+            raise RuntimeError("observation fact segment changed before inspection")
+        prefix = handle.readline(io.DEFAULT_BUFFER_SIZE)
+        handle.seek(-1, os.SEEK_END)
+        terminated = handle.read(1) == b"\n"
+        if _spool_file_stamp(os.fstat(handle.fileno())) != stamp:
+            raise RuntimeError("observation fact segment changed during inspection")
+    if _spool_file_stamp(newest.lstat()) != stamp:
+        raise RuntimeError("observation fact segment changed after inspection")
+    if not terminated or not prefix.endswith(b"\n"):
+        return newest
+    try:
+        header = next(csv.reader([prefix.decode("utf-8-sig")], strict=True))
+    except (UnicodeError, csv.Error):
+        return newest
+    if header != SPOT_OBSERVATION_FACT_COLUMNS or _has_retained_fact_spool(newest):
+        return newest
+    if sequence == 99_999_999:
+        raise RuntimeError("observation fact segment sequence exhausted")
+    successor = canonical_path.with_name(f"{canonical_path.stem}.part-{sequence + 1:08d}.csv")
+    with successor.open("xb"):
+        pass
+    return successor
 
 
 def _spool_pending_count(spool_path: Path) -> int:

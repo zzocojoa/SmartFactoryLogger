@@ -1880,7 +1880,6 @@ class CSVLoggerService:
                 int(health.get("write_failure_count", 0) or 0) + initialization_failure_count
             ),
             spool_pending_count=int(health.get("spool_pending_count", 0) or 0),
-            path=SPOT_OBSERVATION_FACT_FILENAME,
             summary=runtime_summary,
         )
 
@@ -1995,7 +1994,6 @@ class CSVLoggerService:
                         spool_pending_count=int(
                             health.get("spool_pending_count", 0) or 0
                         ),
-                        path=SPOT_OBSERVATION_FACT_FILENAME,
                         summary=runtime_summary,
                     )
             except Exception as exc:

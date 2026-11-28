@@ -20,6 +20,7 @@ from unittest.mock import patch
 
 import httpx
 from backend.FacilityData.drivers import spot_api
+from backend.FacilityData import spot_observation_fact as observation_fact_module
 from backend.FacilityData.spot_observation_fact import (
     FactPayloadBudgetExceeded, SpotObservationFactWriter, build_spot_observation_fact,
 )
@@ -36,6 +37,60 @@ from backend.FacilityData.drivers.real_plc import RealPLCDriver
 
 
 class FactPollingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_cold_large_history_uses_actual_segment_in_final_manifest(self):
+        from scripts.persistence_generation_audit import _compare_sidecar
+        from scripts.write_server_smoke_closeout import _validator_args
+
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            root = Path(tmp)
+            old_path = root / observation_fact_module.SPOT_OBSERVATION_FACT_FILENAME
+            old_writer = SpotObservationFactWriter(old_path)
+            self.assertIsNotNone(old_writer.write_fact(observation()))
+            old_bytes = old_path.read_bytes()
+            stack.enter_context(patch.object(observation_fact_module, "FACT_STARTUP_SEGMENT_BYTES", len(old_bytes)))
+            for name in ("_spot_observation_queue", "_spot_observation_queue_path", "_spot_observation_fact_writer"):
+                stack.enter_context(patch.object(spot_api, name, None))
+            stack.enter_context(patch.object(spot_api, "_spot_observation_storage_generation", 0))
+            stack.enter_context(patch.object(spot_api.config, "LOG_PATH", str(root)))
+            stack.enter_context(patch.object(spot_api.config, "SPOT_OBSERVATION_FACT_ENABLED", True))
+            load_existing = SpotObservationFactWriter._load_manifest_state_from_output
+
+            def initialize(writer):
+                self.assertNotEqual(writer.output_path, old_path, "startup must not index the old file")
+                return load_existing(writer)
+
+            stack.enter_context(patch.object(SpotObservationFactWriter, "_load_manifest_state_from_output", initialize))
+            owner = spot_api._get_spot_observation_queue()
+            try:
+                event = dict(observation(), spot_service_instance_id="synthetic-after-restart")
+                self.assertTrue(owner.enqueue(event))
+                await asyncio.to_thread(owner._queue.join)
+                self.assertTrue(await asyncio.to_thread(owner.close, 4))
+                summary = spot_api.get_spot_observation_fact_manifest_summary(
+                    fact_path=old_path, realtime_rows=[{"spot_observation_key": "synthetic-after-restart:1"}],
+                    allow_offline_rebuild=False,
+                )
+                manifest = CSVLoggerService()._spot_observation_fact_manifest(root)
+                active = root / manifest["path"]
+                self.assertEqual(active.name, "spot_observation_fact.part-00000001.csv")
+                self.assertEqual(manifest["sha256"], hashlib.sha256(active.read_bytes()).hexdigest())
+                self.assertEqual(summary["link_coverage"]["linked_rows"], 1)
+                self.assertEqual(manifest["row_count"], 1)
+                self.assertEqual(old_path.read_bytes(), old_bytes)
+                csv_path = root / "integrated.csv"
+                sidecar = csv_path.with_suffix(".metadata.json")
+                metadata = {"spot_observation_fact_manifest": manifest}
+                sidecar.write_text(json.dumps(metadata), encoding="utf-8")
+                self.assertEqual(_compare_sidecar(csv_path, {1}, {
+                    sidecar: {}, active: {"sha256": manifest["sha256"]},
+                }, "fixture-shutdown")["temperature"], "VERIFIED")
+                args, _, files = _validator_args(python_executable="python", bundle_path=root, mode="copied",
+                                                 csv_file=csv_path, metadata_file=sidecar, metadata=metadata)
+                self.assertEqual(files["spot_observation_fact"], active)
+                self.assertEqual(args[args.index("--spot-observation-fact") + 1], str(active))
+            finally:
+                self.assertTrue(await asyncio.to_thread(owner.close, 4))
+
     @asynccontextmanager
     async def admission_fixture(self, *, capacity=256):
         with tempfile.TemporaryDirectory() as tmp:

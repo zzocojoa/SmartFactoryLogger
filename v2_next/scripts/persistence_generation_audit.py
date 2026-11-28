@@ -4,6 +4,7 @@ import csv
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from backend.FacilityData.spot_observation_fact import is_spot_observation_fact_filename
 from scripts.persistence_audit_inputs import parse_json_object, read_trace_segment, snapshot_file, trace_digest, trace_integer
 
 
@@ -88,11 +89,11 @@ def _compare_sidecar(
     metadata = parse_json_object(sidecar.read_text(encoding="utf-8"))
     temp = metadata.get("spot_observation_fact_manifest")
     image = metadata.get("spot_image_fact_manifest")
-    temp_path = csv_path.with_name("spot_observation_fact.csv")
     image_path = csv_path.with_name("spot_image_fact.csv")
     if isinstance(temp, dict) and isinstance(temp.get("path"), str):
-        item["temperature"] = (_manifest_status(temp_path, temp, pinned)
-                               if csv_path.parent / temp["path"] == temp_path else "FAIL")
+        name = temp["path"]
+        item["temperature"] = (_manifest_status(csv_path.with_name(name), temp, pinned)
+                               if is_spot_observation_fact_filename(name) else "FAIL")
     standalone = csv_path.with_name("spot_image_fact_manifest.final.json")
     if standalone in pinned:
         manifest = parse_json_object(standalone.read_text(encoding="utf-8"))

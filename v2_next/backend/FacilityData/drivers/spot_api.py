@@ -71,6 +71,7 @@ from backend.FacilityData.spot_observation_fact import (
     SPOT_OBSERVATION_FACT_FILENAME,
     SpotObservationFactWriter,
     encode_spot_diagnostic_evidence_codes,
+    select_spot_observation_fact_segment,
 )
 from backend.FacilityData.spot_config_provenance import build_spot_configuration_snapshot
 from backend.FacilityData.persistence_identity import (
@@ -237,6 +238,7 @@ _spot_observation_fact_writer_lock = threading.Lock()
 _spot_observation_fact_writer: Optional[SpotObservationFactWriter] = None
 from backend.FacilityData.spot_observation_queue import (
     FACT_DESTINATION_OWNER_LIMIT, FactAdmissionResult, FactDestinationLimit, FactPersistencePending, SpotObservationQueue,
+    _RetiredFactGeneration,
 )
 from backend.FacilityData.temperature_production_trace import TemperatureAdmissionPlan, TemperatureProductionRecorder
 from backend.FacilityData.image_production_trace import ImageAcquisitionPlan, ImageProductionRecorder
@@ -273,6 +275,23 @@ def _observation_fact_path_matches(expected: Path | None, actual: Path) -> bool:
     return False
 
 
+def _observation_owner_for_path(
+    candidates: Iterable[SpotObservationQueue | _RetiredFactGeneration], path: Path,
+    *, legacy_runtime_path: Path | None = None,
+) -> SpotObservationQueue | _RetiredFactGeneration | None:
+    owners = tuple(candidates)
+    for owner in owners:
+        if _observation_fact_path_matches(owner.destination_path, path):
+            return owner
+    if (owners and owners[0].destination_path is None
+            and _observation_fact_path_matches(legacy_runtime_path, path)):
+        return owners[0]
+    # Repository callers still name the configured CSV. A runtime owner may
+    # store its records in a sibling without changing the configuration.
+    return next((owner for owner in owners
+                 if _observation_fact_path_matches(owner.configured_path, path)), None)
+
+
 def _get_spot_observation_queue() -> SpotObservationQueue:
     global _spot_observation_queue, _spot_observation_queue_path
     global _spot_observation_storage_generation
@@ -289,19 +308,25 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
         if previous_owner is not None:
             previous_owner.retire_completed_owners(include_current=path_changed)
         if previous_owner is None or path_changed:
-            expected_path = configured_path.resolve()
+            canonical_path = configured_path.parent.resolve() / configured_path.name
             if previous_owner is not None:
                 previous_owner.request_retirement()
                 if sum(1 for _ in previous_owner.active_owners()) >= FACT_DESTINATION_OWNER_LIMIT:
-                    previous_owner.defer_destination(expected_path)
+                    previous_owner.defer_destination(canonical_path)
                     raise FactDestinationLimit(previous_owner)
-            destination_predecessor = next((
-                owner for owner in previous_owner.owners()
-                if _observation_fact_path_matches(owner.destination_path, expected_path)
-            ), None) if previous_owner is not None else None
+            destination_predecessor = (_observation_owner_for_path(previous_owner.owners(), canonical_path)
+                                       if previous_owner is not None else None)
             # The closure owns one writer. A late initialization from an older
             # generation cannot borrow or replace the new generation's writer.
             initial_writer = _spot_observation_fact_writer if previous_owner is None else None
+            if destination_predecessor is not None:
+                expected_path = destination_predecessor.destination_path
+                if expected_path is None:
+                    raise RuntimeError("observation predecessor does not have a bound path")
+            elif initial_writer is not None:
+                expected_path = canonical_path
+            else:
+                expected_path = select_spot_observation_fact_segment(canonical_path)
             _spot_observation_queue_path = expected_path
             _spot_observation_storage_generation += 1
             generation = _spot_observation_storage_generation
@@ -3786,14 +3811,10 @@ def spot_observation_fact_closeout_deferred(fact_path: Path) -> bool:
     root = _spot_observation_queue
     if not root.snapshot()["accepting"]:
         return False
-    if _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
-        state = root.snapshot()
-    else:
-        previous_owner = next((owner for owner in root.owners()
-                               if _observation_fact_path_matches(owner.destination_path, fact_path)), None)
-        if previous_owner is None:
-            return False
-        state = previous_owner.snapshot()
+    owner = _observation_owner_for_path(root.owners(), fact_path, legacy_runtime_path=_spot_observation_queue_path)
+    if owner is None:
+        return False
+    state = owner.snapshot()
     return bool(state["initialization_state"] != "failed"
                 and not state["write_failure_count"] and not state["rejected_count"]
                 and not state["spool_failure_count"] and not state["spool_pending_count"])
@@ -4546,13 +4567,10 @@ def get_spot_observation_fact_manifest_summary(
         root = _spot_observation_queue
         before = root.snapshot()
         owners = tuple(root.owners())
-        selected_owner = owners[0]
-        if fact_path is not None and not _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
-            previous_owner = next((candidate for candidate in owners
-                                   if _observation_fact_path_matches(candidate.destination_path, fact_path)), None)
-            if previous_owner is None:
-                raise RuntimeError("observation queue path does not match manifest path")
-            selected_owner = previous_owner
+        selected_owner = (owners[0] if fact_path is None else
+                          _observation_owner_for_path(owners, fact_path, legacy_runtime_path=_spot_observation_queue_path))
+        if selected_owner is None:
+            raise RuntimeError("observation queue path does not match manifest path")
         # Retired evidence must not retain a bound owner callback. Charge each
         # synchronous verification to the captured current root for this call.
         summary = selected_owner.manifest_summary(realtime_rows=realtime_rows,
@@ -4583,6 +4601,8 @@ def get_spot_observation_fact_manifest_summary(
         summary["_persistence_generation"] = after["accepted_count"]
         summary["_persistence_owner_instance_id"] = after["owner_instance_id"]
         summary["_persistence_config_generation"] = after["config_generation"]
+        if selected_owner.destination_path is not None:
+            summary["_persistence_fact_filename"] = selected_owner.destination_path.name
         return summary
     if not allow_offline_rebuild:
         raise FactPersistencePending("SPOT observation fact runtime persistence owner is unavailable")
@@ -4625,15 +4645,11 @@ def ensure_spot_observation_fact_initialized(
     if _spot_observation_queue is None and not allow_offline_rebuild:
         _get_spot_observation_queue()
     if _spot_observation_queue is not None:
-        root = _spot_observation_queue
-        if _observation_fact_path_matches(_spot_observation_queue_path, fact_path):
-            state = root.snapshot()["initialization_state"]
-        else:
-            previous_owner = next((owner for owner in root.owners()
-                                   if _observation_fact_path_matches(owner.destination_path, fact_path)), None)
-            if previous_owner is None:
-                raise RuntimeError("observation queue belongs to a different initialization path")
-            state = previous_owner.snapshot()["initialization_state"]
+        owner = _observation_owner_for_path(_spot_observation_queue.owners(), fact_path,
+                                            legacy_runtime_path=_spot_observation_queue_path)
+        if owner is None:
+            raise RuntimeError("observation queue belongs to a different initialization path")
+        state = owner.snapshot()["initialization_state"]
         if state == "pending":
             raise FactPersistencePending("observation writer is initializing")
         return state == "ready"
