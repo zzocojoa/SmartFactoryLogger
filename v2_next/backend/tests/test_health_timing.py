@@ -136,7 +136,11 @@ class HealthTimingTests(unittest.IsolatedAsyncioTestCase):
             loop.call_soon(time.sleep, .03)
             pending = asyncio.create_task(backend_app.health(request(), response))
             await asyncio.wait_for(submitted.wait(), 2)
-            await asyncio.sleep(.06)
+            # Use the same high-resolution clock as the measured checkpoints.
+            # On Windows the event loop timer can fire before the actual hold.
+            hold_until = time.perf_counter_ns() + 60_000_000
+            while (remaining := hold_until - time.perf_counter_ns()) > 0:
+                await asyncio.sleep(remaining / 1_000_000_000)
             self.assertFalse(pending.done())
             self.assertFalse(self.plc.called)
             release.set()
