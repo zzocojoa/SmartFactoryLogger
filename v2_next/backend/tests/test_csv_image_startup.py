@@ -2032,6 +2032,74 @@ class CsvImageStartupTests(unittest.TestCase):
         self.assertEqual(manifest['sha256'], writer.fact_sha256)
         self.assertFalse(self.logger._runtime_write_failure_observed)
 
+    def test_large_image_history_checks_split_utf8_rows_and_sha_in_one_pass(self):
+        columns = spot_image_fact.SPOT_IMAGE_FACT_COLUMNS
+        header = (",".join(columns) + "\r\n").encode("ascii")
+        row = ("금형🌡" + "," * (len(columns) - 1) + "\r\n").encode()
+        original = b"\xef\xbb\xbf" + header + row * 180
+        path = self.root / "large-unquoted.csv"
+        path.write_bytes(original)
+        with patch.object(spot_image_fact, "_STARTUP_SCAN_MIN_BYTES", 1), \
+                patch.object(spot_image_fact, "_STARTUP_SCAN_BUFFER_BYTES", len(header) + 4), \
+                patch.object(SpotImageCaptureWriter, "_load_fact_row_count",
+                             side_effect=AssertionError("Unexpected second CSV pass")):
+            writer = SpotImageCaptureWriter(self.root, self.root / "images", fact_filename=path.name)
+        self.assertEqual(writer.try_manifest_stats(), (180, hashlib.sha256(original).hexdigest(), True))
+        writer.write_capture(image_bytes=b"\xff\xd8\xff\xd9", captured_at=time.time() + 5,
+                             source_url="synthetic", source="upstream", image_age_ms=None,
+                             link_checked_at=None, observation_snapshot=None)
+        appended = path.read_bytes()
+        self.assertTrue(appended.startswith(original))
+        self.assertEqual(writer.try_manifest_stats(), (181, hashlib.sha256(appended).hexdigest(), True))
+
+    def test_large_image_history_keeps_strict_fallback_and_rejects_damage(self):
+        columns = spot_image_fact.SPOT_IMAGE_FACT_COLUMNS
+        header = (",".join(columns) + "\r\n").encode("ascii")
+        separators = b"," * (len(columns) - 1)
+        cases = (
+            (b'"a\r\nb""c"' + separators + b"\r\n", True),
+            (b"\xff" + separators + b"\r\n", False),
+            (b"too,few\r\n", False),
+            (b"truncated" + separators, False),
+        )
+        for index, (row, valid) in enumerate(cases):
+            with self.subTest(case=index):
+                path = self.root / f"large-fallback-{index}.csv"
+                original = header + row
+                path.write_bytes(original)
+                with patch.object(spot_image_fact, "_STARTUP_SCAN_MIN_BYTES", 1):
+                    writer = SpotImageCaptureWriter(self.root, self.root / "images", fact_filename=path.name)
+                stats = writer.try_manifest_stats()
+                self.assertEqual(stats[2], valid)
+                if valid:
+                    self.assertEqual(stats, (1, hashlib.sha256(original).hexdigest(), True))
+                else:
+                    self.assertIsNone(stats[1])
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_large_image_history_cannot_publish_after_file_identity_changes(self):
+        columns = spot_image_fact.SPOT_IMAGE_FACT_COLUMNS
+        path = self.root / "large-replaced.csv"
+        original = (",".join(columns) + "\r\n" + "," * (len(columns) - 1) + "\r\n").encode("ascii")
+        path.write_bytes(original)
+        initial_check = SpotImageCaptureWriter._assert_initial_reader_identity
+        reads = 0
+
+        def change_before_final_check(writer, stream):
+            nonlocal reads
+            reads += 1
+            if reads == 2:
+                info = path.stat()
+                os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns - 2_000_000_000))
+            initial_check(writer, stream)
+
+        with patch.object(spot_image_fact, "_STARTUP_SCAN_MIN_BYTES", 1), \
+                patch.object(SpotImageCaptureWriter, "_assert_initial_reader_identity", change_before_final_check):
+            writer = SpotImageCaptureWriter(self.root, self.root / "images", fact_filename=path.name)
+        self.assertEqual(reads, 2)
+        self.assertEqual(writer.try_manifest_stats(), (0, None, False))
+        self.assertEqual(path.read_bytes(), original)
+
     def test_final_manifest_path_remains_strict(self):
         spot_api._get_spot_image_capture_writer()
         with self.assertRaisesRegex(RuntimeError, 'path does not match'):

@@ -36,6 +36,7 @@ from backend import app as backend_app
 from backend.FacilityData import repository as csv_repository
 from backend.FacilityData import service as facility_service
 from backend.FacilityData import spot_image_fact
+from backend.FacilityData import spot_observation_fact
 from backend.FacilityData.drivers import spot_api
 from backend.FacilityData.drivers.spot_http_transport import SpotPortBindError
 from backend.FacilityData.repository import CSVLoggerService
@@ -3450,6 +3451,99 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.to_thread(server.shutdown)
                 server.server_close()
                 thread.join(2)
+
+    async def test_segment_creation_failure_keeps_health_available_with_storage_blocked(self):
+        async with self.storage_lifecycle_fixture() as (root, _url, _requests):
+            canonical = root / spot_observation_fact.SPOT_OBSERVATION_FACT_FILENAME
+            original = (','.join(spot_observation_fact.SPOT_OBSERVATION_FACT_COLUMNS) + '\n').encode()
+            canonical.write_bytes(original)
+            segment = canonical.with_name('spot_observation_fact.part-00000001.csv')
+            open_file = Path.open
+            rejected_creations = []
+
+            def open_except_new_segment(path, mode='r', *args, **kwargs):
+                if mode == 'xb' and path.name == segment.name and path.parent.samefile(segment.parent):
+                    rejected_creations.append(path)
+                    raise OSError(errno.ENOSPC, 'synthetic segment creation failure')
+                return open_file(path, mode, *args, **kwargs)
+
+            with (patch.object(spot_api.config, 'SPOT_OBSERVATION_FACT_ENABLED', True),
+                  patch.object(spot_observation_fact, 'FACT_STARTUP_SEGMENT_BYTES', len(original)),
+                  patch.object(Path, 'open', open_except_new_segment)):
+                await spot_api.start_spot_poll_loop()
+                owner = spot_api._spot_observation_queue
+                self.assertIsNone(owner.destination_path)
+                self.assertEqual(owner.snapshot()['accepted_count'], 0)
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=backend_app.app),
+                                             base_url='http://testserver') as client:
+                    response = await client.get('/health')
+                self.assertEqual(response.status_code, 200)
+                health = response.json()
+                state = health['spot_temperature']['observation_persistence']
+                self.assertEqual(state['initialization_state'], 'failed')
+                self.assertEqual(state['write_failure_count'], 1)
+                self.assertEqual(state['required_file_error_type'], 'OSError')
+                self.assertFalse(state['accepting'])
+                self.assertFalse(state['writes_drained'])
+                self.assertEqual(health['storage_persistence']['pressure_state'], 'PERSISTENCE_BLOCKED')
+                self.assertIn('storage_blocked', health['storage_persistence']['pressure_reasons'])
+                refusal = owner.enqueue_detailed({'spot_service_instance_id': 'blocked', 'spot_poll_seq': 1})
+                self.assertEqual(refusal.reason, 'initialization_failed')
+                self.assertEqual(owner.snapshot()['accepted_count'], 0)
+                self.assertFalse(await spot_api.stop_spot_poll_loop())
+            self.assertEqual(len(rejected_creations), 1)
+            self.assertEqual(canonical.read_bytes(), original)
+            self.assertFalse(segment.exists())
+
+    async def test_same_process_poll_restart_keeps_the_active_fact_segment(self):
+        async with self.storage_lifecycle_fixture() as (root, _url, _requests):
+            canonical = root / spot_observation_fact.SPOT_OBSERVATION_FACT_FILENAME
+            original = (','.join(spot_observation_fact.SPOT_OBSERVATION_FACT_COLUMNS) + '\n').encode()
+            canonical.write_bytes(original)
+            segment = canonical.with_name('spot_observation_fact.part-00000001.csv')
+
+            async def await_saved_observation(owner):
+                for _ in range(300):
+                    state = owner.snapshot()
+                    if state['completed_count'] or state['initialization_state'] == 'failed':
+                        break
+                    await asyncio.sleep(.01)
+                self.assertEqual(state['initialization_state'], 'ready')
+                self.assertGreater(state['completed_count'], 0)
+
+            with (patch.object(spot_api.config, 'SPOT_OBSERVATION_FACT_ENABLED', True),
+                  patch.object(spot_observation_fact, 'FACT_STARTUP_SEGMENT_BYTES', len(original))):
+                await spot_api.start_spot_poll_loop()
+                original_owner = spot_api._spot_observation_queue
+                await await_saved_observation(original_owner)
+                self.assertEqual(original_owner.destination_path.resolve(), segment.resolve())
+                self.assertTrue(await spot_api.stop_spot_poll_loop())
+                previous_bytes = segment.read_bytes()
+
+                await spot_api.start_spot_poll_loop()
+                restarted_owner = spot_api._spot_observation_queue
+                self.assertIsNot(restarted_owner, original_owner)
+                self.assertEqual(restarted_owner.destination_path.resolve(), segment.resolve())
+                await await_saved_observation(restarted_owner)
+                self.assertTrue(await spot_api.stop_spot_poll_loop())
+
+                history = segment.read_bytes()
+                self.assertTrue(history.startswith(previous_bytes))
+                self.assertGreater(len(history), len(previous_bytes))
+
+                new_root = root / 'new-log'
+                new_root.mkdir()
+                with patch.object(spot_api.config, 'LOG_PATH', new_root):
+                    await spot_api.start_spot_poll_loop()
+                    relocated_owner = spot_api._spot_observation_queue
+                    self.assertEqual(relocated_owner.destination_path.resolve(),
+                                     (new_root / canonical.name).resolve())
+                    await await_saved_observation(relocated_owner)
+                    self.assertTrue(await spot_api.stop_spot_poll_loop())
+
+            self.assertEqual(segment.read_bytes(), history)
+            self.assertEqual(canonical.read_bytes(), original)
+            self.assertEqual(list(root.glob('spot_observation_fact.part-*.csv')), [segment])
 
     async def test_poll_lifecycle_blocks_images_without_csv_provider_but_keeps_temperature(self):
         async with self.storage_lifecycle_fixture() as (_root, url, requests):

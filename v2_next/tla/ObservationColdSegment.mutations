@@ -1,0 +1,88 @@
+mutation boot advances beyond its bounded invocation
+detects TypeOK
+only absent
+-          /\ p' = [p EXCEPT !.pc = "select", !.attempt = @ + 1, !.closing = FALSE,
++          /\ p' = [p EXCEPT !.pc = "select", !.attempt = @ + 2, !.closing = FALSE,
+
+mutation exclusive create rewrites the old historical rows
+detects HistoryPreserved
+only rotate
+-           /\ p' = [p EXCEPT !.disk = Append(@, EmptyFile),
++           /\ p' = [p EXCEPT !.disk = Append([@ EXCEPT ![Last].rows = <<>>], EmptyFile),
+
+mutation select while a retired spool still owns records
+detects NoStrandedRecovery
+only retired-spool
+-            /\ IF OlderSpool \/ p.disk[Last].kind = "nonregular"
++            /\ IF p.disk[Last].kind = "nonregular"
+
+mutation rotate while the active spool retains prior recovery
+detects NoStrandedRecovery
+only rotate
+-              /\ Len(p.disk[Last].spool) = 0
++              /\ TRUE
+
+mutation reserve another file after restarting an empty reservation
+detects ReusesReservedFile
+only rotate
+-              /\ p.disk[Last].kind = "valid"
+-              /\ p.disk[Last].size >= Threshold
++              /\ (p.disk[Last].kind = "empty" \/
++                  (p.disk[Last].kind = "valid" /\ p.disk[Last].size >= Threshold))
+
+mutation live reentry relabels the writer with the canonical file
+detects ActiveBindingSafe
+only rotate
+-            /\ p' = [p EXCEPT !.reentered = TRUE]
++            /\ p' = [p EXCEPT !.reentered = TRUE, !.bound = 1]
+
+mutation accept a bad boundary as initialized
+detects ActiveBindingSafe
+only bad-tail
+-               /\ IF p.disk[p.bound].kind \in {"missing", "empty", "valid"}
++               /\ IF p.disk[p.bound].kind \in {"missing", "empty", "valid", "bad-tail"}
+-                  THEN p' = [p EXCEPT !.disk[p.bound].kind = "valid", !.pc = "ready"]
++                  THEN p' = [p EXCEPT !.pc = "ready"]
+
+mutation acknowledge a journal save without making the row durable
+detects RecordsConserved
+only rotate
+-          /\ p' = [p EXCEPT !.disk[p.bound].spool = Append(@, Head(p.queue)),
+-                            !.queue = Tail(@)]
++          /\ p' = [p EXCEPT !.queue = Tail(@)]
+
+mutation report clean close while admitted work waits
+detects CloseoutHonest
+only rotate
+-                /\ Len(p.queue) = 0 /\ Len(p.disk[p.bound].spool) = 0
++                /\ Len(p.disk[p.bound].spool) = 0
+
+mutation initializer never continues after obtaining its file
+detects BeginSettles
+only absent
+- Initialize == /\ p.pc = "bound"
++ Initialize == /\ FALSE /\ p.pc = "bound"
+
+mutation close verifier never returns from an otherwise settled owner
+detects CloseSettles
+only absent
+- CloseVerify == /\ Ready /\ p.closing
++ CloseVerify == /\ FALSE /\ Ready /\ p.closing
+
+mutation a same-process restart binds the canonical path
+detects RestartKeepsBinding
+only rotate
+-                             !.bound = p.bound, !.target = p.bound, !.reopenedFrom = p.bound,
++                             !.bound = 1, !.target = p.bound, !.reopenedFrom = p.bound,
+
+mutation a failed exclusive creation aborts application startup
+detects SelectionFailureContained
+only create-fault
+-               /\ p' = RefuseSelection
++               /\ p' = [RefuseSelection EXCEPT !.appStartable = FALSE]
+
+mutation an owner with a failed selection still admits records
+detects SelectionFailureContained
+only create-fault
+- Offer == /\ p.pc \in {"bound", "ready"} /\ ~p.closing
++ Offer == /\ (p.pc \in {"bound", "ready"} \/ p.selectionFailed) /\ ~p.closing

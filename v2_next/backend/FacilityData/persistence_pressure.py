@@ -303,6 +303,8 @@ def storage_pressure_report(decision: StoragePressureDecision | None = None,
             "current_storage_availability": ("blocked" if "blocked" in availability
                                              else "available" if availability == {"available"} else "unknown"),
             "pressure_state": decision.state if decision is not None else None,
+            "pressure_reasons": list(decision.reasons) if decision is not None else [],
+            "sampling_failure_count": decision.sampling_failure_count if decision is not None else None,
             "sample_age_seconds": age,
             "pending_recovery": pending_recovery,
             "destinations": destinations}

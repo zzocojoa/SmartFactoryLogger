@@ -1664,6 +1664,7 @@ def validate_spot_observation_fact_manifest(
         failures.append("spot_observation_fact_manifest.path must be populated")
     if fact_path_text and _is_unsafe_relative_path(fact_path_text):
         failures.append("spot_observation_fact_manifest.path must be a safe relative path")
+        return failures, summary
     fact_path = (
         spot_observation_fact_path
         if spot_observation_fact_path is not None

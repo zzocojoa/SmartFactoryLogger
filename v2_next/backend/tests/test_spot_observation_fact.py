@@ -18,12 +18,14 @@ from backend.FacilityData.spot_observation_fact import (
     SPOT_OBSERVATION_FACT_V1_2_1_COLUMNS,
     SPOT_OBSERVATION_FACT_V1_2_1_SCHEMA_VERSION,
     FactPayloadBudgetExceeded,
+    SPOT_OBSERVATION_FACT_FILENAME,
     SpotObservationFactWriter,
     build_spot_observation_fact,
     build_spot_observation_fact_manifest,
     build_spot_observation_key,
     derive_spot_diagnostic_evidence_codes,
     encode_spot_diagnostic_evidence_codes,
+    select_spot_observation_fact_segment,
     _file_sha256_digest,
 )
 from backend.FacilityData.spot_diagnostics import SPOT_DIAGNOSTIC_OUTPUT_FIELDS
@@ -31,6 +33,52 @@ from scripts.validate_csv_v2_shadow import validate_spot_observation_fact_invari
 
 
 class SpotObservationFactTests(unittest.TestCase):
+    def test_large_history_stays_in_place_and_empty_successor_is_reused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            original = Path(tmp) / SPOT_OBSERVATION_FACT_FILENAME
+            self.assertTrue(SpotObservationFactWriter(original).ensure_initialized())
+            original_bytes = original.read_bytes()
+            with patch("backend.FacilityData.spot_observation_fact.FACT_STARTUP_SEGMENT_BYTES", len(original_bytes)):
+                active = select_spot_observation_fact_segment(original)
+                self.assertEqual(active.name, "spot_observation_fact.part-00000001.csv")
+                self.assertEqual(active.read_bytes(), b"")
+                self.assertEqual(select_spot_observation_fact_segment(original), active)
+                self.assertTrue(SpotObservationFactWriter(active).ensure_initialized())
+                self.assertEqual(select_spot_observation_fact_segment(original).name,
+                                 "spot_observation_fact.part-00000002.csv")
+            self.assertEqual(original.read_bytes(), original_bytes)
+            self.assertEqual(active.read_bytes(), original_bytes)
+
+    def test_cold_segment_preserves_recovery_and_unsafe_tail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            original = Path(tmp) / SPOT_OBSERVATION_FACT_FILENAME
+            self.assertTrue(SpotObservationFactWriter(original).ensure_initialized())
+            original_bytes = original.read_bytes()
+            recovery = original.with_name(original.name + ".failed.jsonl")
+            recovery.write_bytes(b"pending\n")
+            with patch("backend.FacilityData.spot_observation_fact.FACT_STARTUP_SEGMENT_BYTES", 1):
+                self.assertEqual(select_spot_observation_fact_segment(original), original)
+                self.assertEqual(recovery.read_bytes(), b"pending\n")
+                recovery.write_bytes(b"")
+                original.write_bytes(original_bytes + b"unterminated")
+                self.assertEqual(select_spot_observation_fact_segment(original), original)
+                self.assertFalse(list(original.parent.glob("*.part-*.csv")))
+                original.write_bytes(original_bytes)
+                active = select_spot_observation_fact_segment(original)
+                recovery.write_bytes(b"recovery after rollback\n")
+                with self.assertRaisesRegex(RuntimeError, "retained recovery"):
+                    select_spot_observation_fact_segment(original)
+            self.assertEqual(active.read_bytes(), b"")
+            self.assertEqual(original.read_bytes(), original_bytes)
+            recovery.write_bytes(b"")
+            self.assertTrue(SpotObservationFactWriter(active).ensure_initialized())
+            with patch("backend.FacilityData.spot_observation_fact.FACT_STARTUP_SEGMENT_BYTES", 1):
+                successor = select_spot_observation_fact_segment(original)
+                active.with_name(active.name + ".failed.jsonl").write_bytes(b"restored recovery\n")
+                with self.assertRaisesRegex(RuntimeError, "retained recovery"):
+                    select_spot_observation_fact_segment(original)
+            self.assertEqual(successor.read_bytes(), b"")
+
     def test_realtime_utf8_reader_keeps_cached_capacity_for_later_wide_rows(self):
         from backend.FacilityData import spot_observation_fact as fact_module
 

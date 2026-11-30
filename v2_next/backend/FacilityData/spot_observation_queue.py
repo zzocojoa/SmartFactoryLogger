@@ -300,7 +300,8 @@ class SpotObservationQueue:
                  *, config_generation: int | None = None,
                  previous_owner: SpotObservationQueue | None = None,
                  configured_path: Path | None = None, destination_path: Path | None = None,
-                 destination_predecessor: SpotObservationQueue | _RetiredFactGeneration | None = None):
+                 destination_predecessor: SpotObservationQueue | _RetiredFactGeneration | None = None,
+                 initialization_error: str | None = None):
         if isinstance(capacity, bool) or capacity <= 0:
             raise ValueError("capacity must be positive")
         self._factory = factory
@@ -381,7 +382,13 @@ class SpotObservationQueue:
         }
         self._admission_binding = FactAdmissionBinding(
             self._state["owner_instance_id"], config_generation, destination_path)
-        if isinstance(destination_predecessor, SpotObservationQueue):
+        if initialization_error is not None:
+            self._worker_failure_count = 1
+            self._state.update(initialization_state="failed", accepting=False,
+                               initialization_failure_count=1, write_failure_count=1,
+                               last_error_code="initialization_failed",
+                               required_file_availability="blocked", required_file_error_type=initialization_error)
+        elif isinstance(destination_predecessor, SpotObservationQueue):
             # A ready predecessor can hand over queued admissions after its
             # thread exits. While recovery is pending, do not fill its shared
             # memory budget with work that cannot run until that recovery ends.
@@ -1235,6 +1242,10 @@ class SpotObservationQueue:
                 source.close()
 
     def _run_owned(self) -> None:
+        # Destination selection can fail before a writer exists. The owner
+        # already reported that failure and sealed its admissions at creation.
+        if self._state["initialization_state"] == "failed":
+            return
         started = time.monotonic()
         try:
             predecessor = self._destination_predecessor

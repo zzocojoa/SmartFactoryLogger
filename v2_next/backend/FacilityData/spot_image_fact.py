@@ -61,6 +61,9 @@ SPOT_IMAGE_FACT_FILENAME = "spot_image_fact.csv"
 SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME = "spot_image_fact_manifest.final.json"
 SPOT_IMAGE_FACT_ROW_BYTE_LIMIT = 1024 * 1024
 SPOT_IMAGE_FACT_DIGEST_BUFFER_BYTES = 4096
+_STARTUP_SCAN_MIN_BYTES = 16 * 1024 * 1024
+_STARTUP_SCAN_BUFFER_BYTES = 256 * 1024
+_SIMPLE_FACT_HEADER = ",".join(SPOT_IMAGE_FACT_COLUMNS).encode("ascii")
 
 _MANAGED_IMAGE_EXTENSIONS = {".jpg", ".png", ".gif", ".bmp", ".webp", ".bin"}
 _SPOT_IMAGE_FACT_FILE_LOCK = threading.RLock()
@@ -148,6 +151,28 @@ def _bounded_fact_rows(
         for row in csv.reader(physical_lines(), strict=True):
             remaining = row_byte_limit
             yield row
+
+
+def _count_simple_fact_rows(block: bytes, header_seen: bool) -> int | None:
+    if not header_seen:
+        block = block.removeprefix(b"\xef\xbb\xbf")
+    if b'"' in block or block.count(b"\r") != block.count(b"\r\n"):
+        return None
+    if not block.isascii():
+        try:
+            block.decode("utf-8")
+        except UnicodeError:
+            return None
+    lines = iter(block.splitlines(keepends=True))
+    if not header_seen and next(lines, b"").rstrip(b"\r\n") != _SIMPLE_FACT_HEADER:
+        return None
+    columns = len(SPOT_IMAGE_FACT_COLUMNS)
+    count = 0
+    for line in lines:
+        if len(line) > SPOT_IMAGE_FACT_ROW_BYTE_LIMIT or line.count(b",") != columns - 1:
+            return None
+        count += 1
+    return count
 
 
 @dataclass(frozen=True, slots=True)
@@ -858,14 +883,21 @@ class SpotImageCaptureWriter:
                 return
             expected_size = identity[2]
             digest = hashlib.sha256()
-            last_byte = self._read_fact_digest(digest, 0, expected_size)
+            row_count = None
+            if expected_size >= _STARTUP_SCAN_MIN_BYTES:
+                last_byte, row_count = self._read_startup_fact(digest, expected_size)
+            else:
+                last_byte = self._read_fact_digest(digest, 0, expected_size)
             if last_byte != b"\n":
                 with _SPOT_IMAGE_FACT_FILE_LOCK:
                     self._mark_fact_append_uncertain()
                 return
             self._fact_digest = digest
             self._fact_has_content = True
-            self._load_fact_row_count()
+            if row_count is None:
+                self._load_fact_row_count()
+            else:
+                self._fact_row_count = row_count
             if self._fact_append_is_uncertain():
                 return
             if self._fact_identity_snapshot() != identity:
@@ -880,6 +912,50 @@ class SpotImageCaptureWriter:
             self._initialization_identity = None
         except (OSError, UnicodeError, csv.Error):
             self._manifest_state_ready = False
+
+    def _read_startup_fact(self, digest: Any, size: int) -> tuple[bytes, int | None]:
+        """Hash and check common unquoted UTF-8 history in one bounded pass.
+
+        Quoted or unusual records still use the full strict CSV reader. The
+        digest always covers the original bytes.
+        """
+        capacity = min(_STARTUP_SCAN_BUFFER_BYTES, size)
+        # At most two blocks of input, including the carried physical line.
+        # Allow for CPython bytes/list overhead even for tiny malformed lines.
+        workspace = 128 * capacity
+        remaining = size
+        carry = b""
+        row_count: int | None = 0
+        header_seen = False
+        last_byte = b""
+        block = b""
+        with self._owned_fact_reader("rb", workspace, "image_fact_read_byte_limit", buffering=0) as handle, \
+                memoryview(bytearray(capacity)) as window:
+            try:
+                self._assert_initial_reader_identity(handle)
+                while remaining:
+                    count = handle.readinto(window[:min(capacity, remaining)])
+                    if not count:
+                        raise OSError("SPOT image fact digest read was truncated")
+                    digest.update(window[:count])
+                    last_byte = bytes(window[count - 1:count])
+                    remaining -= count
+                    if row_count is None:
+                        continue
+                    block = carry + bytes(window[:count])
+                    end = block.rfind(b"\n") + 1
+                    carry = block[end:]
+                    if len(carry) > capacity:
+                        row_count, carry = None, b""
+                        continue
+                    if end:
+                        added = _count_simple_fact_rows(block[:end], header_seen)
+                        row_count = None if added is None else row_count + added
+                        header_seen = True
+                self._assert_initial_reader_identity(handle)
+                return last_byte, row_count if header_seen and not carry else None
+            finally:
+                block = carry = b""
 
     def _fact_file_size(self) -> int:
         try:
