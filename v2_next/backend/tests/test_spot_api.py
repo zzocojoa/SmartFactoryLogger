@@ -3459,9 +3459,11 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             canonical.write_bytes(original)
             segment = canonical.with_name('spot_observation_fact.part-00000001.csv')
             open_file = Path.open
+            rejected_creations = []
 
             def open_except_new_segment(path, mode='r', *args, **kwargs):
-                if mode == 'xb' and path == segment:
+                if mode == 'xb' and path.name == segment.name and path.parent.samefile(segment.parent):
+                    rejected_creations.append(path)
                     raise OSError(errno.ENOSPC, 'synthetic segment creation failure')
                 return open_file(path, mode, *args, **kwargs)
 
@@ -3489,6 +3491,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(refusal.reason, 'initialization_failed')
                 self.assertEqual(owner.snapshot()['accepted_count'], 0)
                 self.assertFalse(await spot_api.stop_spot_poll_loop())
+            self.assertEqual(len(rejected_creations), 1)
             self.assertEqual(canonical.read_bytes(), original)
             self.assertFalse(segment.exists())
 
