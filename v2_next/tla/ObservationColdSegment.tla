@@ -5,10 +5,10 @@ EXTENDS Naturals, FiniteSets, Sequences
    Sources: backend/FacilityData/spot_observation_fact.py:362,668,1372,2275,
    ensure_initialized, _flush_spool, build_spot_observation_fact_manifest and
    select_spot_observation_fact_segment; backend/FacilityData/drivers/
-   spot_api.py:278-345,4556-4601, _observation_owner_for_path,
-   _get_spot_observation_queue and get_spot_observation_fact_manifest_summary;
-   backend/FacilityData/spot_observation_queue.py:885,1237, close and
-   _run_owned; backend/FacilityData/repository.py:1933,
+   spot_api.py:278-365,4556-4601,5358-5445, _observation_owner_for_path,
+   _get_spot_observation_queue, get_spot_observation_fact_manifest_summary
+   and _start_spot_poll_loop; backend/FacilityData/spot_observation_queue.py:
+   __init__, close and _run_owned; backend/FacilityData/repository.py:1933,
    refresh_spot_observation_fact_manifest_for_csv.
 
    A single application process owns a logical directory. Selection and
@@ -31,6 +31,11 @@ EXTENDS Naturals, FiniteSets, Sequences
    A closed manifest names the selected path and its verified row prefix.
    Cross-directory handoff uses the existing destination-owner protocol.
    Reentry models reuse of this directory's stored binding across that handoff.
+   Start after a close represents a new process. Reopen represents a cleanly
+   drained same-process restart with unchanged configuration: it preserves
+   the stored path before any accepted work. A selection fault publishes a
+   failed owner that cannot admit or open a file, while application startup
+   can continue. Serving the health request itself is outside the model.
 
    Attempts, Slots, Items and MaxParts bound this experiment only. Initial
    kinds abstract missing and normal files plus unsafe, unknown and malformed
@@ -60,7 +65,8 @@ Init == p = [pc |-> "off", disk |-> InitialDisk,
              manifests |-> <<>>, attempt |-> 0, bound |-> 0, target |-> 0,
              queue |-> <<>>, nextId |-> IF RetiredSpool THEN 2 ELSE 1,
              lost |-> {}, closing |-> FALSE, reentered |-> FALSE,
-             crash |-> "none", crashPath |-> 0]
+             crash |-> "none", crashPath |-> 0, reopenedFrom |-> 0,
+             selectionFailed |-> FALSE, appStartable |-> FALSE]
 
 Indices == 1..Len(p.disk)
 Last == Len(p.disk)
@@ -76,21 +82,27 @@ Start == /\ p.pc \in {"off", "closed"}
          /\ p.attempt < Attempts
          /\ p' = [p EXCEPT !.pc = "select", !.attempt = @ + 1, !.closing = FALSE,
                            !.bound = 0, !.target = 0, !.reentered = FALSE,
+                           !.reopenedFrom = 0, !.selectionFailed = FALSE, !.appStartable = FALSE,
                            !.crash = IF p.pc = "closed" THEN "none" ELSE @,
                            !.crashPath = IF p.pc = "closed" THEN 0 ELSE @]
+Reopen == /\ p.pc = "closed" /\ p.attempt < Attempts
+          /\ p' = [p EXCEPT !.pc = "bound", !.attempt = @ + 1, !.closing = FALSE,
+                            !.bound = p.bound, !.target = p.bound, !.reopenedFrom = p.bound,
+                            !.reentered = FALSE, !.crash = "none", !.crashPath = 0]
+RefuseSelection == [p EXCEPT !.pc = "manual", !.selectionFailed = TRUE, !.appStartable = TRUE]
 Inspect == /\ p.pc = "select"
            /\ IF OlderSpool \/ p.disk[Last].kind = "nonregular"
-              THEN p' = [p EXCEPT !.pc = "manual"]
+              THEN p' = RefuseSelection
               ELSE p' = [p EXCEPT !.target = IF CanRotate THEN Last + 1 ELSE Last,
                                   !.pc = "chosen"]
 SelectExisting == /\ p.pc = "chosen" /\ p.target = Last
-                  /\ p' = [p EXCEPT !.bound = p.target, !.pc = "bound"]
+                  /\ p' = [p EXCEPT !.bound = p.target, !.pc = "bound", !.appStartable = TRUE]
 Create == /\ p.pc = "chosen" /\ p.target = Last + 1
           /\ p' = [p EXCEPT !.disk = Append(@, EmptyFile),
                             !.frozen = Append(@, p.disk[Last]),
-                            !.bound = p.target, !.pc = "bound"]
+                            !.bound = p.target, !.pc = "bound", !.appStartable = TRUE]
 FailCreate == /\ p.pc = "chosen" /\ p.target = Last + 1 /\ CreateFault
-              /\ p' = [p EXCEPT !.pc = "manual"]
+              /\ p' = RefuseSelection
 Initialize == /\ p.pc = "bound"
               /\ IF p.disk[p.bound].kind \in {"missing", "empty", "valid"}
                  THEN p' = [p EXCEPT !.disk[p.bound].kind = "valid", !.pc = "ready"]
@@ -126,6 +138,7 @@ CloseVerify == /\ Ready /\ p.closing
                                       !.manifests = Append(@, <<p.bound, p.disk[p.bound].rows>>)]
 Crash == /\ (ActivePhase \/ p.pc = "manual")
          /\ p' = [p EXCEPT !.pc = "off", !.queue = <<>>,
+                           !.reopenedFrom = 0, !.selectionFailed = FALSE, !.appStartable = FALSE,
                            !.lost = @ \cup {p.queue[i] : i \in 1..Len(p.queue)},
                            !.crashPath = p.bound,
                            !.crash = CASE p.pc = "chosen" /\ p.target = Last + 1 -> "before-create"
@@ -137,7 +150,7 @@ Crash == /\ (ActivePhase \/ p.pc = "manual")
 Lifecycle == Inspect \/ SelectExisting \/ Create \/ FailCreate \/ Initialize \/ CloseVerify
 Worker == Spool \/ DirectWrite \/ ReplayWrite \/ ReplayRelease
 Done == p.pc \in {"off", "manual", "closed"} /\ UNCHANGED vars
-Next == Start \/ Lifecycle \/ Worker \/ Reenter \/ Offer \/ RequestClose \/ Crash \/ Done
+Next == Start \/ Reopen \/ Lifecycle \/ Worker \/ Reenter \/ Offer \/ RequestClose \/ Crash \/ Done
 Spec == Init /\ [][Next]_vars /\ WF_vars(Lifecycle) /\ WF_vars(Worker)
 
 TypeOK == /\ p.pc \in Phase /\ p.disk \in Seq(File) /\ Len(p.disk) \in 1..MaxParts
@@ -147,6 +160,7 @@ TypeOK == /\ p.pc \in Phase /\ p.disk \in Seq(File) /\ Len(p.disk) \in 1..MaxPar
           /\ p.queue \in Seq(Ids) /\ Len(p.queue) <= Slots /\ p.nextId \in 1..(Items + 1)
           /\ p.lost \subseteq Ids /\ p.closing \in BOOLEAN /\ p.reentered \in BOOLEAN
           /\ p.crash \in CrashPoint /\ p.crashPath \in 0..Last
+          /\ p.reopenedFrom \in 0..Last /\ p.selectionFailed \in BOOLEAN /\ p.appStartable \in BOOLEAN
 HistoryPreserved ==
     /\ \A id \in 1..Len(p.frozen) : p.disk[id] = p.frozen[id]
     /\ \A i \in 1..Len(p.manifests) :
@@ -174,6 +188,9 @@ RecordsConserved ==
 CloseoutHonest == p.pc = "closed" =>
     /\ p.closing /\ Len(p.queue) = 0 /\ Len(p.disk[p.bound].spool) = 0
     /\ Len(p.manifests) > 0 /\ p.manifests[Len(p.manifests)] = <<p.bound, p.disk[p.bound].rows>>
+RestartKeepsBinding == p.reopenedFrom > 0 => p.bound = p.reopenedFrom
+SelectionFailureContained == p.selectionFailed =>
+    /\ p.appStartable /\ p.pc = "manual" /\ p.bound = 0 /\ Len(p.queue) = 0
 BeginSettles == (p.pc \in {"select", "chosen", "bound"}) ~>
                 (p.pc \in {"ready", "manual", "off", "closed"})
 CloseSettles == (p.closing /\ ActivePhase) ~> (p.pc \in {"closed", "manual", "off"})
@@ -196,4 +213,7 @@ HeldForActiveBoundary == p.pc = "manual" /\ p.disk[Last].kind = "bad-tail"
 HeldForStructuralPath == p.pc = "manual" /\ p.disk[Last].kind = "nonregular"
 FailedExclusiveCreate == p.pc = "manual" /\ p.target = Last + 1
 FailedClose == p.pc = "manual" /\ p.closing /\ p.bound > 0 /\ p.disk[p.bound].kind = "valid"
+RestartWritesOnSegment == Ready /\ p.reopenedFrom > 1 /\
+    Len(p.disk[p.bound].rows) > Len(p.manifests[Len(p.manifests)][2])
+CreateFaultKeepsAppStartable == FailedExclusiveCreate /\ p.selectionFailed /\ p.appStartable
 =============================================================================

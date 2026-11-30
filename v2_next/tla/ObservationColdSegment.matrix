@@ -1,5 +1,5 @@
 spec ObservationColdSegment.tla
-check INVARIANTS TypeOK HistoryPreserved NoStrandedRecovery ActiveBindingSafe ReusesReservedFile RecordsConserved CloseoutHonest
+check INVARIANTS TypeOK HistoryPreserved NoStrandedRecovery ActiveBindingSafe ReusesReservedFile RecordsConserved CloseoutHonest RestartKeepsBinding SelectionFailureContained
 check PROPERTIES BeginSettles CloseSettles
 reach NewReady | rotate
 reach ExistingReady | absent
@@ -17,6 +17,8 @@ reach HeldForActiveBoundary | bad-tail
 reach HeldForStructuralPath | nonregular
 reach FailedExclusiveCreate | create-fault
 reach FailedClose | close-fault
+reach RestartWritesOnSegment | rotate
+reach CreateFaultKeepsAppStartable | create-fault
 run rotate | Threshold=1 Slots=1 Items=2 Attempts=2 MaxParts=3 Legacy="valid" RetiredSpool=FALSE CreateFault=FALSE CloseFault=FALSE
 run write | Threshold=2 Slots=2 Items=3 Attempts=2 MaxParts=3 Legacy="valid" RetiredSpool=FALSE CreateFault=FALSE CloseFault=FALSE
 run absent | Threshold=2 Slots=1 Items=0 Attempts=1 MaxParts=1 Legacy="missing" RetiredSpool=FALSE CreateFault=FALSE CloseFault=FALSE

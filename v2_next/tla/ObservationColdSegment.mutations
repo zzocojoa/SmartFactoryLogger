@@ -68,3 +68,21 @@ detects CloseSettles
 only absent
 - CloseVerify == /\ Ready /\ p.closing
 + CloseVerify == /\ FALSE /\ Ready /\ p.closing
+
+mutation a same-process restart binds the canonical path
+detects RestartKeepsBinding
+only rotate
+-                             !.bound = p.bound, !.target = p.bound, !.reopenedFrom = p.bound,
++                             !.bound = 1, !.target = p.bound, !.reopenedFrom = p.bound,
+
+mutation a failed exclusive creation aborts application startup
+detects SelectionFailureContained
+only create-fault
+-               /\ p' = RefuseSelection
++               /\ p' = [RefuseSelection EXCEPT !.appStartable = FALSE]
+
+mutation an owner with a failed selection still admits records
+detects SelectionFailureContained
+only create-fault
+- Offer == /\ p.pc \in {"bound", "ready"} /\ ~p.closing
++ Offer == /\ (p.pc \in {"bound", "ready"} \/ p.selectionFailed) /\ ~p.closing

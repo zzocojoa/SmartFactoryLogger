@@ -314,24 +314,39 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
                 if sum(1 for _ in previous_owner.active_owners()) >= FACT_DESTINATION_OWNER_LIMIT:
                     previous_owner.defer_destination(canonical_path)
                     raise FactDestinationLimit(previous_owner)
-            destination_predecessor = (_observation_owner_for_path(previous_owner.owners(), canonical_path)
-                                       if previous_owner is not None else None)
+            destination_predecessor = (_observation_owner_for_path(
+                (owner for owner in previous_owner.owners() if owner.destination_path is not None), canonical_path,
+            ) if previous_owner is not None else None)
             # The closure owns one writer. A late initialization from an older
             # generation cannot borrow or replace the new generation's writer.
             initial_writer = _spot_observation_fact_writer if previous_owner is None else None
+            cached_path = _spot_observation_queue_path or canonical_path
+            if initial_writer is not None and not _observation_fact_path_matches(
+                cached_path.with_name(canonical_path.name), canonical_path
+            ):
+                initial_writer = None
+            initialization_error = None
             if destination_predecessor is not None:
                 expected_path = destination_predecessor.destination_path
                 if expected_path is None:
                     raise RuntimeError("observation predecessor does not have a bound path")
             elif initial_writer is not None:
-                expected_path = canonical_path
+                expected_path = cached_path
             else:
-                expected_path = select_spot_observation_fact_segment(canonical_path)
+                try:
+                    expected_path = select_spot_observation_fact_segment(canonical_path)
+                except (OSError, RuntimeError) as error:
+                    # Keep health available without opening the canonical file
+                    # as a fallback or accepting records for an unbound segment.
+                    expected_path = None
+                    initialization_error = type(error).__name__
             _spot_observation_queue_path = expected_path
             _spot_observation_storage_generation += 1
             generation = _spot_observation_storage_generation
             def create_writer():
                 global _spot_observation_fact_writer
+                if expected_path is None:
+                    raise RuntimeError("observation fact destination is unbound")
                 writer = initial_writer
                 if writer is None:
                     writer = SpotObservationFactWriter(expected_path, defer_initial_read=True)
@@ -346,7 +361,8 @@ def _get_spot_observation_queue() -> SpotObservationQueue:
             _spot_observation_queue = SpotObservationQueue(
                 create_writer, config_generation=generation,
                 previous_owner=previous_owner, configured_path=configured_path,
-                destination_path=expected_path, destination_predecessor=destination_predecessor)
+                destination_path=expected_path, destination_predecessor=destination_predecessor,
+                initialization_error=initialization_error)
             return _spot_observation_queue
         return previous_owner
 
