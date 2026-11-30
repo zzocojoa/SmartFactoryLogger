@@ -282,6 +282,8 @@ class StoragePressureTests(unittest.TestCase):
             self.assertIn("sampling_stale", monitor.snapshot().reasons)
             report = monitor.report()
             self.assertEqual(report["current_storage_availability"], "unknown")
+            self.assertEqual(report["pressure_reasons"], ["sampling_stale"])
+            self.assertEqual(report["sampling_failure_count"], 0)
             self.assertIsNone(report["pending_recovery"])
             self.assertEqual(report["destinations"], [])
             self.assertFalse(monitor.start())
