@@ -19,6 +19,7 @@ from queue import Empty, Queue
 from typing import Callable, Mapping, Protocol
 from urllib.parse import SplitResult, urljoin, urlsplit
 
+from backend.Observability import spot_device_timing as device_timing
 from backend.FacilityData.drivers.spot_port_quarantine import (
     POOL_CAPACITY,
     QUARANTINE_SECONDS,
@@ -134,6 +135,7 @@ class SpotHttpRequest:
     max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES
     read_response_body: bool = True
     correlation_id: str | None = None
+    timing_scope: tuple[int, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -242,6 +244,7 @@ class _DaemonSingleWorker:
         with self._state_lock:
             if not self._accepting:
                 raise RuntimeError("SPOT HTTP worker is closed")
+            device_timing.mark(request.timing_scope, 'queued')
             self._queue.put(_WorkItem(future=future, request=request))
         return future
 
@@ -297,14 +300,17 @@ class _DaemonSingleWorker:
             with self._state_lock:
                 self._current_future = future
             try:
+                device_timing.mark(item.request.timing_scope, 'worker_start')
                 result = self._handler(item.request)
             except BaseException as exc:
                 try:
+                    device_timing.mark(item.request.timing_scope, 'worker_failed')
                     future.set_exception(exc)
                 except InvalidStateError:
                     pass
             else:
                 try:
+                    device_timing.mark(item.request.timing_scope, 'worker_done')
                     future.set_result(result)
                 except InvalidStateError:
                     pass
@@ -429,7 +435,9 @@ class SpotHttpTransport:
         future = self._submit_request(request)
         wrapped = asyncio.wrap_future(future)
         try:
-            return await asyncio.shield(wrapped)
+            response = await asyncio.shield(wrapped)
+            device_timing.mark(request.timing_scope, 'loop_resume')
+            return response
         except asyncio.CancelledError as exc:
             self._record_request_event(request, state="caller_cancelled", exception=exc)
             future.add_done_callback(
@@ -803,7 +811,9 @@ class SpotHttpTransport:
     def _request_with_bind_retries(self, request: SpotHttpRequest) -> SpotHttpResponse:
         parts, host, port, origin_form = self._parse_url(request.url)
         for attempt in range(self._bind_retry_limit):
+            device_timing.mark(request.timing_scope, 'lease_try')
             lease = self._pool.acquire()
+            device_timing.mark(request.timing_scope, 'lease_acquired')
             connection: _Connection | None = None
             upstream: http.client.HTTPResponse | None = None
             response_deadline_token: int | None = None
@@ -821,7 +831,9 @@ class SpotHttpTransport:
                     ("", lease.port),
                 )
                 self._register_connection(connection)
+                device_timing.mark(request.timing_scope, 'connect_start')
                 connection.connect()
+                device_timing.mark(request.timing_scope, 'connect_end')
                 request_phase = "response"
                 if connection.sock is not None:
                     connection.sock.settimeout(request.read_timeout_sec)
@@ -842,7 +854,9 @@ class SpotHttpTransport:
                 # that ownership transfer so the watchdog never depends on
                 # HTTPResponse's private fp/raw implementation layout.
                 response_socket = connection.sock
+                device_timing.mark(request.timing_scope, 'request_sent')
                 upstream = connection.getresponse()
+                device_timing.mark(request.timing_scope, 'headers_read')
                 response_target = _ConnectionInterruptTarget(
                     connection=connection,
                     response_socket=response_socket,
@@ -875,6 +889,7 @@ class SpotHttpTransport:
                     raise SpotTransportReadTimeout(
                         "SPOT transport response deadline expired"
                     )
+                device_timing.mark(request.timing_scope, 'body_read')
                 headers = {key.lower(): value for key, value in raw_headers}
                 return SpotHttpResponse(
                     status_code=int(upstream.status),

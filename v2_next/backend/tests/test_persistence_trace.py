@@ -15,6 +15,83 @@ from backend.FacilityData.persistence_pressure import StoragePressureController,
 
 
 class PersistenceTraceTests(unittest.TestCase):
+    def test_first_probe_publishes_pending_trace_once_and_keeps_next_batch_deadline(self):
+        clock = [10.0]
+        with tempfile.TemporaryDirectory() as folder:
+            writer = PersistenceTraceWriter(Path(folder), "startup", clock=lambda: clock[0])
+            writer.append({"kind": "first"})
+            self.assertTrue(writer.flush())
+            self.assertEqual(writer.snapshot()["pending_records"], 1)
+            writer.probe_storage()
+            state = writer.snapshot()
+            self.assertEqual(state["current_storage_availability"], "available")
+            self.assertEqual(state["availability_scope"], "last_trace_publication")
+            self.assertEqual(state["committed_segment_seq"], 1)
+            writer.append({"kind": "next"})
+            writer.probe_storage()
+            self.assertTrue(writer.flush())
+            self.assertEqual(writer.snapshot()["pending_records"], 1)
+            self.assertEqual(writer.snapshot()["stage_due_monotonic"], 11.0)
+            clock[0] = 11.0
+            self.assertTrue(writer.flush())
+            files = sorted(writer.root.glob("*.trace.jsonl"))
+            self.assertEqual(len(files), 2)
+            self.assertEqual([json.loads(path.read_bytes().splitlines()[-1])["kind"] for path in files],
+                             ["first", "next"])
+
+    def test_first_probe_cannot_bypass_failed_publication_retry(self):
+        clock = [10.0]
+        with tempfile.TemporaryDirectory() as folder:
+            writer = PersistenceTraceWriter(Path(folder), "retry", clock=lambda: clock[0])
+            writer.append({"kind": "first"})
+            with patch.object(writer, "_publish", side_effect=OSError("not ready")) as publish:
+                writer.probe_storage()
+                clock[0] = 10.99
+                writer.probe_storage()
+                self.assertFalse(writer.flush(force=True))
+                self.assertEqual(publish.call_count, 1)
+            state = writer.snapshot()
+            self.assertEqual(state["pending_recovery"], 1)
+            self.assertEqual(state["current_storage_availability"], "blocked")
+            self.assertEqual(state["next_retry_monotonic"], 11.0)
+            clock[0] = 11.0
+            self.assertTrue(writer.flush())
+            self.assertEqual(writer.snapshot()["committed_segment_seq"], 1)
+            self.assertEqual(writer.snapshot()["pending_recovery"], 0)
+            self.assertEqual(len(list(writer.root.glob("*.trace.jsonl"))), 1)
+
+    def test_first_probe_does_not_accept_unverified_bytes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            writer = PersistenceTraceWriter(Path(folder), "mismatch", clock=lambda: 10.0)
+            writer.append({"kind": "first"})
+            with patch.object(writer, "_matches", return_value=False):
+                writer.probe_storage()
+            writer.probe_storage()
+            self.assertFalse(writer.flush(force=True))
+            state = writer.snapshot()
+            self.assertTrue(state["manual_recovery_required"])
+            self.assertEqual(state["current_storage_availability"], "blocked")
+            self.assertEqual(state["pending_records"], 1)
+            self.assertEqual(state["committed_segment_seq"], 0)
+
+    def test_first_probe_cannot_force_next_segment_if_other_writer_wins(self):
+        with tempfile.TemporaryDirectory() as folder:
+            writer = PersistenceTraceWriter(Path(folder), "race", clock=lambda: 10.0)
+            writer.append({"kind": "first"})
+            flush = writer.flush
+
+            def competing_flush(**kwargs):
+                self.assertTrue(flush())
+                self.assertEqual(writer.snapshot()["committed_segment_seq"], 1)
+                writer.append({"kind": "next"})
+                return flush(**kwargs)
+
+            with patch.object(writer, "flush", side_effect=competing_flush):
+                writer.probe_storage()
+            self.assertEqual(writer.snapshot()["committed_segment_seq"], 1)
+            self.assertEqual(writer.snapshot()["pending_records"], 1)
+            self.assertEqual(writer.snapshot()["stage_due_monotonic"], 11.0)
+
     def test_live_trace_probe_has_pressure_stage_clocks(self):
         clock = [100.0]
         entered, release = threading.Event(), threading.Event()
@@ -570,6 +647,18 @@ class PersistenceTraceTests(unittest.TestCase):
             self.assertEqual(result["issues"], [])
             self.assertEqual(result["data_integrity_status"], "NOT_EVALUATED")
             self.assertEqual(path.read_bytes(), original)
+            with self.subTest(issue="unexpected_trace_segment_header"):
+                next_header = json.dumps({**json.loads(header), "segment_id": 2}).encode("utf-8") + b"\n"
+                second = Path(folder) / "second.trace.jsonl"
+                second.write_bytes(next_header + stop + summary)
+                path.write_bytes(header + start + admission + data)
+                split = validate_csv_persistence_trace([path, second])
+                self.assertEqual(split["issues"], [])
+                path.write_bytes(path.read_bytes() + second.read_bytes())
+                joined = validate_csv_persistence_trace([path])
+                self.assertEqual(joined["status"], "INCOMPLETE")
+                self.assertIn("unexpected_trace_segment_header", joined["issues"])
+                self.assertEqual(joined["record_count"], split["record_count"])
             valid_summary = json.loads(summary)
             total_cases = [
                 ({"accepted_count": True}, "invalid_admission_totals"),

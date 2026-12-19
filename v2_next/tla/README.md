@@ -6,10 +6,19 @@ U04 8.3의 온도·이미지 필수 출력 모델과 관련 산술 증명을 다
 모델의 소스 좌표와 가정은 각 모델 헤더, 의도적 오류 목록은 각 `.mutations` 파일을 따른다.
 여기서 모델 검사·산술 증명·실제 Python 시험의 범위를 구분한다.
 
+이미지 원장 압축(작업 17.6) 검증은 다음 두 모델을 사용한다.
+
+| 대상 | 확인하는 속성 | 경계와 한계 |
+|---|---|---|
+| [ImageArchivePublication](ImageArchivePublication.tla) · [행렬](ImageArchivePublication.matrix) | 확인된 봉인 part와 품질 검토, 압축·복원 검증을 게시 경계에서 유지하며, 중단·중복 실행·사본 조회 중 원본과 논리 이력을 보존한다. | 1개 대표 part 및 1–3개 worker, OS 비차단 lease 및 SQLite DELETE 저널을 가정한다. 실제 압축 바이트, 저장 타이밍 및 전원 차단 내구성은 별도 시험한다. |
+| [ImageArchiveRetirement](ImageArchiveRetirement.tla) · [행렬](ImageArchiveRetirement.matrix) | 원본 처분 전에 승인과 pending 증빙을 기록하며 확인된 압축본만 기존 논리 이력으로 판정한다. 중단 복구는 새 삭제 없이 원본 보존 또는 압축 확인으로 정리한다. | 1개 대표 part, 1회 처분·복구·live 요청과 제한된 read lease, Windows handle 기반 처분을 가정한다. 실제 반복 강제 종료·파일 변조·성능은 구현 시험에서 검증한다. |
+
 ## 검증 대상과 범위
 
 | 대상 | 확인하는 속성 | 경계와 한계 |
 |---|---|---|
+| [ImageIntervalReceiptDeadline](ImageIntervalReceiptDeadline.tla) · [행렬](ImageIntervalReceiptDeadline.matrix) | 기존 저장 제외 범위의 예정 마감을 유지하고, 미결 취득 또는 정상 출력 준비만으로 조기 확정하지 않으며, 원래 frame의 내구 확인 뒤에만 증거를 인정한다. | staged head 하나, 후속 취득 하나, 두 출력 sink, 한 번의 trace 재시도 또는 수동 복구. 실제 Windows 동기화·시각·후속 frame·전체 저장 결과는 구현 시험으로 확인한다. |
+| [GracefulShutdownRetry](GracefulShutdownRetry.tla) · [행렬](GracefulShutdownRetry.matrix) | 같은 소유 세대에 요청을 재전송하며, 응답 유실과 대기 중 마감 기한에서 강제 종료를 금지하고, 동시에 하나의 정상 마감만 실행되며 실제 무신호 exit0인 close만 성공으로 확인한다. | 하나의 종료 시도·자식·리스너와 실제 재시도 한도(시간 초과3회·접속 거절30회)를 포함한다. 지연 전달은 제한된 상태로 모델링하며 타이머의 실제 시간, 세대 헤더를 생략한 별도 클라이언트, 예외로 끝난 서버 작업 및 운영 파일 내용의 검증은 별도다. |
 | [TemperatureOutputHandover](TemperatureOutputHandover.tla) · [행렬](TemperatureOutputHandover.matrix) | 원래 온도 관측과 owner의 필수 출력 의무가 유지되고, 데이터/복구/증거 전달이 중복되거나 미완료 상태가 정상 종료로 바뀌지 않는지 확인한다. 호출 반환과 drain의 진행도 검사한다. | 행렬의 0–5개 관측·1–3개 source, 작은 용량 경계와 Queue256/Receipt2000/Segment1000 조건을 유지한다. 유한 입력·지정 fairness·일시적 I/O 회복 등 헤더의 가정이 적용된다. 영구 증거 거절은 미완료 반환으로 관리한다. CSV/JSON/해시 구현·실제 파일 동일성·실제 시간 상한은 별도다. |
 | [ImageOutputHandover](ImageOutputHandover.tla) · [행렬](ImageOutputHandover.matrix) | 한 번의 원래 취득이 JPEG/fact 두 의무를 유지하며, 부분 성공·재시도·source 교체·게시 실패·종료에서도 본문과 결과의 소유권을 보존하는지 확인한다. | 0–5개 취득·최대3개 논리 source 구간·물리 native worker1개와 초기 warm box를 모델링한다.128 task/2000 receipt 경계는 명시한 opaque prefix 투영이다. 실제128개 본문을 모두 열거한 검사나 실제 JPEG/파일시스템 증명으로 확대하지 않는다. |
 | [ImageGenerationCloseout](ImageGenerationCloseout.tla) · [행렬](ImageGenerationCloseout.matrix) | 이미지 저장 작업이 끝나야 최종 기록을 준비하며, 준비한 기록의 종료 시도·저장 위치·파일 버전이 다시 확인된 경우에만 게시하는지 검사한다. 대기 작업과 준비한 마감 기록이 언젠가 처리되는지도 확인한다. | 저장 위치 1–2개·저장 0–3건·종료 시도 최대 2회·외부 파일 교체 최대 1회다. 저장과 마감 I/O가 끝난다는 가정이 있으며 실제 파일시스템 동작과 저장 오류는 native 시험에서 별도로 확인한다. |

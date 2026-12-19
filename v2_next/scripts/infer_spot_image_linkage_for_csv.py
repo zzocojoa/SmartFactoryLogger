@@ -9,6 +9,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+from backend.FacilityData.spot_image_history import closed_history, expects_history
 from backend.FacilityData.spot_image_linkage_fact import (
     SPOT_IMAGE_LINKAGE_FACT_FILENAME,
     SPOT_IMAGE_LINKAGE_REPORT_FILENAME,
@@ -25,6 +26,15 @@ def infer_spot_image_linkage_from_csv(
     report_output_path: Path,
     metadata_path: Path | None = None,
 ) -> tuple[list[dict[str, str]], dict]:
+    sidecar = metadata_path or input_path.with_suffix(".metadata.json")
+    if sidecar.exists():
+        metadata = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+        history = closed_history(spot_image_fact_path)
+        if expects_history(metadata) and not history:
+            raise ValueError("missing segmented image history for this CSV")
+        manifest = metadata.get("spot_image_fact_manifest")
+        if history and isinstance(manifest, dict):
+            history.confirm_manifest(manifest)
     facts, report = write_spot_image_linkage_artifacts(
         source_csv_path=input_path,
         spot_image_fact_path=spot_image_fact_path,
@@ -32,7 +42,7 @@ def infer_spot_image_linkage_from_csv(
         report_output_path=report_output_path,
     )
     update_spot_image_linkage_fact_manifest(
-        metadata_path or input_path.with_suffix(".metadata.json"),
+        sidecar,
         input_path=input_path,
         spot_image_fact_path=spot_image_fact_path,
         fact_output_path=fact_output_path,

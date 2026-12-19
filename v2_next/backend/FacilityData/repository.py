@@ -21,6 +21,13 @@ from pydantic import ValidationError
 
 from .. import config
 from .. import constants
+from backend.Observability.csv_lock_trace import (
+    csv_admission_detail,
+    csv_admission_queue,
+    observed_csv_lock,
+    put_csv_admission,
+)
+from backend.Observability.health_detail import detail_lock
 from backend.FacilityData.changeover_candidate_resolution_fact import (
     CHANGEOVER_CANDIDATE_RESOLUTION_FACT_FILENAME,
     PROCESS_PHASE_EVENT_FACT_FILENAME,
@@ -30,7 +37,8 @@ from backend.FacilityData.changeover_candidate_resolution_fact import (
 from backend.FacilityData.schemas import FactoryData
 from backend.FacilityData.metadata_publication import MetadataFile
 from backend.FacilityData.persistence_payload import (
-    PayloadBudgetExceeded, csv_parser_field_limit, csv_record_sizes, decoded_string_bytes, encode_json_payload, prepare_json_payload,
+    NativeCsvSizingError, PayloadBudgetExceeded, csv_parser_field_limit, csv_record_sizes,
+    decoded_string_bytes, encode_json_payload, prepare_json_payload,
 )
 from backend.FacilityData.persistence_pressure import StoragePressureSample, storage_output_counts
 from backend.FacilityData.persistence_outcomes import (
@@ -38,6 +46,7 @@ from backend.FacilityData.persistence_outcomes import (
 )
 from backend.FacilityData.persistence_trace import (
     AdmissionRejectionLedger, PersistenceTraceWriter, TRACE_SEGMENT_BYTE_LIMIT, TRACE_SEGMENT_RECORD_LIMIT,
+    create_persistence_trace_writer,
 )
 from backend.FacilityData.spot_observation import (
     SPOT_INVALID_SENTINEL_MEANINGS,
@@ -378,7 +387,7 @@ def _image_manifest_content_capacity(log_path: Path, raw_capture_path: str) -> i
     log_chars = max(1, sum(len(part) + 1 for part in log_path.parts))
     capture_chars = max(len(raw_capture_path), len("spot_images"))
     return 4 * (len(raw_capture_path) + 2 * (log_chars + 1)
-                + capture_chars + len(SPOT_IMAGE_FACT_FILENAME)) + 128 + 8
+                + capture_chars + len("spot_image_fact.part-00000000.csv")) + 128 + 8 + 64
 
 
 class CSVOutputBudgetExceeded(RuntimeError):
@@ -556,7 +565,7 @@ class CSVLoggerService:
     def __init__(self, *, require_runtime_manifest_state: bool = False) -> None:
         self.running = False
         self.thread: Optional[threading.Thread] = None
-        self.queue: queue.Queue[Optional[CSVEventEnvelope]] = queue.Queue(maxsize=CSV_PENDING_EVENT_LIMIT)
+        self.queue: queue.Queue[Optional[CSVEventEnvelope]] = csv_admission_queue(CSV_PENDING_EVENT_LIMIT)
         self._pending_events: dict[int, tuple[CSVEventEnvelope, set[str]]] = {}
         self._csv_admission_tokens: dict[int, int] = {}
         self._pending_row_events: dict[int, tuple[list, int, str]] = {}
@@ -606,6 +615,7 @@ class CSVLoggerService:
         self._pending_csv_failure_evidence: dict[tuple[int, str], tuple[str, Optional[int]]] = {}
         self.logger = logging.getLogger("SmartFactoryLoggerV2")
         self._config_lock = threading.Lock()
+        self._status_config_lock = threading.Lock()
         self._config_version = 0
         self._writer_context = threading.local()
         # CSV data logs path (User configured)
@@ -628,6 +638,7 @@ class CSVLoggerService:
         self._active_v2_contract: Optional[V2CsvContract] = None
         self._ensure_csv_writer_enabled()
         self.csv_header = self._parse_header(config.CSV_HEADER)
+        self._status_config = self._capture_write_config_locked()
         self._logpath_warned = False
         self._buffer_size = 0
         self._last_batch_size = 0
@@ -639,6 +650,7 @@ class CSVLoggerService:
         self._last_write_at: Optional[float] = None
         self._payload_bytes_ema: Optional[float] = None
         self._runtime_lock = threading.Lock()
+        self._storage_failure_counts_lock = threading.Lock()
         self._csv_next_flush_monotonic: Optional[float] = None
         self._lifecycle_lock = threading.Lock()
         self._sample_seq = 0
@@ -710,7 +722,7 @@ class CSVLoggerService:
                 self._persistence_trace.snapshot()["pending_records"] or self._trace_boundary_failed
             ):
                 raise RuntimeError("CSV trace evidence remains unresolved for the previous generation.")
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "start", 714):
                 if self._csv_manual_recovery_required or self._uncertain_csv_paths or self._unclosed_csv_handles:
                     raise RuntimeError("CSV file state requires manual recovery before restart.")
                 if self._pending_events:
@@ -744,7 +756,7 @@ class CSVLoggerService:
             self._finalize_spot_image_manifest_on_stop = True
             self._finalize_spot_observation_manifest_on_stop = True
             self._allow_spot_observation_late_drain_on_stop = False
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "start", 748):
                 self._csv_next_flush_monotonic = time.monotonic() + CSV_FLUSH_INTERVAL_SECONDS
                 self._csv_storage_probes.clear()
                 self._csv_probe_files.clear()
@@ -781,7 +793,7 @@ class CSVLoggerService:
                 # Admission uses the same lifecycle lock; later CLOSED requests
                 # must not extend this producer generation's observed interval.
                 self._trace_stop_seq = self._producer_seq
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "stop", 785):
                     self._admission_ledger.close(self._producer_seq)
                 self.running = False
                 try:
@@ -802,10 +814,10 @@ class CSVLoggerService:
                         self.thread = None
             else:
                 flush_succeeded = False
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "stop", 806):
                 return (stopped and flush_succeeded and not self._csv_metadata_read_failures
                         and not self._csv_prefix_read_failures)
-        with self._lifecycle_lock, self._runtime_lock:
+        with self._lifecycle_lock, observed_csv_lock(self._runtime_lock, "runtime", "stop", 809):
             if self._csv_metadata_read_failures or self._csv_prefix_read_failures:
                 return False
             if self._shutdown_flush_succeeded is None:
@@ -814,10 +826,10 @@ class CSVLoggerService:
 
     def enqueue_detailed(self, data: FactoryData) -> dict[str, Any]:
         now = time.time()
-        with self._lifecycle_lock, self._config_lock:
+        with self._lifecycle_lock, observed_csv_lock(self._config_lock, "config", "enqueue_detailed", 818):
             result = self._admit_csv_locked(data, now)
             if self.running:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "enqueue_detailed", 821):
                     if (result["status"] not in ("ACCEPTED", "DISABLED") and self._persistence_trace is None
                             and self._trace_requested_settings is None):
                         self._trace_requested_settings = self._capture_write_config_locked()
@@ -841,7 +853,7 @@ class CSVLoggerService:
             return {**result, "status": "REJECTED_CLOSED", "reason": "persistence_closed"}
         if not write_config.auto_save:
             return {**result, "status": "DISABLED", "reason": "auto_save_disabled"}
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_admit_csv_locked", 845):
             if self._csv_manual_recovery_required:
                 self._drop_count += 1
                 self._last_drop_at = now
@@ -850,7 +862,7 @@ class CSVLoggerService:
         trace = self._persistence_trace
         blocked_reason = trace.snapshot()["admission_blocked_reason"] if trace is not None else None
         if blocked_reason is not None:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_admit_csv_locked", 854):
                 self._drop_count += 1
                 self._last_drop_at = now
             status = "REJECTED_UNAVAILABLE" if blocked_reason == "trace_manual_recovery" else "REJECTED_LIMIT"
@@ -862,7 +874,7 @@ class CSVLoggerService:
         try:
             try:
                 header_workspace = write_config.header_workspace_bytes
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_admit_csv_locked", 866):
                     available = (CSV_PENDING_PAYLOAD_BYTE_LIMIT - self._pending_source_payload_bytes
                                  - self._pending_processing_payload_bytes - header_workspace)
                 # Include internal clock/provenance fields. Default JSON
@@ -873,7 +885,7 @@ class CSVLoggerService:
                 # the joined text and UTF-8 output coexist. Reserve the
                 # larger phase, including wide Unicode text storage.
                 required_bytes = max(2 * text_bytes, encoded_size + text_bytes)
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_admit_csv_locked", 877):
                     if (self._pending_source_payload_bytes + self._pending_processing_payload_bytes
                             + required_bytes + header_workspace > CSV_PENDING_PAYLOAD_BYTE_LIMIT):
                         raise PayloadBudgetExceeded
@@ -887,7 +899,7 @@ class CSVLoggerService:
                 payload_bytes = self._estimate_factory_data_bytes(FactoryData.model_construct(**snapshot))
                 payload = encode_json_payload(snapshot, sort_keys=True, compact=True)
             except PayloadBudgetExceeded:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_admit_csv_locked", 891):
                     self._drop_count += 1
                     self._last_drop_at = now
                 return {**result, "status": "REJECTED_LIMIT", "reason": "pending_byte_limit"}
@@ -895,7 +907,9 @@ class CSVLoggerService:
                 return {**result, "status": "INVALID", "reason": "snapshot_serialization_failed"}
             result["source_payload_hash"] = hashlib.sha256(payload).hexdigest()
             snapshot = None
-            with self._runtime_lock:
+            admission_detail = csv_admission_detail()
+            with observed_csv_lock(self._runtime_lock, "runtime", "_admit_csv_locked", 899,
+                                   detail=admission_detail):
                 queue_limit = self.queue.maxsize
                 pending_limit = min(queue_limit, CSV_PENDING_EVENT_LIMIT) if queue_limit > 0 else CSV_PENDING_EVENT_LIMIT
                 if self.queue.full():
@@ -918,7 +932,7 @@ class CSVLoggerService:
                                             payload, result["source_payload_hash"], write_config, characters * width,
                                             enqueued_at, due_at, clock_domain_id())
                 try:
-                    self.queue.put_nowait(envelope)
+                    put_csv_admission(self.queue, envelope, admission_detail)
                 except queue.Full:
                     self._drop_count += 1
                     self._last_drop_at = now
@@ -935,11 +949,13 @@ class CSVLoggerService:
                     self._payload_bytes_ema = float(payload_bytes)
                 else:
                     self._payload_bytes_ema = (self._payload_bytes_ema * 0.8) + (float(payload_bytes) * 0.2)
+                if admission_detail is not None:
+                    admission_detail.mark("accounting_end")
             return result
         finally:
             payload = envelope = snapshot = None
             if reserved_bytes:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_admit_csv_locked", 943):
                     self._pending_processing_payload_bytes -= reserved_bytes
 
     def enqueue(self, data: FactoryData) -> None:
@@ -949,12 +965,12 @@ class CSVLoggerService:
             self.logger.warning("CSV persistence rejected an event.", extra=result)
 
     def _bind_pending_row(self, row: list, envelope: CSVEventEnvelope, sink: str) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_bind_pending_row", 953):
             # Retain the row itself: an id must not be reused while its binding exists.
             self._pending_row_events[id(row)] = (row, envelope.producer_seq, sink)
 
     def _complete_pending_rows(self, rows: list[Tuple[list, datetime]], sink: str) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_complete_pending_rows", 958):
             for row, _ in rows:
                 location = self._pending_csv_locations.pop(id(row), None)
                 if location is not None:
@@ -977,7 +993,7 @@ class CSVLoggerService:
     def _decode_csv_event(self, envelope: CSVEventEnvelope) -> Optional[FactoryData]:
         sequence = envelope.producer_seq
         reservation = 2 * envelope.text_storage_bytes
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_decode_csv_event", 981):
             available = (CSV_PENDING_PAYLOAD_BYTE_LIMIT - self._pending_source_payload_bytes
                          - self._pending_processing_payload_bytes - envelope.write_config.header_workspace_bytes)
             if reservation > available:
@@ -1002,7 +1018,7 @@ class CSVLoggerService:
         retained = decoded_string_bytes(data.__dict__, identities)
         if retained > reservation:
             raise RuntimeError("CSV decoded strings exceeded their reserved bound")
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_decode_csv_event", 1006):
             self._pending_processing_payload_bytes -= reservation - retained
             self._pending_decoded_payloads[sequence] = (retained, identities)
         self._writer_context.decoded_sequence = sequence
@@ -1010,7 +1026,7 @@ class CSVLoggerService:
 
     @contextmanager
     def _reserve_csv_output(self, size: int, *, probe: Optional[tuple[int, str, Path]] = None) -> Iterator[None]:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_reserve_csv_output", 1014):
             if (self._pending_source_payload_bytes + self._pending_processing_payload_bytes
                     + size > CSV_PENDING_PAYLOAD_BYTE_LIMIT):
                 raise CSVOutputBudgetExceeded("csv_output_byte_limit")
@@ -1021,7 +1037,7 @@ class CSVLoggerService:
         try:
             yield
         finally:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_reserve_csv_output", 1025):
                 self._pending_processing_payload_bytes -= size
                 if probe:
                     self._csv_probe_workspace_bytes -= size
@@ -1029,9 +1045,10 @@ class CSVLoggerService:
 
     def _record_csv_processing_failure(self, envelope: CSVEventEnvelope, reason: str,
                                        sink: Optional[str] = None) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_record_csv_processing_failure", 1033):
             if envelope.producer_seq not in self._failed_pending_sequences:
-                self._processing_failure_count += 1
+                with self._storage_failure_counts_lock:
+                    self._processing_failure_count += 1
                 self._failed_pending_sequences.add(envelope.producer_seq)
             self._last_processing_failure_seq = envelope.producer_seq
             self._last_processing_failure_reason = reason
@@ -1057,7 +1074,7 @@ class CSVLoggerService:
     def _finish_csv_decode(self, sequence: Optional[int]) -> None:
         """Call only after dropping decoded-item and local row references."""
         self._writer_context.decoded_sequence = None
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_finish_csv_decode", 1061):
             # Bound rows retain their copies; discard temporary-only copies
             # before returning any string reservation. Keeping them until here
             # prevents their identities from being reused during row building.
@@ -1108,11 +1125,15 @@ class CSVLoggerService:
         settings = getattr(self._writer_context, "settings", None)
         if settings is not None:
             return settings
-        with self._config_lock:
+        with detail_lock("csv_settings_lock", observed_csv_lock(self._config_lock, "config", "_write_settings", 1112)):
             return self._capture_write_config_locked()
 
-    def get_csv_settings_identity(self) -> dict[str, Any]:
-        return self._csv_settings_identity(self._write_settings())
+    def get_csv_status_config(self) -> CSVWriteConfig:
+        with detail_lock("csv_operational_config_lock", self._status_config_lock):
+            return self._status_config
+
+    def get_csv_settings_identity(self, settings: CSVWriteConfig | None = None) -> dict[str, Any]:
+        return self._csv_settings_identity(settings if settings is not None else self._write_settings())
 
     def _csv_settings_identity(self, settings: CSVWriteConfig) -> dict[str, Any]:
         from backend.FacilityData.drivers import spot_api
@@ -1147,7 +1168,7 @@ class CSVLoggerService:
         csv_v2_temperature_hardening_enabled: Optional[bool] = None,
     ) -> bool:
         changed = False
-        with self._config_lock:
+        with observed_csv_lock(self._config_lock, "config", "apply_config", 1151):
             next_operational_enabled = (
                 self.csv_v2_operational_fields_enabled
                 if csv_v2_operational_fields_enabled is None
@@ -1192,6 +1213,9 @@ class CSVLoggerService:
                 self._ensure_csv_writer_enabled()
             if changed:
                 self._config_version += 1
+                settings = self._capture_write_config_locked()
+                with self._status_config_lock:
+                    self._status_config = settings
         return changed
 
     @staticmethod
@@ -1262,7 +1286,7 @@ class CSVLoggerService:
             # An admitted generation cannot silently change its destination.
             self._ensure_dir(admitted.log_dir)
             return admitted.log_dir
-        with self._config_lock:
+        with observed_csv_lock(self._config_lock, "config", "_get_log_dir", 1266):
             active_dir = self.active_log_dir
             fallback_dir = self.fallback_log_dir
             warned = self._logpath_warned
@@ -1278,7 +1302,7 @@ class CSVLoggerService:
                 warned = True
             active_dir = fallback_dir
             self._ensure_dir(active_dir)
-            with self._config_lock:
+            with observed_csv_lock(self._config_lock, "config", "_get_log_dir", 1282):
                 self.active_log_dir = active_dir
                 self._logpath_warned = warned
         return active_dir
@@ -1448,7 +1472,7 @@ class CSVLoggerService:
         # No decoded content crosses this method. The view bounds read-ahead
         # to the profiled prefix, rather than profiling historical rows again.
         with self._csv_sidecar_update_lock:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_v2_csv_prefix_summary", 1452):
                 if path in self._csv_prefix_read_failures:
                     raise _CSVRecordUncertain("csv_prefix_cleanup_unconfirmed")
             resources = ExitStack()
@@ -1532,7 +1556,7 @@ class CSVLoggerService:
                 if unclosed and failure_name is None:
                     failure_name = "UnclosedResource"
                 if cleanup_failed or unclosed:
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_v2_csv_prefix_summary", 1536):
                         self._csv_prefix_read_failures[path] = handles if unclosed else None
                         if unclosed:
                             self._csv_prefix_read_reservations[path] = resources
@@ -1554,7 +1578,7 @@ class CSVLoggerService:
         # JSONDecodeError.doc and chained frames must not escape with refunded
         # credit; the original file remains the diagnostic source of truth.
         with self._csv_sidecar_update_lock:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_v2_metadata_matches_current_schema", 1558):
                 if path in self._csv_metadata_read_failures:
                     raise _CSVRecordUncertain("metadata_reader_cleanup_unconfirmed")
             stamp = self._sidecar_file_stamp(path.lstat())
@@ -1580,7 +1604,7 @@ class CSVLoggerService:
                 finally:
                     payload = schema = None
             finally:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_v2_metadata_matches_current_schema", 1584):
                     retained = self._csv_metadata_read_failures.get(path) is not None
                     if retained:
                         self._csv_metadata_read_reservations[path] = reservation
@@ -1751,6 +1775,8 @@ class CSVLoggerService:
         try:
             if snapshot is None:
                 manifest = self._spot_image_fact_manifest(target_dir, content_resources=resources)
+                if "segments" in manifest:
+                    raise RuntimeError("Segmented closeout requires a confirmed shutdown receipt")
             else:
                 from backend.FacilityData.drivers import spot_api
 
@@ -1760,11 +1786,16 @@ class CSVLoggerService:
                     _image_manifest_content_capacity(target_dir, str(snapshot.capture_root)) + 4 * len(shutdown_id)))
                 manifest = build_spot_image_fact_manifest(
                     log_path=target_dir, capture_root=snapshot.capture_root, enabled=True, mode=snapshot.mode,
+                    fact_filename=snapshot.fact_path.name,
                     health=health, runtime_stats={"fact_manifest_state_ready": True,
                                                 "fact_row_count": snapshot.row_count,
                                                 "fact_sha256": snapshot.sha256},
                 )
                 manifest["image_shutdown_id"] = shutdown_id
+                if snapshot.part_count:
+                    manifest["segments"] = {"file": "spot_image_fact.parts.json",
+                                            "sha256": snapshot.catalog_sha256,
+                                            "count": snapshot.part_count, "total_rows": snapshot.total_rows}
                 if snapshot.settings_identity is not None:
                     resources.enter_context(self._reserve_csv_output(IMAGE_PERSISTENCE_IDENTITY_WORKSPACE))
                     manifest["image_settings_identity"] = snapshot.settings_identity.public_fields()
@@ -1907,7 +1938,7 @@ class CSVLoggerService:
         return 1
 
     def _csv_sidecar_requires_manual_recovery(self, metadata_path: Path) -> bool:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_csv_sidecar_requires_manual_recovery", 1911):
             return (metadata_path in self._csv_metadata_read_failures
                     or any(path == metadata_path and state["manual_recovery_required"]
                            for (_, path), state in self._csv_sidecar_pending.items()))
@@ -1940,7 +1971,7 @@ class CSVLoggerService:
         if self._csv_sidecar_requires_manual_recovery(metadata_path):
             return None
         with ExitStack() as resources:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "refresh_spot_observation_fact_manifest_for_csv", 1944):
                 source_generation = self._csv_sidecar_generations.get(csv_path)
                 source_receipt = (self._csv_sidecar_receipts.get((source_generation, metadata_path))
                                   if source_generation is not None else None)
@@ -2001,7 +2032,7 @@ class CSVLoggerService:
                     # Reader pressure happens after the metadata read, before
                     # staging can retain this intent. Retry only against that
                     # same registered source; never borrow a newer receipt.
-                    with self._csv_sidecar_update_lock, self._runtime_lock:
+                    with self._csv_sidecar_update_lock, observed_csv_lock(self._runtime_lock, "runtime", "refresh_spot_observation_fact_manifest_for_csv", 2005):
                         if (self._csv_sidecar_generations.get(csv_path) == source_generation
                                 and self._csv_sidecar_receipts.get((source_generation, metadata_path)) is source_receipt
                                 and source_receipt.created_identity == metadata_stamp[:2]
@@ -2017,7 +2048,7 @@ class CSVLoggerService:
                 )
                 return None
             csv_path_key = str(csv_path)
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "refresh_spot_observation_fact_manifest_for_csv", 2021):
                 final_persisted_sample_seq = self._v2_persisted_sample_seq_by_path.get(
                     csv_path_key
                 )
@@ -2144,7 +2175,7 @@ class CSVLoggerService:
         reserved = retained = False
         transferred = False
         with self._csv_sidecar_update_lock:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_read_csv_metadata_for_update", 2148):
                 if path in self._csv_metadata_read_failures:
                     raise _CSVRecordUncertain("metadata_reader_cleanup_unconfirmed")
                 generation = self._csv_sidecar_generations.get(csv_path)
@@ -2158,7 +2189,7 @@ class CSVLoggerService:
                 try:
                     payload, stamp, digest = self._read_csv_metadata_update_source(path)
                 finally:
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_read_csv_metadata_for_update", 2162):
                         if self._csv_metadata_read_failures.get(path) is not None:
                             self._csv_metadata_read_reservations[path] = reservation
                         else:
@@ -2188,7 +2219,7 @@ class CSVLoggerService:
                 # The receipt queues this intent before releasing the update
                 # lock; its older staged payload must wait for that newer work.
                 self._record_csv_sidecar_write_failure(csv_path, exc, generation=generation, recovering=True)
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_read_csv_metadata_for_update", 2192):
                     state = self._csv_sidecar_pending[(generation, path)]
                     state["manual_recovery_required"] |= (
                         not isinstance(exc, (OSError, CSVOutputBudgetExceeded))
@@ -2233,7 +2264,7 @@ class CSVLoggerService:
                 try:
                     handle.close()
                 except Exception as exc:
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_read_csv_metadata_update_source", 2237):
                         self._csv_metadata_read_failures[path] = None if handle.closed else handle
                     raise _CSVRecordUncertain("metadata_reader_cleanup_unconfirmed") from exc
             else:
@@ -2255,7 +2286,7 @@ class CSVLoggerService:
         content = ""
         raw = b""
         with self._csv_sidecar_update_lock:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_stage_csv_sidecar_update", 2259):
                 generation = self._csv_sidecar_generations.get(csv_path)
                 if previous_update is None and generation is not None:
                     previous_update = self._csv_sidecar_recovery.get((generation, path))
@@ -2293,7 +2324,7 @@ class CSVLoggerService:
                 if generation is not None:
                     key = generation, path
                     previous = None
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_stage_csv_sidecar_update", 2297):
                         state = self._csv_sidecar_pending[key]
                         receipt = self._csv_sidecar_receipts.get(key)
                         retry_budget = (isinstance(exc, CSVOutputBudgetExceeded) and not reserved
@@ -2409,7 +2440,7 @@ class CSVLoggerService:
     def _complete_csv_sidecar_recovery(
         self, key: tuple[int, Path], update: Optional[_CSVSidecarRecovery] = None,
     ) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_complete_csv_sidecar_recovery", 2413):
             state = self._csv_sidecar_pending.get(key)
             if state is not None and state["manual_recovery_required"]:
                 return
@@ -2473,7 +2504,7 @@ class CSVLoggerService:
                 stamp = self._sidecar_file_stamp(path.lstat())
                 if stamp[2] > CSV_PENDING_PAYLOAD_BYTE_LIMIT:
                     raise _CSVRecordUncertain("metadata_existing_exceeds_readback_limit")
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_register_existing_csv_sidecar", 2477):
                     previous = self._csv_sidecar_receipts.get(key)
                 if previous is not None and (previous.csv_identity != csv_identity
                                             or previous.created_identity != stamp[:2]):
@@ -2488,11 +2519,11 @@ class CSVLoggerService:
                 reservation.__enter__()
                 reserved = True
                 self._verify_existing_csv_sidecar_registration(path, receipt)
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_register_existing_csv_sidecar", 2492):
                     self._csv_sidecar_receipts[key] = receipt
             except Exception as exc:
                 self._record_csv_sidecar_write_failure(csv_path, exc, generation=generation)
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_register_existing_csv_sidecar", 2496):
                     state = self._csv_sidecar_pending[key]
                     retryable = (receipt is not None and isinstance(exc, (OSError, CSVOutputBudgetExceeded))
                                  and not isinstance(exc, (FileNotFoundError, _CSVRecordUncertain)))
@@ -2515,7 +2546,7 @@ class CSVLoggerService:
         if not settings.sidecar_enabled:
             return
         sidecar_path = csv_path.with_suffix(".metadata.json")
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_write_v2_sidecar", 2519):
             if any(path == sidecar_path for _, path in self._csv_sidecar_pending):
                 return  # A later configuration must not replace an unresolved original intent.
             self._csv_sidecar_generations[csv_path] = settings.generation
@@ -2529,7 +2560,7 @@ class CSVLoggerService:
                     raise _CSVRecordUncertain("metadata_interrupted_publication_requires_recovery")
         except OSError as exc:
             self._record_csv_sidecar_write_failure(csv_path, exc, generation=settings.generation)
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_write_v2_sidecar", 2533):
                 self._csv_sidecar_pending[settings.generation, sidecar_path]["manual_recovery_required"] = True
             return
         if sidecar_key in self._sidecar_paths_written or sidecar_path.exists():
@@ -2543,7 +2574,8 @@ class CSVLoggerService:
         csv_identity = None
         recovery = None
         provenance_resources = ExitStack()
-        runtime_git_commit = payload = prepared = None
+        runtime_git_commit = prepared = None
+        payload: dict[str, Any] | None = None
         try:
             # A validated commit is 40 ASCII characters, shared by the schema
             # and configuration snapshot. Source/parsing workspace is separate.
@@ -2864,6 +2896,13 @@ class CSVLoggerService:
                     "image-persistence-pending-at-open",
                 ),
             )
+            if os.path.lexists(sidecar_path.with_name("spot_image_fact.parts.json")):
+                # A startup sidecar can precede the first image and its final path.
+                # Refer readers to all parts, including when the worker is pending.
+                payload["schema_metadata"]["spot_image_linkage_policy"].update(
+                    authoritative_fact_file="spot_image_fact.parts.json",
+                    authoritative_linkage="Join each closed image part on spot_observation_key.",
+                )
             for manifest_key, closeout_key, build_manifest, pending_reason in runtime_manifests:
                 try:
                     payload[manifest_key] = build_manifest()
@@ -2920,18 +2959,18 @@ class CSVLoggerService:
                 receipt = _CSVSidecarReceipt(
                     csv_path, recovery.csv_identity, recovery.expected_bytes, recovery.expected_sha256,
                     recovery.created_identity, time.monotonic() + 1.0)
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_write_v2_sidecar", 2924):
                     self._csv_sidecar_receipts[settings.generation, sidecar_path] = receipt
         except Exception as exc:
             self._record_csv_sidecar_write_failure(csv_path, exc)
             key = settings.generation, sidecar_path
             if reserved and recovery is not None:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_write_v2_sidecar", 2930):
                     self._csv_sidecar_recovery[key] = recovery
                     self._csv_sidecar_pending[key]["recovery_payload_bytes"] = reserved_bytes
                 retained = True
             if not retained or isinstance(exc, _CSVRecordUncertain):
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_write_v2_sidecar", 2935):
                     self._csv_sidecar_pending[key]["manual_recovery_required"] = True
             self.logger.warning("Failed to write CSV v2 sidecar metadata: %s", exc)
             # A chained preflight/serialization error can keep a shared commit
@@ -2952,7 +2991,7 @@ class CSVLoggerService:
         self, csv_path: Path, exc: Exception, *, generation: Optional[int] = None, recovering: bool = False,
     ) -> None:
         sidecar_path = csv_path.with_suffix(".metadata.json")
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_record_csv_sidecar_write_failure", 2956):
             self._record_csv_sidecar_write_failure_locked(
                 csv_path, sidecar_path, exc, generation=generation, recovering=recovering)
 
@@ -2981,7 +3020,8 @@ class CSVLoggerService:
             # publish an older initial snapshot as recovery of that update.
             state["manual_recovery_required"] = True
         state.update(last_error=type(exc).__name__, failure_count=state["failure_count"] + 1)
-        self._csv_sidecar_write_failure_count += 1
+        with self._storage_failure_counts_lock:
+            self._csv_sidecar_write_failure_count += 1
         self._runtime_write_failure_observed = True
 
     @staticmethod
@@ -3045,7 +3085,7 @@ class CSVLoggerService:
 
     def _check_csv_sidecar_if_due(self) -> None:
         # This runs on the existing CSV owner, never on a status/API reader.
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_check_csv_sidecar_if_due", 3049):
             if not self.running:
                 return
             for key, receipt in list(self._csv_sidecar_receipts.items()):
@@ -3069,7 +3109,7 @@ class CSVLoggerService:
                 result = self._suppress_spot_observation_fact_manifest_for_csv(
                     receipt.csv_path, writes_drained=request.writes_drained, reason=request.reason)
             if result is None:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_check_csv_sidecar_if_due", 3073):
                     receipt.retry_delay = min(30.0, receipt.retry_delay * 2.0)
                     receipt.next_check_at = time.monotonic() + receipt.retry_delay
             # Publishing the requested update, not a successful read probe,
@@ -3087,7 +3127,7 @@ class CSVLoggerService:
                 self._verify_csv_sidecar_recovery_file(path, receipt, receipt.created_identity)
         except Exception as exc:
             self._record_csv_sidecar_write_failure(receipt.csv_path, exc, generation=generation, recovering=True)
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_check_csv_sidecar_if_due", 3091):
                 state = self._csv_sidecar_pending[key]
                 if isinstance(exc, (FileNotFoundError, _CSVRecordUncertain, json.JSONDecodeError, UnicodeError)):
                     state["manual_recovery_required"] = True
@@ -3107,7 +3147,7 @@ class CSVLoggerService:
                 reservation.__exit__(None, None, None)
 
     def _retry_csv_sidecar_once(self) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_retry_csv_sidecar_once", 3111):
             if not self.running:
                 return
             due = [(key, item) for key, item in self._csv_sidecar_recovery.items()
@@ -3134,7 +3174,7 @@ class CSVLoggerService:
                 self._record_csv_metadata_commit(recovery.csv_path, path, recovery)
         except Exception as exc:
             self._record_csv_sidecar_write_failure(recovery.csv_path, exc, generation=generation, recovering=True)
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_retry_csv_sidecar_once", 3138):
                 if isinstance(exc, (FileExistsError, FileNotFoundError, _CSVRecordUncertain, json.JSONDecodeError)):
                     self._csv_sidecar_pending[key]["manual_recovery_required"] = True
                 recovery.retry_delay = min(30.0, recovery.retry_delay * 2)
@@ -3763,14 +3803,13 @@ class CSVLoggerService:
             self._v2_4_last_sample_seq = sample_seq
             self._v2_4_last_updated_at = updated_at
 
-    def get_v2_4_operational_summary(self) -> dict[str, Any]:
-        with self._config_lock:
-            operational_fields_enabled = self.csv_v2_operational_fields_enabled
-            temperature_hardening_enabled = self.csv_v2_temperature_hardening_enabled
-            csv_v2_enabled = self.csv_v2_enabled
-        with self._v2_4_operational_lock:
+    def get_v2_4_operational_summary(self, settings: CSVWriteConfig | None = None) -> dict[str, Any]:
+        settings = settings if settings is not None else self.get_csv_status_config()
+        operational_fields_enabled = settings.v2_contract.operational_fields_enabled
+        temperature_hardening_enabled = settings.v2_contract.temperature_hardening_enabled
+        with detail_lock("csv_operational_state_lock", self._v2_4_operational_lock):
             return {
-                "enabled": bool(csv_v2_enabled and operational_fields_enabled),
+                "enabled": bool(settings.v2_enabled and operational_fields_enabled),
                 "schema_version": (
                     CSV_SCHEMA_VERSION_V2_5
                     if temperature_hardening_enabled
@@ -4043,7 +4082,7 @@ class CSVLoggerService:
         if sequence is None:
             return build()  # Legacy direct formatting has no owner.
         header_workspace = self._write_settings().header_workspace_bytes
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_make_csv_row_text", 4047):
             if (self._pending_source_payload_bytes + self._pending_processing_payload_bytes
                     + required + header_workspace > CSV_PENDING_PAYLOAD_BYTE_LIMIT):
                 raise CSVOutputBudgetExceeded("csv_row_byte_limit")
@@ -4051,7 +4090,7 @@ class CSVLoggerService:
             self._pending_processing_payload_bytes += required
             self._pending_decoded_payloads[sequence] = (reserved + required, identities)
         result = build()
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_make_csv_row_text", 4055):
             identities.add(id(result))
             self._pending_row_copies.setdefault(sequence, []).append(result)
         return result
@@ -4166,7 +4205,7 @@ class CSVLoggerService:
         return self._to_local_timestamp(timestamp).strftime("%Y%m%d_%H%M%S")
 
     def _mark_csv_record_write_completed(self, row: Iterable[Any]) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_mark_csv_record_write_completed", 4170):
             location = self._pending_csv_locations.get(id(row))
             if location is not None:
                 location.write_completed = True
@@ -4224,7 +4263,7 @@ class CSVLoggerService:
     def _write_csv_record(self, handle: TextIO, path: Path, row: Iterable[Any], text: str,
                           columns: tuple[str, ...], values: tuple[str, ...]) -> int:
         row_key = id(row)
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_record", 4228):
             admitted = row_key in self._pending_row_events
             location = self._pending_csv_locations.get(row_key)
         payload = digest = output_digest = None
@@ -4239,7 +4278,7 @@ class CSVLoggerService:
                     info = os.fstat(handle.fileno())
                     if offset != info.st_size or not info.st_ino:
                         raise _CSVRecordUncertain("csv_append_position_unconfirmed")
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_record", 4243):
                         if (self._pending_source_payload_bytes + self._pending_processing_payload_bytes
                                 + CSV_ROW_RECEIPT_BYTES > CSV_PENDING_PAYLOAD_BYTE_LIMIT):
                             raise CSVOutputBudgetExceeded("csv_row_digest_byte_limit")
@@ -4255,7 +4294,7 @@ class CSVLoggerService:
                     extent = self._csv_file_extents.get(id(handle))
                     if extent is not None:
                         location.file_extent_id = extent["file_extent_id"]
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_record", 4259):
                         self._pending_csv_locations[row_key] = location
                     reserved = False  # The pending row now owns this charge.
                 else:
@@ -4274,7 +4313,7 @@ class CSVLoggerService:
                 raise _CSVRecordUncertain("csv_short_write")
             return written
         except _CSVRecordUncertain:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_record", 4278):
                 self._uncertain_csv_paths.add(path)
                 self._csv_manual_recovery_required = True
             raise
@@ -4283,30 +4322,36 @@ class CSVLoggerService:
             text = ""
             columns = values = ()
             if reserved:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_record", 4287):
                     self._pending_processing_payload_bytes -= CSV_ROW_RECEIPT_BYTES
 
     def _write_csv_rows(self, writer: _CSVWriter, rows: list[Tuple[list, datetime]],
                         sink: str) -> list[Tuple[list, datetime]]:
         written = []
         for row, timestamp in rows:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_rows", 4294):
                 binding = self._pending_row_events.get(id(row))
                 if binding is not None and sink not in self._pending_events[binding[1]][1]:
                     continue  # Already terminally failed during an earlier flush.
             try:
                 writer.writerow(row)
-            except CSVOutputBudgetExceeded:
-                with self._runtime_lock:
+            except (CSVOutputBudgetExceeded, NativeCsvSizingError) as error:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_rows", 4301):
                     binding = self._pending_row_events.get(id(row))
                     envelope = self._pending_events[binding[1]][0] if binding is not None else None
+                    if isinstance(error, NativeCsvSizingError) and id(row) in self._pending_csv_locations:
+                        # An earlier flush may have appended the bytes. Preserve
+                        # its receipt so recovery can distinguish present and absent.
+                        raise
                 if envelope is None:
                     raise  # Legacy direct callers have no admitted identity.
-                self._record_csv_processing_failure(envelope, "csv_output_byte_limit", sink)
+                reason = str(error) if isinstance(error, NativeCsvSizingError) else "csv_output_byte_limit"
+                self._record_csv_processing_failure(envelope, reason, sink)
             except (OSError, ValueError) as exc:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_write_csv_rows", 4308):
                     self._runtime_write_failure_observed = True
-                    self._csv_write_failure_count += 1
+                    with self._storage_failure_counts_lock:
+                        self._csv_write_failure_count += 1
                     self._last_csv_write_failure_reason = (
                         str(exc) if isinstance(exc, _CSVRecordUncertain) else "csv_write_or_readback_failed")
                 raise
@@ -4315,7 +4360,7 @@ class CSVLoggerService:
         return written
 
     def _unreported_csv_rows(self, rows: list[Tuple[list, datetime]], sink: str) -> list[Tuple[list, datetime]]:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_unreported_csv_rows", 4319):
             result = []
             for row, timestamp in rows:
                 binding = self._pending_row_events.get(id(row))
@@ -4327,7 +4372,7 @@ class CSVLoggerService:
             return result
 
     def _report_csv_data(self, rows: list[Tuple[list, datetime]], sink: str) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_report_csv_data", 4331):
             for row, _ in rows:
                 location = self._pending_csv_locations.get(id(row))
                 if location is not None:
@@ -4339,7 +4384,7 @@ class CSVLoggerService:
         trace = self._persistence_trace
         envelope: Optional[CSVEventEnvelope] = None
         for row, _ in rows:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_reconcile_csv_evidence", 4343):
                 binding = self._pending_row_events.get(id(row))
                 location = self._pending_csv_locations.get(id(row))
                 if binding is None or location is None:
@@ -4368,7 +4413,7 @@ class CSVLoggerService:
                             "output_payload_hash": location.output_digest.hex(),
                         }
                         sequence = trace.append(record)
-                        with self._runtime_lock:
+                        with observed_csv_lock(self._runtime_lock, "runtime", "_reconcile_csv_evidence", 4372):
                             location.evidence_sequence = sequence
                     finally:
                         record = None
@@ -4387,7 +4432,7 @@ class CSVLoggerService:
             committed = 0
         complete: list[Tuple[list, datetime]] = []
         pending: list[Tuple[list, datetime]] = []
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_reconcile_csv_evidence", 4391):
             for row, timestamp in rows:
                 binding = self._pending_row_events.get(id(row))
                 location = self._pending_csv_locations.get(id(row))
@@ -4415,13 +4460,13 @@ class CSVLoggerService:
             yield
         except Exception:
             if key is not None:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_csv_data_attempt", 4419):
                     self._csv_recovery_sinks.add(key)
                     self._runtime_write_failure_observed = True
             raise
         else:
             if key is not None:
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_csv_data_attempt", 4425):
                     self._csv_recovery_sinks.discard(key)
 
     def _flush_buffer(
@@ -4531,7 +4576,7 @@ class CSVLoggerService:
         persisted_sample_seq = persisted_sample_seqs[-1]
         csv_path_key = str(csv_path)
         persisted_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_prepare_v2_rows_persisted", 4535):
             previous_sample_seq = self._v2_persisted_sample_seq_by_path.get(csv_path_key)
             if (
                 previous_sample_seq is not None
@@ -4547,18 +4592,18 @@ class CSVLoggerService:
         persistence: tuple[str, int, str],
     ) -> None:
         csv_path_key, persisted_sample_seq, persisted_at = persistence
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_commit_v2_rows_persisted", 4551):
             self._v2_persisted_sample_seq_by_path[csv_path_key] = (
                 persisted_sample_seq
             )
             self._v2_persisted_at_by_path[csv_path_key] = persisted_at
 
     def _mark_write_completed(self) -> None:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_mark_write_completed", 4558):
             self._last_write_at = time.time()
 
     def _csv_needs_manual_recovery(self) -> bool:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_csv_needs_manual_recovery", 4562):
             return self._csv_manual_recovery_required or bool(self._csv_prefix_read_failures)
 
     def _append_csv_file_boundary(self, record: dict[str, Any]) -> None:
@@ -4607,14 +4652,15 @@ class CSVLoggerService:
                     raise _CSVRecordUncertain("csv_file_changed_while_closing")
                 self._append_csv_file_boundary(dict(extent, kind="csv_file_end", end_byte=info.st_size, closed=True))
                 self._csv_file_extents.pop(id(handle))
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_close_file", 4611):
                 self._unclosed_csv_handles.pop(id(handle), None)
             return True
         except Exception as exc:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_close_file", 4615):
                 self._runtime_write_failure_observed = True
                 self._csv_manual_recovery_required = True
-                self._csv_write_failure_count += 1
+                with self._storage_failure_counts_lock:
+                    self._csv_write_failure_count += 1
                 self._last_csv_write_failure_reason = "csv_close_failed"
                 name = getattr(handle, "name", None)
                 if isinstance(name, (str, os.PathLike)):
@@ -4734,7 +4780,7 @@ class CSVLoggerService:
         if (closeout_succeeded and csv_path is not None
                 and csv_path not in self._deferred_observation_closeouts):
             csv_path_key = str(csv_path)
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_close_v2_file", 4738):
                 # A failed closeout still owns its original persisted range.
                 # A later refresh must not reconstruct it from another file
                 # or from a changed filesystem timestamp.
@@ -4756,7 +4802,7 @@ class CSVLoggerService:
                 succeeded = False
                 continue
             del self._deferred_observation_closeouts[csv_path]
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_finalize_deferred_observation_closeouts", 4760):
                 self._v2_persisted_sample_seq_by_path.pop(str(csv_path), None)
                 self._v2_persisted_at_by_path.pop(str(csv_path), None)
                 self._csv_sidecar_generations.pop(csv_path, None)
@@ -4765,12 +4811,13 @@ class CSVLoggerService:
     def _begin_persistence_trace(self, settings: CSVWriteConfig) -> None:
         if self._persistence_trace is not None:
             return
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_begin_persistence_trace", 4769):
             settings = self._trace_requested_settings or settings
         if not settings.auto_save:
             return
-        trace = PersistenceTraceWriter(settings.log_dir / ".sfl_trace" / self.logger_service_instance_id,
-                                       self.logger_service_instance_id, config_generation=settings.generation)
+        trace = create_persistence_trace_writer(settings.log_dir / ".sfl_trace" / self.logger_service_instance_id,
+                                                self.logger_service_instance_id, stream="csv",
+                                                config_generation=settings.generation, application_scope=True)
         token = trace.append({
             "kind": "producer_start", "after_producer_seq": self._trace_start_seq,
             "config_generation": settings.generation, "required_sinks": settings.required_sinks,
@@ -4797,7 +4844,7 @@ class CSVLoggerService:
         self._trace_config_generation = settings.generation
 
     def _record_csv_admission(self, envelope: CSVEventEnvelope) -> bool:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_record_csv_admission", 4801):
             if envelope.producer_seq in self._csv_admission_tokens:
                 return True
         trace = self._persistence_trace
@@ -4817,7 +4864,7 @@ class CSVLoggerService:
         if token is None:
             trace.flush()  # A later worker turn retries the same event after capacity returns.
             return False
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_record_csv_admission", 4821):
             self._csv_admission_tokens[envelope.producer_seq] = token
         return True
 
@@ -4825,7 +4872,7 @@ class CSVLoggerService:
         trace = self._persistence_trace
         if trace is None or self._trace_stop_recorded:
             return
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_record_persistence_trace_stop", 4829):
             final_sequence = self._trace_stop_seq if self._trace_stop_seq is not None else self._producer_seq
             pending_events = len(self._pending_events)
         token = trace.append({"kind": "producer_stop", "final_producer_seq": final_sequence,
@@ -4841,12 +4888,12 @@ class CSVLoggerService:
         if trace is None:
             return True
         committed = trace.snapshot()["committed_segment_seq"]
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_drain_admission_rejections", 4845):
             self._admission_ledger.acknowledge_committed(committed)
             count = self._admission_ledger.snapshot()["outcome_range_count"]
         # Limit one worker turn even while the producer keeps rejecting inputs.
         for _ in range(min(count, TRACE_SEGMENT_RECORD_LIMIT)):
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_drain_admission_rejections", 4850):
                 claimed = self._admission_ledger.claim_range()
             if claimed is None:
                 break
@@ -4859,17 +4906,17 @@ class CSVLoggerService:
                                   "config_generation": claimed.config_generation})
             if token is None:
                 break  # The same frozen range remains claimed for the next attempt.
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_drain_admission_rejections", 4863):
                 self._admission_ledger.stage_range(claimed, token)
         # File I/O stays outside the producer's lifecycle/config/runtime locks.
         flushed = trace.flush(force=force)
         committed = trace.snapshot()["committed_segment_seq"]
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_drain_admission_rejections", 4868):
             self._admission_ledger.acknowledge_committed(committed)
         return flushed
 
     def _drain_csv_processing_failures(self, *, force: bool = False) -> bool:
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_drain_csv_processing_failures", 4873):
             keys = tuple(self._pending_csv_failure_evidence)[:TRACE_SEGMENT_RECORD_LIMIT]
         if not keys:
             return True
@@ -4877,11 +4924,11 @@ class CSVLoggerService:
         if trace is None:
             return False
         for sequence, sink in keys:
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_drain_csv_processing_failures", 4881):
                 reason, token = self._pending_csv_failure_evidence[(sequence, sink)]
             if token is not None:
                 continue
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_drain_csv_processing_failures", 4885):
                 envelope = self._pending_events[sequence][0]
             settings = envelope.write_config
             token = trace.append({
@@ -4894,12 +4941,12 @@ class CSVLoggerService:
             del envelope  # Drop the temporary payload owner before acknowledging committed receipts.
             if token is None:
                 break  # Keep the same identity and reason when the segment budget is full.
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_drain_csv_processing_failures", 4898):
                 self._pending_csv_failure_evidence[(sequence, sink)] = (reason, token)
         # Only the worker performs I/O, outside the producer's runtime lock.
         flushed = trace.flush(force=force)
         committed = trace.snapshot()["committed_segment_seq"]
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_drain_csv_processing_failures", 4903):
             for key, (_, token) in tuple(self._pending_csv_failure_evidence.items()):
                 if token is not None and token <= committed:
                     del self._pending_csv_failure_evidence[key]
@@ -4913,7 +4960,7 @@ class CSVLoggerService:
         if trace is None:
             return True
         self._record_persistence_trace_stop()
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_finish_persistence_trace", 4917):
             retained_envelopes = tuple(event for event, _ in self._pending_events.values())
         # Close/rollover uncertainty may prevent an already accepted event from
         # ever reaching the row builder. Preserve its contract without writing data.
@@ -4936,7 +4983,7 @@ class CSVLoggerService:
             if not self._drain_admission_rejections(force=True):
                 break
             state = trace.snapshot()
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_finish_persistence_trace", 4940):
                 pending = self._admission_ledger.snapshot()["pending_outcome_count"]
                 pending += len(self._pending_csv_failure_evidence)
             if not state["pending_records"] and not pending:
@@ -4944,7 +4991,7 @@ class CSVLoggerService:
             if state["committed_segment_seq"] == previous_commit:
                 break  # Preserve unresolved ranges instead of spinning at shutdown.
         state = trace.snapshot()
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_finish_persistence_trace", 4948):
             admission = self._admission_ledger.snapshot()
             sink_outcomes = self._csv_persistence_outcomes_locked()
             sink_outcomes["coverage"] = "TERMINAL_REQUIRED_SINK_COUNTS"
@@ -4972,6 +5019,8 @@ class CSVLoggerService:
         while trace.snapshot()["pending_records"]:
             if not trace.flush(force=True):
                 break
+        if not trace.seal():
+            self._trace_boundary_failed = True
         state = trace.snapshot()
         return not (self._trace_boundary_failed or state["pending_records"]
                     or state["failure_count"] or state["incomplete"]
@@ -5065,7 +5114,7 @@ class CSVLoggerService:
         if settings is None:
             return  # Legacy direct file access has no running owner contract.
         key = settings.generation, sink
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_remember_csv_probe_file", 5069):
             self._csv_probe_files[key] = {"path": path, "identity": identity, "directory": settings.log_dir}
             state = self._csv_storage_probes.get(key)
             if state is not None:
@@ -5108,7 +5157,7 @@ class CSVLoggerService:
                 try:
                     handle.close()
                 except Exception as exc:
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_check_csv_probe_file", 5112):
                         if not handle.closed:
                             self._unclosed_csv_handles[id(handle)] = handle
                     raise _CSVRecordUncertain("csv_probe_close_unconfirmed") from exc
@@ -5117,7 +5166,7 @@ class CSVLoggerService:
                     or (after.st_size, after.st_mtime_ns) != (current.st_size, current.st_mtime_ns)):
                 raise _CSVRecordUncertain("csv_probe_file_changed_after_close")
         except (FileNotFoundError, _CSVRecordUncertain):
-            with self._runtime_lock:
+            with observed_csv_lock(self._runtime_lock, "runtime", "_check_csv_probe_file", 5121):
                 self._uncertain_csv_paths.add(path)
                 self._csv_manual_recovery_required = True
             raise
@@ -5142,10 +5191,10 @@ class CSVLoggerService:
         """One bounded directory probe on the existing writer, never on readers."""
         if not self.running:
             return
-        with self._config_lock:
+        with observed_csv_lock(self._config_lock, "config", "_refresh_csv_storage_probe", 5146):
             current = self._capture_write_config_locked()
         now = time.monotonic()
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_refresh_csv_storage_probe", 5149):
             if self._csv_manual_recovery_required:
                 return  # Unresolved probe/file ownership is not an access retry.
             targets = self._csv_storage_targets_locked(current)
@@ -5170,7 +5219,7 @@ class CSVLoggerService:
                 try:
                     _probe_storage_directory(targets[key])
                 except RuntimeError:
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_refresh_csv_storage_probe", 5174):
                         self._csv_probe_manual_targets[key] = targets[key]
                         self._csv_manual_recovery_required = True
                     raise
@@ -5202,7 +5251,7 @@ class CSVLoggerService:
         else:
             state.update(last_probe_success_monotonic=finished, retry_delay_sec=1.0,
                          next_probe_monotonic=finished + 1.0)
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_refresh_csv_storage_probe", 5206):
             self._csv_storage_probes[key] = state
             self._csv_probe_failure_count += int(error is not None or file_error is not None)
 
@@ -5298,14 +5347,14 @@ class CSVLoggerService:
     def get_storage_failure_counts(self) -> dict[str, int | None]:
         trace = self._persistence_trace
         trace_failures = trace.snapshot()["failure_count"] if trace is not None else None
-        with self._runtime_lock:
+        with detail_lock("csv_failure_state_lock", self._storage_failure_counts_lock):
             return {"write_failure_count": self._csv_write_failure_count,
                     "processing_failure_count": self._processing_failure_count,
                     "metadata_failure_count": self._csv_sidecar_write_failure_count,
                     "trace_failure_count": trace_failures}
 
     def get_runtime_state(self) -> dict[str, Any]:
-        with self._config_lock:
+        with observed_csv_lock(self._config_lock, "config", "get_runtime_state", 5309):
             current_settings = self._capture_write_config_locked()
             auto_save = self.auto_save
             csv_v1_enabled = self.csv_v1_enabled
@@ -5315,7 +5364,7 @@ class CSVLoggerService:
             csv_v2_temperature_hardening_enabled = self.csv_v2_temperature_hardening_enabled
         queue_size = self.queue.qsize()
         queue_maxsize = self.queue.maxsize
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "get_runtime_state", 5319):
             drop_count = self._drop_count
             last_drop_at = self._last_drop_at
             last_enqueue_at = self._last_enqueue_at
@@ -5425,10 +5474,24 @@ class CSVLoggerService:
         }
 
     def _loop(self) -> None:
+        try:
+            self._run_csv_loop()
+        finally:
+            trace = self._persistence_trace
+            if trace is not None:
+                released = False
+                try:
+                    released = trace.release_resources()
+                finally:
+                    if not released:
+                        self._trace_boundary_failed = True
+                        self._shutdown_flush_succeeded = False
+
+    def _run_csv_loop(self) -> None:
         buffer: list[Tuple[list, datetime]] = []
         v2_buffer: list[Tuple[list, datetime]] = []
         batch_size = 20
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_loop", 5432):
             if self._csv_next_flush_monotonic is None:
                 self._csv_next_flush_monotonic = time.monotonic() + CSV_FLUSH_INTERVAL_SECONDS
         file_prefix = "Factory_Integrated_Log"
@@ -5662,7 +5725,7 @@ class CSVLoggerService:
                     decoded_sequence = None
 
                 now = time.monotonic()
-                with self._runtime_lock:
+                with observed_csv_lock(self._runtime_lock, "runtime", "_loop", 5666):
                     next_flush = self._csv_next_flush_monotonic
                 pending_rows = len(buffer) + len(v2_buffer)
                 if pending_rows and (pending_rows >= batch_size or (next_flush is not None and now >= next_flush)):
@@ -5690,7 +5753,7 @@ class CSVLoggerService:
                                 "CSV v2 buffer dropped after persistence was disabled; clean shutdown will be rejected."
                             )
                             v2_buffer.clear()
-                    with self._runtime_lock:
+                    with observed_csv_lock(self._runtime_lock, "runtime", "_loop", 5694):
                         self._csv_next_flush_monotonic = now + CSV_FLUSH_INTERVAL_SECONDS
             except CSVOutputBudgetExceeded:
                 if envelope is not None:
@@ -5835,7 +5898,7 @@ class CSVLoggerService:
                     self._finish_csv_decode(deferred_sequence)
         self._finish_csv_decode(None)
         self._buffer_size = 0
-        with self._runtime_lock:
+        with observed_csv_lock(self._runtime_lock, "runtime", "_loop", 5839):
             if self._pending_events or self._processing_failure_count:
                 shutdown_flush_succeeded = False
         if not self._close_file(f_handle):

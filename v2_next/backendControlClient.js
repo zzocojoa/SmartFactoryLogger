@@ -94,6 +94,7 @@ function requestBackendGracefulShutdown(options) {
     port,
     reason,
     timeoutMs,
+    generationId,
     requestImpl = http.request,
     onPhase = () => undefined,
   } = options;
@@ -109,11 +110,13 @@ function requestBackendGracefulShutdown(options) {
 
   return new Promise((resolve, reject) => {
     let settled = false;
+    let deadlineTimer;
     const finish = (callback, value) => {
       if (settled) {
         return;
       }
       settled = true;
+      clearTimeout(deadlineTimer);
       callback(value);
     };
     const fail = (error) => {
@@ -121,6 +124,7 @@ function requestBackendGracefulShutdown(options) {
         return;
       }
       settled = true;
+      clearTimeout(deadlineTimer);
       notifyPhase('request-failed', {
         error_name: error?.name ?? 'Error',
         error_message: String(error?.message ?? error),
@@ -135,10 +139,12 @@ function requestBackendGracefulShutdown(options) {
         port,
         path: '/api/control/shutdown',
         method: 'POST',
+        agent: false,
         headers: {
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(serializedPayload),
           'X-SFL-Control-Token': controlToken,
+          ...(generationId ? { 'X-SFL-Backend-Generation': generationId } : {}),
         },
       }, (response) => {
         notifyPhase('response-received', { status_code: response.statusCode ?? null });
@@ -161,16 +167,29 @@ function requestBackendGracefulShutdown(options) {
             finish(resolve);
             return;
           }
-          fail(new Error(`Backend shutdown endpoint returned HTTP ${response.statusCode}.`));
+          const error = new Error(`Backend shutdown endpoint returned HTTP ${response.statusCode}.`);
+          if (response.statusCode === 409) error.code = 'SFL_SHUTDOWN_TARGET_CHANGED';
+          fail(error);
         });
         response.resume();
       });
       notifyPhase('request-create-complete', { port });
-      request.setTimeout(timeoutMs, () => {
+      const timeout = () => {
+        if (settled) return;
         notifyPhase('request-timeout', { timeout_ms: timeoutMs });
-        request.destroy(new Error('Backend shutdown request timed out.'));
-      });
+        const error = Object.assign(new Error('Backend shutdown request timed out.'), { code: 'SFL_SHUTDOWN_TIMEOUT' });
+        fail(error);
+        request.destroy(error);
+      };
       request.once('error', fail);
+      request.once('socket', (socket) => {
+        notifyPhase('request-socket', { connecting: socket.connecting });
+        if (socket.connecting) socket.once('connect', () => notifyPhase('request-socket-connected'));
+      });
+      request.once('finish', () => notifyPhase('request-upload-finished'));
+      request.setTimeout(timeoutMs, timeout);
+      // Include socket assignment and connection establishment in the deadline.
+      deadlineTimer = setTimeout(timeout, timeoutMs);
       notifyPhase('request-end-start', { payload_bytes: Buffer.byteLength(serializedPayload) });
       request.end(serializedPayload);
       notifyPhase('request-end-complete', { payload_bytes: Buffer.byteLength(serializedPayload) });

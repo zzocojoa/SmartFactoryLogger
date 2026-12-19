@@ -1,0 +1,14 @@
+[package]
+name = "sfl-payload"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "sfl_payload_native"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+extension-module = ["pyo3/extension-module"]
+
+[dependencies]
+pyo3 = "=0.26.0"

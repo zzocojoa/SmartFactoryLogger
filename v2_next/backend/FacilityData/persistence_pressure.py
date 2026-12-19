@@ -82,9 +82,9 @@ class StoragePressureDecision:
 
 
 class StoragePressureController:
-    def __init__(self) -> None:
+    def __init__(self, *, initial_block: StoragePressureDecision | None = None) -> None:
         self._last_checked: float | None = None
-        self._last_decision: StoragePressureDecision | None = None
+        self._last_decision = initial_block
         self._normal_confirmations = 0
 
     def mark_unavailable(self, *, now_monotonic: float, reason: str) -> StoragePressureDecision:
@@ -95,9 +95,6 @@ class StoragePressureController:
         return self._last_decision
 
     def evaluate(self, samples: Iterable[StoragePressureSample], *, now_monotonic: float) -> StoragePressureDecision:
-        if self._last_checked is not None and now_monotonic - self._last_checked < 1.0:
-            assert self._last_decision is not None
-            return self._last_decision
         active = [sample for sample in samples if sample.active]
         binding_unknown = any(
             not sample.sink_id or not sample.destination_key
@@ -142,6 +139,14 @@ class StoragePressureController:
         if overdue is not None and overdue >= 2.0:
             reasons.add("stage_overdue")
         pending_recovery = sum(sample.pending_recovery for sample in active)
+        recovering = occupancy <= 0.5 and overdue is not None and overdue < 1.0 and pending_recovery == 0
+        if not blocked and self._last_checked is not None and now_monotonic - self._last_checked < 1.0:
+            # Only a full tick can relax a block or count a healthy observation.
+            # A fresh failure must still interrupt recovery immediately.
+            assert self._last_decision is not None
+            previous = self._last_decision.state
+            if previous == "PERSISTENCE_BLOCKED" or (not reasons and (previous == "NORMAL" or recovering)):
+                return self._last_decision
         if blocked:
             state = "PERSISTENCE_BLOCKED"
             self._normal_confirmations = 0
@@ -149,7 +154,6 @@ class StoragePressureController:
             state = "PRESSURED"
             self._normal_confirmations = 0
         elif self._last_decision is not None and self._last_decision.state != "NORMAL":
-            recovering = occupancy <= 0.5 and overdue is not None and overdue < 1.0 and pending_recovery == 0
             self._normal_confirmations = self._normal_confirmations + 1 if recovering else 0
             state = "NORMAL" if self._normal_confirmations >= 3 else "PRESSURED"
             if state == "PRESSURED":
@@ -167,8 +171,10 @@ class StoragePressureMonitor:
     # Two missed one-second controller intervals invalidate published health.
     _STALE_AFTER_SECONDS = 2.0
 
-    def __init__(self, sample_provider: Callable[[], Iterable[StoragePressureSample]]) -> None:
+    def __init__(self, sample_provider: Callable[[], Iterable[StoragePressureSample]], *,
+                 wait_for_initial_probe: bool = False) -> None:
         self.sample_provider = sample_provider
+        self._initial_probe = threading.Event() if wait_for_initial_probe else None
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -182,13 +188,21 @@ class StoragePressureMonitor:
         return StoragePressureDecision("PERSISTENCE_BLOCKED", "unknown", 0.0, None, None,
                                        0, 0, (reason,), self._sampling_failure_count)
 
+    def initial_probe_completed(self) -> None:
+        """Wake the first sample only. The signal never grants permission to write."""
+        if self._initial_probe is not None:
+            self._initial_probe.set()
+
     def start(self) -> bool:
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
                 return False
             self._stop.clear()
-            self._controller = StoragePressureController()
             self._decision = self._unavailable_decision("starting")
+            # An owner can finish before start(). Even then, recovery from
+            # startup unknown needs three independent healthy observations.
+            self._controller = StoragePressureController(
+                initial_block=self._decision if self._initial_probe is not None else None)
             self._decision_at = None
             self._report_samples = None
             self._thread = threading.Thread(target=self._run, name="storage-pressure-controller", daemon=True)
@@ -197,8 +211,14 @@ class StoragePressureMonitor:
 
     def _run(self) -> None:
         try:
+            # Do not spend the first one-second interval evaluating an image
+            # destination while its owner is still opening it. A slow or lost
+            # probe cannot silence monitoring of the other destinations.
+            if self._initial_probe is not None:
+                self._initial_probe.wait(1.0)
             while not self._stop.is_set():
                 started = time.monotonic()
+                next_check = started + 1.0
                 report_samples = None
                 try:
                     samples = tuple(self.sample_provider())
@@ -209,6 +229,9 @@ class StoragePressureMonitor:
                         decision = self._controller.mark_unavailable(now_monotonic=sampled_at, reason="sampling_stale")
                     else:
                         decision = self._controller.evaluate(samples, now_monotonic=sampled_at)
+                        # The controller guards the interval between completed
+                        # samples. A shorter second read must not reuse a decision.
+                        next_check = sampled_at + 1.0
                         report_samples = tuple(sample for sample in samples if sample.active)
                 except Exception:
                     with self._lock:
@@ -219,7 +242,7 @@ class StoragePressureMonitor:
                     self._decision = (self._unavailable_decision("monitor_stopping") if self._stop.is_set()
                                       else replace(decision, sampling_failure_count=self._sampling_failure_count))
                     self._report_samples = None if self._stop.is_set() else report_samples
-                self._stop.wait(max(0.0, 1.0 - (time.monotonic() - started)))
+                self._stop.wait(max(0.0, next_check - time.monotonic()))
         finally:
             with self._lock:
                 if self._thread is threading.current_thread():
@@ -249,6 +272,8 @@ class StoragePressureMonitor:
         with self._lock:
             thread = self._thread
             self._stop.set()
+            if self._initial_probe is not None:
+                self._initial_probe.set()
             self._decision = self._unavailable_decision("monitor_stopping" if thread else "monitor_stopped")
             self._report_samples = None
         if thread is None:

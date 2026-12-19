@@ -341,16 +341,28 @@ class ElectronPreloadContractTests(unittest.TestCase):
                     json={"reason": "electron_retry"},
                     headers={"X-SFL-Control-Token": "wrong-secret"},
                 )
+                wrong_generation = client.post(
+                    "/api/control/shutdown",
+                    json={"reason": "electron_retry"},
+                    headers={
+                        "X-SFL-Control-Token": "launch-secret",
+                        "X-SFL-Backend-Generation": "previous-generation",
+                    },
+                )
                 accepted = client.post(
                     "/api/control/shutdown",
                     json={"reason": "electron_retry"},
-                    headers={"X-SFL-Control-Token": "launch-secret"},
+                    headers={
+                        "X-SFL-Control-Token": "launch-secret",
+                        "X-SFL-Backend-Generation": backend_app._backend_generation_id,
+                    },
                 )
             finally:
                 client.close()
 
         self.assertEqual(rejected.status_code, 403)
         self.assertEqual(wrong_token.status_code, 403)
+        self.assertEqual(wrong_generation.status_code, 409)
         self.assertEqual(accepted.status_code, 200)
         schedule_shutdown.assert_called_once_with("electron_retry")
 

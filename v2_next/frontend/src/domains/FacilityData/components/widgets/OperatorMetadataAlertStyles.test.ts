@@ -21,7 +21,7 @@ describe('operator metadata animation cost contract', () => {
       if (rule.parent?.type !== 'root') return;
       rule.walkDecls('animation', (decl) => { animationValues.push(decl.value); });
     });
-    expect(animationValues).toEqual(['operator-alert-border-wave 3.6s linear infinite']);
+    expect(animationValues).toEqual(['operator-alert-border-wave 1.8s linear infinite']);
   });
 
   it('does not reintroduce blur, masks, blending or animated card shadows', () => {

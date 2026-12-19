@@ -9,6 +9,8 @@ from contextlib import contextmanager
 from itertools import chain
 from typing import Any, Iterable, Iterator
 
+from backend.FacilityData.payload_native import native as _native_payload
+
 
 _csv_parser_lock = threading.RLock()
 
@@ -31,6 +33,10 @@ def csv_parser_field_limit(limit: int) -> Iterator[None]:
 
 class PayloadBudgetExceeded(ValueError):
     pass
+
+
+class NativeCsvSizingError(RuntimeError):
+    """CSV sizing failed before the writer received a record."""
 
 
 _STRING_SCAN_CHARACTERS = 64 * 1024
@@ -90,6 +96,20 @@ def _json_string_escape_extra(value: str) -> int:
 
 def csv_record_sizes(values: Iterable[str]) -> tuple[int, int, int]:
     """Preflight the fixed excel dialect without allocating a rendered record."""
+    if _native_payload is not None:
+        kind = type(values)
+        if kind is tuple or kind is list:
+            try:
+                native_sizes = _native_payload.csv_record_sizes_if_exact(values)
+            except RuntimeError as error:
+                raise NativeCsvSizingError("csv_native_runtime_error") from error
+            except BaseException as error:
+                error_type = type(error)
+                if (error_type.__module__, error_type.__name__) != ("pyo3_runtime", "PanicException"):
+                    raise
+                raise NativeCsvSizingError("csv_native_panic") from error
+            if native_sizes is not None:
+                return native_sizes
     characters = encoded = 2  # CRLF
     width = 1
     for index, value in enumerate(values):
@@ -241,6 +261,8 @@ def decoded_string_bytes(value: Any, seen: set[int] | None = None) -> int:
         if identity in seen:
             return 0
         seen.add(identity)
+        if _native_payload is not None and type(value) is str:
+            return len(value) * _native_payload.string_storage_width(value)
         return len(value) * _string_storage_width(value)
     if isinstance(value, dict):
         return sum(decoded_string_bytes(key, seen) + decoded_string_bytes(item, seen)
@@ -329,12 +351,14 @@ def prepare_json_payload(
         # large string for Unicode widths or escape characters.
         if (text_copies + 1) * (len(value) + 2) > limit:
             raise PayloadBudgetExceeded
+        native = _native_payload if type(value) is str else None
+        profile = native.unicode_string_profile if native is not None else _unicode_string_profile
         size = len(value)
         if ensure_ascii:
             # JSON escapes a BMP character as six ASCII bytes and a non-BMP
             # character as a pair of six-byte surrogate escapes. Existing
             # surrogate code points are escaped, matching json.dumps.
-            size += _unicode_string_profile(value)[3]
+            size += profile(value)[3]
         elif not value.isascii():
             # Only search a width threshold when it could already refuse the
             # source. Keep early wide-text rejection without charging every
@@ -345,14 +369,15 @@ def prepare_json_payload(
                         end = min(len(value), start + _STRING_SCAN_CHARACTERS)
                         if pattern.search(value, start, end):
                             raise PayloadBudgetExceeded
-            size, char_width, invalid_surrogate, _ = _unicode_string_profile(value)
+            size, char_width, invalid_surrogate, _ = profile(value)
             if (len(value) + 2) * (1 + text_copies * char_width) > limit:
                 raise PayloadBudgetExceeded
             # A later wider code point can make the old width lower bound fail.
             # Preserve that budget rejection ahead of an earlier surrogate.
             if invalid_surrogate:
                 raise ValueError("Unpaired surrogate in JSON payload")
-        escapes = _json_string_escape_extra(value)
+        escapes = (native.json_string_escape_extra(value) if native is not None
+                   else _json_string_escape_extra(value))
         size += escapes
         characters = size if ensure_ascii else len(value) + escapes
         result = value

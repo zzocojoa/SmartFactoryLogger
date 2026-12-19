@@ -1,0 +1,77 @@
+mutation invalid archive stage
+detects TypeOK
+only archive-one
+-   /\ a' = [a EXCEPT !.pc = "receipt", !.proof = @ \cup {"data-sync"}]
++   /\ a' = [a EXCEPT !.pc = "unowned-stage", !.proof = @ \cup {"data-sync"}]
+
+mutation duplicate worker steals lease
+detects LeaseOwnership
+only archive-two
+-   /\ a' = IF a.owner = 0
++   /\ a' = IF TRUE
+
+mutation retire native file after copying
+detects NoSourceRetirement
+only archive-one
+-              !.publicationProof = a.proof, !.healthy = TRUE, !.writes = @ + 1]
++              !.publicationProof = a.proof, !.healthy = TRUE, !.writes = @ + 1, !.sourcePresent = FALSE]
+
+mutation archive skips receipt sync
+detects ArchivePublishedVerified
+only archive-one
+-   /\ a' = [a EXCEPT !.pc = "verify", !.proof = @ \cup {"receipt-sync"}]
++   /\ a' = [a EXCEPT !.pc = "verify"]
+
+mutation release the quality read transaction before publishing
+detects FinalQualityHeld
+only archive-one
+-   /\ AEnabled /\ e.eligible /\ a.pc # "publish"
++   /\ AEnabled /\ e.eligible
+
+mutation archive counts second publication
+detects ArchiveSinglePublication
+only archive-one
+-              !.publicationProof = a.proof, !.healthy = TRUE, !.writes = @ + 1]
++              !.publicationProof = a.proof, !.healthy = TRUE, !.writes = @ + 2]
+
+mutation existing bundle accepted despite damage
+detects ReuseVerified
+only archive-two
+-   /\ a.pc = "data" /\ a.published /\ a.healthy
++   /\ a.pc = "data" /\ a.published
+
+mutation view omits whole row verification
+detects ViewPublishedVerified
+only view-good
+-   /\ v' = [v EXCEPT !.pc = "confirm", !.proof = @ \cup {"all-rows"}]
++   /\ v' = [v EXCEPT !.pc = "confirm"]
+
+mutation reader accepts missing native without a valid view
+detects ReadMetadataGate
+only reader-native-missing
+-   /\ r.pc = "inventory" /\ InventoryOK
++   /\ r.pc = "inventory"
+
+mutation reader ignores physical changes at confirmation
+detects ReadCompletedVerified
+only reader-view-good
+-   /\ r.pc = "confirm" /\ r.pin = e.epoch
++   /\ r.pc = "confirm"
+
+mutation published archive never releases lease
+detects WorkersComplete
+only archive-one
+-      Release \/ Reuse \/ RejectA \/ AbortA))
++      Reuse \/ RejectA \/ (a.pc # "published" /\ AbortA)))
+
+mutation view never starts
+detects ViewCompletes
+only view-good
+- ViewStep == ViewStart \/ ViewCopy \/ ViewManifest \/ ViewRows \/ ViewConfirm \/
++ ViewStep == ViewCopy \/ ViewManifest \/ ViewRows \/ ViewConfirm \/
+
+mutation reader never starts
+detects ReaderCompletes
+only reader-view-good
+- ReaderStep == ReadStart \/ ReadInventory \/ ReadRestore \/ ReadRows \/ ReadConfirm \/ ReadReject \/ ReadAbort
++ ReaderStep == ReadInventory \/ ReadRestore \/ ReadRows \/ ReadConfirm \/ ReadReject \/ ReadAbort

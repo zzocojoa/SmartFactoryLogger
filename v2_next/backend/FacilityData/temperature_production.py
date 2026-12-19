@@ -119,6 +119,26 @@ class ProductionAdmissionLedger:
         with self._lock:
             return self._ledger.claim_range()
 
+    def claim_matching_range(self, status: str, reason: str) -> AdmissionRejectionRange | None:
+        with self._lock:
+            return self._ledger.claim_matching_range(status, reason)
+
+    def has_incompatible_ranges(self, status: str, reason: str) -> bool:
+        with self._lock:
+            return self._ledger.has_incompatible_ranges(status, reason)
+
+    def has_staged_ranges(self) -> bool:
+        with self._lock:
+            return self._ledger.has_staged_ranges()
+
+    def stage_range(self, claimed: AdmissionRejectionRange, segment_sequence: int) -> None:
+        with self._lock:
+            self._ledger.stage_range(claimed, segment_sequence)
+
+    def acknowledge_committed(self, segment_sequence: int) -> None:
+        with self._lock:
+            self._ledger.acknowledge_committed(segment_sequence)
+
     def acknowledge_range(self, claimed: AdmissionRejectionRange) -> None:
         """Caller must first verify publication of this exact immutable range."""
         with self._lock:

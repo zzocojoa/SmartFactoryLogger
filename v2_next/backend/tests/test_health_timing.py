@@ -13,7 +13,9 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from backend import app as backend_app
-from backend.Observability.health_timing import PROBE_HEADER, TIMING_HEADER, start_health_timing
+from backend.Observability.health_timing import (
+    ENTRY_PROBE_HEADER, ENTRY_TIMING_HEADER, PROBE_HEADER, TIMING_HEADER, start_health_timing,
+)
 
 
 PROBE = "0123456789abcdef" * 2
@@ -72,6 +74,46 @@ class HealthTimingTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn(TIMING_HEADER, normal.headers)
             self.assertIn("X-Trace-ID", measured.headers)
             self.read_timing(measured)
+
+    async def test_middleware_entry_probe_keeps_health_contract_and_separates_delay(self):
+        transport = httpx.ASGITransport(app=backend_app.app, client=("127.0.0.1", 54321))
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+            standard = await client.get("/health", headers={PROBE_HEADER: PROBE})
+            self.assertNotIn(ENTRY_TIMING_HEADER, standard.headers)
+
+            def wait_in_middleware(path):
+                self.assertEqual(path, "/health")
+                time.sleep(.045)
+                return False
+
+            with patch.object(backend_app, "_should_log_access_start", side_effect=wait_in_middleware):
+                measured = await client.get("/health", headers={
+                    PROBE_HEADER: PROBE, ENTRY_PROBE_HEADER: "1",
+                })
+        primary = self.read_timing(measured)
+        entry = json.loads(measured.headers[ENTRY_TIMING_HEADER])
+        self.assertEqual(measured.json(), standard.json())
+        self.assertEqual(entry["probe_id"], PROBE)
+        self.assertEqual(entry["pid"], primary["pid"])
+        self.assertEqual(entry["tid"], primary["loop_tid"])
+        start, dispatch, route = (entry["points"][name] for name in ("middleware_enter", "dispatch", "route_enter"))
+        self.assertGreaterEqual(dispatch[0] - start[0], 35_000_000)
+        self.assertLess(dispatch[1] - start[1], dispatch[0] - start[0])
+        self.assertLessEqual(dispatch[0], route[0])
+        self.assertEqual(route[0], primary["checkpoints"]["route_enter"])
+
+    async def test_middleware_entry_probe_requires_exact_loopback_opt_in(self):
+        for peer, headers in (
+            ("192.0.2.1", [(PROBE_HEADER, PROBE), (ENTRY_PROBE_HEADER, "1")]),
+            ("127.0.0.1", [(PROBE_HEADER, PROBE), (ENTRY_PROBE_HEADER, "0")]),
+            ("127.0.0.1", [(ENTRY_PROBE_HEADER, "1")]),
+            ("127.0.0.1", [(PROBE_HEADER, PROBE), (ENTRY_PROBE_HEADER, "1"), (ENTRY_PROBE_HEADER, "1")]),
+        ):
+            transport = httpx.ASGITransport(app=backend_app.app, client=(peer, 54321))
+            async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+                result = await client.get("/health", headers=headers)
+            self.assertEqual(result.json(), BODY)
+            self.assertNotIn(ENTRY_TIMING_HEADER, result.headers)
 
     async def test_invalid_or_nonlocal_probes_keep_ordinary_path(self):
         cases = [request(None), request("x"), request(PROBE.upper()), request(PROBE + "\n"),

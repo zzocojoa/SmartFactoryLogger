@@ -1,0 +1,10 @@
+spec ImageIntervalReceiptDeadline.tla
+check INVARIANTS TypeOK NoUnnecessaryEarlyCommit AckAfterDurability ReceiptForExactFrame CleanTruth
+check PROPERTIES DueProgress NoHeadDeadlineReset
+reach DueWhileUnresolved | healthy
+reach ReceiptMerged | healthy
+reach FailedThenAcked | retry
+reach ManualPreserved | manual
+run healthy | Fault="none"
+run retry | Fault="retry"
+run manual | Fault="manual"

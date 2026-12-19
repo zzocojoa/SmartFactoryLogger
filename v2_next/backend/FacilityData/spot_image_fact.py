@@ -4,22 +4,29 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import os
+import sqlite3
 import stat
 import sys
 import tempfile
 import threading
 import time
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, ContextManager, Generator, Mapping, Optional, TextIO
+from typing import Any, Callable, ContextManager, Generator, Mapping, Optional, TextIO, cast
 
 from backend.FacilityData.spot_observation_fact import build_spot_observation_key
 from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, csv_parser_field_limit, csv_record_sizes
 from backend.FacilityData.image_output_content import IMAGE_OUTPUT_DIGEST_SCRATCH_BYTES, image_fact_payload_digest
+from backend.Observability.persistence_timing import active_persistence_timing
 from backend.FacilityData.persistence_identity import ImagePersistenceIdentity
+from backend.FacilityData.spot_image_retention import (
+    RETENTION_FILENAME, RetentionFileCloseUncertain, RetentionRestorationUncertain,
+    expire_reviewed_capture, observed_reuse, restore_capture_file,
+)
 
 
 SPOT_IMAGE_FACT_COLUMNS = [
@@ -64,6 +71,8 @@ SPOT_IMAGE_FACT_DIGEST_BUFFER_BYTES = 4096
 _STARTUP_SCAN_MIN_BYTES = 16 * 1024 * 1024
 _STARTUP_SCAN_BUFFER_BYTES = 256 * 1024
 _SIMPLE_FACT_HEADER = ",".join(SPOT_IMAGE_FACT_COLUMNS).encode("ascii")
+_FACT_NON_DELIMITERS = bytes(i for i in range(256) if i not in b',\r\n"')
+_FACT_SEPARATORS = b"," * (len(SPOT_IMAGE_FACT_COLUMNS) - 1)
 
 _MANAGED_IMAGE_EXTENSIONS = {".jpg", ".png", ".gif", ".bmp", ".webp", ".bin"}
 _SPOT_IMAGE_FACT_FILE_LOCK = threading.RLock()
@@ -154,25 +163,54 @@ def _bounded_fact_rows(
 
 
 def _count_simple_fact_rows(block: bytes, header_seen: bool) -> int | None:
+    # Each completed block fits within a single row's byte limit. Preserve
+    # separator order, not just totals: a short row next to a long one is bad.
+    if len(block) > SPOT_IMAGE_FACT_ROW_BYTE_LIMIT:
+        return None
     if not header_seen:
         block = block.removeprefix(b"\xef\xbb\xbf")
-    if b'"' in block or block.count(b"\r") != block.count(b"\r\n"):
-        return None
+        if not block.startswith((_SIMPLE_FACT_HEADER + b"\r\n", _SIMPLE_FACT_HEADER + b"\n")):
+            return None
     if not block.isascii():
         try:
             block.decode("utf-8")
         except UnicodeError:
             return None
-    lines = iter(block.splitlines(keepends=True))
-    if not header_seen and next(lines, b"").rstrip(b"\r\n") != _SIMPLE_FACT_HEADER:
+    # C-level byte filtering avoids allocating and scanning each Python row.
+    # A quote, lone CR or inconsistent field count forces the strict parser.
+    tokens = block.translate(None, _FACT_NON_DELIMITERS)
+    if b'"' in tokens:
         return None
-    columns = len(SPOT_IMAGE_FACT_COLUMNS)
-    count = 0
-    for line in lines:
-        if len(line) > SPOT_IMAGE_FACT_ROW_BYTE_LIMIT or line.count(b",") != columns - 1:
+    if b"\r" in tokens:
+        # Filtering text could otherwise turn CR + data + LF into CRLF.
+        if tokens.count(b"\r") != block.count(b"\r\n"):
             return None
-        count += 1
-    return count
+        tokens = tokens.replace(b"\r", b"")
+    line = _FACT_SEPARATORS + b"\n"
+    count, extra = divmod(len(tokens), len(line))
+    if not count or extra or tokens != line * count:
+        return None
+    return count if header_seen else count - 1
+
+
+def _count_quoted_fact_block(block: bytes, header_seen: bool) -> int | None:
+    """Use the strict reader on a complete block. A split quoted row needs the full reader."""
+    if len(block) > SPOT_IMAGE_FACT_ROW_BYTE_LIMIT:
+        return None
+    try:
+        text = block.decode("utf-8" if header_seen else "utf-8-sig")
+        with io.StringIO(text, newline="") as stream:
+            with closing(_bounded_fact_rows(stream)) as rows:
+                if not header_seen and next(rows, []) != SPOT_IMAGE_FACT_COLUMNS:
+                    return None
+                count = 0
+                for row in rows:
+                    if len(row) != len(SPOT_IMAGE_FACT_COLUMNS):
+                        return None
+                    count += 1
+                return count
+    except (csv.Error, UnicodeError):
+        return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,6 +222,15 @@ class SpotImageManifestSnapshot:
     sha256: str | None
     identity: tuple[int, int, int, int] | None
     settings_identity: ImagePersistenceIdentity | None = None
+    # The legacy row_count/hash always describe exactly one physical file.
+    # A segmented closeout additionally binds the full, closed catalog.
+    catalog_sha256: str | None = None
+    part_count: int = 0
+    total_rows: int | None = None
+
+    @property
+    def ledger_path(self) -> Path:
+        return self.fact_path.with_name(SPOT_IMAGE_FACT_FILENAME) if self.part_count else self.fact_path
 
     def matches_file(self) -> bool:
         info = self.fact_path.lstat()
@@ -202,6 +249,7 @@ class SpotImageCaptureWriter:
     written_count: int = 0
     last_cleanup_at: float = field(default_factory=time.time)
     payload_reservation: Callable[[int, str, str, Path, int], ContextManager[None]] | None = field(default=None, repr=False)
+    retention_guard: Callable[[int], ContextManager[bool]] | None = field(default=None, repr=False)
     _known_facts_by_capture_id: Optional[dict[str, dict[str, str]]] = field(default=None, init=False, repr=False)
     _latest_recorded_capture_at: Optional[float] = field(default=None, init=False, repr=False)
     _fact_row_count: Optional[int] = field(default=None, init=False, repr=False)
@@ -223,7 +271,9 @@ class SpotImageCaptureWriter:
     _fact_recovery_key: bytes = field(default=b"", init=False, repr=False)
     _retention_scan: Optional[Generator[None, None, None]] = field(default=None, init=False, repr=False)
     _retention_close_uncertain: bool = field(default=False, init=False, repr=False)
+    _retention_recovery_required: bool = field(default=False, init=False, repr=False)
     _unclosed_retention_directories: list[tuple[Path, Any, Any]] = field(default_factory=list, init=False, repr=False)
+    _unclosed_retention_files: list[Any] = field(default_factory=list, init=False, repr=False)
     _destination_probe_results: tuple[dict[str, Any], ...] = field(default=(), init=False, repr=False)
     _destination_probe_retry_at: Optional[float] = field(default=None, init=False, repr=False)
     _destination_probe_check_at: Optional[float] = field(default=None, init=False, repr=False)
@@ -234,9 +284,7 @@ class SpotImageCaptureWriter:
     _destination_probe_lock: Any = field(default_factory=threading.Lock, init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self._fact_recovery_key = hashlib.sha256(
-            os.path.normcase(str(self.fact_path.resolve())).encode("utf-8", errors="surrogatepass")
-        ).digest()
+        self._initialize_recovery_key()
         if self._fact_append_is_uncertain():
             self._manifest_state_ready = False
             return
@@ -248,6 +296,11 @@ class SpotImageCaptureWriter:
             # Unknown history must preserve the conservative deduplication path.
             self._historical_fact_metadata_readable = False
         self._initialize_manifest_state()
+
+    def _initialize_recovery_key(self) -> None:
+        self._fact_recovery_key = hashlib.sha256(
+            os.path.normcase(str(self.fact_path.resolve())).encode("utf-8", errors="surrogatepass")
+        ).digest()
 
     @property
     def fact_path(self) -> Path:
@@ -353,7 +406,7 @@ class SpotImageCaptureWriter:
     def probe_manual_recovery_required(self) -> bool:
         with self._destination_probe_lock:
             return (self._destination_probe_manual_recovery or self._fact_reader_close_uncertain
-                    or self._retention_close_uncertain)
+                    or self._retention_close_uncertain or self._retention_recovery_required)
 
     def destination_probe_retry_snapshot(self) -> dict[str, Any]:
         with self._destination_probe_lock:
@@ -368,7 +421,7 @@ class SpotImageCaptureWriter:
             if generation == self.config_generation:
                 return
             if (self._destination_probe_manual_recovery or self._fact_reader_close_uncertain
-                    or self._retention_close_uncertain):
+                    or self._retention_close_uncertain or self._retention_recovery_required):
                 return  # Preserve the original failed destination and generation.
             self.config_generation = generation
             self._destination_probe_results = ()
@@ -475,7 +528,8 @@ class SpotImageCaptureWriter:
             link_stale_threshold_ms=self.link_stale_threshold_ms,
             observation_snapshot=observation_snapshot,
         )
-        if csv_record_sizes(fact[column] for column in SPOT_IMAGE_FACT_COLUMNS)[1] > SPOT_IMAGE_FACT_ROW_BYTE_LIMIT:
+        row_bytes = csv_record_sizes(fact[column] for column in SPOT_IMAGE_FACT_COLUMNS)[1]
+        if row_bytes > SPOT_IMAGE_FACT_ROW_BYTE_LIMIT:
             raise PayloadBudgetExceeded("image_fact_row_byte_limit")
 
         existing_fact = self._cached_fact_for_capture_id(capture_id)
@@ -487,9 +541,23 @@ class SpotImageCaptureWriter:
         if existing_fact is not None and any(existing_fact.get(key) != fact[key] for key in SPOT_IMAGE_FACT_COLUMNS):
             raise RuntimeError("SPOT image capture identity conflicts with stored fact")
 
-        output_path.mkdir(parents=True, exist_ok=True)
+        writer = self if existing_fact is not None else self._writer_for_new_fact(row_bytes, captured_at)
+        return writer._write_capture_outputs(fact, existing_fact, image_path, image_bytes, sha256, captured_at, on_output)
+
+    def _writer_for_new_fact(self, row_bytes: int, captured_at: float) -> SpotImageCaptureWriter:
+        """Select the destination before any JPEG or fact output is changed."""
+        return self
+
+    def _write_capture_outputs(
+        self, fact: dict[str, str], existing_fact: dict[str, str] | None, image_path: Path,
+        image_bytes: bytes, sha256: str, captured_at: float,
+        on_output: Callable[[str, str, bytes, tuple[int, int, int, int]], None] | None,
+    ) -> dict[str, str]:
+        output_path = image_path.parent
+        if existing_fact is None:
+            output_path.mkdir(parents=True, exist_ok=True)
         expected_image_identity = None
-        if on_output is not None:
+        if on_output is not None or existing_fact is not None:
             try:
                 original = image_path.lstat()
             except FileNotFoundError:
@@ -497,7 +565,24 @@ class SpotImageCaptureWriter:
             else:
                 expected_image_identity = (original.st_dev, original.st_ino, original.st_size, original.st_mtime_ns)
         reused_image = self._reuse_capture_file(image_path, image_bytes)
-        if not reused_image:
+        if not reused_image and existing_fact is not None:
+            try:
+                reservation = (self.payload_reservation(8192, "image_retention_restore_byte_limit", "image_jpeg",
+                                                       image_path.parent, self.config_generation)
+                               if self.payload_reservation is not None else nullcontext())
+                with reservation:
+                    expected_image_identity = restore_capture_file(self.log_path, self.capture_root, existing_fact,
+                                                                   image_path, image_bytes)
+            except RetentionFileCloseUncertain as error:
+                self._retention_close_uncertain = True
+                self._unclosed_retention_files.append(error.owner)
+                raise
+            except RetentionRestorationUncertain:
+                self._retention_recovery_required = True
+                raise
+            except sqlite3.Error as error:
+                raise OSError("image restoration receipt is unavailable") from error
+        elif not reused_image:
             tmp_path = image_path.with_suffix(f"{image_path.suffix}.tmp")
             if tmp_path.write_bytes(image_bytes) != len(image_bytes):
                 raise OSError("SPOT image capture temporary write is incomplete")
@@ -505,6 +590,15 @@ class SpotImageCaptureWriter:
                 original = tmp_path.lstat()
                 expected_image_identity = (original.st_dev, original.st_ino, original.st_size, original.st_mtime_ns)
             tmp_path.replace(image_path)
+        elif existing_fact is not None:
+            current = image_path.lstat()
+            current_identity = current.st_dev, current.st_ino, current.st_size, current.st_mtime_ns
+            if current_identity != expected_image_identity:
+                raise RuntimeError("SPOT image closed output identity is unavailable")
+            try:
+                observed_reuse(self.log_path, self.capture_root, existing_fact, current_identity)
+            except sqlite3.Error as error:
+                raise OSError("image retention history is unavailable") from error
         if on_output is not None:
             closed = image_path.lstat()
             closed_identity = closed.st_dev, closed.st_ino, closed.st_size, closed.st_mtime_ns
@@ -524,7 +618,8 @@ class SpotImageCaptureWriter:
         self._remember_fact(fact)
         self._latest_recorded_capture_at = max(captured_at, self._latest_recorded_capture_at or captured_at)
         self.written_count += 1
-        self._cleanup_retention(time.time())
+        if self.retention_guard is None:
+            self._cleanup_retention(time.time())
         return fact
 
     def _observe_fact_output(
@@ -860,6 +955,8 @@ class SpotImageCaptureWriter:
 
     def _initialize_manifest_state(self) -> None:
         self._fact_identity_known = False
+        timing = active_persistence_timing()
+        started = time.perf_counter_ns() if timing is not None else 0
         try:
             identity = self._fact_identity_snapshot()
             if self._fact_append_is_uncertain():
@@ -912,12 +1009,16 @@ class SpotImageCaptureWriter:
             self._initialization_identity = None
         except (OSError, UnicodeError, csv.Error):
             self._manifest_state_ready = False
+        finally:
+            if timing is not None:
+                timing.image_initialization(self.fact_path, started, self._manifest_tracked_size,
+                                            self._fact_row_count, self._manifest_state_ready)
 
     def _read_startup_fact(self, digest: Any, size: int) -> tuple[bytes, int | None]:
         """Hash and check common unquoted UTF-8 history in one bounded pass.
 
-        Quoted or unusual records still use the full strict CSV reader. The
-        digest always covers the original bytes.
+        Use the strict CSV reader for quoted blocks. Fall back to a full
+        parse if a record may span blocks. The digest covers original bytes.
         """
         capacity = min(_STARTUP_SCAN_BUFFER_BYTES, size)
         # At most two blocks of input, including the carried physical line.
@@ -949,13 +1050,17 @@ class SpotImageCaptureWriter:
                         row_count, carry = None, b""
                         continue
                     if end:
-                        added = _count_simple_fact_rows(block[:end], header_seen)
+                        complete = block[:end]
+                        added = _count_simple_fact_rows(complete, header_seen)
+                        if added is None and b'"' in complete:
+                            added = _count_quoted_fact_block(complete, header_seen)
+                        complete = b""
                         row_count = None if added is None else row_count + added
                         header_seen = True
                 self._assert_initial_reader_identity(handle)
                 return last_byte, row_count if header_seen and not carry else None
             finally:
-                block = carry = b""
+                block = carry = complete = b""
 
     def _fact_file_size(self) -> int:
         try:
@@ -1041,7 +1146,7 @@ class SpotImageCaptureWriter:
                 raise OSError("SPOT image fact identity is unavailable")
 
     def _cleanup_retention(self, now: float, *, allow_start: bool = True) -> None:
-        if self._retention_close_uncertain:
+        if self._retention_close_uncertain or self._retention_recovery_required:
             raise RuntimeError("SPOT image retention cleanup is unconfirmed")
         if self.retention_days <= 0:
             self.close_retention_scan()
@@ -1050,6 +1155,10 @@ class SpotImageCaptureWriter:
             if not allow_start or now - self.last_cleanup_at < 3600.0:
                 return
             self.last_cleanup_at = now
+            if self.retention_guard is not None and not os.path.lexists(self.log_path / RETENTION_FILENAME):
+                # Without an actual review there is no eligible deletion.
+                # Avoid traversing the existing image tree on the live owner.
+                return
             self._retention_scan = self._retention_steps(now - self.retention_days * 86400.0)
         # Bound work between captures, including directory enumeration. An OS
         # call itself cannot be preempted; this is a cooperative time budget.
@@ -1059,7 +1168,17 @@ class SpotImageCaptureWriter:
                 if time.perf_counter() >= deadline:
                     return
                 next(self._retention_scan)
-        except (StopIteration, OSError):
+        except RetentionFileCloseUncertain as error:
+            self._retention_close_uncertain = True
+            self._unclosed_retention_files.append(error.owner)
+            raise
+        except StopIteration:
+            self.close_retention_scan()
+        except (OSError, ValueError, sqlite3.Error) as error:
+            # A retention-specific failure must preserve the image and the
+            # incomplete receipt without turning a prior data write into a
+            # failed or duplicated capture.
+            logging.getLogger(__name__).warning("SPOT image retention deferred: %s", type(error).__name__)
             self.close_retention_scan()
 
     def close_retention_scan(self) -> None:
@@ -1109,7 +1228,14 @@ class SpotImageCaptureWriter:
                             removed_child = removed_child or child_removed
                     elif entry.name.startswith("spotimg_"):
                         if self._is_managed_capture_file(path) and path.stat().st_mtime < cutoff:
-                            path.unlink(missing_ok=True)
+                            if (self.log_path / RETENTION_FILENAME).is_file():
+                                expire_reviewed_capture(
+                                    self.log_path, self.capture_root, path, cutoff_ns=int(cutoff * 1_000_000_000),
+                                    retention_days=self.retention_days, generation=self.config_generation,
+                                    guard=(lambda: cast(Callable[[int], ContextManager[bool]], self.retention_guard)(
+                                        self.config_generation))
+                                    if self.retention_guard is not None else None,
+                                )
             removed = False
             # As before, remove month/year only after removing a managed day
             # beneath them. Unrelated empty year/month folders are preserved.
@@ -1214,7 +1340,7 @@ def build_spot_image_fact_manifest(
     runtime_stats: Optional[Mapping[str, Any]] = None,
     fact_filename: str = SPOT_IMAGE_FACT_FILENAME,
 ) -> dict[str, Any]:
-    fact_path = log_path / fact_filename
+    fact_path = log_path / (runtime_stats or {}).get("fact_filename", fact_filename)
     health_data = health or {}
     if runtime_stats is not None:
         if (
@@ -1240,6 +1366,8 @@ def build_spot_image_fact_manifest(
         "capture_root": str(capture_root),
         "row_count": row_count,
         "sha256": sha256,
+        **({"segments": dict(runtime_stats["segments"])}
+           if runtime_stats and "segments" in runtime_stats else {}),
         "written": _optional_int(health_data.get("written_count")),
         "dropped": _optional_int(health_data.get("dropped_count")),
         "failure": _optional_int(health_data.get("failure_count")),

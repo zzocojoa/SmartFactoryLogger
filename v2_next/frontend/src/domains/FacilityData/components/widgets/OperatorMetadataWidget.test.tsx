@@ -86,7 +86,7 @@ describe('OperatorMetadataComponent', () => {
     expect(screen.getByText('제품번호는 필수입니다.')).toBeInTheDocument();
     expect(screen.getByText('금형 번호는 필수입니다.')).toBeInTheDocument();
     expect(screen.getByTestId('operator-metadata-required-alert')).toHaveAttribute('data-alert-nonce', '0');
-    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(3);
+    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(1);
     const applyButton = screen.getByTestId('operator-metadata-apply');
     expect(applyButton).not.toBeDisabled();
     expect(applyButton).toHaveAttribute('data-disabled', 'true');
@@ -94,7 +94,7 @@ describe('OperatorMetadataComponent', () => {
     fireEvent.click(applyButton);
 
     expect(screen.getByTestId('operator-metadata-required-alert')).toHaveAttribute('data-alert-nonce', '1');
-    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(3);
+    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(1);
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
@@ -137,7 +137,7 @@ describe('OperatorMetadataComponent', () => {
     fireEvent.keyDown(productInput, { key: 'Enter' });
 
     expect(screen.getByTestId('operator-metadata-required-alert')).toHaveAttribute('data-alert-nonce', '1');
-    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(3);
+    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(1);
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
@@ -152,7 +152,7 @@ describe('OperatorMetadataComponent', () => {
     fireEvent.click(changeButton);
 
     expect(screen.getByTestId('operator-metadata-required-alert')).toHaveAttribute('data-alert-nonce', '1');
-    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(3);
+    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(1);
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
@@ -432,7 +432,7 @@ describe('OperatorMetadataComponent', () => {
 
     expect(await screen.findByText('서버 검증 또는 저장에 실패했습니다.')).toBeInTheDocument();
     expect(screen.getByTestId('operator-metadata-required-alert')).toHaveAttribute('aria-hidden', 'true');
-    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(3);
+    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(1);
   });
 
   it.each(['제품번호', '금형 번호'])('shows the warning when only %s is cleared from applied values', async (label) => {
@@ -445,7 +445,7 @@ describe('OperatorMetadataComponent', () => {
     fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
 
     expect(screen.getByTestId('operator-metadata-card')).toHaveClass('operator-card-alert-active');
-    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(3);
+    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(1);
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
@@ -627,7 +627,7 @@ describe('OperatorMetadataComponent', () => {
     fireEvent.click(applyButton);
 
     expect(screen.getByTestId('operator-metadata-required-alert')).toHaveAttribute('data-alert-nonce', '1');
-    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(3);
+    expect(document.querySelectorAll('.operator-card-alert-ring')).toHaveLength(1);
     expect(mocks.update).not.toHaveBeenCalled();
   });
 });

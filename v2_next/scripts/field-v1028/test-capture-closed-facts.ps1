@@ -49,7 +49,124 @@ Check 'renderer-fix-build-request-and-metadata-remain-bound' {
 Check 'selection-preserves-current-full-ledgers-and-role-budgets' {
     $s=Get-CaptureSelection $metadata $request $root
     Require-Runtime ($s.specs.Count -eq 5 -and $s.absent.Count -eq 1 -and $s.absent[0] -ceq 'changeover.csv') 'capture-selection-count'
-    Require-Runtime ($s.specs[2].limit -eq 2147483648L -and $s.specs[3].limit -eq 4294967296L -and $s.specs[3].name -ceq 'spot_image_fact.csv') 'capture-role-byte-limits'
+    Require-Runtime ($s.specs[2].limit -eq 2147483648L -and $s.specs[3].limit -eq 8589934592L -and $s.specs[3].name -ceq 'spot_image_fact.csv') 'capture-role-byte-limits'
+}
+Check 'retention-receipts-are-selected-and-unresolved-journals-refused' {
+    $db=Join-Path $root 'spot_image_retention.sqlite'
+    [IO.File]::WriteAllBytes($db,[byte[]](1,2,3))
+    try{
+        $s=Get-CaptureSelection $metadata $request $root
+        $entry=@($s.specs|Where-Object {$_.role -ceq 'image_retention'})
+        Require-Runtime ($entry.Count -eq 1 -and $entry[0].name -ceq 'spot_image_retention.sqlite' -and $entry[0].limit -eq 2147483648L) 'retention-role'
+        Require-Runtime ($s.retention_absent.Count -eq 3) 'retention-journal-absence'
+        [IO.File]::WriteAllBytes($db+'-journal',[byte[]](1))
+        try{Reject {Get-CaptureSelection $metadata $request $root} 'capture-retention-journal-unresolved'}
+        finally{[IO.File]::Delete($db+'-journal')}
+    }finally{[IO.File]::Delete($db)}
+}
+Check 'closed-image-catalog-selects-every-pinned-part' {
+    $data=Join-Path $root 'segmented-inputs';$photos=Join-Path $data 'spot_images'
+    $null=New-Item -ItemType Directory -Path $data,$photos
+    $first='spot_image_fact.csv';$last='spot_image_fact.part-00000001.csv';$catalogName='spot_image_fact.parts.json'
+    $paths=@($first,$last)
+    $parts=@();foreach($name in $paths){
+        $bytes=[Text.Encoding]::UTF8.GetBytes('fixture-'+$name);[IO.File]::WriteAllBytes((Join-Path $data $name),$bytes)
+        $parts+=@{name=$name;stamp=@(1,2,$bytes.Length,3,4);rows=1;sha256=(Hash-Runtime $bytes);smallest='id';largest='id'}
+    }
+    $binding=Hash-Runtime ([Text.Encoding]::UTF8.GetBytes((Plain-Runtime $data).ToLowerInvariant()+[char]0+(Plain-Runtime $photos).ToLowerInvariant()))
+    $catalog=[pscustomobject]@{body=[pscustomobject]@{schema=1;pending=$null;binding=$binding;parts=$parts};checksum=('a'*64)}
+    $catalog=Clone $catalog
+    $raw=[Text.Encoding]::UTF8.GetBytes(($catalog|ConvertTo-Json -Depth 15 -Compress));$pin=Hash-Runtime $raw
+    [IO.File]::WriteAllBytes((Join-Path $data $catalogName),$raw)
+    $final=[pscustomobject]@{enabled=$true;image_shutdown_id='fixture-shutdown';fact_path=(Join-Path $data $last);capture_root=$photos;sha256=$parts[1].sha256;row_count=1;segments=[pscustomobject]@{file=$catalogName;sha256=$pin;count=2;total_rows=2}}
+    $selected=Get-CaptureImageSelection $data $final $catalog $pin
+    Require-Runtime ($selected.Count -eq 3 -and $selected[0].name -ceq $first -and $selected[1].name -ceq $last -and $selected[2].name -ceq $catalogName -and $selected[1].expected_bytes -eq $parts[1].stamp[2]) 'capture-segment-selection'
+    $out=Join-Path $data 'result';$null=New-Item -ItemType Directory -Path $out
+    $opened=@{};$configPath=Join-Path $data 'config.ini';[IO.File]::WriteAllText($configPath,'config');$config=Open-CaptureInput $configPath 4MB
+    try{
+        foreach($spec in $selected){$opened[$spec.role]=Open-CaptureInput (Join-Path $data $spec.name) $spec.limit $spec.role}
+        $close=[pscustomobject]@{files=[pscustomobject]@{'config.ini'=[pscustomobject]@{sha256=(Get-CaptureHash $config);bytes=$config.Length}}}
+        $copied=Copy-CaptureInputs ([pscustomobject]@{specs=$selected}) $opened $config $close $final $out
+        Require-Runtime ($copied.Count -eq 4 -and $copied[$last].sha256 -ceq $final.sha256 -and $copied[$catalogName].sha256 -ceq $pin) 'capture-segment-pins'
+    }finally{foreach($s in $opened.Values){$s.Dispose()};$config.Dispose()}
+    $bad=Clone $catalog;$bad.body.pending=$last
+    Reject {Get-CaptureImageSelection $data $final $bad $pin} 'capture-image-catalog-state'
+    Reject {Get-CaptureImageSelection $data $final $catalog ('0'*64)} 'capture-image-catalog-pin'
+    $bad=Clone $catalog;$bad.body.parts[1].name='..\outside.csv'
+    Reject {Get-CaptureImageSelection $data $final $bad $pin} 'capture-image-part-binding'
+    $bad=Clone $final;$bad.segments.total_rows=3
+    Reject {Get-CaptureImageSelection $data $bad $catalog $pin} 'capture-image-final-binding'
+    $bad=Clone $final;$bad.PSObject.Properties.Remove('segments');$bad.fact_path=Join-Path $data $first
+    Reject {Get-CaptureImageSelection $data $bad $null ''} 'capture-image-inventory'
+    [IO.File]::WriteAllText((Join-Path $data 'spot_image_fact.part-00000002.csv'),'unexpected')
+    Reject {Get-CaptureImageSelection $data $final $catalog $pin} 'capture-image-inventory'
+}
+Check 'image-role-boundaries-do-not-expand-other-roles' {
+    foreach($length in @(4294967295L,4294967296L,4294967297L,4341163652L)){
+        Require-Runtime (Test-CaptureLimit $length 'image') 'image-boundary-denied'
+        Require-Runtime (Test-CaptureLimit $length 'image_part_00000000') 'part-boundary-denied'
+        Require-Runtime ((Test-CaptureLimit $length 'observation') -eq ($length -le 4294967296L)) 'other-role-expanded'
+    }
+    Require-Runtime (-not (Test-CaptureLimit 8589934593L 'image') -and -not (Test-CaptureLimit 0L 'image')) 'image-upper-limit'
+}
+Check 'archived-closed-part-copies-physical-pins-and-rejects-pending' {
+    $data=Join-Path $root 'archive-inputs';$photos=Join-Path $data 'spot_images'
+    $null=New-Item -ItemType Directory -Path $data,$photos
+    $paths=@('spot_image_fact.csv','spot_image_fact.part-00000001.csv','spot_image_fact.part-00000002.csv')
+    $parts=@();foreach($name in $paths){
+        $bytes=[Text.Encoding]::UTF8.GetBytes('fixture-'+$name)
+        if($name -cne $paths[1]){[IO.File]::WriteAllBytes((Join-Path $data $name),$bytes)}
+        $parts+=@{name=$name;stamp=@(1,2,$bytes.Length,3,4);rows=1;sha256=(Hash-Runtime $bytes);smallest='id';largest='id'}
+    }
+    $binding=Hash-Runtime ([Text.Encoding]::UTF8.GetBytes((Plain-Runtime $data).ToLowerInvariant()+[char]0+(Plain-Runtime $photos).ToLowerInvariant()))
+    $directory=Join-Path $data ('spot_image_archives\'+$paths[1]);$null=[IO.Directory]::CreateDirectory($directory)
+    $archive=[Text.Encoding]::UTF8.GetBytes('archive-fixture');$receipt=[Text.Encoding]::UTF8.GetBytes('receipt-fixture')
+    [IO.File]::WriteAllBytes((Join-Path $directory 'part.csv.zst'),$archive)
+    [IO.File]::WriteAllBytes((Join-Path $directory 'receipt.json'),$receipt)
+    $marker=[ordered]@{schema=1;state='retired';approval='synthetic-only';binding=$binding;name=$paths[1];archive_stamp=@(1,2,$archive.Length,3,4);receipt_stamp=@(1,2,$receipt.Length,3,4);archive_sha256=(Hash-Runtime $archive);receipt_sha256=(Hash-Runtime $receipt)}
+    $markerPath=Join-Path $directory 'retirement.json';[IO.File]::WriteAllText($markerPath,($marker|ConvertTo-Json -Compress))
+    $catalog=Clone ([pscustomobject]@{body=[pscustomobject]@{schema=1;pending=$null;binding=$binding;parts=$parts};checksum=('a'*64)})
+    $raw=[Text.Encoding]::UTF8.GetBytes(($catalog|ConvertTo-Json -Depth 15 -Compress));$pin=Hash-Runtime $raw
+    [IO.File]::WriteAllBytes((Join-Path $data 'spot_image_fact.parts.json'),$raw)
+    $final=[pscustomobject]@{enabled=$true;image_shutdown_id='fixture-shutdown';fact_path=(Join-Path $data $paths[2]);capture_root=$photos;sha256=$parts[2].sha256;row_count=1;segments=[pscustomobject]@{file='spot_image_fact.parts.json';sha256=$pin;count=3;total_rows=3}}
+    $selected=Get-CaptureImageSelection $data $final $catalog $pin
+    Require-Runtime ($selected.Count -eq 6 -and $selected[1].role -ceq 'image_archive_00000001' -and $selected[2].role -ceq 'image_archive_receipt_00000001' -and $selected[3].role -ceq 'image_archive_retirement_00000001') 'capture-archived-role-selection'
+    $out=Join-Path $data 'result';$null=New-Item -ItemType Directory -Path $out
+    $opened=@{};$configPath=Join-Path $data 'config.ini';[IO.File]::WriteAllText($configPath,'config');$config=Open-CaptureInput $configPath 4MB
+    try{
+        foreach($spec in $selected){$opened[$spec.role]=Open-CaptureInput (Join-Path $data $spec.name) $spec.limit $spec.role}
+        $close=[pscustomobject]@{files=[pscustomobject]@{'config.ini'=[pscustomobject]@{sha256=(Get-CaptureHash $config);bytes=$config.Length}}}
+        $copied=Copy-CaptureInputs ([pscustomobject]@{specs=$selected}) $opened $config $close $final $out
+        Require-Runtime ($copied.Count -eq 7 -and $copied[$selected[1].name].sha256 -ceq $marker.archive_sha256 -and $copied[$selected[2].name].sha256 -ceq $marker.receipt_sha256) 'capture-archived-part-pins'
+    }finally{foreach($s in $opened.Values){$s.Dispose()};$config.Dispose()}
+    $marker.state='pending';[IO.File]::WriteAllText($markerPath,($marker|ConvertTo-Json -Compress))
+    Reject {Get-CaptureImageSelection $data $final $catalog $pin} 'capture-image-archive-marker'
+}
+Check 'actual-sparse-file-4GiB-open-boundaries' {
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+public static class CaptureTestSparse {
+    [DllImport("kernel32.dll", SetLastError=true)] static extern bool DeviceIoControl(SafeFileHandle handle,uint code,IntPtr input,uint inputLength,IntPtr output,uint outputLength,out uint returned,IntPtr overlapped);
+    public static void Mark(SafeFileHandle handle) {
+        uint returned;
+        if (!DeviceIoControl(handle,0x900c4,IntPtr.Zero,0,IntPtr.Zero,0,out returned,IntPtr.Zero)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+}
+'@
+    $path=Join-Path $root 'capture-boundary-sparse.csv'
+    $s=[IO.File]::Open($path,'CreateNew','ReadWrite','None')
+    try{[CaptureTestSparse]::Mark($s.SafeFileHandle)}finally{$s.Dispose()}
+    try{
+        foreach($length in @(4294967295L,4294967296L,4294967297L)){
+            $s=[IO.File]::Open($path,'Open','Write','None');try{$s.SetLength($length);$s.Flush($true)}finally{$s.Dispose()}
+            if($length -le 4294967296L){$s=Open-CaptureInput $path 4GB;try{Require-Runtime ($s.Length -eq $length) 'capture-boundary-length'}finally{$s.Dispose()}}
+            else{Reject {Open-CaptureInput $path 4GB} 'capture-input-budget'}
+            $s=Open-CaptureInput $path 8GB 'image';try{Require-Runtime ($s.Length -eq $length) 'capture-image-boundary-length'}finally{$s.Dispose()}
+        }
+    }finally{[IO.File]::Delete($path)}
 }
 Check 'wrong-generation-finalization-sequence-and-v1-rejected' {
     foreach($change in @(@('schema_metadata','git_commit',('0'*40),'capture-metadata-generation'),@('csv_closeout','finalized','True','capture-metadata-not-finalized'),@('csv_closeout','finalized',$false,'capture-metadata-not-finalized'),@('csv_closeout','final_persisted_sample_seq',99,'capture-closeout-sequence'),@('schema_metadata','v1_csv_enabled','False','capture-v1-not-disabled'))){
@@ -92,6 +209,21 @@ Check 'open-writer-and-named-stream-rejected' {
     Set-Content -LiteralPath $path -Stream 'fixture' -Value 'named-stream-fixture' -NoNewline
     Reject {Open-CaptureInput $path 4GB} 'capture-named-stream-unhandled'
 }
+Check 'partial-source-read-does-not-produce-success' {
+    Add-Type -TypeDefinition @'
+using System.IO;
+public sealed class ShortClosedFactStream : MemoryStream {
+    public ShortClosedFactStream(byte[] data) : base(data) { }
+    public override long Length { get { return base.Length + 1; } }
+}
+'@
+    $s=[ShortClosedFactStream]::new([Text.Encoding]::UTF8.GetBytes('truncated-fixture'))
+    try{
+        $path=Join-Path $root 'partial-copy.csv'
+        Reject {Copy-CaptureStream $s $path 4GB} 'capture-copy-length'
+        Require-Runtime ((Get-Item -LiteralPath $path).Length -eq $s.Length-1) 'partial-copy-length'
+    }finally{$s.Dispose()}
+}
 Check 'complete-selected-copy-and-all-destination-pins' {
     $data=$root+'\complete-inputs';$null=New-Item -ItemType Directory -Path $data
     $meta=Clone $metadata;$meta.PSObject.Properties.Remove('changeover_candidate_resolution_fact_manifest')
@@ -102,7 +234,7 @@ Check 'complete-selected-copy-and-all-destination-pins' {
         foreach($spec in $selection.specs){
             $bytes=if($spec.role -ceq 'observation'){$obsBytes}else{[Text.Encoding]::UTF8.GetBytes('fixture-'+$spec.role)}
             $path=Join-Path $data $spec.name;[IO.File]::WriteAllBytes($path,$bytes)
-            $s=Open-CaptureInput $path $spec.limit;$all.Add($s);$opened[$spec.role]=$s
+            $s=Open-CaptureInput $path $spec.limit $spec.role;$all.Add($s);$opened[$spec.role]=$s
             $expected.files|Add-Member NoteProperty $spec.name ([pscustomobject]@{bytes=$bytes.Length;sha256=(Hash-Runtime $bytes)})
         }
         $configPath=$data+'\config.ini';[IO.File]::WriteAllText($configPath,'fixture-config')

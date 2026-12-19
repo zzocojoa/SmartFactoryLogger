@@ -1,0 +1,102 @@
+mutation advance event counter beyond the input
+detects TypeOK
+only one
+- !.done = @ + 1]
++ !.done = @ + 10]
+
+mutation append a repeated capture ID to the active part
+detects UniqueRows
+only both-five
+- disk' = IF Replay THEN disk ELSE
++ disk' = IF FALSE THEN disk ELSE
+
+mutation modify the sealed old part instead of the active file
+detects SealedUnchanged
+only size-three
+- !.parts[Len(disk.parts)].rows = Append(@, Current.id),
+-                        !.parts[Len(disk.parts)].used = @ + Current.cost]
++ !.parts[1].rows = Append(@, Current.id),
++                        !.parts[1].used = @ + Current.cost]
+
+mutation miss the CSV append after writing JPEG
+detects NoUnaccountedRows
+only one
+- !.parts[Len(disk.parts)].rows = Append(@, Current.id),
++ !.parts[Len(disk.parts)].rows = @,
+
+mutation ignore exact encoded row overflow after previous row
+detects Capacity
+only size-three
+- (Active.used + Current.cost > Limit \/ NextDay > Active.day)
++ (NextDay > Active.day)
+
+mutation register header without creating it
+detects CatalogConsistent
+only both-five
+- disk' = [disk EXCEPT !.parts = Append(@, EmptyPart(NextDay))]
++ disk' = disk
+
+mutation acknowledge output merely handed to trace
+detects AckIsDurable
+only one
+- /\ ~Terminal /\ evidence.ack < evidence.durable
++ /\ ~Terminal /\ evidence.ack < evidence.transferred
+
+mutation seal before previous trace ACK
+detects SealAfterAck
+only both-five
+- /\ w.pc = "wait" /\ evidence.ack = w.done
++ /\ w.pc = "wait"
+
+mutation rotate even a header-only file on UTC midnight
+detects NoEmptyRotation
+only empty-date
+- NeedsRotate == Len(Active.rows) > 0 /\
++ NeedsRotate == TRUE /\
+
+mutation use reversed wall-clock day instead of clamped day
+detects DatesMonotonic
+only backward-size-five
+- NextDay == Max(Active.day, Current.day)
++ NextDay == Current.day
+
+mutation rotate an old capture replay at a date change
+detects ReplayNeverRotates
+only both-five
+- IF ~Replay /\ NeedsRotate THEN "wait" ELSE "jpeg"]
++ IF NeedsRotate THEN "wait" ELSE "jpeg"]
+
+mutation skip rejection of an oversized encoded row
+detects RejectOversizeBeforeWrites
+only oversized
+- /\ w.pc = "admitted" /\ (Replay \/ ~Oversized)
++ /\ w.pc = "admitted"
+
+mutation recover a partial unacknowledged tail as confirmed
+detects NoFalseClose
+only one
+- /\ ~disk.uncertain /\ evidence.ack = w.done
+-     /\ w.interrupted \notin {"fact","publish"}
++ /\ TRUE
++     /\ TRUE
+
+mutation omit ACK wait expiry and resume neither on ACK nor timeout
+detects WaitReturns
+only both-five
+- /\ w.pc = "wait" /\ evidence.ack = w.done
++ /\ FALSE
+
+mutation stop progressing after a new event is dispatched
+detects OwnerReturns
+only one
+- /\ w.pc = "jpeg"
++ /\ FALSE
+
+
+mutation drop the failed original event before its output obligations settle
+detects OriginalRetained
+only partial-one
+- /\ w.pc = "fact" /\ w.done + 1 \in FailAt /\ ~Replay
+-     /\ w' = [w EXCEPT !.pc = "failed", !.interrupted = w.pc, !.failed = TRUE]
++ /\ w.pc = "fact" /\ w.done + 1 \in FailAt /\ ~Replay
++     /\ w' = [w EXCEPT !.pc = "failed", !.held = 0, !.interrupted = w.pc, !.failed = TRUE]

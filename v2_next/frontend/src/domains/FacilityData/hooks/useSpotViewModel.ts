@@ -190,6 +190,8 @@ export const useSpotViewModel = (): UseSpotViewModel => {
   const hasImageRef = useRef(false);
   const prevUrlRef = useRef<string | null>(null);
   const pendingImageUrlRef = useRef<string | null>(null);
+  const pendingReceiptRef = useRef<string | undefined>(undefined);
+  const loadedReceiptRef = useRef<string | undefined>(undefined);
   const pendingPreviousImageStateRef = useRef<SpotImageState | null>(null);
   const inFlightRef = useRef(false);
   const shutdownRef = useRef(false);
@@ -387,6 +389,7 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       const pendingPressure = storagePressureTimerRef.current !== null ? imageStateRef.current.metadata : null;
       if (previousConfig?.image_url !== nextConfig.image_url) {
         imageRequestGenerationRef.current += 1;
+        pendingReceiptRef.current = loadedReceiptRef.current = undefined;
         cancelNormalImageRefresh();
         cancelStoragePressureRecheck();
         resetImageRecovery();
@@ -561,7 +564,8 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       }
 
       try {
-        const response = await fetchSpotImageResponse(currentConfig.image_url);
+        const response = await fetchSpotImageResponse(currentConfig.image_url,
+          reason === 'scheduled' ? loadedReceiptRef.current : undefined);
         const responseReceivedAt = Date.now();
         const responseMetadata = resolveSpotImageResponseMetadata(
           response.headers,
@@ -653,6 +657,7 @@ export const useSpotViewModel = (): UseSpotViewModel => {
         }
         prevUrlRef.current = nextImageUrl;
         pendingImageUrlRef.current = nextImageUrl;
+        pendingReceiptRef.current = response.headers.get('X-Spot-Receipt') ?? undefined;
         imageStateRef.current = {
           imageUrl: nextImageUrl,
           imageError: nextImageError,
@@ -839,6 +844,10 @@ export const useSpotViewModel = (): UseSpotViewModel => {
     const isPressureImage = currentImageState.metadata?.image_upstream_suppressed === true &&
       currentImageState.metadata.suppression_reason === 'storage_pressure';
     if (shouldRequestNext) {
+      // Only a successful load of this exact URL may advance the request cursor.
+      // Physical presentation is measured separately by the browser observer.
+      if (!isPressureImage) loadedReceiptRef.current = pendingReceiptRef.current;
+      pendingReceiptRef.current = undefined;
       if (!isPressureImage) resetImageRecovery();
       if (pendingPreviousUrl && pendingPreviousUrl !== currentImageState.imageUrl) {
         URL.revokeObjectURL(pendingPreviousUrl);
@@ -878,6 +887,7 @@ export const useSpotViewModel = (): UseSpotViewModel => {
       };
 
       URL.revokeObjectURL(failedImageUrl);
+      pendingReceiptRef.current = undefined;
       pendingImageUrlRef.current = null;
       pendingPreviousImageStateRef.current = null;
       prevUrlRef.current = restoredImageState.imageUrl || null;

@@ -207,6 +207,22 @@ describe('DashboardHeader mobile header', () => {
     expect(notice).toHaveClass('error');
   });
 
+  it('shows current image ledger confirmation while the sampled storage report is normal', () => {
+    const source = buildStatusPanelSource();
+    source.health!.storage_persistence = {
+      contract_version: 'STORAGE_PERSISTENCE_STATUS_V1', current_storage_availability: 'available',
+      pressure_state: 'NORMAL', sample_age_seconds: 0.1, pending_recovery: 0, destinations: [],
+      historical_integrity: null, image_manifest_pending: true, image_manual_recovery_required: false,
+    };
+    const {rerender} = render(<DashboardHeader {...buildProps({statusPanelSource: source})} />);
+    expect(screen.getByRole('status')).toHaveTextContent('이미지 원장 준비 또는 저장 확인 중입니다.');
+    const next = buildStatusPanelSource();
+    next.health!.storage_persistence = {...source.health!.storage_persistence!, image_manifest_pending: false,
+      image_manual_recovery_required: true};
+    rerender(<DashboardHeader {...buildProps({statusPanelSource: next})} />);
+    expect(screen.getByRole('status')).toHaveTextContent('저장 복구 필요');
+  });
+
   it.each<StoragePersistenceStatus | undefined>([undefined, {
     contract_version: 'STORAGE_PERSISTENCE_STATUS_V1',
     current_storage_availability: 'unknown',

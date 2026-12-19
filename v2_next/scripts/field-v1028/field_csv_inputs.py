@@ -20,10 +20,11 @@ import field_shutdown_binding as shutdown
 
 CSV_EXE_SHA = 'e728730ad841dd4a754a6c0880e0e1216de5e3d0cd5646c22de9245fc85b0b2f'
 DEFAULT_INPUT_MAX_BYTES = 2 * 1024**3
-# The cumulative field image ledger has exceeded 2 GiB. Other inputs retain
-# their existing limit; hashing still reads at most 1 MiB into memory per chunk.
-IMAGE_FACT_MAX_BYTES = 4 * 1024**3
+# Match the capture tool's approved image-only budget. Other roles keep their
+# existing limits; hashing still reads at most 1 MiB per chunk.
+IMAGE_FACT_MAX_BYTES = 8 * 1024**3
 REQUIRED = {'v2', 'metadata', 'observation', 'image', 'image_final'}
+RETENTION_NAME = 'spot_image_retention.sqlite'
 OPTIONAL = {
     'changeover': ('changeover_candidate_resolution_fact_manifest', 'fact_path'),
     'phase': ('process_phase_event_fact_manifest', 'fact_path'),
@@ -63,15 +64,89 @@ class CsvInputs:
                  *, executable_sha256=CSV_EXE_SHA):
         self.root, self.work = Path(data_root), Path(work_directory)
         self.roles, self.expected = dict(roles), deepcopy(expected_files)
+        self._image_names = frozenset(name for role, name in self.roles.items()
+                                      if role == 'image' or re.fullmatch(r'image_part_[0-9]{8}', role))
+        self._archive_sizes = {self.root / name: (129 * 1024**2 if re.fullmatch(r'image_archive_[0-9]{8}', role) else 8192)
+                               for role, name in self.roles.items()
+                               if re.fullmatch(r'image_archive_(?:(?:receipt|retirement)_)?[0-9]{8}', role)}
         self.executable, self.executable_sha256 = Path(executable), executable_sha256
         self.stack, self.held = ExitStack(), {}
+        self.image_history = None
         self.active = self.used = False
         self.receipt = dict(input_binding_status='FAIL', scope='CSV_CONSUMER_DEFAULT_STREAM_INPUTS',
                             field_gate='NOT_EVALUATED', image_bytes_gate='NOT_EVALUATED',
                             release_gate='HOLD', promotion_allowed=False)
 
     def _maximum_bytes(self, path):
-        return IMAGE_FACT_MAX_BYTES if path == self.root / self.roles['image'] else DEFAULT_INPUT_MAX_BYTES
+        if path in self._archive_sizes:
+            return self._archive_sizes[path]
+        if path == self.root / self.roles.get('image_catalog', ''):
+            return 4 * 1024**2
+        return IMAGE_FACT_MAX_BYTES if path.parent == self.root and path.name in self._image_names else DEFAULT_INPUT_MAX_BYTES
+
+    def _image_roles(self):
+        part_roles = sorted((role for role in self.roles if re.fullmatch(r'image_(?:part|archive)_[0-9]{8}', role)),
+                            key=lambda role: role[-8:])
+        segmented = bool(part_roles or 'image_catalog' in self.roles)
+        if not segmented:
+            binding.require(REQUIRED <= self.roles.keys() <= REQUIRED | OPTIONAL.keys() | {'v1', 'image_retention'}, 'csv-role-set')
+            return []
+        required = (REQUIRED - {'image'}) | {'image_catalog'} | set(part_roles)
+        for role in part_roles:
+            if role.startswith('image_archive_'):
+                required.update({f'image_archive_receipt_{role[-8:]}', f'image_archive_retirement_{role[-8:]}'})
+        binding.require(required <= self.roles.keys() <= required | OPTIONAL.keys() | {'v1', 'image_retention'} and part_roles,
+                        'segmented-csv-role-set')
+        binding.require(self.executable_sha256 != CSV_EXE_SHA, 'segmented-image-history-requires-current-validator')
+        binding.require(self.roles['image_catalog'] == 'spot_image_fact.parts.json' and
+                        self.roles['image_final'] == 'spot_image_fact_manifest.final.json', 'segmented-csv-manifest-role')
+        for index, role in enumerate(part_roles):
+            name = 'spot_image_fact.csv' if index == 0 else f'spot_image_fact.part-{index:08d}.csv'
+            if role.startswith('image_archive_'):
+                prefix = f'spot_image_archives/{name}/'
+                binding.require(0 < index < len(part_roles)-1 and role == f'image_archive_{index:08d}'
+                                and self.roles[role] == prefix+'part.csv.zst'
+                                and self.roles[f'image_archive_receipt_{index:08d}'] == prefix+'receipt.json'
+                                and self.roles[f'image_archive_retirement_{index:08d}'] == prefix+'retirement.json',
+                                'segmented-image-archive-role')
+            else:
+                binding.require(role == f'image_part_{index:08d}' and self.roles[role] == name, 'segmented-image-part-role')
+        return part_roles
+
+    @property
+    def image_fact_path(self):
+        return self.paths['image_catalog'] if self.image_history else self.paths['image']
+
+    def _bind_image_history(self, part_roles):
+        if not part_roles:
+            return
+        from backend.FacilityData.spot_image_history import closed_history
+        history = closed_history(self.paths['image_catalog'])
+        binding.require(history is not None and len(history.parts) == len(part_roles) and history.archive_view is None,
+                        'segmented-image-catalog-inventory')
+        binding.require(history.digest == self.expected[self.roles['image_catalog']]['sha256']
+                        and history.final_digest == self.expected[self.roles['image_final']]['sha256'],
+                        'segmented-image-catalog-pin')
+        total = 0
+        archives = {ref.part.name: ref for ref in history.archives}
+        for index, (role, part) in enumerate(zip(part_roles, history.parts, strict=True)):
+            expected = self.expected[self.roles[role]]
+            ref = archives.get(part['name'])
+            if ref is None:
+                binding.require(self.paths[role] == history.paths[index]
+                                and expected == {'bytes': part['stamp'][2], 'sha256': part['sha256']}, 'segmented-image-part-pin')
+            else:
+                marker = ref.retirement
+                binding.require(marker is not None and self.paths[role] == ref.archive
+                                and self.paths[f'image_archive_receipt_{index:08d}'] == ref.receipt
+                                and self.paths[f'image_archive_retirement_{index:08d}'] == marker[0]
+                                and expected == {'bytes': ref.archive_stamp[2], 'sha256': ref.archive_sha256}
+                                and self.expected[self.roles[f'image_archive_receipt_{index:08d}']] == {'bytes': ref.receipt_stamp[2], 'sha256': ref.receipt_sha256}
+                                and self.expected[self.roles[f'image_archive_retirement_{index:08d}']] == {'bytes': marker[1][2], 'sha256': marker[2]},
+                                'segmented-image-archive-pin')
+            total += part['stamp'][2]
+        binding.require(total <= IMAGE_FACT_MAX_BYTES, 'segmented-image-aggregate-budget')
+        self.image_history = history
 
     def _hold(self, path, expected=None):
         path = binding.plain_path(path)
@@ -91,18 +166,25 @@ class CsvInputs:
         try:
             binding.plain_path(self.root)
             binding.require(self.root.is_dir(), 'csv-root-directory')
-            binding.require(REQUIRED <= self.roles.keys() <= REQUIRED | OPTIONAL.keys() | {'v1'}, 'csv-role-set')
+            part_roles = self._image_roles()
             binding.require(len(set(self.roles.values())) == len(self.roles), 'csv-role-alias')
             binding.require(set(self.roles.values()) == self.expected.keys(), 'exact-csv-input-facts')
             for name, value in self.expected.items():
                 binding.entry_name(name)
-                binding.require('/' not in name, 'csv-input-direct-child')
+                binding.require('/' not in name or self.root / name in self._archive_sizes, 'csv-input-direct-child')
                 binding.require(isinstance(value, dict) and set(value) == {'bytes', 'sha256'}
                                 and type(value['bytes']) is int and 0 <= value['bytes'] <= self._maximum_bytes(self.root / name)
                                 and isinstance(value['sha256'], str)
                                 and re.fullmatch('[0-9a-f]{64}', value['sha256']), 'csv-input-fact-contract')
                 self._hold(self.root / name, value)
             self.paths = {role: self.root / name for role, name in self.roles.items()}
+            self.retention_absent = [self.root / (RETENTION_NAME + suffix) for suffix in ('-journal','-wal','-shm')]
+            if 'image_retention' in self.roles:
+                binding.require(self.roles['image_retention'] == RETENTION_NAME, 'retention-receipt-input-name')
+            else:
+                self.retention_absent.append(self.root / RETENTION_NAME)
+            binding.require(not any(os.path.lexists(path) for path in self.retention_absent), 'retention-receipt-input-unconfirmed')
+            self._bind_image_history(part_roles)
             v2 = self.roles['v2']
             binding.require(re.fullmatch(r'Factory_Integrated_Log_v2_[A-Za-z0-9_.-]+\.csv', v2)
                             and ('v1' not in self.roles or self.roles['v1'] == v2.replace('_v2_', '_', 1))
@@ -116,6 +198,8 @@ class CsvInputs:
             binding.require(os.fstat(metadata_stream.fileno()).st_size <= 4 * 1024**2, 'metadata-byte-budget')
             metadata_stream.seek(0)
             original = binding.strict_json(metadata_stream.read())
+            if self.image_history is not None and isinstance(original.get('spot_image_fact_manifest'), dict):
+                self.image_history.confirm_manifest(original['spot_image_fact_manifest'])
             self.absent_v1 = None
             if 'v1' not in self.roles:
                 schema = original.get('schema_metadata')
@@ -174,6 +258,8 @@ class CsvInputs:
                                 executable_sha256=self.executable_sha256, path_changes=changes,
                                 projected_metadata=file_fact(self.held[self.projected_path][0]),
                                 original_metadata=self.expected[self.roles['metadata']], absent_inputs=absent,
+                                image_history_format=('segmented-v1-zstd' if self.image_history.archives else 'segmented-v1') if self.image_history else 'legacy-csv',
+                                image_history_identity=self.image_history.digest if self.image_history else self.expected[self.roles['image']]['sha256'],
                                 v1_comparison_requested='v1' in self.roles,
                                 v1_omission_reason=None if self.absent_v1 is None else 'AUTHENTICATED_METADATA_DISABLED',
                                 non_path_metadata_fields_unchanged=True)
@@ -191,11 +277,12 @@ class CsvInputs:
         v1_args = ['--v1', str(self.paths['v1'])] if 'v1' in self.paths else []
         return [str(self.executable), *v1_args, '--v2', str(self.paths['v2']),
                 '--metadata', str(self.projected_path), '--spot-observation-fact', str(self.paths['observation']),
-                '--spot-image-fact', str(self.paths['image']), '--spot-image-fact-final-manifest',
+                '--spot-image-fact', str(self.image_fact_path), '--spot-image-fact-final-manifest',
                 str(self.paths['image_final'])]
 
     def recheck(self):
         binding.require(self.active, 'csv-context-not-active')
+        binding.require(not any(os.path.lexists(path) for path in self.retention_absent), 'retention-receipt-input-changed')
         if self.absent_v1 is not None:
             binding.require(not self.absent_v1.exists(), 'unbound-local-v1-input')
         for path, (stream, identity, expected) in self.held.items():
@@ -207,6 +294,8 @@ class CsvInputs:
         for item in self.absent:
             binding.require(not Path(item['consumer_path']).exists(), 'optional-consumer-path-exists')
             binding.require(not Path(item['source_copy_path']).exists(), 'optional-source-copy-changed')
+        if self.image_history:
+            self.image_history.confirm()
 
     def __exit__(self, error_type, error, traceback):
         self.receipt['input_binding_status'] = 'FAIL'

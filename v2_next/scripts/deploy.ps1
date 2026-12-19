@@ -156,6 +156,9 @@ Write-Host ">>> Updating Backend Dependencies..." -ForegroundColor Yellow
 Set-Location "backend"
 Invoke-CheckedCommand -Command { & $BackendVenvPython -m pip install --disable-pip-version-check --require-virtualenv -r requirements-build.txt } -ErrorMessage "Backend Dependency Install Failed"
 
+# The desktop production default requires the compiled extension.
+& (Join-Path $ScriptDir "scripts\build_native_payload.ps1") -PythonPath $BackendVenvPython
+
 # =============================================================================
 # 4. 번들링용 Playwright 브라우저 설치
 # =============================================================================
@@ -192,6 +195,9 @@ if (-not (Test-Path -LiteralPath $BackendBundleExe)) {
     Write-Error "Backend onedir executable not found: $BackendBundleExe"
     exit 1
 }
+
+$NativeBundleFiles = @(Get-ChildItem -LiteralPath $BackendBundleDir -Recurse -File -Filter "sfl_payload_native*.pyd")
+if ($NativeBundleFiles.Count -ne 1) { throw "Compiled Rust payload extension missing or ambiguous in backend bundle" }
 
 $BuildGitCommit = (& git -C $ScriptDir rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $BuildGitCommit -notmatch '^[0-9a-f]{40}$') {

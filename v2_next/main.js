@@ -654,6 +654,8 @@ function startBackend() {
       env: buildBackendProgressEnvironment(process.env, {
         ...progressEnvironment,
         SFL_EMBEDDED_ELECTRON: '1',
+        SFL_PAYLOAD_ENGINE: process.env.SFL_PAYLOAD_ENGINE ?? 'rust',
+        SFL_PERSISTENCE_TRACE_FORMAT: process.env.SFL_PERSISTENCE_TRACE_FORMAT ?? 'container-v2',
         SFL_CONTROL_TOKEN: backendControlToken,
         SFL_BACKEND_GENERATION_ID: backendGenerationId,
       }),
@@ -722,13 +724,17 @@ function startBackend() {
   }
 }
 
-function requestBackendGracefulShutdown() {
+function requestBackendGracefulShutdown(child, generationId, port) {
+  if (backendProcess !== child || !generationId || backendGenerationIds.get(child) !== generationId) {
+    throw Object.assign(new Error('Backend shutdown target generation changed.'), { code: 'SFL_SHUTDOWN_TARGET_CHANGED' });
+  }
   markShutdownDiagnostic('backend.control-shutdown.invoke', {
-    port: resolveBackendPort(),
+    port,
   });
   return sendBackendGracefulShutdown({
     controlToken: backendControlToken,
-    port: resolveBackendPort(),
+    port,
+    generationId,
     reason: applicationQuitting ? 'electron_exit' : 'electron_retry',
     timeoutMs: BACKEND_SHUTDOWN_REQUEST_TIMEOUT_MS,
     onPhase: (phase, details) => {
@@ -747,6 +753,8 @@ async function stopBackendProcess(child = backendProcess) {
   }
 
   expectedBackendExitPids.add(child.pid);
+  const generationId = backendGenerationIds.get(child);
+  const port = resolveBackendPort();
   const startedAtNs = process.hrtime.bigint();
   markShutdownDiagnostic('backend.shutdown-start-log-before', { pid: child.pid });
   logStartupEvent('backend.shutdown-start', {
@@ -758,7 +766,7 @@ async function stopBackendProcess(child = backendProcess) {
     markShutdownDiagnostic('backend.stop-process-tree-before', { pid: child.pid });
     const result = await stopProcessTree(child, {
       killTree: kill,
-      requestGracefulStop: requestBackendGracefulShutdown,
+      requestGracefulStop: () => requestBackendGracefulShutdown(child, generationId, port),
       log,
       graceMs: BACKEND_GRACEFUL_SHUTDOWN_MS,
       onPhase: (phase, details) => {
@@ -782,6 +790,7 @@ async function stopBackendProcess(child = backendProcess) {
     });
     return result;
   } catch (error) {
+    expectedBackendExitPids.delete(child.pid);
     markShutdownDiagnostic('backend.stop-process-tree-error', {
       pid: child.pid,
       error_name: error?.name ?? 'Error',

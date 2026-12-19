@@ -541,6 +541,7 @@ test('graceful termination resolves only after the child close event', async () 
     forceCloseMs: 50,
     onPhase: (phase) => phases.push(phase),
   });
+  await Promise.resolve();
   child.exitCode = 0;
   child.emit('close', 0);
   assert.deepEqual(await resultPromise, {
@@ -560,6 +561,216 @@ test('graceful termination resolves only after the child close event', async () 
   assert.ok(phases.includes('graceful-request-call-returned'));
   assert.ok(phases.includes('child-close-observed'));
   assert.ok(phases.includes('settle-success'));
+});
+
+function createShutdownTimers() {
+  const pending = new Set();
+  return {
+    pending,
+    setTimer(callback, delay) {
+      const timer = { callback, delay };
+      pending.add(timer);
+      return timer;
+    },
+    clearTimer(timer) {
+      pending.delete(timer);
+    },
+    fire(delay) {
+      const timer = [...pending].find((entry) => entry.delay === delay);
+      assert.ok(timer, `Missing timer for ${delay}ms`);
+      pending.delete(timer);
+      timer.callback();
+    },
+  };
+}
+
+test('a scheduled retry is discarded when the child exits', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  let requests = 0;
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    killTree: () => assert.fail('Child exit must cancel force and retry'),
+    requestGracefulStop: () => {
+      requests += 1;
+      throw Object.assign(new Error('not listening'), { code: 'ECONNREFUSED' });
+    },
+  });
+  await Promise.resolve();
+  assert.equal(timers.pending.size, 2);
+  child.exitCode = 0;
+  child.emit('close', 0, null);
+  assert.equal((await stopping).reason, 'close');
+  assert.equal(requests, 1);
+  assert.equal(timers.pending.size, 0);
+});
+
+test('repeated connection refusals exhaust retries without killing the child', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  let requests = 0;
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    graceMs: 390_000,
+    killTree: () => assert.fail('A refused connection must not authorize a force kill'),
+    requestGracefulStop: async () => {
+      requests += 1;
+      throw Object.assign(new Error('not listening'), { code: 'ECONNREFUSED' });
+    },
+  });
+  const failed = assert.rejects(stopping, /shutdown connection could not be established/);
+  for (let retry = 0; retry < 30; retry += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+    timers.fire(1_000);
+  }
+  await failed;
+  assert.equal(requests, 31);
+  assert.equal(timers.pending.size, 0);
+  assert.equal(child.listenerCount('close'), 0);
+});
+
+test('a deadline during a connection retry rejects without forcing the process', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  let acceptRetry;
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    killTree: () => assert.fail('A not-yet-accepted retry must not authorize forced termination'),
+    requestGracefulStop: () => {
+      if (acceptRetry === undefined) {
+        return new Promise((resolve, reject) => {
+          acceptRetry = resolve;
+          reject(Object.assign(new Error('not listening'), { code: 'ECONNREFUSED' }));
+        });
+      }
+      return new Promise((resolve) => { acceptRetry = resolve; });
+    },
+  });
+  const failed = assert.rejects(stopping, /delivery is unconfirmed/);
+  await new Promise((resolve) => setImmediate(resolve));
+  timers.fire(1_000);
+  timers.fire(5_000);
+  await failed;
+  acceptRetry();
+  await Promise.resolve();
+  assert.equal(timers.pending.size, 0);
+  assert.equal(child.listenerCount('close'), 0);
+});
+
+test('ambiguous shutdown timeouts exhaust three retries and await close without forcing', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  let calls = 0;
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    graceMs: 390_000,
+    killTree: () => assert.fail('Unconfirmed delivery cannot force termination'),
+    requestGracefulStop: async () => {
+      calls += 1;
+      throw Object.assign(new Error('no response'), {code:'SFL_SHUTDOWN_TIMEOUT'});
+    },
+  });
+  const failure = assert.rejects(stopping, /delivery is unconfirmed/);
+  for (let retry = 0; retry < 3; retry += 1) {
+    await new Promise(resolve => setImmediate(resolve));
+    timers.fire(1000);
+  }
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls, 4);
+  assert.equal(timers.pending.size, 1);
+  timers.fire(390_000);
+  await failure;
+  assert.equal(timers.pending.size, 0);
+});
+
+test('an in-flight initial shutdown cannot be force terminated at the deadline', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  let finish;
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    killTree: () => assert.fail('Pending delivery cannot force termination'),
+    requestGracefulStop: () => new Promise(resolve => { finish = resolve; }),
+  });
+  const failure = assert.rejects(stopping, /delivery is unconfirmed/);
+  await Promise.resolve();
+  timers.fire(5000);
+  await failure;
+  finish();
+  await Promise.resolve();
+  assert.equal(timers.pending.size, 0);
+});
+
+test('a close during an ambiguous retry wait cancels any later request', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  let calls = 0;
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    killTree: () => assert.fail('Completed close must not force'),
+    requestGracefulStop: async () => {
+      calls += 1;
+      throw Object.assign(new Error('reply lost'), {code:'SFL_SHUTDOWN_TIMEOUT'});
+    },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  child.exitCode = 0;
+  child.emit('close', 0, null);
+  assert.equal((await stopping).reason, 'close');
+  assert.equal(calls, 1);
+  assert.equal(timers.pending.size, 0);
+});
+
+test('a refusal after a lost shutdown reply cannot authorize force or premature failure', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  let calls = 0;
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    killTree: () => assert.fail('Earlier delivery remains uncertain'),
+    requestGracefulStop: async () => {
+      calls += 1;
+      throw Object.assign(new Error('failed'), {code:calls === 1 ? 'SFL_SHUTDOWN_TIMEOUT' : 'ECONNREFUSED'});
+    },
+  });
+  const failure = assert.rejects(stopping, /delivery is unconfirmed/);
+  await new Promise(resolve => setImmediate(resolve));
+  timers.fire(1000);
+  await new Promise(resolve => setImmediate(resolve));
+  timers.fire(5000);
+  await failure;
+  assert.equal(calls, 2);
+  assert.equal(timers.pending.size, 0);
+});
+
+test('a changed shutdown generation fails safely without a retry or force', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    killTree: () => assert.fail('A changed generation must be left untouched'),
+    requestGracefulStop: async () => {
+      throw Object.assign(new Error('generation changed'), {code:'SFL_SHUTDOWN_TARGET_CHANGED'});
+    },
+  });
+  await assert.rejects(stopping, /generation changed/);
+  assert.equal(timers.pending.size, 0);
+});
+
+test('an observed process exit without close evidence cannot trigger a force kill', async () => {
+  const child = createChild();
+  const timers = createShutdownTimers();
+  const stopping = stopProcessTree(child, {
+    ...timers,
+    killTree: () => assert.fail('The exited process no longer owns the PID'),
+    requestGracefulStop: () => undefined,
+  });
+  const failed = assert.rejects(stopping, /without completing process close/);
+  await Promise.resolve();
+  child.exitCode = 0;
+  timers.fire(5_000);
+  await failed;
+  assert.equal(timers.pending.size, 0);
 });
 
 test('graceful non-zero backend exit rejects clean shutdown', async () => {

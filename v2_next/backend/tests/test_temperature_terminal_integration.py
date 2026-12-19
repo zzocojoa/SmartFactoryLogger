@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 
-def run_child(root: Path, recover: bool) -> None:
+def run_child(root: Path, recover: bool, segmented: bool = False) -> None:
     import asyncio
     import csv
     import hashlib
@@ -99,6 +99,12 @@ def run_child(root: Path, recover: bool) -> None:
         assert Path(config.SPOT_IMAGE_CAPTURE_PATH).resolve().is_relative_to(root.resolve())
         stack.enter_context(patch.object(service_module, 'operator_metadata_store',
                                         OperatorMetadataStore(root/'metadata.json')))
+        if segmented:
+            from backend.FacilityData import spot_image_segments as segments
+            log_root.mkdir(exist_ok=True)
+            clock = stack.enter_context(patch.object(segments, '_utc_storage_day', return_value='2026-12-18'))
+            with segments.image_segment_session(log_root, log_root / 'spot_images'):
+                pass
         logger = CSVLoggerService(require_runtime_manifest_state=True)
         service = service_module.PLCService(use_mock=False,
                         operator_metadata_runtime_state_path=root/'runtime.json')
@@ -139,6 +145,8 @@ def run_child(root: Path, recover: bool) -> None:
                 next_image = 0.0
                 while time.monotonic() < deadline:
                     if time.monotonic() >= next_image and monitor.snapshot().state == 'NORMAL':
+                        if segmented and next_image:
+                            clock.return_value = '2026-12-19'
                         body, _ = await spot_api.fetch_image_async()
                         assert body == jpeg.getvalue()
                         next_image = time.monotonic() + 3.1
@@ -299,19 +307,95 @@ def run_child(root: Path, recover: bool) -> None:
     # The image manifest embedded when CSV opens is a startup snapshot. The
     # separate final manifest is the existing authoritative image closeout.
     image_manifest = json.loads((log_root/'spot_image_fact_manifest.final.json').read_text(encoding='utf-8'))
-    assert image_manifest['sha256'] == hashlib.sha256((log_root/'spot_image_fact.csv').read_bytes()).hexdigest()
-    assert image_manifest['row_count'] == result['after']['image']['written_count']
+    if segmented:
+        from backend.FacilityData.spot_image_history import closed_history
+        from scripts.validate_spot_image_files import audit_image_files
+        from backend.FacilityData.spot_image_linkage_fact import write_spot_image_linkage_artifacts
+        from scripts.validate_csv_v2_shadow import validate_spot_image_fact_manifest
+        history = closed_history(log_root/'spot_image_fact.parts.json')
+        assert history is not None
+        parts = segments.closed_image_parts(log_root)
+        assert len(parts) >= 2 and {part.storage_day for part in parts} >= {'2026-12-18', '2026-12-19'}, parts
+        image_rows = list(history.rows())
+        assert len(image_rows) == image_manifest['segments']['total_rows'] == result['after']['image']['written_count']
+        assert len({row[0] for row in image_rows}) == len(image_rows)
+        for path in csv_paths:
+            errors, summary = validate_spot_image_fact_manifest(json.loads(path.with_suffix('.metadata.json').read_text(encoding='utf-8')),
+                path.with_suffix('.metadata.json'), history.catalog, log_root/'spot_image_fact_manifest.final.json')
+            assert not errors, errors
+            inferred, report = write_spot_image_linkage_artifacts(source_csv_path=path, spot_image_fact_path=history.catalog,
+                fact_output_path=root/(path.stem+'.link.csv'), report_output_path=root/(path.stem+'.link.json'))
+            assert len(inferred) > 0 and report['spot_image_fact']['row_count'] == len(image_rows), report
+        trace_paths = sorted((log_root/'.sfl_trace'/'image').rglob('*.trace.jsonl'))
+        audit = audit_image_files(history.catalog, log_root/'spot_images', root/'image-audit', trace_paths=trace_paths)
+        assert audit['status'] == 'PASS' and audit['trace_matched_fact_rows'] == len(image_rows), audit
+        from scripts.validate_persistence_outputs import main as persistence_audit
+        traces = log_root / '.sfl_trace'
+        csv_traces = sorted((traces / logger.logger_service_instance_id).rglob('*.trace.jsonl'))
+        temperature_traces = sorted((traces / 'temperature').rglob('*.trace.jsonl'))
+        assert csv_traces and temperature_traces and trace_paths
+        args = ['validate_persistence_outputs', '--csv-root', str(log_root), '--temperature-fact',
+                str(observation_path), str(observation_path), '--image-fact', str(history.catalog),
+                '--image-root', str(log_root/'spot_images'), '--output-dir', str(root/'persistence-audit')]
+        for flag, paths in (('--csv-trace', csv_traces), ('--temperature-trace', temperature_traces), ('--image-trace', trace_paths)):
+            for path in paths:
+                args.extend([flag, str(path)])
+        with patch.object(sys, 'argv', args):
+            exit_code = persistence_audit()
+        audit_summary = json.loads((root/'persistence-audit'/'summary.json').read_text(encoding='utf8'))
+        assert exit_code == 0 and audit_summary['gates'] == {'csv':'VERIFIED','temperature':'VERIFIED','images':'VERIFIED'}, audit_summary
+        from backend.FacilityData.spot_image_retention import review_closed_captures, expire_reviewed_capture
+        first = image_rows[0]
+        photo = log_root / first[3]
+        stale = time.time() - 8 * 86400
+        os.utime(photo, (stale, stale))
+        review_closed_captures(log_root, log_root/'spot_images', {first[0]:'ordinary'}, reviewer='synthetic-QA')
+        assert expire_reviewed_capture(log_root, log_root/'spot_images', photo, cutoff_ns=time.time_ns()-7*86400*10**9,
+                                      retention_days=7, generation=1)
+        assert list(closed_history(history.catalog).rows()) == image_rows
+        args[args.index('--output-dir')+1] = str(root/'persistence-audit-expired')
+        with patch.object(sys, 'argv', args):
+            expired_exit = persistence_audit()
+        expired_summary = json.loads((root/'persistence-audit-expired'/'summary.json').read_text(encoding='utf8'))
+        assert expired_exit == 0 and expired_summary['gates'] == audit_summary['gates'], expired_summary
+        assert expired_summary['images']['availability_counts']['EXPIRED'] == 1
+        assert expired_summary['images']['trace_matched_fact_rows'] == len(image_rows)
+        result['segmented_image_rows'] = len(image_rows)
+        result['output_audit_gates'] = audit_summary['gates']
+        result['expired_output_audit_gates'] = expired_summary['gates']
+    else:
+        assert image_manifest['sha256'] == hashlib.sha256((log_root/'spot_image_fact.csv').read_bytes()).hexdigest()
+        assert image_manifest['row_count'] == result['after']['image']['written_count']
     result.update(recovered= recover, http_requests=len(requests), csv_rows=len(rows),
                   files=[dict(path=str(path.relative_to(root)), size=path.stat().st_size,
                               sha256=hashlib.sha256(path.read_bytes()).hexdigest())
                          for path in log_root.rglob('*') if path.is_file()])
     (root/'result.json').write_text(json.dumps(result, indent=2, default=str), encoding='utf-8')
     print(json.dumps({'recovered': recover, 'csv_rows': len(rows), 'owned_threads': len(owned),
-                      'exit_codes': exit_codes, 'terminal_drain_verified': True}))
+                      'exit_codes': exit_codes, 'terminal_drain_verified': True,
+                      'segmented_image_rows': result.get('segmented_image_rows'),
+                      'output_audit_gates': result.get('output_audit_gates'),
+                      'expired_output_audit_gates': result.get('expired_output_audit_gates')}))
 
 
 @unittest.skipUnless(sys.platform == 'win32', 'Requires production Windows source-port enforcement')
 class TerminalIntegrationTests(unittest.TestCase):
+    def test_segmented_image_temperature_and_csv_terminal_drain(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            env = dict(os.environ, APPDATA=str(root/'appdata'), SFL_CONFIG_PATH=str(root/'config.ini'),
+                       V2_MODE='MOCK', PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1',
+                       SFL_PERSISTENCE_TRACE_FORMAT='legacy-v1')
+            process = subprocess.run([sys.executable, '-B', '-m',
+                'backend.tests.test_temperature_terminal_integration', '--child', str(root), '0', '1'],
+                cwd=Path(__file__).resolve().parents[2], env=env, capture_output=True, text=True,
+                encoding='utf-8', timeout=60)
+            self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
+            result = json.loads((root/'result.json').read_text(encoding='utf-8'))
+            self.assertGreaterEqual(result['segmented_image_rows'], 2)
+            self.assertEqual(result['after']['exit_codes'], [0])
+            print(process.stdout)
+
     def test_production_recovery_and_normal_terminal_drain(self):
         for recover in (False, True):
             with self.subTest(recover=recover), tempfile.TemporaryDirectory() as temp:
@@ -330,6 +414,6 @@ class TerminalIntegrationTests(unittest.TestCase):
 
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == '--child':
-        run_child(Path(sys.argv[2]), bool(int(sys.argv[3])))
+        run_child(Path(sys.argv[2]), bool(int(sys.argv[3])), len(sys.argv) > 4 and bool(int(sys.argv[4])))
     else:
         unittest.main()

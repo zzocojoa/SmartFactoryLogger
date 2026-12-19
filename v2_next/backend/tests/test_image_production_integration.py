@@ -6,11 +6,13 @@ import gc
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 from shutil import copy2, copytree
 import socket
 import tempfile
 import threading
+import time
 import unittest
 import weakref
 from unittest.mock import AsyncMock, patch
@@ -272,6 +274,170 @@ class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('image_jpeg_destination_mismatch', misbound['issue_counts'])
         self.assertEqual(misbound['status'], 'FAIL')
         self.assertEqual({path: hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}, before)
+
+    async def test_closed_segments_share_logical_trace_key_on_a_relocated_copy(self):
+        from backend.FacilityData import spot_image_segments as segments
+        from backend.FacilityData.repository import CSVLoggerService
+        from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_outputs
+
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        self.stack.enter_context(patch.object(segments, 'STARTUP_SEGMENT_BYTES', 1))
+        self.stack.enter_context(patch.object(spot, '_SPOT_RUNTIME_GIT_COMMIT', 'a' * 40))
+        with segments.image_segment_session(self.root, self.root / 'images'):
+            pass
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        for destination in (self.root, self.root / 'other', self.root):
+            spot.config.LOG_PATH = str(destination)
+            await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            self.assertTrue(await asyncio.to_thread(spot.flush_spot_image_capture_queue, 3))
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        logger = CSVLoggerService(require_runtime_manifest_state=True)
+        self.assertTrue(logger._write_spot_image_fact_final_manifest_safely(self.root))
+        self.assertEqual([part.rows for part in segments.closed_image_parts(self.root)], [0, 1, 1])
+        audit = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        locations = []
+        for i, folder in enumerate((self.root, self.root / 'other')):
+            dest = audit / str(i)
+            dest.mkdir()
+            for path in folder.glob('spot_image_fact*'):
+                if path.suffix in ('.csv', '.json'):
+                    copy2(path, dest / path.name)
+            copytree(folder / 'images', dest / 'images')
+            locations.append(ImageOutputLocation(str(folder / 'spot_image_fact.csv'), dest / 'spot_image_fact.csv',
+                                                 str(folder / 'images'), dest / 'images'))
+        traces = sorted(recorder.trace_root.glob('*.trace.jsonl'))
+        result = audit_image_outputs(locations, audit / 'check', trace_paths=traces)
+        self.assertEqual(result['status'], 'PASS', result['issue_counts'])
+        self.assertEqual(result['trace_matched_fact_rows'], 3)
+        self.assertEqual(result['settings_identity']['status'], 'VERIFIED')
+        self.assertEqual(result['settings_identity']['manifest_counts'], {'verified': 2})
+
+    async def test_live_midnight_rollover_keeps_native_trace_and_final_manifest(self):
+        await self._assert_live_midnight_rollover('legacy-v1')
+
+    async def test_live_midnight_rollover_keeps_container_trace_and_final_manifest(self):
+        await self._assert_live_midnight_rollover('container-v2')
+
+    async def _assert_live_midnight_rollover(self, trace_format):
+        import httpx
+        from backend.app import app
+        from backend.FacilityData import spot_image_segments as segments
+        from backend.FacilityData.repository import CSVLoggerService
+        from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_files, audit_image_outputs
+
+        self.synthetic_image()
+        spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+        spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+        self.stack.enter_context(patch.dict(os.environ, {'SFL_PERSISTENCE_TRACE_FORMAT': trace_format}))
+        self.stack.enter_context(patch.object(spot, '_SPOT_RUNTIME_GIT_COMMIT', 'a' * 40))
+        clock = self.stack.enter_context(patch.object(segments, '_utc_storage_day', return_value='2026-12-18'))
+        with segments.image_segment_session(self.root, self.root / 'images'):
+            pass
+        await spot._start_spot_poll_loop()
+        recorder = spot._spot_image_production
+        original_flush = recorder._trace.flush
+        forced = []
+        entered, release = threading.Event(), threading.Event()
+        self.releases.append(release)
+        def hold_regular_output_flush(*, force=False):
+            requested = recorder._image_outputs.commit_requested()
+            if requested and force:
+                forced.append(True)
+                if len(forced) == 1:
+                    entered.set()
+                    if not release.wait(10.):
+                        raise RuntimeError('test did not release rollover trace')
+            if not force and recorder._image_outputs.snapshot()['pending_output_evidence_count']:
+                return True  # Release these receipts only via the force request.
+            return original_flush(force=force)
+        self.stack.enter_context(patch.object(recorder._trace, 'flush', side_effect=hold_regular_output_flush))
+        for index, day in enumerate(('2026-12-18', '2026-12-19', '2026-12-17')):
+            clock.return_value = day
+            await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            if index == 1:
+                try:
+                    self.assertTrue(await asyncio.to_thread(entered.wait, 3.))
+                    pending = spot.get_spot_image_capture_health(wait_for_manifest=False)
+                    self.assertFalse(pending['fact_manifest_state_ready'])
+                    self.assertIsNone(pending['fact_row_count'])
+                    self.assertGreater(pending['image_persistence_outcomes']['pending_output_evidence_count'], 0)
+                    self.assertFalse((self.root/segments._name(1)).exists())
+                    async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url='http://local.test') as client:
+                        for route in ('/health', '/api/spot/config'):
+                            response = await client.get(route, timeout=3.)
+                            response.raise_for_status()
+                            self.assertTrue(response.json()['storage_persistence']['image_manifest_pending'])
+                finally:
+                    release.set()
+            self.assertTrue(await asyncio.to_thread(spot.flush_spot_image_capture_queue, 5))
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        logger = CSVLoggerService(require_runtime_manifest_state=True)
+        self.assertTrue(logger._write_spot_image_fact_final_manifest_safely(self.root))
+        parts = segments.closed_image_parts(self.root)
+        self.assertEqual([(p.rows, p.storage_day) for p in parts], [(1, '2026-12-18'), (2, '2026-12-19')])
+        self.assertTrue(recorder.snapshot()['all_outputs_committed'])
+        self.assertGreaterEqual(len(forced), 1)
+        source = ImageOutputLocation(str(self.root / 'spot_image_fact.csv'), self.root / 'spot_image_fact.csv',
+                                     str(self.root / 'images'), self.root / 'images')
+        self.assertEqual(recorder.snapshot()['trace']['trace_format'], trace_format)
+        traces = sorted(recorder.trace_root.glob('*.tracepack' if trace_format == 'container-v2' else '*.trace.jsonl'))
+        output = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        result = audit_image_outputs([source], output / 'check', trace_paths=traces)
+        self.assertEqual(result['status'], 'PASS', result['issue_counts'])
+        self.assertEqual(result['trace_matched_fact_rows'], 3)
+        copied = audit_image_files(self.root/'spot_image_fact.csv', self.root/'images', output/'single-copy', trace_paths=traces)
+        self.assertEqual((copied['status'], copied['trace_matched_fact_rows']), ('PASS', 3))
+        if trace_format == 'legacy-v1':
+            # Replayed captures may be the last processed event without a new CSV row.
+            # Use the protocol's existing records and preserve all sink revisions.
+            records = self.records(recorder)
+            bindings = [r for r in records if r.get('kind') == 'image_admission_binding']
+            first = bindings[0]
+            replay = next(r for r in records if r.get('kind') == 'image_output_result'
+                          and r.get('capture_id') == first['capture_id'])
+            replay = json.loads(json.dumps(replay))
+            replay['outputs']['image_fact']['data_result'] = 'ALREADY_COMMITTED'
+            replay['outputs']['image_jpeg']['data_result'] = 'ALREADY_COMMITTED'
+            header = next(r for r in records if 'segment_id' in r and 'kind' not in r)
+            events = [r for r in records if 'kind' in r]
+            summary_index = next(i for i, r in enumerate(events) if r['kind'] == 'image_producer_summary')
+            events.insert(summary_index, replay)
+            replay_trace = output / 'replay.trace.jsonl'
+            replay_trace.write_text(''.join(json.dumps(row) + '\n' for row in [header, *events]), encoding='utf-8')
+            manifest_path = self.root / 'spot_image_fact_manifest.final.json'
+            actual_manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+            try:
+                manifest_path.write_text(json.dumps({**actual_manifest, 'image_settings_identity': first['image_settings_identity']}), encoding='utf-8')
+                result = audit_image_outputs([source], output / 'replayed', trace_paths=[replay_trace])
+                self.assertEqual(result['settings_identity']['status'], 'VERIFIED', result)
+                replay['outputs']['image_fact']['data_result'] = 'WRITTEN'
+                replay_trace.write_text(''.join(json.dumps(row) + '\n' for row in [header, *events]), encoding='utf-8')
+                result = audit_image_outputs([source], output / 'unproved-replay', trace_paths=[replay_trace])
+                self.assertEqual(result['settings_identity']['status'], 'FAIL', result)
+            finally:
+                manifest_path.write_text(json.dumps(actual_manifest), encoding='utf-8')
+
+        # A verified expiry changes availability and never rewrites an
+        # already committed JPEG/fact receipt or its logical CSV row.
+        from backend.FacilityData.spot_image_retention import review_closed_captures, expire_reviewed_capture
+        from backend.FacilityData.spot_image_history import closed_history
+        history = closed_history(self.root/'spot_image_fact.csv')
+        original_rows = list(history.rows())
+        capture, relative = original_rows[0][0], original_rows[0][3]
+        photo = self.root / relative
+        modified = time.time() - 8 * 86400
+        os.utime(photo, (modified, modified))
+        review_closed_captures(self.root, self.root/'images', {capture:'ordinary'}, reviewer='synthetic-QA')
+        self.assertTrue(expire_reviewed_capture(self.root,self.root/'images',photo,
+            cutoff_ns=time.time_ns()-7*86400*10**9,retention_days=7,generation=1))
+        retained = audit_image_outputs([source], output/'expired', trace_paths=traces)
+        self.assertEqual((retained['status'],retained['image_trace_gate'],retained['trace_matched_fact_rows']),
+                         ('PASS','VERIFIED',3),retained)
+        self.assertEqual(retained['availability_counts']['EXPIRED'],1)
+        self.assertEqual(list(closed_history(self.root/'spot_image_fact.csv').rows()), original_rows)
 
     async def test_image_settings_follow_capture_and_each_final_manifest(self):
         import httpx
@@ -572,6 +738,49 @@ class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         await spot._stop_spot_poll_loop()
         state = recorder.snapshot()
         self.assertTrue(state['terminal_evidence_committed'] and state['evidence_complete'] and state['released'])
+
+    async def test_application_selected_container_closes_real_image_and_temperature_scopes(self):
+        from scripts.persistence_trace_container import iter_sealed_frames
+        with patch.dict(os.environ, {'SFL_PERSISTENCE_TRACE_FORMAT': 'container-v2'}):
+            body = self.synthetic_image()
+            spot.config.SPOT_IMAGE_CAPTURE_ENABLED = True
+            spot.config.SPOT_IMAGE_CAPTURE_MODE = 'all'
+            await spot._start_spot_poll_loop()
+            image = spot._spot_image_production
+            temperature = spot._spot_temperature_production
+            first = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            self.assertTrue(await asyncio.to_thread(spot.flush_spot_image_capture_queue, 3))
+            spot.config.SPOT_IMAGE_CAPTURE_MODE = 'interval'
+            spot.config.SPOT_IMAGE_CAPTURE_MIN_INTERVAL_SEC = 300.
+            second = await spot._refresh_spot_image_cache('http://image-boundary.invalid/image.jpg')
+            self.assertTrue(await spot._stop_spot_poll_loop())
+            for recorder in (image, temperature):
+                state = recorder.snapshot()
+                self.assertEqual(state['trace']['trace_format'], 'container-v2')
+                self.assertTrue(state['released'] and state['terminal_evidence_committed'])
+                self.assertEqual(list(recorder.trace_root.glob('*.open')), [])
+                self.assertFalse((recorder.trace_root/'.container-owner').exists())
+            records = [json.loads(line) for path in sorted(image.trace_root.glob('*.tracepack'))
+                       for _, payload in iter_sealed_frames(path) for line in payload.splitlines()[1:]]
+            self.assertEqual([r['capture_id'] for r in records if r['kind'] == 'image_acquisition'],
+                             [first.capture_id, second.capture_id])
+            self.assertEqual(image.snapshot()['committed_exclusion_count'], 1)
+            self.assertEqual(image.snapshot()['committed_output_count'], 2)
+            saved, = (self.root/'images').rglob('*.jpg')
+            self.assertEqual(saved.read_bytes(), body)
+            from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_outputs
+            audit_root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+            copied = audit_root/'copied'
+            copied.mkdir()
+            fact = self.root/'spot_image_fact.csv'
+            copy2(fact, copied/fact.name)
+            copytree(self.root/'images', copied/'images')
+            location = ImageOutputLocation(str(fact), copied/fact.name,
+                                           str(self.root/'images'), copied/'images')
+            result = audit_image_outputs([location], audit_root/'direct',
+                                         trace_paths=sorted(image.trace_root.glob('*.tracepack')))
+            self.assertEqual(result['image_trace_gate'], 'VERIFIED', result)
+            self.assertEqual(result['trace_matched_fact_rows'], 1)
 
     async def test_image_jpeg_and_fact_have_independent_original_output_states(self):
         body = self.synthetic_image()

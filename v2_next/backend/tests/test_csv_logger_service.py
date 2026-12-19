@@ -34,6 +34,21 @@ os.environ.setdefault("APPDATA", str(_TEST_APPDATA_ROOT))
 os.environ.setdefault("SFL_CONFIG_PATH", str(_TEST_CONFIG_PATH))
 
 
+@contextmanager
+def _override_test_env(key: str, value: str):
+    # Restoring all of os.environ via patch.dict loses empty native environment
+    # values on Windows. Preserve unrelated inherited Git configuration.
+    previous = os.environ.get(key)
+    os.environ[key] = value
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = previous
+
+
 def _check_writable_temp_root(temp_root: Path) -> tuple[bool, str]:
     try:
         temp_root.mkdir(parents=True, exist_ok=True)
@@ -7775,7 +7790,8 @@ raise AssertionError('The actual retirement boundary was not reached')
                 # The real trace writer's default clock was bound at import;
                 # give both owners the same controlled scheduling clock.
                 with patch("backend.FacilityData.repository.time.monotonic", side_effect=lambda: clock[0]), \
-                        patch("backend.FacilityData.repository.PersistenceTraceWriter", side_effect=lambda *a, **kw:
+                        patch("backend.FacilityData.repository.create_persistence_trace_writer",
+                              side_effect=lambda *a, stream, application_scope, **kw:
                               PersistenceTraceWriter(*a, clock=lambda: clock[0], **kw)), \
                         patch.object(Path, "open", open_metadata):
                     service = self.create_service(tmp_dir, True, csv_v1_enabled=False, csv_v2_enabled=True)
@@ -8855,6 +8871,108 @@ raise AssertionError('The actual retirement boundary was not reached')
                 self.assertEqual(record["source_payload_hash"], receipt["source_payload_hash"])
                 self.assertNotEqual(record["source_payload_hash"], record["output_payload_hash"])
 
+    def test_application_container_csv_seals_and_restores_verified_legacy_segments(self) -> None:
+        from scripts.persistence_trace_container import iter_sealed_frames
+        with self.create_temp_dir() as tmp_dir, _override_test_env(
+                "SFL_PERSISTENCE_TRACE_FORMAT", "container-v2"):
+            service = self.create_service(tmp_dir, True, csv_v2_enabled=True)
+            service.start()
+            try:
+                for index in range(3):
+                    result = service.enqueue_detailed(self.create_data(f"2026-03-09T07:20:25.{index}00", 30.0 + index))
+                    self.assertEqual(result["status"], "ACCEPTED")
+            finally:
+                self.assertTrue(service.stop(timeout_sec=5))
+            trace = service._persistence_trace
+            self.assertEqual(trace.snapshot()["trace_format"], "container-v2")
+            self.assertFalse((trace.root / ".container-owner").exists())
+            self.assertEqual(list(trace.root.glob("*.open")), [])
+            recovery_dir = tmp_dir / "restored"
+            recovery_dir.mkdir()
+            restored = []
+            for path in sorted(trace.root.glob("*.tracepack")):
+                for ordinal, payload in iter_sealed_frames(path):
+                    target = recovery_dir / f"{ordinal:08}.trace.jsonl"
+                    target.write_bytes(payload)
+                    restored.append(target)
+            self.assertTrue(restored)
+            verdict = validate_csv_persistence_trace(restored, data_roots=[tmp_dir])
+            self.assertEqual(verdict["csv_integrity_status"], "VERIFIED", verdict)
+            direct = validate_csv_persistence_trace(sorted(trace.root.glob("*.tracepack")), data_roots=[tmp_dir])
+            self.assertEqual(direct, verdict)
+
+    def test_application_container_csv_seal_failure_prevents_clean_restart(self) -> None:
+        from scripts.persistence_trace_container import TraceContainerWriter
+        with self.create_temp_dir() as tmp_dir, _override_test_env(
+                "SFL_PERSISTENCE_TRACE_FORMAT", "container-v2"):
+            service = self.create_service(tmp_dir, True)
+            service.start()
+            self.assertEqual(service.enqueue_detailed(
+                self.create_data("2026-03-09T07:20:25.000", 30.0))["status"], "ACCEPTED")
+            with patch.object(TraceContainerWriter, "_seal_file", side_effect=OSError("synthetic seal failure")):
+                self.assertFalse(service.stop(timeout_sec=5))
+            trace = service._persistence_trace
+            self.assertTrue(trace.snapshot()["manual_recovery_required"])
+            self.assertEqual(len(list(trace.root.glob("*.open"))), 1)
+            self.assertTrue((trace.root/".container-owner").exists())
+            with self.assertRaises(RuntimeError):
+                service.start()
+
+    def test_application_container_csv_checkpoint_failure_keeps_written_row_pending(self) -> None:
+        from scripts import persistence_trace_container as container
+        original_confirm = container.TraceContainerWriter._confirm_publication
+        original_write = container._write_all
+        failed = threading.Event()
+
+        def fail_slot(handle, body):
+            if Path(handle.name).name == '.container-owner':
+                failed.set()
+                raise OSError('synthetic csv evidence checkpoint failure')
+            return original_write(handle, body)
+
+        def confirm_publication(trace, segment, publication):
+            if any(json.loads(record).get('kind') == 'csv_row_data' for record in segment.records):
+                with patch.object(container, '_write_all', fail_slot):
+                    return original_confirm(trace, segment, publication)
+            return original_confirm(trace, segment, publication)
+
+        with self.create_temp_dir() as tmp_dir, _override_test_env(
+                "SFL_PERSISTENCE_TRACE_FORMAT", "container-v2"):
+            service = self.create_service(tmp_dir, True)
+            with patch.object(container.TraceContainerWriter, '_confirm_publication', confirm_publication):
+                service.start()
+                self.assertEqual(service.enqueue_detailed(
+                    self.create_data('2026-03-09T07:20:25.000', 30.0))['status'], 'ACCEPTED')
+                self.assertFalse(service.stop(timeout_sec=5))
+            self.assertTrue(failed.is_set())
+            rows = self.read_rows(self.list_v1_files(tmp_dir)[0])
+            self.assertEqual([float(row[3]) for row in rows[1:]], [30.0])
+            state = service.get_runtime_state()
+            self.assertEqual(state['pending_event_count'], 1)
+            self.assertEqual(state['csv_persistence_outcomes']['fully_committed_event_count'], 0)
+            self.assertEqual(state['csv_persistence_outcomes']['outstanding_event_count'], 1)
+            self.assertGreaterEqual(state['persistence_trace']['pending_records'], 1)
+            self.assertTrue(state['persistence_trace']['manual_recovery_required'])
+
+    def test_application_container_csv_worker_exception_releases_unsealed_handle(self) -> None:
+        with self.create_temp_dir() as tmp_dir, _override_test_env(
+                "SFL_PERSISTENCE_TRACE_FORMAT", "container-v2"):
+            service = self.create_service(tmp_dir, True)
+            service._begin_persistence_trace(service._write_settings())
+            trace = service._persistence_trace
+            self.assertTrue(trace.flush(force=True))
+            active, = trace.root.glob("*.open")
+            before = active.read_bytes()
+            with patch.object(service, "_run_csv_loop", side_effect=RuntimeError("synthetic worker exception")):
+                with self.assertRaisesRegex(RuntimeError, "synthetic worker exception"):
+                    service._loop()
+            self.assertTrue(service._trace_boundary_failed)
+            self.assertFalse(service._shutdown_flush_succeeded)
+            self.assertTrue(trace.snapshot()["manual_recovery_required"])
+            self.assertIsNone(trace._held_handle)
+            self.assertEqual(active.read_bytes(), before)
+            self.assertTrue((trace.root/".container-owner").exists())
+
     def test_restart_refuses_unresolved_csv_outputs(self) -> None:
         with self.create_temp_dir() as tmp_dir:
             service = self.create_service(tmp_dir, True)
@@ -9297,14 +9415,29 @@ raise AssertionError('The actual retirement boundary was not reached')
                     while time.monotonic() < deadline:
                         state = service.get_runtime_state()
                         if (state["persistence_trace"]["pending_segments"] == 2
-                                and state["persistence_trace"]["pending_records"] == 8
+                                and state["persistence_trace"]["admission_blocked_reason"] == "trace_segments_full"
                                 and state["persistence_trace"]["failure_count"] >= 1):
                             break
                         time.sleep(.01)
-                    self.assertEqual(state["persistence_trace"]["pending_records"], 8)
-                    self.assertGreaterEqual(state["persistence_trace"]["failure_count"], 1,
+                    trace_state = state["persistence_trace"]
+                    self.assertEqual(trace_state["pending_segments"], 2)
+                    self.assertEqual(trace_state["admission_blocked_reason"], "trace_segments_full")
+                    self.assertGreaterEqual(trace_state["failure_count"], 1,
                                             "trace publication fault was never exercised")
-                    self.assertTrue(list(tmp_dir.rglob("*.pending")))
+                    # The owner may attempt the producer-start segment before
+                    # four records accumulate. A publication failure seals that
+                    # partial segment, so both slots can be occupied at fewer
+                    # than eight records. Check the retained first segment and
+                    # the full second slot while still asserting actual refusal.
+                    pending_files = list(tmp_dir.rglob("*.pending"))
+                    self.assertEqual(len(pending_files), 1)
+                    records = [json.loads(line) for line in pending_files[0].read_text(encoding="utf-8").splitlines()]
+                    self.assertEqual(records[0]["segment_id"], 1)
+                    self.assertEqual(records[1]["kind"], "producer_start")
+                    first_segment_records = len(records) - 1
+                    self.assertGreaterEqual(first_segment_records, 1)
+                    self.assertLessEqual(first_segment_records, 4)
+                    self.assertEqual(trace_state["pending_records"], first_segment_records + 4)
                     self.assertEqual(state["pending_event_count"], 6)
                     refused = service.enqueue_detailed(self.create_data("2026-03-09T07:20:26.000", 40.0))
                     self.assertEqual(refused["status"], "REJECTED_LIMIT",
@@ -11918,7 +12051,7 @@ raise AssertionError('The actual retirement boundary was not reached')
         self.assertIn("executable_mtime", payload)
 
     def test_env_float_parses_float_value(self) -> None:
-        with patch.dict(os.environ, {"SFL_RUNTIME_FLOAT": "1.5"}, clear=False):
+        with _override_test_env("SFL_RUNTIME_FLOAT", "1.5"):
             self.assertEqual(config._env_float("SFL_RUNTIME_FLOAT", 3.0), 1.5)
 
 if __name__ == "__main__":

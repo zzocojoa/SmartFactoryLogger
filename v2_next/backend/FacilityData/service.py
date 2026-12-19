@@ -8,6 +8,8 @@ from typing import Optional, Dict, Any, NamedTuple
 import threading
 import time
 import uuid
+from backend.Observability.health_detail import detail_call
+from backend.Observability.health_timing import finish_plc_health_wait, start_plc_health_wait
 from backend.FacilityData.schemas import FactoryData, FactoryDataHistoryResponse, FactoryDataHistorySample
 from backend.FacilityData.freshness import finite_number, plc_source_age_at_sample, plc_source_is_usable
 from .drivers.base import BasePLCDriver
@@ -15,7 +17,7 @@ from .drivers.mock_plc import MockPLCDriver
 from .drivers.real_plc import RealPLCDriver
 from .. import config
 from backend.FacilityData.operator_metadata import operator_metadata_store
-from backend.FacilityData.repository import logger_service
+from backend.FacilityData.repository import CSVWriteConfig, logger_service
 from backend.Configuration.Configuration_DB_Manager import config_manager
 from backend.Observability.Observability_Logic_Status import StatusEvaluator
 from backend.Observability.memory_service import estimate_size_bytes
@@ -548,14 +550,14 @@ class PLCService:
             return self.current_data
 
 
-    def _spot_temperature_health(self) -> Dict[str, Any]:
+    def _spot_temperature_health(self, csv_config: CSVWriteConfig | None = None) -> Dict[str, Any]:
         try:
             from backend.FacilityData.drivers import spot_api as spot_control
 
-            diagnostics = spot_control.get_spot_diagnostics()
-            fact_health = spot_control.get_spot_observation_fact_health()
+            diagnostics = detail_call("spot_diagnostics", spot_control.get_spot_diagnostics)
+            fact_health = detail_call("spot_observation_status", spot_control.get_spot_observation_fact_health)
         except Exception as exc:
-            v2_4_operational = logger_service.get_v2_4_operational_summary()
+            v2_4_operational = logger_service.get_v2_4_operational_summary(csv_config)
             v2_4_operational.update(
                 {
                     "observation_fact_enabled": bool(getattr(config, "SPOT_OBSERVATION_FACT_ENABLED", False)),
@@ -594,7 +596,7 @@ class PLCService:
             "temperature_last_error_code",
         )
         payload = {field: diagnostics.get(field) for field in exposed_fields}
-        v2_4_operational = logger_service.get_v2_4_operational_summary()
+        v2_4_operational = detail_call("csv_operational_summary", logger_service.get_v2_4_operational_summary, csv_config)
         v2_4_operational.update(
             {
                 "observation_fact_enabled": bool(fact_health.get("enabled")),
@@ -618,18 +620,33 @@ class PLCService:
                                        image_capture: Dict[str, Any] | None = None) -> Dict[str, Any]:
         from backend.FacilityData.drivers import spot_api as spot_control
 
-        current = spot_control.get_spot_storage_pressure_report()
+        current = detail_call("storage_pressure", spot_control.get_spot_storage_pressure_report)
         if temperature_health is None:
             temperature_failures = spot_control.get_spot_observation_fact_health().get("write_failure_count")
         else:
             temperature_failures = temperature_health.get("v2_4_operational", {}).get("observation_fact_write_failure_count")
         if image_capture is None:
-            image_capture = spot_control.get_spot_image_capture_health(wait_for_manifest=False)
+            image_capture = detail_call("image_storage_status", spot_control.get_spot_image_capture_health, wait_for_manifest=False)
         image_outputs = image_capture.get("image_persistence_outcomes") or {}
+        # The pressure report is sampled. A live image handoff may already
+        # be waiting for a manifest or trace receipt between those samples.
+        # Keep this observation separate from the pressure decision itself.
+        enabled = image_capture.get("enabled")
+        ready = image_capture.get("fact_manifest_state_ready")
+        evidence_pending = any(type(value) is int and value > 0 for value in (
+            image_capture.get("pending_output_publication_count"), image_outputs.get("pending_output_evidence_count")))
+        manifest_pending = None
+        if enabled is False:
+            manifest_pending = False
+        elif enabled is True and type(ready) is bool:
+            manifest_pending = not ready
+        current["image_manifest_pending"] = True if evidence_pending else manifest_pending
+        owner_failed = image_capture.get("owner_release_failed")
+        current["image_manual_recovery_required"] = owner_failed if type(owner_failed) is bool else None
         counts = {
-            "csv": logger_service.get_storage_failure_counts(),
+            "csv": detail_call("csv_storage_failures", logger_service.get_storage_failure_counts),
             "temperature": {"write_or_rejection_count": temperature_failures,
-                            "trace_failure_count": spot_control.get_spot_temperature_trace_failure_count()},
+                            "trace_failure_count": detail_call("temperature_trace_failures", spot_control.get_spot_temperature_trace_failure_count)},
             "images": {"write_failure_count": image_capture.get("failure_count"),
                        "retry_error_count": image_capture.get("retry_error_count"),
                        "dropped_count": image_capture.get("dropped_count"),
@@ -644,20 +661,25 @@ class PLCService:
     def get_health(self) -> Dict[str, Any]:
         from backend.FacilityData.drivers.spot_api import get_spot_image_settings_identity
 
+        wait_started = start_plc_health_wait()
         with self.lock:
+            finish_plc_health_wait("service_data", wait_started)
             last_update = self.last_update
+        wait_started = start_plc_health_wait()
         with self.driver_state_lock:
+            finish_plc_health_wait("driver_state", wait_started)
             driver_last_data_at = self.driver_last_data_at
             driver_last_error = self.driver_last_error
         comm_metrics: Dict[str, Any] = {}
         try:
-            comm_metrics = self.driver.get_comm_metrics()
+            comm_metrics = detail_call("plc_driver_snapshot", self.driver.get_comm_metrics)
         except Exception:
             comm_metrics = {}
         driver_snapshot_age_sec: Optional[float] = None
         if driver_last_data_at is not None:
             driver_snapshot_age_sec = max(0.0, time.time() - driver_last_data_at)
-        spot_temperature = self._spot_temperature_health()
+        csv_config = logger_service.get_csv_status_config()
+        spot_temperature = detail_call("temperature_status", self._spot_temperature_health, csv_config)
         return {
             "running": self.running,
             "thread_alive": self.thread.is_alive() if self.thread else False,
@@ -669,9 +691,9 @@ class PLCService:
             "driver_snapshot_age_sec": driver_snapshot_age_sec,
             "driver_last_error": driver_last_error,
             "comm": comm_metrics,
-            "csv_settings_identity": logger_service.get_csv_settings_identity(),
-            "image_settings_identity": get_spot_image_settings_identity(),
-            "storage_persistence": self.get_storage_persistence_status(temperature_health=spot_temperature),
+            "csv_settings_identity": detail_call("csv_settings", logger_service.get_csv_settings_identity, csv_config),
+            "image_settings_identity": detail_call("image_settings", get_spot_image_settings_identity),
+            "storage_persistence": detail_call("storage_status", self.get_storage_persistence_status, temperature_health=spot_temperature),
             "spot_temperature": spot_temperature,
         }
 

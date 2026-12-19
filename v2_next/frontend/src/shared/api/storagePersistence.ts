@@ -99,6 +99,8 @@ export const parseStoragePersistenceStatus = (value: unknown): StoragePersistenc
     pressure_state: pressure === 'NORMAL' || pressure === 'PRESSURED' || pressure === 'PERSISTENCE_BLOCKED' ? pressure : null,
     sample_age_seconds: finite(status.sample_age_seconds),
     pending_recovery: destinations.length > 0 ? count(status.pending_recovery) : null,
+    ...(status.image_manifest_pending !== undefined && { image_manifest_pending: flag(status.image_manifest_pending) }),
+    ...(status.image_manual_recovery_required !== undefined && { image_manual_recovery_required: flag(status.image_manual_recovery_required) }),
     destinations,
     historical_integrity: parseHistory(status.historical_integrity),
   };

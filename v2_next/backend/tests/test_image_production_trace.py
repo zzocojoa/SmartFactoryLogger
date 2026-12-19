@@ -58,6 +58,205 @@ class ImageProductionRecorderTests(unittest.TestCase):
             self.assertTrue(any(row.get('kind') == 'image_producer_stop' and row['final_producer_seq'] == 5 for row in records))
             self.assertFalse(any(row.get('kind', '').startswith('temperature_') for row in records))
 
+    def test_interval_exclusions_share_deadline_and_keep_legacy_trace_format(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recorder = ImageProductionRecorder(Path(folder), 'producer', track_outputs=True)
+            now = 100.0
+            recorder._trace.clock = lambda: now
+            recorder._started = True
+            recorder._turn()
+            self.assertTrue(recorder._trace.flush(force=True))
+            source = recorder._required_outputs.open_source()
+            try:
+                for sequence in (1, 2):
+                    plan = self.acquire(recorder, sequence)
+                    recorder.settle(plan, 'DISABLED', 'policy_skipped_interval')
+                    recorder._turn()
+                    now += 0.2
+                self.assertEqual(recorder.snapshot()['pending_exclusion_count'], 2)
+                self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 0)
+                self.assertEqual(recorder._trace.snapshot()['committed_segment_seq'], 1)
+                now = 101.0
+                recorder._turn()
+                self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 2)
+                self.assertEqual(recorder._trace.snapshot()['committed_segment_seq'], 2)
+            finally:
+                source.close()
+            # Close with one more staged range before its deadline.
+            plan = self.acquire(recorder, 3)
+            recorder.settle(plan, 'DISABLED', 'policy_skipped_interval')
+            recorder._turn()
+            recorder.freeze()
+            self.assertTrue(recorder._turn())
+            state = recorder.snapshot()
+            self.assertTrue(state['evidence_complete'] and state['output_evidence_complete'])
+            self.assertEqual(state['pending_outcome_count'], 0)
+            rows = self.records(recorder)
+            self.assertEqual([row['producer_seq'] for row in rows if row.get('kind') == 'image_acquisition'],
+                             [1, 2, 3])
+            self.assertEqual([(row['first_producer_seq'], row['last_producer_seq']) for row in rows
+                              if row.get('kind') == 'image_disposition_range'], [(1, 1), (2, 2), (3, 3)])
+            self.assertEqual(sum(row.get('kind') == 'image_producer_stop' for row in rows), 1)
+
+    def test_interval_exclusion_force_drains_when_rejection_arrives(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recorder = ImageProductionRecorder(Path(folder), 'producer', track_outputs=True)
+            recorder._trace.clock = lambda: 100.0
+            recorder._started = True
+            recorder._turn()
+            self.assertTrue(recorder._trace.flush(force=True))
+            recorder.settle(self.acquire(recorder, 1), 'DISABLED', 'policy_skipped_interval')
+            recorder._turn()
+            self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 0)
+            recorder.settle(self.acquire(recorder, 2), 'REJECTED_FULL', 'queue_full')
+            recorder._turn()
+            state = recorder.snapshot()
+            self.assertEqual(state['committed_exclusion_count'], 1)
+            self.assertEqual(state['committed_rejection_count'], 1)
+            self.assertEqual(state['pending_outcome_count'], 0)
+            recorder.freeze()
+            self.assertTrue(recorder._turn())
+            self.assertTrue(recorder.snapshot()['evidence_complete'])
+
+    def test_pending_acquisition_does_not_force_staged_interval_exclusion(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recorder = ImageProductionRecorder(Path(folder), 'producer', track_outputs=True)
+            now = 100.0
+            recorder._trace.clock = lambda: now
+            recorder._started = True
+            recorder._turn()
+            self.assertTrue(recorder._trace.flush(force=True))
+            recorder.settle(self.acquire(recorder, 1), 'DISABLED', 'policy_skipped_interval')
+            recorder._turn()
+            now = 100.4
+            unresolved = self.acquire(recorder, 2)
+            recorder._turn()
+            state = recorder.snapshot()
+            self.assertEqual(state['pending_disposition_count'], 1)
+            self.assertEqual(state['pending_exclusion_count'], 1)
+            self.assertEqual(state['committed_exclusion_count'], 0)
+            self.assertEqual(state['trace']['committed_segment_seq'], 1)
+            now = 101.0
+            recorder._turn()
+            self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 1)
+            self.assertEqual(recorder.snapshot()['pending_disposition_count'], 1)
+            recorder.settle(unresolved, 'REJECTED_FULL', 'queue_full')
+            recorder._turn()
+            self.assertEqual(recorder.snapshot()['committed_rejection_count'], 1)
+            recorder.freeze()
+            self.assertTrue(recorder._turn())
+            state = recorder.snapshot()
+            self.assertTrue(state['evidence_complete'] and state['output_evidence_complete'])
+            self.assertEqual(state['pending_outcome_count'], 0)
+            rows = self.records(recorder)
+            self.assertEqual([row['producer_seq'] for row in rows if row.get('kind') == 'image_acquisition'], [1, 2])
+            self.assertEqual([(row['first_producer_seq'], row['last_producer_seq']) for row in rows
+                              if row.get('kind') == 'image_disposition_range'], [(1, 1), (2, 2)])
+
+    def test_published_output_forces_staged_exclusion_and_retains_receipt_order(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recorder = ImageProductionRecorder(Path(folder), 'producer', track_outputs=True)
+            now = 100.0
+            recorder._trace.clock = lambda: now
+            recorder._started = True
+            recorder._turn()
+            self.assertTrue(recorder._trace.flush(force=True))
+            recorder.settle(self.acquire(recorder, 1), 'DISABLED', 'policy_skipped_interval')
+            recorder._turn()
+            now = 100.4
+            plan = self.acquire(recorder, 2)
+            self.assertIsNone(recorder.bind(plan, 7, self.destinations()))
+            publisher = recorder._image_outputs
+            intent = plan.output_intent
+            intent.claim(plan.capture_id, 7, self.destinations())
+            publisher.accept(intent)
+            recorder._turn()
+            self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 0)
+            self.assertEqual(publisher.snapshot()['committed_output_count'], 0)
+            recorder.settle(plan, 'ACCEPTED', None)
+            attempt = publisher.attempt(intent, b's'*32)
+            attempt.data('image_fact', 'DATA_WRITTEN', b'f'*32, (1, 2, 400, 3))
+            attempt.data('image_jpeg', 'DATA_WRITTEN', b'j'*32, (1, 4, 632, 5))
+            result = attempt.finish()
+            self.assertTrue(publisher.publish(result))
+            self.assertFalse(result._acknowledged)
+            recorder._turn()
+            self.assertTrue(result._acknowledged)
+            self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 1)
+            self.assertEqual(publisher.snapshot()['committed_output_count'], 2)
+            self.assertEqual(recorder.snapshot()['trace']['committed_segment_seq'], 2)
+            recorder.freeze()
+            self.assertTrue(recorder._turn())
+            self.assertTrue(recorder.snapshot()['output_evidence_complete'])
+
+    def test_unresolved_output_failure_still_forces_staged_exclusion(self):
+        for failure in ('RECOVERY_PENDING', 'UNCERTAIN', 'FAILED'):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as folder:
+                recorder = ImageProductionRecorder(Path(folder), 'producer', track_outputs=True)
+                now = 100.0
+                recorder._trace.clock = lambda: now
+                recorder._started = True
+                recorder._turn()
+                self.assertTrue(recorder._trace.flush(force=True))
+                recorder.settle(self.acquire(recorder, 1), 'DISABLED', 'policy_skipped_interval')
+                recorder._turn()
+                plan = self.acquire(recorder, 2)
+                self.assertIsNone(recorder.bind(plan, 7, self.destinations()))
+                publisher = recorder._image_outputs
+                intent = plan.output_intent
+                intent.claim(plan.capture_id, 7, self.destinations())
+                publisher.accept(intent)
+                recorder.settle(plan, 'ACCEPTED', None)
+                attempt = publisher.attempt(intent, b's'*32)
+                attempt.data('image_fact', failure)
+                recorder._turn()
+                self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 1)
+                self.assertEqual(publisher.snapshot()['committed_output_count'], 0)
+                result = attempt.finish()
+                self.assertTrue(publisher.publish(result))
+                recorder.freeze()
+                now = 101.0
+                recorder._turn()
+                self.assertTrue(recorder._turn())
+                self.assertTrue(result._acknowledged)
+                self.assertFalse(recorder.snapshot()['output_evidence_complete'])
+
+    def test_preparing_output_cannot_extend_existing_interval_deadline(self):
+        with tempfile.TemporaryDirectory() as folder:
+            recorder = ImageProductionRecorder(Path(folder), 'producer', track_outputs=True)
+            now = 100.0
+            recorder._trace.clock = lambda: now
+            recorder._started = True
+            recorder._turn()
+            self.assertTrue(recorder._trace.flush(force=True))
+            recorder.settle(self.acquire(recorder, 1), 'DISABLED', 'policy_skipped_interval')
+            recorder._turn()
+            now = 100.4
+            plan = self.acquire(recorder, 2)
+            self.assertIsNone(recorder.bind(plan, 7, self.destinations()))
+            publisher = recorder._image_outputs
+            intent = plan.output_intent
+            intent.claim(plan.capture_id, 7, self.destinations())
+            publisher.accept(intent)
+            recorder.settle(plan, 'ACCEPTED', None)
+            attempt = publisher.attempt(intent, b's'*32)
+            attempt.data('image_fact', 'DATA_WRITTEN', b'f'*32, (1, 2, 400, 3))
+            recorder._turn()
+            self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 0)
+            now = 101.0
+            recorder._turn()
+            self.assertEqual(recorder.snapshot()['committed_exclusion_count'], 1)
+            self.assertEqual(publisher.snapshot()['committed_output_count'], 0)
+            attempt.data('image_jpeg', 'DATA_WRITTEN', b'j'*32, (1, 4, 632, 5))
+            result = attempt.finish()
+            self.assertTrue(publisher.publish(result))
+            recorder.freeze()
+            now = 102.0
+            recorder._turn()
+            self.assertTrue(recorder._turn())
+            self.assertTrue(result._acknowledged)
+            self.assertTrue(recorder.snapshot()['output_evidence_complete'])
+
     def test_foreign_duplicate_or_wrong_id_settlement_cannot_rewrite_counts(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

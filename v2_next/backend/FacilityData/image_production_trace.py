@@ -14,6 +14,7 @@ from typing import Any
 
 from backend.FacilityData.image_output_evidence import ImageOutputIntent, ImageOutputPublisher
 from backend.FacilityData.persistence_identity import image_persistence_identity_digest
+from backend.FacilityData.persistence_trace import TRACE_PENDING_SEGMENT_LIMIT, TRACE_SEGMENT_RECORD_LIMIT
 from backend.FacilityData.temperature_production import ProductionAdmissionLedger, ProductionAdmissionTicket
 from backend.FacilityData.temperature_production_trace import TemperatureProductionRecorder
 
@@ -65,6 +66,7 @@ class ImageProductionRecorder(TemperatureProductionRecorder):
     """
     _stream_name = 'image'
     _required_sink_count = 2
+    _interval_exclusion = ('DISABLED', 'policy_skipped_interval')
 
     def __init__(self, root: Path, producer_id: str, *, after_sequence: int = 0, track_outputs: bool = False):
         super().__init__(root, producer_id, after_sequence=after_sequence)
@@ -74,6 +76,76 @@ class ImageProductionRecorder(TemperatureProductionRecorder):
         self._output_evidence_complete = False if track_outputs else None
         self._image_owner = object()
         self._identity_detail_missing_count = 0
+
+    def _acknowledge(self) -> None:
+        super()._acknowledge()
+        self._ledger.acknowledge_committed(self._trace.snapshot()['committed_segment_seq'])
+
+    def _interval_exclusions_need_force(self) -> bool:
+        if self._required_outputs is None:
+            return True
+        state = self.snapshot()
+        trace = state['trace']
+        # An accepted output that is still being prepared has no receipt to
+        # confirm yet. Keep the normal deadline until a receipt is published,
+        # a caller requests commit, or recovery/failed output requires urgency.
+        in_progress = sum(counts['PENDING'] + counts['DATA_WRITTEN_EVIDENCE_PENDING']
+                          for counts in state['current_state_counts'].values())
+        outputs_need_force = not state['all_outputs_committed'] and (
+            state['output_publisher_failed'] or not state['current_state_counts_reconciled']
+            or not 0 < in_progress == state['expected_output_count'] - state['committed_output_count']
+        )
+        return (
+            self._claimed is not None or self._start_token is None
+            or self._start_token > trace['committed_segment_seq']
+            or state['production_closed'] or state['pending_binding_count']
+            # An unresolved acquisition does not yet require an output or a
+            # rejection receipt. Its settlement wakes this owner again.
+            or state['writer_failed']
+            or outputs_need_force or state['pending_output_evidence_count']
+            or trace['failure_count'] or trace['manual_recovery_required']
+            or trace['current_storage_availability'] != 'available'
+            or self._ledger.has_incompatible_ranges(*self._interval_exclusion)
+        )
+
+    def _drain_staged_dispositions(self) -> bool:
+        for _ in range(TRACE_PENDING_SEGMENT_LIMIT):
+            if not self._ledger.has_staged_ranges():
+                return True
+            if not self._trace.flush(force=True):
+                return False
+            self._acknowledge()
+        return not self._ledger.has_staged_ranges()
+
+    def _turn(self) -> bool:
+        # Interval exclusions without outstanding outputs can share the normal
+        # flush deadline. Each range keeps its exact segment token until durable.
+        self._acknowledge()
+        if self._image_outputs is not None and self._image_outputs.commit_requested():
+            # Rollover/closeout may need the previous receipt immediately.
+            # Only this trace owner performs the force flush, retaining its
+            # usual retry, readback and durable acknowledgement contract.
+            self._trace.flush(force=True)
+            self._acknowledge()
+        for _ in range(TRACE_SEGMENT_RECORD_LIMIT):
+            if self._interval_exclusions_need_force():
+                return super()._turn() if self._drain_staged_dispositions() else False
+            claim = self._ledger.claim_matching_range(*self._interval_exclusion)
+            if claim is None:
+                break
+            token = self._append_disposition_range(claim)
+            if token is None:
+                # Retain the same immutable claim for the immediate retry path.
+                self._claimed = claim
+                return super()._turn() if self._drain_staged_dispositions() else False
+            self._ledger.stage_range(claim, token)
+        if self._interval_exclusions_need_force():
+            return super()._turn() if self._drain_staged_dispositions() else False
+        if self._ledger.has_staged_ranges():
+            self._trace.flush()
+            self._acknowledge()
+            return False
+        return super()._turn()
 
     def acquire(self, sequence: int, capture_id: str, *, captured_at: float,
                 image_bytes_count: int) -> ImageAcquisitionPlan:

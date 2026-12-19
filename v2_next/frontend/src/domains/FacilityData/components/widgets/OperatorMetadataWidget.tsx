@@ -12,9 +12,7 @@ import { operatorMetadataService } from '../../api/operatorMetadataService';
 
 const PRODUCT_NO_PATTERN = /^\d{1,40}$/;
 const OPERATOR_MOLD_NO_PATTERN = /^\d{1,32}$/;
-const REQUIRED_ALERT_RING_COUNT = 3;
 const OPERATOR_METADATA_REFRESH_INTERVAL_MS = 10_000;
-const REQUIRED_ALERT_RING_INDICES = Array.from({ length: REQUIRED_ALERT_RING_COUNT }, (_, index) => index);
 
 const EMPTY_METADATA: OperatorMetadata = {
   product_no: '',
@@ -431,9 +429,7 @@ export const OperatorMetadataComponent = React.memo(function OperatorMetadataCom
           aria-hidden="true"
         >
           <span className="operator-card-alert-rings">
-            {REQUIRED_ALERT_RING_INDICES.map((index) => (
-              <span key={index} className="operator-card-alert-ring" />
-            ))}
+            <span className="operator-card-alert-ring" />
           </span>
         </div>
       )}

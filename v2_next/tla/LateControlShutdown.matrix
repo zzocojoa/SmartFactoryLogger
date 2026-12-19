@@ -1,0 +1,11 @@
+spec LateControlShutdown.tla
+check INVARIANTS TypeOK OneRequestSlot NoForceBeforeAcceptance NoForceAfterExit NoRequestsAfterExit SettledClearsTimers RetryWaitIsArmed
+check PROPERTIES EventuallySettled
+reach AcceptedAfterRefusal | first-retry
+reach RetryExhaustion | shipped-bound
+reach TimerPendingOnExit | first-retry
+reach GraceExpiredBeforeAcceptance | first-retry
+reach GraceExpiredAfterExit | first-retry
+run no-retry-boundary | MaxAttempts=1
+run first-retry | MaxAttempts=2
+run shipped-bound | MaxAttempts=31

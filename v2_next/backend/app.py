@@ -1,6 +1,7 @@
 import asyncio
 import sys
 import os
+import stat
 import secrets
 from pathlib import Path
 from typing import Annotated, Optional
@@ -96,6 +97,9 @@ import uvicorn
 from typing import Any, Callable, NamedTuple, TypedDict
 
 # Import Service Layer using absolute imports
+from backend.Observability.csv_lock_trace import close_csv_lock_trace, csv_lock_trace_session
+from backend.Observability.persistence_timing import close_persistence_timing, persistence_timing_session
+from backend.Observability.health_detail import TIMING_HEADER as DETAIL_TIMING_HEADER, capture_health_detail
 from backend.FacilityData.operator_metadata import operator_metadata_store
 from backend.FacilityData.schemas import (
     FactoryData,
@@ -109,8 +113,13 @@ from backend.FacilityData.repository import logger_service
 from backend.Observability.metrics_logger import comm_metrics_logger_service
 from backend.Observability.memory_service import estimate_size_bytes, memory_service
 from backend.Observability.service import observability_service
-from backend.Observability.health_timing import HealthTiming, TIMING_HEADER, start_health_timing
+from backend.Observability.health_timing import (
+    ENTRY_TIMING_HEADER, HealthTiming, TIMING_HEADER, capture_plc_health_waits, start_health_entry_timing, start_health_timing,
+)
+from backend.Observability.image_timing import IMAGE_TIMING_HEADER, start_image_timing
 from backend.Observability.health_clock import capture_health_clock
+from backend.Observability.poll_schedule_timing import snapshot_poll_schedule
+from backend.Observability.spot_device_timing import CURSOR_HEADER, snapshot as snapshot_spot_device_timing
 from backend.Configuration.Configuration_DB_Manager import config_manager
 from backend.launcher_policy import is_embedded_electron
 from backend.Configuration.Configuration_Logic_Layout import (
@@ -134,7 +143,7 @@ from backend.Configuration.service import (
 from backend.Configuration.Configuration_Logic_Sync import config_sync_agent
 from backend.Configuration.Configuration_Logic_Watch import config_watch_service
 from backend.Configuration.Configuration_Structure import ConfigUpdate, OverrideToggle, SettingsConfig
-from backend.FacilityData.drivers import spot_api as spot_control
+from backend.FacilityData.drivers import spot_api as spot_control, spot_live_delivery
 from backend.Observability.Observability_Logic_Verification import compare_with_reference
 from backend import config
 from backend.core import ai_tools_dispatcher
@@ -306,6 +315,7 @@ _SPOT_IMAGE_SOURCE_HEADER = "X-Spot-Image-Source"
 _SPOT_IMAGE_LATENCY_HEADER = "X-Spot-Image-Latency-Ms"
 _SPOT_IMAGE_AGE_HEADER = "X-Spot-Image-Age-Ms"
 _SPOT_IMAGE_PROFILE_HEADER = "X-Spot-Image-Profile"
+_SPOT_IMAGE_TRANSPORT_HEADER = "X-Spot-Image-Transport"
 _SPOT_INTERNAL_TEMPERATURE_HEADER = "X-Spot-Internal-Temperature"
 _SPOT_INTERNAL_TEMPERATURE_AT_HEADER = "X-Spot-Internal-Temperature-At"
 _SPOT_INTERNAL_TEMPERATURE_STATUS_HEADER = "X-Spot-Internal-Temperature-Status"
@@ -1333,8 +1343,18 @@ def build_frontend_resolution_candidate(
     priority: int,
     spec: FrontendResolutionCandidateSpec,
 ) -> FrontendResolutionCandidate:
-    resolved_path = spec.path.resolve(strict=False)
-    exists = resolved_path.is_dir()
+    try:
+        # Resolve the path and use one status check for its type. pathlib's
+        # non-strict resolve normally adds another status check for loops.
+        resolved_path = Path(os.path.realpath(spec.path, strict=False))
+        try:
+            exists = stat.S_ISDIR(resolved_path.stat().st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            exists = False
+    except (OSError, ValueError):
+        # Keep pathlib's handling of unusual paths, including resolution loops.
+        resolved_path = spec.path.resolve(strict=False)
+        exists = resolved_path.is_dir()
     missing_assets = get_frontend_missing_assets(resolved_path) if exists else []
     return {
         "priority": priority,
@@ -1505,9 +1525,15 @@ def get_frontend_runtime_warning(frontend_source: str, frontend_missing_assets: 
     return "none"
 
 
-def get_frontend_required_entry_assets(frontend_dist_path: Path) -> list[str]:
+def get_frontend_required_entry_assets(
+    frontend_dist_path: Path,
+    *,
+    index_is_file: bool | None = None,
+) -> list[str]:
     index_path = frontend_dist_path / "index.html"
-    if not index_path.is_file():
+    if index_is_file is None:
+        index_is_file = index_path.is_file()
+    if not index_is_file:
         return []
 
     try:
@@ -1520,11 +1546,18 @@ def get_frontend_required_entry_assets(frontend_dist_path: Path) -> list[str]:
 
 def get_frontend_missing_assets(frontend_dist_path: Path) -> list[str]:
     missing_assets: list[str] = []
+    index_is_file = None
     for relative_path in _FRONTEND_REQUIRED_EXACT_PATHS:
-        if not (frontend_dist_path / relative_path).is_file():
+        is_file = (frontend_dist_path / relative_path).is_file()
+        if relative_path == "index.html":
+            index_is_file = is_file
+        if not is_file:
             missing_assets.append(relative_path)
 
-    required_entry_assets = get_frontend_required_entry_assets(frontend_dist_path)
+    required_entry_assets = get_frontend_required_entry_assets(
+        frontend_dist_path,
+        index_is_file=index_is_file,
+    )
     if required_entry_assets:
         for relative_path in required_entry_assets:
             if not (frontend_dist_path / relative_path).is_file():
@@ -1550,8 +1583,21 @@ def get_frontend_static_status(
     frontend_dist_exists = frontend_dist_path.exists()
     frontend_index_exists = index_path.exists()
     frontend_assets_exists = assets_path.exists()
-    frontend_missing_assets = get_frontend_missing_assets(frontend_dist_path)
     frontend_resolution_candidates = get_frontend_resolution_candidates(candidate_specs)
+    selected_path = str(frontend_dist_path)
+    selected_missing_assets = next(
+        (
+            candidate["missing_assets"]
+            for candidate in frontend_resolution_candidates
+            if candidate["exists"] and candidate["path"] == selected_path
+        ),
+        None,
+    )
+    frontend_missing_assets = (
+        selected_missing_assets.copy()
+        if selected_missing_assets is not None
+        else get_frontend_missing_assets(frontend_dist_path)
+    )
 
     return {
         "frontend_mode": frontend_mode,
@@ -2015,11 +2061,18 @@ async def lifespan(app: FastAPI):
             release_single_instance_lock()
 
 # --- App Definition ---
+@asynccontextmanager
+async def lifespan_with_csv_lock_trace(application: FastAPI):
+    with csv_lock_trace_session(), persistence_timing_session():
+        async with lifespan(application):
+            yield
+
+
 app = FastAPI(
     title="Smart Factory Logger V2 API",
     description="Backend API for Smart Factory Logger V2 (Web Tech)",
     version=config.APP_VERSION,
-    lifespan=lifespan
+    lifespan=lifespan_with_csv_lock_trace
 )
 
 # Register Routers
@@ -2038,6 +2091,8 @@ app.add_middleware(
         _SPOT_IMAGE_LATENCY_HEADER,
         _SPOT_IMAGE_AGE_HEADER,
         _SPOT_IMAGE_PROFILE_HEADER,
+        _SPOT_IMAGE_TRANSPORT_HEADER,
+        *spot_live_delivery.DELIVERY_HEADERS,
         "X-Spot-Image-Upstream-Suppressed",
         "X-Spot-Image-Upstream-Dispatch",
         "X-Spot-Image-Suppression-Reason",
@@ -2234,6 +2289,7 @@ def _control_shutdown_exit_code(status: dict[str, Any]) -> int:
 
 @app.middleware("http")
 async def record_request_stats(request: Request, call_next):
+    entry = start_health_entry_timing(request) if request.scope.get("path") == "/health" else None
     trace_id = str(uuid.uuid4())
     token = trace_id_var.set(trace_id)
     
@@ -2253,6 +2309,8 @@ async def record_request_stats(request: Request, call_next):
         if _should_log_access_start(request.url.path):
             _logger.info(f"[Access] INCOMING: {client_host} -> {request.method} {request.url.path}")
         
+        if entry is not None:
+            entry.mark("dispatch")
         response = await call_next(request)
         status_code = response.status_code
         
@@ -2521,8 +2579,11 @@ HEALTH_SLOW_RESPONSE_THRESHOLD_MS = 500.0
 def build_health_payload(*, diagnostic: HealthTiming | None = None) -> dict[str, Any]:
     started_perf = time.perf_counter()
 
-    plc_health = plc_service.get_health()
-    if diagnostic is not None:
+    if diagnostic is None:
+        plc_health = plc_service.get_health()
+    else:
+        with capture_plc_health_waits(diagnostic), capture_health_detail(diagnostic.detail):
+            plc_health = plc_service.get_health()
         diagnostic.mark("plc_done")
     plc_completed_perf = time.perf_counter()
 
@@ -2595,6 +2656,18 @@ async def health(request: Request, response: Response):
     diagnostic.native["loop_end"] = capture_health_clock()
     # Serialization, middleware completion and socket writes occur after this point.
     response.headers[TIMING_HEADER] = diagnostic.header()
+    if diagnostic.detail is not None:
+        detail_header = diagnostic.detail.header(diagnostic.worker_tid)
+        if detail_header is not None:
+            response.headers[DETAIL_TIMING_HEADER] = detail_header
+    if diagnostic.entry is not None:
+        entry_header = diagnostic.entry.header()
+        if entry_header is not None:
+            response.headers[ENTRY_TIMING_HEADER] = entry_header
+    if (schedule := snapshot_poll_schedule()) is not None:
+        payload['spot_poll_schedule'] = schedule
+    if (device_stages := snapshot_spot_device_timing(request.headers.get(CURSOR_HEADER))) is not None:
+        payload['spot_device_stages'] = device_stages
     return payload
 
 @app.get("/stats")
@@ -3607,6 +3680,7 @@ async def spot_image(request: Request):
     """Return a profile-shaped JPEG from the one official upstream resource."""
     route_path = request.url.path
     profile = "operator_live" if route_path == _SPOT_LIVE_IMAGE_PATH else "snapshot"
+    timing = start_image_timing(request) if profile == "operator_live" else None
     headers: dict[str, str] = {
         "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
         "Pragma": "no-cache",
@@ -3614,12 +3688,26 @@ async def spot_image(request: Request):
         _SPOT_IMAGE_PROFILE_HEADER: profile,
     }
     try:
-        data, meta = await spot_control.fetch_image_async(profile=profile)
+        after = (request.query_params.get("after")
+                 if profile == "operator_live" and request.scope.get("query_string") else None)
+        if after:
+            data, meta = await spot_live_delivery.fetch_live_after(
+                after, record_wait=timing.note_refresh_wait if timing else None,
+            )
+            headers.update(meta.get("delivery_headers", {}))
+        elif timing is None:
+            data, meta = await spot_control.fetch_image_async(profile=profile)
+        else:
+            data, meta = await spot_control.fetch_image_async(
+                profile=profile, record_wait=timing.note_refresh_wait,
+            )
         captured_at = meta.get("captured_at") or 0.0
         if captured_at:
             headers[_SPOT_IMAGE_AT_HEADER] = str(int(float(captured_at) * 1000))
         if meta.get("source"):
             headers[_SPOT_IMAGE_SOURCE_HEADER] = str(meta["source"])
+        if meta.get("image_transport"):
+            headers[_SPOT_IMAGE_TRANSPORT_HEADER] = str(meta["image_transport"])
         if meta.get("latency_ms") is not None:
             headers[_SPOT_IMAGE_LATENCY_HEADER] = f"{float(meta['latency_ms']):.1f}"
         if meta.get("age_ms") is not None:
@@ -3633,6 +3721,8 @@ async def spot_image(request: Request):
             headers["Retry-After"] = str(meta["retry_after_sec"])
         headers.update(_spot_internal_temperature_headers())
         observability_service.record_spot_image_result(200, path=route_path)
+        if timing is not None:
+            headers[IMAGE_TIMING_HEADER] = timing.header()
         return Response(content=data, media_type="image/jpeg", headers=headers)
     except spot_control.SpotStoragePressureError as exc:
         headers.update({"X-Spot-Image-Upstream-Suppressed": "1",
@@ -3969,7 +4059,11 @@ async def _run_control_shutdown(reason: str) -> None:
             exit_code = 2
         if exit_code == logged_code:
             break
-    os._exit(exit_code)
+    try:
+        close_csv_lock_trace()
+        close_persistence_timing()
+    finally:
+        os._exit(exit_code)
 
 
 def _schedule_control_shutdown(reason: str) -> None:
@@ -3985,8 +4079,11 @@ async def shutdown(
     payload: ShutdownRequest,
     request: Request,
     control_token: Annotated[str | None, Header(alias="X-SFL-Control-Token")] = None,
+    generation_id: Annotated[str | None, Header(alias="X-SFL-Backend-Generation")] = None,
 ):
     _require_control_shutdown_access(request, control_token)
+    if generation_id is not None and generation_id != _backend_generation_id:
+        raise HTTPException(status_code=409, detail="Backend generation changed")
 
     _schedule_control_shutdown(payload.reason or "api_request")
     return {"ok": True}

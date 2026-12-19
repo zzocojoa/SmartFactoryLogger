@@ -144,6 +144,61 @@ class StoragePressureTests(unittest.TestCase):
                 self.assertEqual(decision.state, expected)
                 self.assertEqual(decision.normal_confirmations, count)
 
+    def test_early_sample_catches_overdue_write_without_promoting_recovery(self):
+        row = self.sample(pending_count=1, oldest_pending_monotonic=81272.968,
+                          stage_due_monotonic=81273.968)
+        controller = StoragePressureController()
+        first = controller.evaluate([row], now_monotonic=81275.906)
+        self.assertEqual(first.state, "NORMAL")
+        delayed = controller.evaluate([row], now_monotonic=81276.890)
+        self.assertEqual(delayed.state, "PRESSURED")
+        self.assertEqual(delayed.reasons, ("stage_overdue",))
+        self.assertAlmostEqual(delayed.max_stage_overdue_seconds, 2.922)
+        healthy = self.sample()
+        for offset, count in ((0.9, 0), (1, 1), (1.9, 1), (2, 2), (2.9, 2), (3, 3)):
+            result = controller.evaluate([healthy], now_monotonic=81276.890 + offset)
+            self.assertEqual(result.normal_confirmations, count)
+            self.assertEqual(result.state, "NORMAL" if count == 3 else "PRESSURED")
+
+    def test_early_deadline_uses_current_sample_and_blocked_takes_priority(self):
+        row = self.sample(pending_count=1, oldest_pending_monotonic=98.0, stage_due_monotonic=99.0)
+        for now, sample, state in (
+            (100.999, row, "NORMAL"),
+            (101.0, row, "PRESSURED"),
+            (101.001, row, "PRESSURED"),
+            (101.001, self.sample(), "NORMAL"),
+            (101.001, replace(row, writer_alive=False), "PERSISTENCE_BLOCKED"),
+            (101.001, replace(row, clock_domain="foreign"), "PERSISTENCE_BLOCKED"),
+            (101.001, replace(row, pending_count=128), "PERSISTENCE_BLOCKED"),
+            (100.999, replace(row, pending_count=103), "PRESSURED"),
+        ):
+            with self.subTest(now=now, state=state):
+                controller = StoragePressureController()
+                controller.evaluate([row], now_monotonic=100.5)
+                self.assertEqual(controller.evaluate([sample], now_monotonic=now).state, state)
+        controller = StoragePressureController()
+        blocked = controller.mark_unavailable(now_monotonic=100.5, reason="sampling_failed")
+        self.assertIs(controller.evaluate([row], now_monotonic=101.0), blocked)
+
+    def test_early_bad_sample_breaks_the_three_consecutive_confirmations(self):
+        for sample in (
+            self.sample(pending_count=1, oldest_pending_monotonic=10.0, stage_due_monotonic=11.5),
+            self.sample(pending_recovery=1, oldest_pending_monotonic=11.0, stage_due_monotonic=13.0),
+            self.sample(pending_count=65, oldest_pending_monotonic=11.0, stage_due_monotonic=13.0),
+        ):
+            with self.subTest(sample=sample):
+                controller = StoragePressureController()
+                controller.mark_unavailable(now_monotonic=10, reason="starting")
+                controller.evaluate([self.sample()], now_monotonic=11)
+                self.assertEqual(controller.evaluate([self.sample()], now_monotonic=12).normal_confirmations, 2)
+                reset = controller.evaluate([sample], now_monotonic=12.5)
+                self.assertEqual((reset.state, reset.normal_confirmations), ("PRESSURED", 0))
+                self.assertEqual(controller.evaluate([self.sample()], now_monotonic=13).normal_confirmations, 0)
+                for i in (1, 2, 3):
+                    tick = controller.evaluate([self.sample()], now_monotonic=12.5 + i)
+                    self.assertEqual(tick.normal_confirmations, i)
+                    self.assertEqual(tick.state, "NORMAL" if i == 3 else "PRESSURED")
+
     def test_foreign_clock_or_missing_deadline_blocks_recovery(self):
         valid = self.sample(pending_count=1, oldest_pending_monotonic=99.0, stage_due_monotonic=100.0)
         for changes in ({"clock_domain": "other-process"}, {"stage_due_monotonic": None},
@@ -333,6 +388,88 @@ class StoragePressureTests(unittest.TestCase):
             release.set()
             self.assertTrue(monitor.stop(timeout=2.0))
         self.assertIn("monitor_stopped", monitor.snapshot().reasons)
+
+
+class ImageStartupPressureTests(unittest.TestCase):
+    def monitor(self, provider):
+        monitor = StoragePressureMonitor(provider, wait_for_initial_probe=True)
+        self.addCleanup(self.assert_stopped, monitor)
+        return monitor
+
+    def assert_stopped(self, monitor):
+        self.assertTrue(monitor.stop())
+        self.assertEqual(monitor.snapshot().state, 'PERSISTENCE_BLOCKED')
+
+    def wait_for(self, monitor, condition):
+        until = time.monotonic() + 4
+        while time.monotonic() < until:
+            decision = monitor.snapshot()
+            if condition(decision):
+                return decision
+            time.sleep(0.005)
+        self.fail(monitor.report())
+
+    def test_early_probe_requires_three_confirmations_spaced_a_second_apart(self):
+        samples = []
+
+        def collect():
+            samples.append(time.monotonic())
+            return [StoragePressureSample('image_fact', 1, 'a'*64, True, 'available')]
+
+        monitor = self.monitor(collect)
+        monitor.initial_probe_completed()
+        self.assertTrue(monitor.start())
+        self.assertFalse(monitor.start())
+        for count in (1, 2, 3):
+            observed = self.wait_for(monitor, lambda decision: decision.normal_confirmations == count)
+            self.assertEqual(observed.state, 'PRESSURED' if count < 3 else 'NORMAL')
+            monitor.initial_probe_completed()
+        self.assertEqual(len(samples), 3)
+        for a, b in zip(samples, samples[1:]):
+            self.assertGreaterEqual(b - a, .99)
+
+    def test_signal_does_not_clear_other_failures_or_allow_stopped_publication(self):
+        entered, release = threading.Event(), threading.Event()
+
+        def collect():
+            entered.set()
+            if not release.wait(3):
+                raise TimeoutError
+            return [StoragePressureSample('image_fact', 2, 'a'*64, True, 'available'),
+                    StoragePressureSample('temperature_fact', 1, 'b'*64, False, 'blocked',
+                                          pending_recovery=1, manual_recovery_required=True)]
+
+        monitor = self.monitor(collect)
+        self.assertTrue(monitor.start())
+        self.assertFalse(entered.wait(.025))
+        self.assertEqual(monitor.snapshot().state, 'PERSISTENCE_BLOCKED')
+        monitor.initial_probe_completed()
+        self.assertTrue(entered.wait(.8))
+        release.set()
+        decision = self.wait_for(monitor, lambda d: 'manual_recovery' in d.reasons)
+        self.assertEqual(decision.state, 'PERSISTENCE_BLOCKED')
+        self.assertEqual(decision.pending_recovery, 1)
+        self.assertEqual(decision.normal_confirmations, 0)
+        self.assertTrue(monitor.stop())
+        monitor.initial_probe_completed()
+        self.assertEqual(monitor.report()['destinations'], [])
+
+    def test_missing_probe_samples_unknown_and_partial_failure_does_not_recover(self):
+        monitor = self.monitor(lambda: [
+            StoragePressureSample('image_fact', 1, 'a'*64, True, 'unknown'),
+            StoragePressureSample('csv', 1, 'b'*64, True, 'available')])
+        self.assertTrue(monitor.start())
+        observed = self.wait_for(monitor, lambda d: 'storage_unknown' in d.reasons)
+        self.assertEqual(observed.state, 'PERSISTENCE_BLOCKED')
+        self.assertEqual(len(monitor.report()['destinations']), 2)
+
+    def test_stop_cancels_unfinished_probe_before_sampling(self):
+        called = threading.Event()
+        monitor = self.monitor(lambda: called.set() or [])
+        self.assertTrue(monitor.start())
+        self.assertTrue(monitor.stop(timeout=.7))
+        monitor.initial_probe_completed()
+        self.assertFalse(called.is_set())
 
 
 if __name__ == "__main__":

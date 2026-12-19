@@ -1,0 +1,99 @@
+mutation publish an invalid builder stage
+detects TypeOK
+only builder-one
+-  /\ b' = [b EXCEPT !.pc = "replace", !.proof = @ \cup {"pointer-sync"}]
++  /\ b' = [b EXCEPT !.pc = "unknown", !.proof = @ \cup {"pointer-sync"}]
+
+mutation competing builder steals the worker lease
+detects BuilderOwner
+only builder-two
+-  /\ b' = IF b.owner = 0
++  /\ b' = IF TRUE
+
+mutation make current pointer visible before the bundle and pointer are validated
+detects PointerPublished
+only builder-one
+-  /\ b' = [b EXCEPT !.pc = "pointer", !.ready = @ \cup {b.owner + 1},
++  /\ b' = [b EXCEPT !.pc = "pointer", !.ready = @ \cup {b.owner + 1}, !.pointer = b.owner + 1,
+
+mutation omit sync of database receipt
+detects PointerPublished
+only builder-one
+-  /\ b' = [b EXCEPT !.pc = "recheck", !.proof = @ \cup {"receipt-sync"}]
++  /\ b' = [b EXCEPT !.pc = "recheck"]
+
+mutation use a reader without checking index generation and metadata
+detects MetadataUse
+only reader-generation
+-  /\ r' = IF CaseFor(r.part) \in ReadMetaCases
++  /\ r' = IF TRUE
+
+mutation trust an index extent that resolves to the wrong source record
+detects NoUnsafeIndexHit
+only reader-wrong-id
+-  /\ r' = IF PointerStable /\ ExactIndexedRow
++  /\ r' = IF PointerStable
+
+mutation replay a conflicting historical fact
+detects ReplayExact
+only reader-conflicting-content
+-  /\ r.pc = "compare" /\ SameContent
++  /\ r.pc = "compare"
+
+mutation replay advertises restored temporary identity
+detects ReplayExact
+only reader-archive
+-  /\ r' = [r EXCEPT !.pc = "final", !.evidence = "already", !.identity = "original"]
++  /\ r' = [r EXCEPT !.pc = "final", !.evidence = "already", !.identity = "temporary"]
+
+mutation interpret index miss as proof of absence without scanning source
+detects NoDuplicateAppend
+only reader-index-miss
+-  /\ r' = IF PointerStable /\ QueryHit THEN [r EXCEPT !.pc = "row"]
+-           ELSE [r EXCEPT !.pc = "scan", !.metadata = {},
+-                  !.readers = IF PointerStable THEN @ ELSE SubSeq(@,1,Len(@)-1)]
++  /\ r' = IF PointerStable /\ QueryHit THEN [r EXCEPT !.pc = "row"]
++           ELSE [r EXCEPT !.pc = "select", !.part = @ + 1, !.metadata = {},
++                  !.scanned = @ \cup {r.part}]
+
+mutation ignore an archived materialized pin change
+detects ArchiveConfirmed
+only reader-warm-cache
+-  /\ r.pc = "confirm-source" /\ UsePinOK
++  /\ r.pc = "confirm-source"
+
+mutation never evict the fifth SQLite reader
+detects CacheBound
+only reader-lru
+- Touch(seq,i) == IF Len(seq) < 4 THEN Append(seq,i) ELSE Append(Tail(seq),i)
++ Touch(seq,i) == Append(seq,i)
+
+mutation close leaks pinned SQLite readers
+detects ClosedReleases
+only reader-valid
+- ClearReaders == [r EXCEPT !.pc = "closed", !.readers = <<>>, !.cachePart = 0,
++ ClearReaders == [r EXCEPT !.pc = "closed", !.cachePart = 0,
+
+mutation return success after final source generation changed
+detects SuccessHasEvidence
+only reader-valid
+-  /\ r.pc = "final" /\ SourceOK
++  /\ r.pc = "final"
+
+mutation builders never start
+detects BuildCompletes
+only builder-one
+-  BuilderAcquire(w) \/ (b.owner = w /\
++  FALSE \/ (b.owner = w /\
+
+mutation reader never validates the indexed record
+detects ReaderCompletes
+only reader-valid
+-  ReaderIndexPin \/ ReaderQuery \/ ReaderIndexRow \/ ReaderScan \/ ReaderConfirmSource \/
++  ReaderIndexPin \/ ReaderQuery \/ ReaderScan \/ ReaderConfirmSource \/
+
+mutation builder forgets to return after replacing pointer
+detects BuildCompletes
+only builder-one
+-    BuilderRelease \/ BuilderReject))
++    BuilderReject))

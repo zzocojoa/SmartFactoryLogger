@@ -1,0 +1,89 @@
+mutation corrupt marker state
+detects TypeOK
+only retire-good
+-  /\ d' = [d EXCEPT !.marker = "pending", !.markerValid = TRUE,
++  /\ d' = [d EXCEPT !.marker = "unknown", !.markerValid = TRUE,
+
+mutation live caller steals root lease from retirement
+detects LeaseOwnership
+only integrated
+-  /\ IF e.rootOwner # "free"
++  /\ IF FALSE
+
+mutation quality decision can commit inside final read transaction
+detects QualityLeaseHeld
+only retire-good
+-  /\ e.quality /\ ~t.quality
++  /\ e.quality
+
+mutation publish pending without source or archive verification
+detects PendingEvidence
+only retire-good
+-             !.issuedPending = TRUE, !.pendingProof = t.proof]
++             !.issuedPending = TRUE, !.pendingProof = t.proof \ {"source-exact","archive-exact"}]
+
+mutation release quality lease before arming disposition
+detects DeletionAuthorized
+only retire-good
+-  /\ t' = [t EXCEPT !.pc = "close", !.armed = TRUE]
++  /\ t' = [t EXCEPT !.pc = "close", !.armed = TRUE, !.quality = FALSE]
+
+mutation erase pending record when deleting source
+detects NoUnaccountedRemoval
+only retire-good
+-  [d EXCEPT !.source = FALSE, !.removed = @ + 1, !.deletionProof = DeleteProof]
++  [d EXCEPT !.source = FALSE, !.removed = @ + 1, !.deletionProof = DeleteProof, !.marker = "none"]
+
+mutation recover by repeating source disposition
+detects OneDisposition
+only recover-present
+-  /\ d' = [d EXCEPT !.marker = "none", !.abortedMarker = TRUE,
++  /\ d' = [d EXCEPT !.marker = "none", !.abortedMarker = TRUE, !.recoveryDeletes = 1,
+
+mutation complete before source handle closure
+detects RetirementConfirmed
+only retire-good
+-  /\ t.pc = "complete" /\ ~d.source /\ d.marker = "pending"
++  /\ t.pc \in {"close","complete"} /\ d.marker = "pending"
+
+mutation recovery abort deletes original native file
+detects AbortPreservesSource
+only recover-present
+-  /\ d' = [d EXCEPT !.marker = "none", !.abortedMarker = TRUE,
++  /\ d' = [d EXCEPT !.marker = "none", !.abortedMarker = TRUE, !.source = FALSE,
+
+mutation missing native part accepted without completed disposition
+detects RuntimeMetadataGate
+only live-missing
+-     ELSE IF NativeOK \/ ArchiveOK
++     ELSE IF TRUE
+
+mutation replay advertises the temporary file identity
+detects ReplayExactOriginal
+only live-archive-pinned
+-  /\ l' = [l EXCEPT !.pc = "reported", !.result = "already", !.identity = "original",
++  /\ l' = [l EXCEPT !.pc = "reported", !.result = "already", !.identity = "temporary",
+
+mutation replay appends an already committed row
+detects NoReplayAppend
+only live-archive-pinned
+-  /\ l' = [l EXCEPT !.pc = "reported", !.result = "already", !.identity = "original",
++  /\ l' = [l EXCEPT !.pc = "reported", !.result = "already", !.identity = "original", !.addedRows = 1,
+
+mutation retirement request never starts
+detects RetireCompletes
+only retire-good
+- MaintenanceStep == RequestRetire \/ TakeWorker \/ RetirePrecheck \/ RetirePin \/
++ MaintenanceStep == TakeWorker \/ RetirePrecheck \/ RetirePin \/
+
+mutation pending recovery request never starts
+detects RecoverCompletes
+only recover-present
+-   CompleteRetirement \/ ReleaseRetirement \/ RequestRecovery \/ RecoveryCheck \/ RecoveryPin \/
++   CompleteRetirement \/ ReleaseRetirement \/ RecoveryCheck \/ RecoveryPin \/
+
+mutation live caller never runs
+detects LiveCompletes
+only live-archive-pinned
+- LiveStep == StartLive \/ LiveMaterialize \/ LiveFindRow \/ LiveReplay \/ EndLive
++ LiveStep == LiveMaterialize \/ LiveFindRow \/ LiveReplay \/ EndLive

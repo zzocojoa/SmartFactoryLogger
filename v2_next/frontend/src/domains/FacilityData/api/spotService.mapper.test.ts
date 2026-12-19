@@ -79,5 +79,7 @@ describe('storage status wire contract', () => {
       destinations: [{ ...destination, output_states: outputs }] })?.destinations[0].output_states).toEqual(outputs);
     expect(parseStoragePersistenceStatus({ ...recovered, destinations: [{ ...destination,
       output_states: { ...outputs, counts: { COMMITTED: 0 } } }] })?.destinations[0].output_states).toBeNull();
+    expect(parseStoragePersistenceStatus({ ...recovered, image_manifest_pending: true,
+      image_manual_recovery_required: false })).toMatchObject({ image_manifest_pending: true, image_manual_recovery_required: false });
   });
 });

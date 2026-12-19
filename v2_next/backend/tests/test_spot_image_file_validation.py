@@ -3,9 +3,11 @@ import hashlib
 import io
 import json
 import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
@@ -14,6 +16,110 @@ from scripts.validate_spot_image_files import inspect_image_file
 
 
 class SpotImageFileValidationTests(unittest.TestCase):
+    def test_shared_fact_reader_rejects_concatenated_segments(self) -> None:
+        from scripts.persistence_audit_inputs import read_trace_segment
+
+        with tempfile.TemporaryDirectory() as directory:
+            paths = [Path(directory) / f"{seq}.trace.jsonl" for seq in (1, 2)]
+            records = [{"kind": "image_producer_start"}, {"kind": "image_producer_stop"}]
+            for seq, (path, record) in enumerate(zip(paths, records, strict=True), start=1):
+                header = {"schema_version": 1, "producer_instance_id": "producer",
+                          "writer_instance_id": "writer", "segment_id": seq}
+                path.write_bytes(b"".join((json.dumps(line) + "\n").encode("utf-8") for line in (header, record)))
+                identity, loaded, snapshot = read_trace_segment(path)
+                self.assertEqual(identity, ("producer", "writer", seq))
+                self.assertEqual(loaded, [record])
+                self.assertEqual(snapshot["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
+            joined = Path(directory) / "joined.trace.jsonl"
+            joined.write_bytes(b"".join(path.read_bytes() for path in paths))
+            with self.assertRaisesRegex(ValueError, "unexpected_trace_segment_header"):
+                read_trace_segment(joined)
+
+    def test_trace_readers_keep_pending_and_changed_files_out_of_evidence(self) -> None:
+        from backend.FacilityData.persistence_validation import validate_csv_persistence_trace
+        from scripts.persistence_audit_inputs import read_trace_segment
+        from scripts.validate_persistence_outputs import audit_temperature_outputs
+        from scripts.validate_spot_image_files import audit_image_trace
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "input.trace.jsonl"
+            pending = root / ".input.pending"
+            entries = ({"schema_version": 1, "producer_instance_id": "producer",
+                        "writer_instance_id": "writer", "segment_id": 1}, {"kind": "producer_start"})
+            contents = b"".join((json.dumps(line) + "\n").encode("utf-8") for line in entries)
+            pending.write_bytes(contents)
+            with self.assertRaisesRegex(ValueError, "unpublished_trace_segment"):
+                read_trace_segment(pending)
+            rejected = validate_csv_persistence_trace([pending])
+            self.assertIn("unpublished_trace_segment", rejected["issues"])
+            self.assertEqual(rejected["record_count"], 0)
+            temperature = audit_temperature_outputs([], [pending])
+            self.assertEqual(temperature["status"], "INCOMPLETE")
+            self.assertIn("unpublished_trace_segment", temperature["issues"])
+            self.assertEqual(audit_image_trace([pending])["issue_counts"]["unpublished_trace_segment"], 1)
+            self.assertEqual(pending.read_bytes(), contents)
+
+            open_file = Path.open
+
+            def replace_on_read(target, mode="r", *args, **kwargs):
+                if target == path and mode == "rb":
+                    with open_file(target, "ab") as handle:
+                        handle.write(b"{}\n")
+                return open_file(target, mode, *args, **kwargs)
+
+            path.write_bytes(contents)
+            with patch.object(Path, "open", replace_on_read):
+                with self.assertRaisesRegex(ValueError, "trace_changed_during_read"):
+                    read_trace_segment(path)
+            path.write_bytes(contents)
+            with patch.object(Path, "open", replace_on_read):
+                rejected = validate_csv_persistence_trace([path])
+            self.assertIn("trace_changed_during_read", rejected["issues"])
+            self.assertEqual(rejected["record_count"], 0)
+
+            original_lstat = Path.lstat
+
+            def reparse_parent(target):
+                if target == root:
+                    return SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
+                return original_lstat(target)
+
+            with (patch.object(Path, "lstat", reparse_parent),
+                  patch.object(Path, "open", side_effect=AssertionError("linked input was opened"))):
+                with self.assertRaisesRegex(ValueError, "symlink_or_reparse_point"):
+                    read_trace_segment(path)
+                rejected = validate_csv_persistence_trace([path])
+            self.assertIn("symlink_or_reparse_point", rejected["issues"])
+            self.assertEqual(rejected["record_count"], 0)
+
+    def test_corrupt_pack_never_indexes_a_provisional_failure_record(self) -> None:
+        from scripts.persistence_trace_container import TraceContainerWriter
+        from scripts.persistence_audit_inputs import read_trace_segments
+        from scripts.validate_spot_image_files import audit_image_trace
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            writer = TraceContainerWriter(root/'image', 'image')
+            for sequence in (1, 2):
+                writer.append({'kind': 'image_disposition_range', 'scope_id': 'scope',
+                               'first_producer_seq': sequence, 'last_producer_seq': sequence,
+                               'status': 'REJECTED_FULL', 'reason': 'fixture'})
+                self.assertTrue(writer.flush(force=True))
+            active, = writer.root.glob('*.open')
+            with self.assertRaisesRegex(ValueError, 'unpublished_trace_segment'):
+                list(read_trace_segments(active))
+            self.assertTrue(writer.seal())
+            pack, = writer.root.glob('*.tracepack')
+            valid = audit_image_trace([pack])
+            self.assertEqual(valid['issue_counts']['recorded_image_admission_rejection'], 2)
+            self.assertEqual(len(valid['image_trace_inputs']), 1)
+            broken = root/'corrupt.tracepack'
+            broken.write_bytes(pack.read_bytes()[:-1])
+            found = audit_image_trace([broken])
+            self.assertIn('container_incomplete', found['issue_counts'])
+            self.assertNotIn('recorded_image_admission_rejection', found['issue_counts'])
+            self.assertEqual(found['image_trace_inputs'], [])
+
     @staticmethod
     def make_copy(directory: Path) -> tuple[Path, Path, Path]:
         root = directory / "copy"

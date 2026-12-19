@@ -3547,7 +3547,16 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_poll_lifecycle_blocks_images_without_csv_provider_but_keeps_temperature(self):
         async with self.storage_lifecycle_fixture() as (_root, url, requests):
-            await spot_api.start_spot_poll_loop()
+            with self.assertLogs("SmartFactoryLoggerV2.spot_startup", level="INFO") as logged:
+                await spot_api.start_spot_poll_loop()
+            self.assertEqual(len(logged.records), 1)
+            timings = logged.records[0].args
+            self.assertEqual(tuple(timings), (
+                "lifecycle_guards", "temperature_storage_owner", "journal_setup", "journal_recovery",
+                "temperature_recorder", "image_recorder", "image_storage_activation", "storage_monitor",
+                "http_transport", "poll_task_registration",
+            ))
+            self.assertTrue(all(elapsed >= 0 for elapsed in timings.values()))
             monitor = spot_api._storage_pressure_monitor
             self.assertIsNotNone(monitor, 'poll lifecycle did not start the storage pressure monitor')
             for _ in range(200):
@@ -3961,7 +3970,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 # The real writer loop holds this item outside its queue while
                 # it retries the old generation. Record identity only.
                 frame = sys._getframe(1)
-                if frame.f_code is CSVLoggerService._loop.__code__ and not deferred_turn.is_set():
+                if frame.f_code is CSVLoggerService._run_csv_loop.__code__ and not deferred_turn.is_set():
                     pending = frame.f_locals.get('deferred_item')
                     if pending is not None:
                         deferred.append(pending.producer_seq)
@@ -5798,7 +5807,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue((log_path / rows[0]["spot_image_path"]).exists())
             self.assertTrue((log_path / rows[1]["spot_image_path"]).exists())
 
-    def test_image_capture_retention_cleanup_deletes_only_managed_evidence(self) -> None:
+    def test_image_capture_retention_preserves_unreviewed_managed_orphans(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             log_path = Path(temp_dir)
             capture_root = log_path / "absolute_capture_root"
@@ -5830,11 +5839,127 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(spot_image_fact.time, "perf_counter", return_value=0.0):
                 writer._cleanup_retention(now)
 
-            self.assertFalse(stale_managed.exists())
+            self.assertTrue(stale_managed.exists())
             self.assertTrue(stale_general.exists())
             self.assertTrue(stale_lookalike_in_date_tree.exists())
             self.assertTrue(stale_lookalike_outside_date_tree.exists())
             self.assertTrue(fresh_managed.exists())
+
+    async def test_live_after_waits_unlocked_and_reuses_one_refresh_across_clients(self) -> None:
+        from backend.FacilityData.drivers import spot_live_delivery as live
+
+        spot_api.config.SPOT_IP = "spot.local"
+        spot_api.config.SPOT_IMAGE_CAPTURE_ENABLED = False
+        payload = _jpeg_bytes("same-bytes")
+        ttl = spot_api.get_spot_live_image_refresh_interval_sec()
+        ready, wake, started, finish = (asyncio.Event() for _ in range(4))
+        waiting = []
+        now = [10.0]
+        clock = SimpleNamespace(time=time.time, monotonic=lambda: now[0],
+                                get_clock_info=time.get_clock_info, perf_counter=time.perf_counter)
+
+        async def sleep(delay):
+            self.assertFalse(spot_api._img_fetch_lock.locked())
+            self.assertFalse(spot_api._spot_device_request_lock.locked())
+            self.assertTrue(0 < delay <= .1)
+            waiting.append(delay)
+            if len(waiting) == 3:
+                ready.set()
+            await wake.wait()
+
+        async def request(*args, **kwargs):
+            if now[0] != 10.0:
+                started.set()
+                await finish.wait()
+            return payload
+
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(backend_app.app), base_url="http://unit") as client:
+            with (patch.object(spot_api, "_request_spot_image", AsyncMock(side_effect=request)) as upstream,
+                  patch.object(spot_api, "time", clock), patch.object(live, "time", clock),
+                  patch.object(live, "asyncio", SimpleNamespace(sleep=sleep))):
+                url = "/api/spot/live_image.jpg?after="
+                first = await client.get(url + "start", headers={"Origin": "http://unit"})
+                receipt = first.headers["X-Spot-Receipt"]
+                self.assertIn("X-Spot-Receipt", first.headers["access-control-expose-headers"])
+                self.assertEqual((await client.get(url + receipt)).headers["X-Spot-Decision"], "too_early")
+                now[0] += ttl - .025
+                for path in (url + "bad", "/api/spot/image.jpg?after=" + receipt, url.split("?")[0]):
+                    self.assertNotIn("X-Spot-Receipt", (await client.get(path)).headers)
+                calls = [asyncio.create_task(live.fetch_live_after(receipt)) for _ in range(3)]
+                try:
+                    await asyncio.wait_for(ready.wait(), 3)
+                    self.assertEqual(upstream.await_count, 1)
+                    async with spot_api._spot_device_request_lock:
+                        now[0] += .026
+                    wake.set()
+                    await asyncio.wait_for(started.wait(), 3)
+                    calls[0].cancel()
+                    with self.assertRaises(asyncio.CancelledError):
+                        await calls[0]
+                    finish.set()
+                    results = await asyncio.wait_for(asyncio.gather(*calls[1:]), 3)
+                    self.assertEqual(upstream.await_count, 2)
+                    self.assertEqual(len({meta["capture_id"] for _, meta in results}), 1)
+                    for body, meta in results:
+                        self.assertEqual(body, payload)
+                        self.assertNotEqual(meta["capture_id"], receipt)
+                        self.assertEqual(meta["delivery_headers"]["X-Spot-Decision"], "expiry_wait")
+                    other = await client.get(url + receipt)
+                    self.assertEqual(other.headers["X-Spot-Decision"], "other_receipt")
+                    self.assertEqual(other.headers["X-Spot-Image-Source"], "cache")
+                finally:
+                    wake.set()
+                    finish.set()
+                    await asyncio.gather(*calls, return_exceptions=True)
+
+    async def test_live_after_preserves_pressure_shutdown_generation_and_failure(self) -> None:
+        from backend.FacilityData.drivers import spot_live_delivery as live
+
+        spot_api.config.SPOT_IP = "spot.local"
+        spot_api.config.SPOT_IMAGE_CAPTURE_ENABLED = False
+        with patch.object(spot_api, "_request_spot_image", AsyncMock(return_value=_jpeg_bytes("cached"))) as fetch:
+            _, first = await live.fetch_live_after("start")
+            receipt = first["capture_id"]
+            ttl = spot_api.get_spot_live_image_refresh_interval_sec()
+            entry = spot_api._img_cache_entry
+            monitor = Mock()
+            monitor.snapshot.return_value.state = "PERSISTENCE_BLOCKED"
+            for scenario in ("pressure", "stop", "replace", "cancel", "early_wake", "error"):
+                with self.subTest(scenario=scenario), ExitStack() as stack:
+                    stack.enter_context(patch.object(spot_api, "_img_accepting_requests", True))
+                    stack.enter_context(patch.object(spot_api, "_spot_image_production", None))
+                    stack.enter_context(patch.object(spot_api, "_storage_pressure_monitor", None))
+                    def age(seconds):
+                        spot_api._img_cache_entry = replace(entry, captured_at_monotonic=time.monotonic()-seconds)
+                    age(ttl-.06)
+                    async def wake(delay):
+                        if scenario == "cancel":
+                            raise asyncio.CancelledError
+                        if scenario == "stop":
+                            spot_api._img_accepting_requests = False
+                        if scenario == "replace":
+                            spot_api._spot_image_production = object()
+                        if scenario == "error":
+                            age(ttl+.01)
+                            fetch.side_effect = spot_api.SpotImageFetchError(
+                                "upstream-timeout", "timeout", image_url="http://spot.local/image.jpg", upstream_status=None)
+                    pause = AsyncMock(side_effect=wake)
+                    stack.enter_context(patch.object(live, "asyncio", SimpleNamespace(sleep=pause)))
+                    if scenario == "pressure":
+                        spot_api._storage_pressure_monitor = monitor
+                        _, meta = await live.fetch_live_after(receipt)
+                        self.assertTrue(meta["image_upstream_suppressed"])
+                        self.assertEqual(meta["delivery_headers"]["X-Spot-Decision"], "pressure_bypass")
+                        pause.assert_not_awaited()
+                    elif scenario == "early_wake":
+                        _, meta = await live.fetch_live_after(receipt)
+                        self.assertEqual(meta["capture_id"], receipt)
+                        pause.assert_awaited_once()
+                    else:
+                        error = asyncio.CancelledError if scenario == "cancel" else spot_api.SpotImageFetchError
+                        with self.assertRaises(error):
+                            await live.fetch_live_after(receipt)
+                    self.assertEqual(fetch.await_count, 2 if scenario == "error" else 1)
 
     async def test_official_image_resource_is_cached_for_the_configured_interval(self) -> None:
         spot_api.config.SPOT_IP = "spot.local"
@@ -6199,17 +6324,18 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                         first = await asyncio.wait_for(dashboard.get(live_path), 4)
                         self.assertEqual(first.status_code, 200)
                         interval = spot_api.get_spot_live_image_refresh_interval_sec()
+                        dispatch_interval = max(0.400, interval)
                         spot_api._img_cache_entry = None  # Force the ordinary cadence wait.
                         clock[0] += interval / 4
                         image = start(dashboard.get(live_path))
                         cadence, release_cadence = await asyncio.wait_for(waits.get(), 3)
                         self.assertEqual(cadence['role'], 'image')
-                        self.assertAlmostEqual(cadence['seconds'], interval * .75)
+                        self.assertAlmostEqual(cadence['seconds'], dispatch_interval - interval / 4)
                         self.assertFalse(cadence['gate_locked'])
                         self.assertEqual(cadence['pending_temperature'], 0)
 
                         async with gate:
-                            clock[0] += interval * .75
+                            clock[0] += cadence['seconds']
                             release_cadence.set()
                             diag = schedule(1)
                             await await_condition(journal_active, 'normal diagnostic did not queue')
@@ -6730,7 +6856,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 with patch.object(spot_api, '_storage_pressure_monitor', monitor), \
                         patch.object(spot_api, '_http_client', client), \
                         patch.object(spot_api, 'time', driver_clock):
-                    interval = spot_api._spot_image_cache_ttl_sec('operator_live')
+                    interval = max(0.400, spot_api._spot_image_cache_ttl_sec('operator_live'))
                     with self.assertRaises(spot_api.SpotImageFetchError):
                         await spot_api.fetch_image_async('operator_live')
                     tasks.extend(asyncio.create_task(spot_api.fetch_image_async('operator_live')) for _ in range(2))
@@ -6826,6 +6952,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                             httpx.AsyncClient() as sensor):
                     path = '/api/spot/live_image.jpg'
                     interval = spot_api.get_spot_live_image_refresh_interval_sec()
+                    dispatch_interval = max(0.400, interval)
                     self.assertGreater(interval, 0)
                     first = await dashboard.get(path)
                     self.assertEqual(first.status_code, 200)
@@ -6834,7 +6961,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                     tasks.extend(asyncio.create_task(dashboard.get(path)) for _ in range(2))
                     cadence, resume_cadence = await asyncio.wait_for(waits.get(), 2)
                     await wait_for(lambda: spot_api._img_coalesced_waiter_count == 1, 'second request did not share refresh')
-                    self.assertAlmostEqual(cadence['wait'], interval * .75)
+                    self.assertAlmostEqual(cadence['wait'], dispatch_interval - interval / 4)
                     self.assertFalse(cadence['gate_locked'])
                     self.assertEqual(cadence['pending_temperature'], 0)
                     self.assertEqual(len(transport.requests), 1)
@@ -6842,7 +6969,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                         sensor, 'http://spot.local/output?p=temperature'), 2), 451.25)
 
                     await gate.acquire()
-                    clock[0] = 100.0 + interval
+                    clock[0] = 100.0 + dispatch_interval
                     resume_cadence.set()
                     await asyncio.wait_for(image_waiting_for_lock.wait(), 2)
                     temperature = asyncio.create_task(spot_api._request_spot_temperature(
@@ -7622,6 +7749,10 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
         image_bytes = _jpeg_bytes("single-flight")
         active_requests = 0
         maximum_active_requests = 0
+        recorded_waits = []
+
+        def record_wait(is_leader, duration_ns):
+            recorded_waits.append((is_leader, duration_ns))
 
         async def request_image(client: httpx.AsyncClient, image_url: str, *, profile: str = 'snapshot') -> bytes:
             nonlocal active_requests, maximum_active_requests
@@ -7637,9 +7768,14 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             patch.object(spot_api, "_maybe_enqueue_spot_image_capture_async") as enqueue_mock,
         ):
             results = await asyncio.gather(
-                *(spot_api.fetch_image_async() for _ in range(20))
+                *(spot_api.fetch_image_async(record_wait=record_wait) for _ in range(20))
             )
+            cached_result = await spot_api.fetch_image_async(record_wait=record_wait)
 
+        self.assertEqual(cached_result[1]['source'], 'cache')
+        self.assertEqual(len(recorded_waits), 20)
+        self.assertEqual(sum(is_leader for is_leader, _ in recorded_waits), 1)
+        self.assertTrue(all(duration_ns > 0 for _, duration_ns in recorded_waits))
         self.assertTrue(all(data == image_bytes for data, _meta in results))
         self.assertEqual(request_mock.await_count, 1)
         self.assertEqual(maximum_active_requests, 1)
@@ -7651,7 +7787,7 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(diagnostics["image_singleflight_leader_count"], 1)
         self.assertEqual(diagnostics["image_coalesced_waiter_count"], 19)
         self.assertEqual(diagnostics["image_upstream_request_count"], 1)
-        self.assertEqual(diagnostics["image_downstream_request_count"], 20)
+        self.assertEqual(diagnostics["image_downstream_request_count"], 21)
 
     async def test_expired_image_cache_refreshes_without_serving_stale_on_error(self) -> None:
         spot_api.config.SPOT_IP = "spot.local"
@@ -8224,6 +8360,25 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 release.set()
                 await asyncio.gather(caller, return_exceptions=True)
                 await spot_api._stop_spot_image_refresh_for_shutdown(.1)
+
+    async def test_guarded_startup_skips_unused_client_and_never_switches_after_binding(self) -> None:
+        transport = FakeSpotHttpTransport()
+        with patch.object(spot_api, "_spot_http_transport", transport), \
+                patch.object(spot_api, "_spot_http_transport_enforcement_required", True), \
+                patch.object(spot_api, "_get_http_client", side_effect=AssertionError("unused client")):
+            client = spot_api._spot_request_client()
+            self.assertIsNone(client)
+            await spot_api._request_spot_image(client, "http://spot.local/image.jpg")
+            await spot_api._request_spot_temperature(client, "http://spot.local/output?p=temperature")
+            with patch.object(spot_api, "_spot_http_transport", None), \
+                    patch.object(spot_api, "_spot_http_transport_enforcement_required", False):
+                with self.assertRaisesRegex(httpx.RequestError, "bound transport"):
+                    await spot_api._request_spot_http_response(
+                        client, kind=spot_api.SpotRequestKind.CONNECTION_TEST,
+                        method="GET", url="http://spot.local/status")
+        with patch.object(spot_api, "_spot_http_transport_enforcement_required", False), \
+                patch.object(spot_api, "_get_http_client") as direct:
+            self.assertIs(spot_api._spot_request_client(), direct.return_value)
 
     async def test_guarded_transport_routes_background_requests_by_kind(self) -> None:
         transport = FakeSpotHttpTransport()
@@ -8835,6 +8990,8 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 },
             ),
             patch.object(backend_app.observability_service, "record_spot_image_result"),
+            patch.multiple(backend_app.spot_control.config,
+                           SPOT_URL="", SPOT_INTERNAL_TEMPERATURE_URL=""),
             TestClient(backend_app.app) as client,
         ):
             response = client.get(
@@ -8950,6 +9107,8 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
                 },
             ),
             patch.object(backend_app.observability_service, "record_spot_image_result"),
+            patch.multiple(backend_app.spot_control.config,
+                           SPOT_URL="", SPOT_INTERNAL_TEMPERATURE_URL=""),
             TestClient(backend_app.app) as client,
         ):
             response = client.get("/api/spot/image.jpg")
@@ -8979,6 +9138,8 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(backend_app.observability_service, "record_spot_image_result"),
             patch.object(backend_app._logger, "warning") as warning,
+            patch.multiple(backend_app.spot_control.config,
+                           SPOT_URL="", SPOT_INTERNAL_TEMPERATURE_URL=""),
             TestClient(backend_app.app) as client,
         ):
             response = client.get("/api/spot/image.jpg")
@@ -9005,6 +9166,8 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(backend_app.spot_control, "get_spot_diagnostics", return_value={"image_status": "idle"}),
             patch.object(backend_app.observability_service, "record_spot_image_result") as result_mock,
+            patch.multiple(backend_app.spot_control.config,
+                           SPOT_URL="", SPOT_INTERNAL_TEMPERATURE_URL=""),
             TestClient(backend_app.app) as client,
         ):
             response = client.get("/api/spot/image.jpg")
@@ -9028,6 +9191,8 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             patch.object(backend_app.spot_control, "get_spot_diagnostics", return_value={"image_status": "error"}),
             patch.object(backend_app.observability_service, "record_error") as error_mock,
             patch.object(backend_app.observability_service, "record_spot_image_result") as result_mock,
+            patch.multiple(backend_app.spot_control.config,
+                           SPOT_URL="", SPOT_INTERNAL_TEMPERATURE_URL=""),
             TestClient(backend_app.app) as client,
         ):
             response = client.get("/api/spot/image.jpg")
@@ -9059,6 +9224,8 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             patch.object(backend_app.spot_control, "get_spot_diagnostics", return_value={"image_status": "error"}),
             patch.object(backend_app.observability_service, "record_error") as error_mock,
             patch.object(backend_app.observability_service, "record_spot_image_result") as result_mock,
+            patch.multiple(backend_app.spot_control.config,
+                           SPOT_URL="", SPOT_INTERNAL_TEMPERATURE_URL=""),
             TestClient(backend_app.app) as client,
         ):
             response = client.get("/api/spot/image.jpg")
@@ -9099,6 +9266,8 @@ class SpotApiTests(unittest.IsolatedAsyncioTestCase):
             patch.object(backend_app.spot_control, "get_spot_diagnostics", return_value={"image_status": "error"}),
             patch.object(backend_app.observability_service, "record_error") as error_mock,
             patch.object(backend_app.observability_service, "record_spot_image_result") as result_mock,
+            patch.multiple(backend_app.spot_control.config,
+                           SPOT_URL="", SPOT_INTERNAL_TEMPERATURE_URL=""),
             TestClient(backend_app.app) as client,
         ):
             response = client.get("/api/spot/image.jpg")

@@ -1,0 +1,57 @@
+spec ImageIndexAdvisory.tla
+check INVARIANTS TypeOK BuilderOwner PointerPublished MetadataUse NoUnsafeIndexHit ReplayExact NoDuplicateAppend ArchiveConfirmed CacheBound ClosedReleases SuccessHasEvidence
+check PROPERTIES BuildCompletes ReaderCompletes
+reach BuilderCreated | builder-one
+reach BuilderExistingReused | builder-existing
+reach ContendingBuilderRejected | builder-two
+reach InterruptedUnreferencedBundle | builder-one
+reach InterruptedBeforeBundle | builder-one
+reach PointerChangedDuringRead | integrated
+reach CatalogRotated | builder-one
+reach SourceChangedBeforePublish | builder-one
+reach IndexedReplay | reader-valid
+reach ScannedReplay | reader-index-miss
+reach ActiveReplay | reader-active
+reach NewAppend | reader-absent
+reach OldInvalidFallback | reader-generation
+reach IndexMissFallback | reader-index-miss
+reach WrongRecordFallback | reader-bad-offset
+reach ContentConflict | reader-conflicting-content
+reach ArchiveCacheChanged | reader-warm-cache
+reach WarmCacheRefreshed | reader-warm-cache
+reach ChangedSourceAfterHit | reader-valid
+reach ArchiveUnverifiedRejected | reader-bad-archive
+reach FullReaderCache | reader-lru
+reach ClosedBeforeRead | reader-empty
+
+run builder-one | Mode="builder" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run builder-two | Mode="builder" Workers=2 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run builder-three | Mode="builder" Workers=3 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run builder-empty | Mode="builder" Workers=1 Parts=0 ExistingAt=0 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run builder-ineligible | Mode="builder" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=FALSE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run builder-disk | Mode="builder" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=FALSE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run builder-existing | Mode="builder" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=FALSE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run builder-bad-archive | Mode="builder" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=TRUE ArchiveBytesOK=FALSE WarmCache=FALSE
+run reader-valid | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-no-pointer | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-generation | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="wrong-generation" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-binding | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="wrong-binding" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-receipt | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="bad-receipt" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-database | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="bad-database" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-index-miss | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="miss" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-bad-offset | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="offset-bad" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-wrong-id | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="wrong-id" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-conflicting-content | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=FALSE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-all-overlap | Mode="reader" Workers=1 Parts=3 ExistingAt=3 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-lru | Mode="reader" Workers=1 Parts=5 ExistingAt=5 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-absent | Mode="reader" Workers=1 Parts=3 ExistingAt=0 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-active | Mode="reader" Workers=1 Parts=3 ExistingAt=4 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-empty | Mode="reader" Workers=1 Parts=0 ExistingAt=0 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-range-target | Mode="reader" Workers=1 Parts=5 ExistingAt=3 RangePolicy="target" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-range-excluded | Mode="reader" Workers=1 Parts=3 ExistingAt=0 RangePolicy="none" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-archive | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=TRUE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-warm-cache | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=TRUE ArchiveBytesOK=TRUE WarmCache=TRUE
+run reader-archive-miss | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="miss" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=TRUE ArchiveBytesOK=TRUE WarmCache=FALSE
+run reader-bad-archive | Mode="reader" Workers=1 Parts=1 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=TRUE ArchiveBytesOK=FALSE WarmCache=FALSE
+run integrated | Mode="all" Workers=2 Parts=2 ExistingAt=1 RangePolicy="all" SameContent=TRUE InitialIndex="valid" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE
+run integrated-missing | Mode="all" Workers=2 Parts=2 ExistingAt=2 RangePolicy="all" SameContent=TRUE InitialIndex="missing" BuildEligible=TRUE Rebuild=TRUE DiskOK=TRUE Archived=FALSE ArchiveBytesOK=TRUE WarmCache=FALSE

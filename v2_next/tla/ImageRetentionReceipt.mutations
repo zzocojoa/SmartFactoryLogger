@@ -1,0 +1,48 @@
+mutation generate invalid configuration state
+detects TypeOK
+only all
+-                 /\ s' = [s EXCEPT !.generation = 1]
++                 /\ s' = [s EXCEPT !.generation = 2]
+
+mutation mark external deletion as policy expiry
+detects NoFalseExpired
+only all
+-               /\ s' = [s EXCEPT !.file = "absent", !.genuineDelete = FALSE]
++               /\ s' = [s EXCEPT !.file = "absent", !.genuineDelete = FALSE, !.latest = "deleted"]
+
+mutation ignore wrong target after intent
+detects NoWrongDeletion
+only all
+-               /\ s.file = "same" /\ s.review = "ordinary" /\ s.intentReview = s.review
++               /\ s.file # "absent" /\ s.review = "ordinary" /\ s.intentReview = s.review
+
+mutation ignore changed policy and generation
+detects NoUnapprovedDeletion
+only all
+-               /\ s.file = "same" /\ s.review = "ordinary" /\ s.intentReview = s.review
+-               /\ s.intentGen = s.generation
++               /\ s.file = "same"
+
+mutation overwrite concurrently recreated image
+detects NoClobber
+only all
+- RestoreFile == /\ s.phase = "restore-intent" /\ s.file = "absent"
++ RestoreFile == /\ s.phase = "restore-intent"
+
+mutation append a duplicate immutable fact during replay
+detects ImmutableFact
+only all
+-                   /\ s' = [s EXCEPT !.latest = "restored"]
++                   /\ s' = [s EXCEPT !.latest = "restored", !.facts = @ + 1]
+
+mutation infer expiry from pending deletion
+detects PendingNotComplete
+only all
+-                 ELSE IF s.latest \in {"delete-intent", "restore-intent"} THEN "UNCERTAIN"
++                 ELSE IF s.latest \in {"delete-intent", "restore-intent"} THEN "EXPIRED"
+
+mutation treat deletion after restoration as expiry
+detects ManualAfterRestore
+only all
+-                 ELSE "MISSING"
++                 ELSE "EXPIRED"
