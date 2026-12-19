@@ -61,9 +61,10 @@ def image_names(root, capture):
 
 
 class ImageInputs:
-    def __init__(self, bound, expected_files, executable, capture_name='spot_images'):
+    def __init__(self, bound, expected_files, executable, capture_name='spot_images', *, executable_sha256=IMAGE_EXE_SHA):
         self.bound, self.expected = bound, deepcopy(expected_files)
         self.executable, self.capture = Path(executable), bound.root / capture_name
+        self.executable_sha256 = executable_sha256
         binding.entry_name(capture_name)
         binding.require('/' not in capture_name, 'direct-capture-directory')
         self.stack, self.held = ExitStack(), {}
@@ -80,6 +81,12 @@ class ImageInputs:
     def __enter__(self):
         try:
             binding.require(self.bound.active, 'csv-input-context-required')
+            binding.require(isinstance(self.executable_sha256, str) and re.fullmatch('[0-9a-f]{64}', self.executable_sha256),
+                            'image-executable-hash')
+            if self.bound.image_history:
+                binding.require(self.executable_sha256 != IMAGE_EXE_SHA, 'segmented-image-history-requires-current-image-validator')
+            if 'image_retention' in self.bound.roles:
+                binding.require(self.executable_sha256 != IMAGE_EXE_SHA, 'retention-requires-current-image-validator')
             binding.require(isinstance(self.expected, dict) and len(self.expected) <= 400000, 'image-file-count')
             binding.require(self.capture.is_dir(), 'capture-directory-required')
             folded = set()
@@ -93,9 +100,9 @@ class ImageInputs:
                                 and isinstance(fact['sha256'], str)
                                 and re.fullmatch('[0-9a-f]{64}', fact['sha256']), 'image-input-fact-contract')
                 self.hold(self.bound.root / name, fact)
-            binding.require(self.hold(self.executable)['sha256'] == IMAGE_EXE_SHA, 'image-executable-pin')
+            binding.require(self.hold(self.executable)['sha256'] == self.executable_sha256, 'image-executable-pin')
             self.recheck()
-            self.receipt.update(input_binding_status='ACTIVE', executable_sha256=IMAGE_EXE_SHA)
+            self.receipt.update(input_binding_status='ACTIVE', executable_sha256=self.executable_sha256)
             return self
         except BaseException:
             self.stack.close()
@@ -257,7 +264,7 @@ def run_command(command, folder, *, timeout=120):
     return receipt
 
 
-def verify_image_outputs(folder, expected, fact_sha):
+def verify_image_outputs(folder, expected, fact_sha, *, history=None, fact_pins=None, source_sha256=IMAGE_SOURCE_SHA):
     """Reconcile the tool's consumed inventories, not just its PASS label."""
     with ExitStack() as stack:
         streams = {name: stack.enter_context(binding.locked_read(folder / name)) for name in
@@ -267,20 +274,74 @@ def verify_image_outputs(folder, expected, fact_sha):
         stream = streams['summary.json']; stream.seek(0)
         summary = binding.strict_json(stream.read())
         binding.require(summary.get('status') == 'PASS' and summary.get('issue_counts') == {}
-                        and summary.get('tool_sha256') == IMAGE_SOURCE_SHA
+                        and summary.get('tool_sha256') == source_sha256
                         and summary.get('fact_sha256_before') == summary.get('fact_sha256_after') == fact_sha
                         and summary.get('full_data_gate') == 'NOT_EVALUATED', 'image-summary-contract')
-        for key in ('fact_row_count', 'checked_file_count', 'inventory_file_count'):
+        if history is not None:
+            reported = summary.get('fact_inputs')
+            binding.require(isinstance(reported, list) and len(reported) == 1
+                            and reported[0].get('path') == str(history.catalog)
+                            and reported[0].get('sha256') == history.digest, 'image-summary-catalog-pin')
+            parts = reported[0].get('parts')
+            binding.require(isinstance(parts, list) and len(parts) == len(history.parts), 'image-summary-part-inventory')
+            archives = {ref.part.name: ref for ref in history.archives}
+            for part, pin, path in zip(history.parts, parts, history.paths, strict=True):
+                ref = archives.get(part['name'])
+                if ref is None:
+                    binding.require(pin.get('path') == str(path) and pin.get('sha256') == fact_pins[part['name']]['sha256']
+                                    and pin.get('bytes') == fact_pins[part['name']]['bytes'], 'image-summary-part-pin')
+                else:
+                    binding.require(pin.get('path') == str(path) and pin.get('sha256') == part['sha256']
+                                    and pin.get('bytes') == part['stamp'][2] and pin.get('representation') == 'zstd'
+                                    and ref.retirement is not None, 'image-summary-archived-logical-pin')
+                    for key, physical in (('archive', ref.archive), ('receipt', ref.receipt), ('retirement', ref.retirement[0])):
+                        physical_expected = fact_pins[physical.relative_to(history.catalog.parent).as_posix()]
+                        proof = pin.get(key)
+                        binding.require(isinstance(proof, dict) and proof.get('path') == str(physical)
+                                        and proof.get('sha256') == physical_expected['sha256'] and proof.get('bytes') == physical_expected['bytes'],
+                                        'image-summary-archived-physical-pin')
+            binding.require(summary.get('fact_row_count') == history.count, 'image-summary-history-count')
+        retention_pin = (fact_pins or {}).get(csv_inputs.RETENTION_NAME)
+        retention_inputs = summary.get('retention_inputs', [])
+        if retention_pin is not None:
+            binding.require(isinstance(retention_inputs, list) and len(retention_inputs) == 1
+                            and Path(retention_inputs[0].get('path', '')).name == csv_inputs.RETENTION_NAME
+                            and retention_inputs[0].get('sha256') == retention_pin['sha256']
+                            and retention_inputs[0].get('bytes') == retention_pin['bytes'], 'image-retention-input-pin')
+        else:
+            binding.require(retention_inputs == [], 'unbound-image-retention-input')
+        counts = summary.get('availability_counts', {'AVAILABLE': len(expected), 'EXPIRED': 0,
+                                                     'MISSING': 0, 'UNCERTAIN': 0})
+        binding.require(isinstance(counts, dict) and set(counts) == {'AVAILABLE', 'EXPIRED', 'MISSING', 'UNCERTAIN'}
+                        and all(type(value) is int and value >= 0 for value in counts.values())
+                        and counts['AVAILABLE'] == len(expected) and counts['MISSING'] == counts['UNCERTAIN'] == 0
+                        and (counts['EXPIRED'] == 0 or retention_pin is not None), 'image-availability-counts')
+        binding.require(type(summary.get('fact_row_count')) is int
+                        and summary['fact_row_count'] == len(expected) + counts['EXPIRED'], 'image-summary-fact-count')
+        for key in ('checked_file_count', 'inventory_file_count'):
             binding.require(type(summary.get(key)) is int and summary[key] == len(expected), 'image-summary-count')
         binding.require(type(summary.get('orphan_file_count')) is int and summary['orphan_file_count'] == 0,
                         'image-orphan-count')
         for name, stream in streams.items():
             if name == 'summary.json': continue
-            stream.seek(0); seen = set()
+            stream.seek(0); seen = set(); expired = set()
             while raw := stream.readline(1024**2 + 1):
                 binding.require(len(raw) <= 1024**2, 'image-record-budget')
                 row = binding.strict_json(raw)
                 path = row.get('path')
+                if name == 'image-checks.jsonl' and row.get('availability') == 'EXPIRED':
+                    receipt = row.get('retention_receipt', {})
+                    binding.entry_name(path)
+                    binding.require(path not in expected and path not in expired and row.get('status') == 'PASS'
+                                    and row.get('issues') == [] and row.get('actual') == {'status':'EXPIRED','issues':[]}
+                                    and retention_pin is not None and isinstance(receipt, dict)
+                                    and row.get('capture_id') == receipt.get('capture_id') == Path(path).stem
+                                    and isinstance(receipt.get('path'), str) and path.endswith('/'+receipt['path'])
+                                    and isinstance(receipt.get('sha256'), str) and re.fullmatch('[0-9a-f]{64}', receipt['sha256'])
+                                    and type(receipt.get('size')) is int and receipt['size'] > 0
+                                    and receipt.get('reason') == 'approved_retention_mtime', 'image-expiry-receipt-contract')
+                    expired.add(path)
+                    continue
                 binding.require(path in expected and path not in seen and row.get('issues') == [],
                                 'image-consumer-inventory-set-or-issues')
                 seen.add(path)
@@ -295,26 +356,51 @@ def verify_image_outputs(folder, expected, fact_sha):
                                     and identity[0] == expected[path]['bytes']
                                     and row.get('sha256') == expected[path]['sha256'], 'image-consumer-inventory-fact')
             binding.require(seen == expected.keys(), 'image-consumer-inventory-incomplete')
+            if name == 'image-checks.jsonl':
+                binding.require(len(expired) == counts['EXPIRED'], 'image-expiry-row-count')
         return dict(summary=summary, files=facts)
 
 
-def check_bound_data(bound, image_files, image_executable, output, *, timeout=120):
+def verify_segmented_csv_output(folder, receipt, history):
+    with binding.locked_read(folder / 'stdout.log') as stream:
+        binding.require(csv_inputs.file_fact(stream) == receipt['outputs']['stdout.log'], 'csv-consumer-stdout-changed')
+        binding.require(os.fstat(stream.fileno()).st_size <= COMMAND_OUTPUT_LIMIT, 'csv-consumer-stdout-budget')
+        stream.seek(0)
+        values = {}
+        for line in stream.read().decode('utf-8').splitlines():
+            key, sep, value = line.partition('=')
+            if sep and key.startswith('spot_image_fact_'):
+                binding.require(key not in values, 'csv-consumer-image-duplicate-field')
+                values[key] = value
+    expected = {'spot_image_fact_validation_source': 'shutdown_segments',
+                'spot_image_fact_verified_file': history.catalog.name,
+                'spot_image_fact_actual_row_count': str(history.count),
+                'spot_image_fact_actual_sha256': history.digest,
+                'spot_image_fact_row_count_match': 'true', 'spot_image_fact_sha256_match': 'true'}
+    binding.require(all(values.get(key) == value for key, value in expected.items()), 'csv-consumer-segmented-history-unconfirmed')
+
+
+def check_bound_data(bound, image_files, image_executable, output, *, timeout=120,
+                     image_executable_sha256=IMAGE_EXE_SHA, image_source_sha256=IMAGE_SOURCE_SHA):
     """Data checks only, for an already active CSV context; not shutdown/field approval."""
     binding.require(bound.active, 'active-csv-context-required')
     output = new_directory(output, bound.root)
     result = dict(data_checks_status='FAIL', field_gate='NOT_EVALUATED', release_gate='HOLD',
                   promotion_allowed=False, errors=[])
-    images = ImageInputs(bound, image_files, image_executable)
+    images = ImageInputs(bound, image_files, image_executable, executable_sha256=image_executable_sha256)
     try:
         with images:
             result['csv'] = run_command(bound.command(), output / 'csv', timeout=timeout)
-            command = [str(images.executable), '--fact', str(bound.paths['image']),
+            command = [str(images.executable), '--fact', str(bound.image_fact_path),
                        '--capture-root', str(images.capture), '--output-dir', str(output / 'images')]
             result['image'] = run_command(command, output / 'image-process', timeout=timeout)
             binding.require(all(result[k]['process_status'] == 'PASS' and result[k].get('exit_code') == 0
                                 for k in ('csv', 'image')), 'csv-or-image-consumer-failed')
+            if bound.image_history:
+                verify_segmented_csv_output(output / 'csv', result['csv'], bound.image_history)
             result['image_evidence'] = verify_image_outputs(output / 'images', image_files,
-                bound.expected[bound.roles['image']]['sha256'])
+                bound.expected[bound.image_fact_path.name]['sha256'], history=bound.image_history,
+                fact_pins=bound.expected, source_sha256=image_source_sha256)
             bound.recheck()
         result['data_checks_status'] = 'PASS'
     except Exception as error:
@@ -325,7 +411,8 @@ def check_bound_data(bound, image_files, image_executable, output, *, timeout=12
 
 
 def validate_closed_data(bound, image_files, image_executable, output, expected_shutdown,
-                         configuration_path, configuration_sha256, *, timeout=120, candidate=binding.CANDIDATE_1028):
+                         configuration_path, configuration_sha256, *, timeout=120, candidate=binding.CANDIDATE_1028,
+                         image_executable_sha256=IMAGE_EXE_SHA, image_source_sha256=IMAGE_SOURCE_SHA):
     """Require shutdown identity/configuration, both validators and clean context closeout."""
     output = new_directory(output, bound.root)
     result = dict(closed_data_status='FAIL', full_data_gate='NOT_EVALUATED', release_gate='HOLD',
@@ -336,7 +423,9 @@ def validate_closed_data(bound, image_files, image_executable, output, expected_
             review = bound.receipt['shutdown_review']['configuration_review']
             result.update({key: review[key] for key in
                            ('validation_scope', 'physical_device_gate', 'formal_qa_gate')})
-            result['checks'] = check_bound_data(bound, image_files, image_executable, output / 'checks', timeout=timeout)
+            result['checks'] = check_bound_data(bound, image_files, image_executable, output / 'checks', timeout=timeout,
+                                               image_executable_sha256=image_executable_sha256,
+                                               image_source_sha256=image_source_sha256)
             binding.require(result['checks']['data_checks_status'] == 'PASS', 'closed-data-checks-failed')
         binding.require(bound.receipt['input_binding_status'] == 'PASS', 'csv-input-closeout-failed')
         result['closed_data_status'] = 'PASS'

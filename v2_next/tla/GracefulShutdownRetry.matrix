@@ -1,0 +1,30 @@
+spec GracefulShutdownRetry.tla
+check INVARIANTS TypeOK OneLocalRequest RetryBound RetryPolicy TimeoutSticky AmbiguousNotEarlyFailure NoUnsafeForce NoLateDispatch RequestGeneration BackendGeneration OnlyOneCloseout MismatchTerminal NoFalseVerified
+check PROPERTIES CallerSettles
+reach TimeoutRetry | small-retries
+reach RefusalRetry | small-retries
+reach TimeoutExhausted | shipped-budgets
+reach RefusalExhausted | shipped-budgets
+reach RefusalExhaustedAfterTimeout | small-retries
+reach AcceptedReplyLost | small-retries
+reach LateDuplicate | small-retries
+reach AmbiguityCleared | small-retries
+reach ClosedBeforeRetry | small-retries
+reach CloseBeforeSend | independent-close
+reach NonzeroClose | small-retries
+reach SignalClose | small-retries
+reach DeadlineUncertain | small-retries
+reach DeadlinePending | small-retries
+reach DeadlineRefused | small-retries
+reach ExitRecordedBeforeClose | small-retries
+reach TargetHttpRejected | foreign-listener
+reach TargetChangedBeforeSend | changed-binding
+reach TargetChangedAfterTimeout | changed-binding
+reach ForceWithoutAmbiguity | small-retries
+reach ForceCloseNotVerified | small-retries
+run zero-retry | TimeoutLimit=0 RefusalLimit=0 Listener=1 MayChange=FALSE IndependentExit=FALSE
+run small-retries | TimeoutLimit=1 RefusalLimit=1 Listener=1 MayChange=FALSE IndependentExit=FALSE
+run shipped-budgets | TimeoutLimit=3 RefusalLimit=30 Listener=1 MayChange=FALSE IndependentExit=FALSE
+run independent-close | TimeoutLimit=1 RefusalLimit=1 Listener=1 MayChange=FALSE IndependentExit=TRUE
+run foreign-listener | TimeoutLimit=1 RefusalLimit=1 Listener=2 MayChange=FALSE IndependentExit=FALSE
+run changed-binding | TimeoutLimit=1 RefusalLimit=1 Listener=1 MayChange=TRUE IndependentExit=FALSE

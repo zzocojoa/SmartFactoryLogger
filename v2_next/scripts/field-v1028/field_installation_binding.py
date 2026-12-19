@@ -120,6 +120,7 @@ def locked_read(path):
         raise OSError('Windows required')
     import msvcrt
     path = plain_path(path)
+    expected = plain_path(path.resolve(strict=True))
     api = ctypes.WinDLL('kernel32', use_last_error=True)
     api.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
                                ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
@@ -140,7 +141,8 @@ def locked_read(path):
             raise ctypes.WinError(ctypes.get_last_error())
         require(length < len(buffer), 'handle-path-budget')
         final = buffer.value.removeprefix('\\\\?\\')
-        require(os.path.normcase(final) == os.path.normcase(str(path)), 'handle-path-mismatch')
+        require(os.path.normcase(final) == os.path.normcase(str(expected))
+                and plain_path(path).resolve(strict=True) == expected, 'handle-path-mismatch')
         fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
         handle = None  # fd now owns the native handle.
         info = os.fstat(fd)

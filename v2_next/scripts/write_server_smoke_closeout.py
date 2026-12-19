@@ -438,7 +438,8 @@ def _validator_args(
         if isinstance(observation_filename, str) and is_spot_observation_fact_filename(observation_filename)
         else None
     )
-    spot_image_fact = _optional_file(bundle_path, "spot_image_fact.csv")
+    image_catalog = _optional_file(bundle_path, "spot_image_fact.parts.json")
+    spot_image_fact = image_catalog or _optional_file(bundle_path, "spot_image_fact.csv")
     spot_image_fact_final_manifest = _optional_file(bundle_path, SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME)
     spot_image_linkage_fact = _optional_file(bundle_path, SPOT_IMAGE_LINKAGE_FACT_FILENAME)
     spot_image_linkage_report = _optional_file(bundle_path, SPOT_IMAGE_LINKAGE_REPORT_FILENAME)
@@ -583,7 +584,9 @@ def build_closeout(
         linkage_validation_errors.append("spot_image_linkage_fact_and_report_must_be_provided_together")
 
     expected_source = (
-        "final_manifest"
+        "shutdown_segments"
+        if fact_paths["spot_image_fact"] is not None and fact_paths["spot_image_fact"].name == "spot_image_fact.parts.json"
+        else "final_manifest"
         if fact_paths["spot_image_fact_final_manifest"] is not None
         else ("override" if mode == "copied" else "metadata_manifest")
     )

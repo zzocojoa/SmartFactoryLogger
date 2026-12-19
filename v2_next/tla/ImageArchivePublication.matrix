@@ -1,0 +1,42 @@
+spec ImageArchivePublication.tla
+check INVARIANTS TypeOK LeaseOwnership NoSourceRetirement ArchivePublishedVerified FinalQualityHeld ArchiveSinglePublication ReuseVerified ViewPublishedVerified ReadMetadataGate ReadCompletedVerified
+check PROPERTIES WorkersComplete ViewCompletes ReaderCompletes
+reach ArchiveCreated | archive-one
+reach ArchiveReused | archive-two
+reach DuplicateRejected | archive-two
+reach MidstageAbort | archive-one
+reach PostpublishAbort | archive-one
+reach CatalogRotatedAfterCheck | archive-one
+reach QualityChangedAfterPublication | archive-one
+reach CorruptPublished | archive-one
+reach IneligibleRejected | ineligible
+reach DiskRejected | disk-reject
+reach ViewCreated | view-good
+reach LiveSourceRejected | view-live-source
+reach ViewAborted | view-good
+reach ReaderAccepted | reader-view-good
+reach InventoryRejected | reader-native-missing
+reach BytesRejected | reader-bad-bytes
+reach RowsRejected | reader-bad-rows
+reach ReaderChangedAtConfirm | reader-view-good
+reach ReaderAbandoned | reader-view-good
+
+run archive-one | Workers=1 Mode="archive" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-good"
+run archive-two | Workers=2 Mode="archive" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-good"
+run archive-three | Workers=3 Mode="archive" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-good"
+run ineligible | Workers=1 Mode="archive" InitialEligible=FALSE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-good"
+run disk-reject | Workers=1 Mode="archive" InitialEligible=TRUE DiskOK=FALSE SourceClosed=TRUE ReaderCase="view-good"
+run view-good | Workers=1 Mode="view" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-good"
+run view-live-source | Workers=1 Mode="view" InitialEligible=TRUE DiskOK=TRUE SourceClosed=FALSE ReaderCase="view-good"
+run view-disk-reject | Workers=1 Mode="view" InitialEligible=TRUE DiskOK=FALSE SourceClosed=TRUE ReaderCase="view-good"
+run reader-view-good | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-good"
+run reader-native-good | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="native-good"
+run reader-native-missing | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="native-missing"
+run reader-unrelocated | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-unrelocated"
+run reader-both | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-both"
+run reader-bad-binding | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-bad-binding"
+run reader-bad-pin | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-bad-pin"
+run reader-missing-marker | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-missing-marker"
+run reader-bad-bytes | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-bad-bytes"
+run reader-bad-rows | Workers=1 Mode="reader" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-bad-rows"
+run integrated | Workers=2 Mode="all" InitialEligible=TRUE DiskOK=TRUE SourceClosed=TRUE ReaderCase="view-good"

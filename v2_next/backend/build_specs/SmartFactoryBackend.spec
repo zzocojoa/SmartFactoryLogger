@@ -44,6 +44,7 @@ hiddenimports = [
     'playwright', 'greenlet'
 ]
 hiddenimports += collect_submodules('backend')
+hiddenimports += ['sfl_payload_native', 'sfl_payload_native.sfl_payload_native']
 
 tmp_ret = collect_all('pydantic')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
@@ -60,7 +61,8 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    # Use CPython's Windows platform fallback to avoid blocking startup on WMI.
+    excludes=['_wmi'],
     noarchive=False,
     optimize=0,
 )
@@ -77,7 +79,7 @@ exe = EXE(
     bootloader_ignore_signals=False,
     strip=False,
     upx=True,
-    upx_exclude=[],
+    upx_exclude=['sfl_payload_native*.pyd'],
     runtime_tmpdir=None,
     console=False,
     disable_windowed_traceback=False,
@@ -94,7 +96,7 @@ coll = COLLECT(
     a.datas,
     strip=False,
     upx=True,
-    upx_exclude=[],
+    upx_exclude=['sfl_payload_native*.pyd'],
     name='SmartFactoryBackend',
 )
 

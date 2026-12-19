@@ -16,8 +16,8 @@ import tempfile
 import warnings
 from collections import Counter
 from collections.abc import Sequence
-from contextlib import closing
-from dataclasses import dataclass
+from contextlib import ExitStack, closing, nullcontext
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 from typing import Any
 
@@ -26,10 +26,17 @@ from PIL import Image, ImageFile
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from backend.FacilityData.persistence_identity import IMAGE_PERSISTENCE_IDENTITY_VERSION, image_persistence_identity_digest
+from backend.FacilityData.spot_image_fact import (
+    SPOT_IMAGE_FACT_COLUMNS, SPOT_IMAGE_FACT_FILENAME, _bounded_fact_rows, _is_managed_capture_stem,
+)
+from backend.FacilityData.spot_image_history import ClosedImageHistory, closed_history
+from backend.FacilityData.spot_image_retention import (
+    RETENTION_FILENAME, Availability, CaptureRecord, RetentionReader, retention_scope,
+)
 from scripts.persistence_audit_inputs import (
     fact_row_digest,
     parse_json_object,
-    read_trace_segment,
+    read_trace_segments,
     records_admission_rejection,
     reject_links as _reject_links,
     sha256_file,
@@ -230,7 +237,9 @@ def _index_image_output(db: sqlite3.Connection, record: dict[str, Any], owner: t
             raise ValueError("conflicting_image_output_revision")
 
 
-def _index_image_record(db: sqlite3.Connection, producer: str, record: dict[str, Any]) -> None:
+def _index_image_record(db: sqlite3.Connection, identity: tuple[str, str, int], position: int,
+                        record: dict[str, Any]) -> None:
+    producer, writer, segment = identity
     kind = record.get("kind")
     if not _trace_text(kind):
         raise ValueError("invalid_image_trace_record")
@@ -253,6 +262,14 @@ def _index_image_record(db: sqlite3.Connection, producer: str, record: dict[str,
     owner = capture, producer, scope
     if kind == "image_output_result":
         _index_image_output(db, record, owner)
+        prior = db.execute("SELECT writer, segment, position FROM image_result_order WHERE capture_id=?",
+                           (capture,)).fetchone()
+        if prior is not None and prior[0] != writer:
+            raise ValueError("conflicting_image_result_writer")
+        if prior is None or (segment, position) > (prior[1], prior[2]):
+            reused = record["outputs"]["image_fact"].get("data_result") == "ALREADY_COMMITTED"
+            db.execute("INSERT OR REPLACE INTO image_result_order VALUES (?, ?, ?, ?, ?)",
+                       (capture, writer, segment, position, int(reused)))
         return
     sequence = record.get("producer_seq")
     if not _trace_integer(sequence):
@@ -279,15 +296,17 @@ def _index_image_record(db: sqlite3.Connection, producer: str, record: dict[str,
         raise ValueError("duplicate_image_production_or_binding") from error
 
 
-def _index_image_trace(db: sqlite3.Connection, path: Path) -> tuple[dict[str, Any], bool]:
-    identity, records, snapshot = read_trace_segment(path)
-    try:
-        db.execute("INSERT INTO image_segments VALUES (?, ?, ?)", identity)
-    except sqlite3.IntegrityError as error:
-        raise ValueError("duplicate_image_trace_segment") from error
-    for record in records:
-        _index_image_record(db, identity[0], record)
-    return snapshot, any(records_admission_rejection(record, "image") for record in records)
+def _index_image_trace(db: sqlite3.Connection, path: Path) -> tuple[dict[str, Any], int]:
+    rejected_segments = 0
+    for identity, records, snapshot in read_trace_segments(path):
+        try:
+            db.execute("INSERT INTO image_segments VALUES (?, ?, ?)", identity)
+        except sqlite3.IntegrityError as error:
+            raise ValueError("duplicate_image_trace_segment") from error
+        for position, record in enumerate(records):
+            _index_image_record(db, identity, position, record)
+        rejected_segments += int(any(records_admission_rejection(record, "image") for record in records))
+    return snapshot, rejected_segments
 
 
 def audit_image_trace(trace_paths: Sequence[Path]) -> dict[str, Any]:
@@ -295,21 +314,23 @@ def audit_image_trace(trace_paths: Sequence[Path]) -> dict[str, Any]:
     issues: Counter[str] = Counter({"missing_image_input": 1})
     inputs = []
     for path in trace_paths:
+        file_issues: Counter[str] = Counter()
         try:
-            _, records, snapshot = read_trace_segment(path.absolute())
+            for _, records, snapshot in read_trace_segments(path.absolute()):
+                if any(records_admission_rejection(record, "image") for record in records):
+                    file_issues["recorded_image_admission_rejection"] += 1
+                if any(record.get("kind") == "image_output_result" and any(
+                    isinstance(output, dict) and output.get("state") == "FAILED"
+                    for output in (record.get("outputs") or {}).values()
+                ) for record in records if isinstance(record.get("outputs"), dict)):
+                    file_issues["recorded_image_write_failure"] += 1
         except FileNotFoundError:
             issues["missing_image_trace_segment"] += 1
         except (OSError, ValueError, RecursionError) as error:
             issues[str(error) if type(error) is ValueError else "image_trace_parse_or_read_failed"] += 1
         else:
             inputs.append(snapshot)
-            if any(records_admission_rejection(record, "image") for record in records):
-                issues["recorded_image_admission_rejection"] += 1
-            if any(record.get("kind") == "image_output_result" and any(
-                isinstance(output, dict) and output.get("state") == "FAILED"
-                for output in (record.get("outputs") or {}).values()
-            ) for record in records if isinstance(record.get("outputs"), dict)):
-                issues["recorded_image_write_failure"] += 1
+            issues.update(file_issues)
     failed = issues["recorded_image_admission_rejection"] or issues["recorded_image_write_failure"]
     return {"image_trace_gate": "FAIL" if failed else "INCOMPLETE", "issue_counts": dict(issues),
             "image_trace_inputs": inputs}
@@ -349,6 +370,30 @@ def _match_image_trace(db: sqlite3.Connection, capture: str, header: list[str], 
         else:
             settings_counts["verified" if known_build else "unknown_build"] += 1
     return issues
+
+
+def _retention_availability(reader: RetentionReader | None, fact: _FactInput, row: dict[str, str],
+                            path: Path, *, present: bool, verified_bytes: bool,
+                            history: ClosedImageHistory | None, legacy_origin: dict | None) -> Availability:
+    if reader is None:
+        return Availability("AVAILABLE" if verified_bytes else "UNCERTAIN" if present else "MISSING")
+    root = next((root for root in fact.roots if path.is_relative_to(root.path)), None)
+    if root is None:
+        raise ValueError("retention_capture_root_mismatch")
+    if fact.original is not None and root.original is not None:
+        original_log, original_capture = fact.original.parent, root.original
+    elif history is not None or legacy_origin is not None:
+        manifest = history.manifest if history is not None else legacy_origin
+        original_log = _source_path(manifest["fact_path"]).parent
+        original_capture = _source_path(manifest["capture_root"])
+    else:
+        original_log, original_capture = fact.path.parent, root.path
+    try:
+        record = CaptureRecord.from_fact(row, original_log, original_capture)
+        return reader.assess(retention_scope(original_log, original_capture), record,
+                             present=present, verified_bytes=verified_bytes)
+    except (KeyError, TypeError, ValueError, sqlite3.Error):
+        return Availability("UNCERTAIN")
 
 
 def audit_image_files(fact_path: Path, capture_root: Path, output_dir: Path, *,
@@ -402,7 +447,8 @@ def _locate_image(db: sqlite3.Connection, fact: _FactInput, capture: str, relati
 
 
 def _image_settings_manifest(db: sqlite3.Connection, fact: _FactInput, capture: str | None,
-                             row_count: int, fact_digest: str) -> tuple[str, dict[str, Any] | None]:
+                             row_count: int, fact_digest: str,
+                             history: ClosedImageHistory | None) -> tuple[str, dict[str, Any] | None]:
     path = fact.path.with_name(_IMAGE_MANIFEST_NAME)
     try:
         _reject_links(path)
@@ -424,11 +470,37 @@ def _image_settings_manifest(db: sqlite3.Connection, fact: _FactInput, capture: 
         origin = manifest.get("fact_path")
         if (digest is None or not isinstance(origin, str) or manifest.get("enabled") is not True
                 or manifest.get("mode") != settings["settings"]["mode"]
-                or settings["capture_id"] != capture or type(manifest.get("row_count")) is not int
+                or type(manifest.get("row_count")) is not int
                 or manifest["row_count"] != row_count or manifest.get("sha256") != fact_digest
                 or not _trace_text(manifest.get("image_shutdown_id"))):
             return "mismatch", pinned
         manifest_origin = _source_path(origin)
+        if history:
+            if pinned["sha256"] != history.final_digest:
+                return "changed", pinned
+            # Trace bindings identify the logical destination even after rollover.
+            manifest_origin = manifest_origin.with_name(SPOT_IMAGE_FACT_FILENAME)
+        if settings["capture_id"] != capture:
+            # A successful exact replay can be the final processed event even
+            # though it adds no CSV row. Accept only a later, proven reuse in
+            # the same trace scope and destination as the final physical row.
+            if not history or capture is None:
+                return "mismatch", pinned
+            order = db.execute("SELECT r.producer, r.scope, r.fact_key, o.writer, o.segment, o.position, o.reused "
+                               "FROM image_results r JOIN image_result_order o USING(capture_id) "
+                               "WHERE r.capture_id=?", (settings["capture_id"],)).fetchone()
+            physical = db.execute("SELECT r.producer, r.scope, r.fact_key, o.writer, o.segment, o.position "
+                                  "FROM image_results r JOIN image_result_order o USING(capture_id) "
+                                  "WHERE r.capture_id=?", (capture,)).fetchone()
+            if (order is None or physical is None or not order[6] or order[:4] != physical[:4]
+                    or order[4:6] <= physical[4:6]
+                    or not db.execute("SELECT 1 FROM refs WHERE capture_id=?", (settings["capture_id"],)).fetchone()
+                    or db.execute("SELECT 1 FROM image_result_order o JOIN image_results r USING(capture_id) "
+                                  "WHERE r.producer=? AND r.scope=? AND r.fact_key=? AND o.writer=? "
+                                  "AND (o.segment>? OR (o.segment=? AND o.position>?)) LIMIT 1",
+                                  (*order[:5], order[4], order[5])).fetchone()):
+                return "mismatch", pinned
+            capture = settings["capture_id"]
         binding = db.execute("SELECT fact_key, settings_digest FROM image_bindings WHERE capture_id=?",
                              (capture,)).fetchone()
         if (binding is None or binding[1] is None):
@@ -457,12 +529,42 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
         _reject_links(root)
         if not root.is_dir():
             raise ValueError("capture_directory_required")
-    fact_inputs = [snapshot_file(fact.path) for fact in facts]
+    histories = [closed_history(fact.path) for fact in facts]
+    fact_inputs = []
+    for fact, history in zip(facts, histories, strict=True):
+        if not history:
+            fact_inputs.append(snapshot_file(fact.path))
+            continue
+        if fact.original is not None:
+            origin = _source_path(history.manifest["fact_path"]).with_name(SPOT_IMAGE_FACT_FILENAME)
+            if (fact.original != origin or _source_path(history.manifest["capture_root"])
+                    not in {root.original for root in fact.roots}):
+                raise ValueError("image_history_destination_mismatch")
+        elif trace_paths:
+            # A copied segmented ledger carries its original logical location
+            # in the verified final receipt. Check each row's destination key
+            # even when the caller uses the single-copy entry point.
+            origin = _source_path(history.manifest["fact_path"]).with_name(SPOT_IMAGE_FACT_FILENAME)
+            original_root = _source_path(history.manifest["capture_root"])
+            base = origin.parent
+            prefix = original_root.relative_to(base) if original_root.is_relative_to(base) else type(base)(original_root.name or "spot_images")
+            fact.original = origin
+            fact.roots = [replace(fact.roots[0], original=original_root, prefix=prefix)]
+        snapshot = snapshot_file(history.catalog)
+        snapshot["parts"] = history.part_pins()
+        if history.archive_view:
+            snapshot['archive_view'] = snapshot_file(history.archive_view[0])
+        if (snapshot["sha256"] != history.digest or any(
+                part["sha256"] != pin["sha256"]
+                for part, pin in zip(history.parts, snapshot["parts"], strict=True))):
+            raise ValueError("image_history_digest_mismatch")
+        fact_inputs.append(snapshot)
     output_dir.mkdir()  # Exclusive creation: earlier evidence is never overwritten.
     issue_counts: Counter[str] = Counter()
     settings_rows: Counter[str] = Counter()
     settings_manifests: Counter[str] = Counter()
     manifest_inputs: list[dict[str, Any]] = []
+    retention_absent: list[Path] = []
     summary: dict[str, Any] = {
         "scope": "copied_image_subtree_and_selected_fact" if legacy else "original_image_destinations_and_supplied_copies",
         "full_data_gate": "NOT_EVALUATED",
@@ -472,14 +574,19 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
         "orphan_file_count": 0,
         "inventory_file_count": 0,
         "tool_sha256": sha256_file(Path(__file__)),
+        "availability_counts": {status: 0 for status in ("AVAILABLE", "EXPIRED", "MISSING", "UNCERTAIN")},
+        "recreated_count": 0,
+        "retention_inputs": [],
     }
     if legacy:
         summary["fact_sha256_before"] = fact_inputs[0]["sha256"]
+        if histories[0]:
+            summary["fact_inputs"] = fact_inputs
     else:
         summary["fact_inputs"] = [dict(snapshot, original_fact=str(fact.original), original_key=_destination_key(fact.original),
                                        image_roots=[{"original": str(root.original), "path": str(root.path)} for root in fact.roots])
                                   for fact, snapshot in zip(facts, fact_inputs, strict=True)]
-    with tempfile.TemporaryDirectory(dir=output_dir) as index_dir, closing(sqlite3.connect(Path(index_dir) / "index.sqlite")) as db:
+    with tempfile.TemporaryDirectory(dir=output_dir) as index_dir, closing(sqlite3.connect(Path(index_dir) / "index.sqlite")) as db, ExitStack() as resources:
         db.execute("CREATE TABLE inventory (path TEXT PRIMARY KEY, record TEXT, seen_after INTEGER DEFAULT 0)")
         db.execute("CREATE TABLE refs (capture_id TEXT PRIMARY KEY, path TEXT UNIQUE)")
         db.execute("CREATE TABLE checked (path TEXT PRIMARY KEY)")
@@ -499,6 +606,8 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
                                            generation INTEGER, fact_key TEXT, jpeg_key TEXT, source TEXT, settings_digest TEXT);
                 CREATE TABLE image_revisions (capture_id TEXT, sink TEXT, revision INTEGER, state TEXT,
                                              digest TEXT, fingerprint TEXT, PRIMARY KEY (capture_id, sink, revision));
+                CREATE TABLE image_result_order (capture_id TEXT PRIMARY KEY, writer TEXT, segment INTEGER,
+                                                 position INTEGER, reused INTEGER);
                 CREATE TABLE image_summaries (producer TEXT, scope TEXT, accepted INTEGER, incomplete INTEGER,
                                              PRIMARY KEY (producer, scope));
                 CREATE INDEX image_results_scope ON image_results (producer, scope);
@@ -525,7 +634,7 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
                     try:
                         snapshot, rejected = _index_image_trace(db, path.absolute())
                         trace_inputs.append(snapshot)
-                        if rejected:
+                        for _ in range(rejected):
                             record({"trace": str(path), "issues": ["recorded_image_admission_rejection"]})
                     except (OSError, ValueError, RecursionError) as error:
                         db.execute("ROLLBACK TO trace_segment")
@@ -560,14 +669,49 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
                     else:
                         summary["image_output_coverage_status"] = "VERIFIED"
 
-            for fact, pinned in zip(facts, fact_inputs, strict=True):
+            for fact, pinned, history in zip(facts, fact_inputs, histories, strict=True):
                 row_settings: Counter[str] = Counter()
-                before_rows = summary["fact_row_count"]
-                last_capture = _audit_fact_rows(db, fact, log_root, trace_paths, summary, record, row_settings)
+                last_capture = None
+                global_offset = 0
+                retention_path = fact.path.with_name(RETENTION_FILENAME)
+                reader = None
+                legacy_origin = None
+                if os.path.lexists(retention_path):
+                    try:
+                        receipt_pin = snapshot_file(retention_path)
+                        reader = resources.enter_context(closing(RetentionReader(retention_path)))
+                        summary["retention_inputs"].append(receipt_pin)
+                        if history is None and fact.original is None:
+                            final = fact.path.with_name(_IMAGE_MANIFEST_NAME)
+                            if final.is_file():
+                                manifest_pin = snapshot_file(final)
+                                manifest = parse_json_object(final.read_text(encoding="utf-8-sig"))
+                                if (manifest.get("image_shutdown_id") and manifest.get("sha256") == pinned["sha256"]
+                                        and manifest.get("enabled") is True):
+                                    legacy_origin = manifest
+                                    manifest_inputs.append(manifest_pin)
+                    except (OSError, ValueError, sqlite3.Error):
+                        record({"fact_path": str(fact.path), "issues": ["retention_database_unconfirmed"]})
+                        reader = None
+                else:
+                    retention_absent.append(retention_path)
+                for index, path in enumerate(history.paths if history else (fact.path,)):
+                    before_rows = summary["fact_row_count"]
+                    materialized = history.materialized_part(index) if history and not path.exists() else nullcontext(path)
+                    with materialized as read_path:
+                        capture = _audit_fact_rows(db, replace(fact, path=path), log_root, trace_paths,
+                                                   summary, record, row_settings,
+                                                   part=history.parts[index] if history else None, global_offset=global_offset,
+                                                   retention=reader, history=history, legacy_origin=legacy_origin,
+                                                   read_path=read_path)
+                    last_capture = capture or last_capture
+                    rows = summary["fact_row_count"] - before_rows
+                    global_offset += rows
                 settings_rows.update(row_settings)
                 if row_settings["verified"] or row_settings["unknown_build"] or row_settings["missing"]:
                     manifest_status, manifest_input = _image_settings_manifest(
-                        db, fact, last_capture, summary["fact_row_count"] - before_rows, pinned["sha256"])
+                        db, fact, last_capture, rows, history.parts[-1]["sha256"] if history else pinned["sha256"],
+                        history)
                     settings_manifests[manifest_status] += 1
                     if manifest_input is not None:
                         manifest_inputs.append(manifest_input)
@@ -602,9 +746,16 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
                 db.execute("UPDATE inventory SET seen_after=1 WHERE path=?", (path_key,))
             missing = db.execute("SELECT count(*) FROM inventory WHERE seen_after=0").fetchone()[0]
             issue_counts.update({"inventory_removed": missing})
-    for fact, snapshot in zip(facts, fact_inputs, strict=True):
+    for fact, snapshot, history in zip(facts, fact_inputs, histories, strict=True):
         try:
-            after = snapshot_file(fact.path)
+            after = snapshot_file(history.catalog if history else fact.path)
+            if history:
+                after["parts"] = history.part_pins()
+                if history.archive_view:
+                    after['archive_view'] = snapshot_file(history.archive_view[0])
+                history.confirm()
+            elif closed_history(fact.path):
+                raise ValueError("image_history_appeared")
             if legacy:
                 summary["fact_sha256_after"] = after["sha256"]
             if after != snapshot:
@@ -623,6 +774,16 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
                 issue_counts.update(["image_settings_manifest_changed"])
         except (OSError, ValueError):
             issue_counts.update(["image_settings_manifest_changed"])
+    for entry in summary["retention_inputs"]:
+        try:
+            receipt_path = Path(entry["path"])
+            if snapshot_file(receipt_path) != entry or any(os.path.lexists(str(receipt_path) + suffix)
+                                                           for suffix in ("-journal", "-wal", "-shm")):
+                issue_counts.update(["retention_database_changed"])
+        except (OSError, ValueError):
+            issue_counts.update(["retention_database_changed"])
+    if any(os.path.lexists(path) for path in retention_absent):
+        issue_counts.update(["retention_database_changed"])
     summary["issue_counts"] = {name: count for name, count in sorted(issue_counts.items()) if count}
     summary["status"] = "FAIL" if summary["issue_counts"] else "PASS"
     summary["image_trace_gate"] = ("VERIFIED" if summary["status"] == "PASS" else "FAIL") if trace_paths else "NOT_EVALUATED"
@@ -644,23 +805,36 @@ def _audit_images(facts: list[_FactInput], output_dir: Path,
 
 def _audit_fact_rows(db: sqlite3.Connection, fact: _FactInput, log_root: Path | None,
                      trace_paths: Sequence[Path], summary: dict[str, Any], record,
-                     settings_counts: Counter[str]) -> str | None:
+                     settings_counts: Counter[str], *, part: dict[str, Any] | None, global_offset: int,
+                     retention: RetentionReader | None, history: ClosedImageHistory | None,
+                     legacy_origin: dict | None, read_path: Path | None = None) -> str | None:
     last_capture = None
-    with fact.path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle, strict=True)
+    low = high = ""
+    row_count = 0
+    with (read_path or fact.path).open(encoding="utf-8-sig", newline="") as handle, closing(_bounded_fact_rows(handle)) as reader:
         try:
-            header = reader.fieldnames or []
+            header = next(reader, [])
             required = {"spot_image_capture_id", "spot_image_path", "spot_image_sha256", "spot_image_size_bytes"}
-            if not required.issubset(header) or len(set(header)) != len(header):
+            if (not required.issubset(header) or len(set(header)) != len(header)
+                    or part is not None and header != SPOT_IMAGE_FACT_COLUMNS):
                 record({"fact_path": str(fact.path), "issues": ["invalid_fact_header"]})
                 return None
-            for row_number, row in enumerate(reader, start=2):
+            for row_number, values in enumerate((row for row in reader if row or part is not None), start=2):
                 summary["fact_row_count"] += 1
+                row_count += 1
                 result: dict[str, Any] = {"fact_path": str(fact.path), "row": row_number, "issues": []}
+                if part is not None:
+                    result["logical_row"] = global_offset + row_number
                 try:
-                    if None in row or any(value is None for value in row.values()):
+                    if len(values) != len(header):
                         raise ValueError("invalid_fact_row_width")
+                    row = dict(zip(header, values, strict=True))
                     capture_id = row["spot_image_capture_id"].strip()
+                    if part is not None:
+                        if not _is_managed_capture_stem(row["spot_image_capture_id"]):
+                            raise ValueError("invalid_segment_capture_id")
+                        low = min(low, capture_id) if low else capture_id
+                        high = max(high, capture_id)
                     last_capture = capture_id
                     result["capture_id"] = capture_id
                     expected_sha = row["spot_image_sha256"].strip()
@@ -675,8 +849,54 @@ def _audit_fact_rows(db: sqlite3.Connection, fact: _FactInput, log_root: Path | 
                         db.execute("INSERT INTO refs VALUES (?, ?)", (capture_id, path_key))
                     except sqlite3.IntegrityError:
                         result["issues"].append("duplicate_capture_id_or_path")
-                    _reject_links(path)
+                    try:
+                        path.lstat()
+                        present = True
+                    except FileNotFoundError:
+                        present = False
+                    # An expired date folder can itself be gone. Check the
+                    # closest existing ancestor for a reparse point before
+                    # consulting receipts about an absent file.
+                    existing = path
+                    while existing != existing.parent:
+                        try:
+                            existing.lstat()
+                            break
+                        except FileNotFoundError:
+                            existing = existing.parent
+                    _reject_links(existing)
+                    if not present:
+                        availability = _retention_availability(retention, fact, row, path, present=False,
+                                                              verified_bytes=False, history=history, legacy_origin=legacy_origin)
+                        if availability.status == "EXPIRED":
+                            result["availability"] = "EXPIRED"
+                            result["retention_receipt"] = availability.receipt
+                            result["actual"] = {"status": "EXPIRED", "issues": []}
+                            summary["availability_counts"]["EXPIRED"] += 1
+                            if trace_paths:
+                                result["issues"].extend(_match_image_trace(db, capture_id, header, row,
+                                                                           expected_sha, settings_counts))
+                                summary["trace_matched_fact_rows"] += not result["issues"]
+                            result["status"] = "FAIL" if result["issues"] else "PASS"
+                            record(result)
+                            continue
                     inspected = inspect_image_file(path, expected_sha, int(size_text))
+                    availability = _retention_availability(retention, fact, row, path, present=present,
+                                                          verified_bytes=not inspected["issues"], history=history,
+                                                          legacy_origin=legacy_origin)
+                    result["availability"] = availability.status
+                    summary["availability_counts"][availability.status] += 1
+                    if availability.restoration:
+                        result["restoration"] = availability.restoration
+                        if availability.restoration == "RECREATED":
+                            summary["recreated_count"] += 1
+                        else:
+                            result["issues"].append("retention_restoration_unconfirmed")
+                    if availability.transition:
+                        result["retention_transition"] = availability.transition
+                        result["issues"].append("retention_transition_unconfirmed")
+                    if availability.status == "UNCERTAIN":
+                        result["issues"].append("retention_availability_unconfirmed")
                     result["actual"] = inspected
                     result["issues"].extend(inspected["issues"])
                     db.execute("INSERT OR IGNORE INTO checked VALUES (?)", (path_key,))
@@ -695,10 +915,15 @@ def _audit_fact_rows(db: sqlite3.Connection, fact: _FactInput, log_root: Path | 
                     result["issues"].append("missing_file")
                 except (OSError, ValueError) as error:
                     result["issues"].append(str(error) if isinstance(error, ValueError) else "file_read_failed")
+                if "availability" not in result:
+                    result["availability"] = "UNCERTAIN"
+                    summary["availability_counts"]["UNCERTAIN"] += 1
                 result["status"] = "FAIL" if result["issues"] else "PASS"
                 record(result)
         except (csv.Error, UnicodeError):
             record({"fact_path": str(fact.path), "issues": ["fact_parse_failed"]})
+    if part is not None and (row_count, low, high) != (part["rows"], part["smallest"], part["largest"]):
+        record({"fact_path": str(fact.path), "issues": ["image_part_count_or_range_mismatch"]})
     return last_capture
 
 

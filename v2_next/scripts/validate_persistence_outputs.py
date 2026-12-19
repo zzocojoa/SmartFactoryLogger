@@ -22,7 +22,7 @@ from backend.FacilityData.persistence_identity import (
 )
 from backend.FacilityData.persistence_validation import validate_csv_persistence_trace
 from scripts.persistence_audit_inputs import (
-    fact_row_digest, parse_json_object, read_trace_segment, records_admission_rejection, reject_links,
+    fact_row_digest, parse_json_object, read_trace_segments, records_admission_rejection, reject_links,
     sha256_file, snapshot_file, trace_digest, trace_integer, trace_text,
 )
 from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_files, audit_image_outputs, audit_image_trace
@@ -31,10 +31,16 @@ from scripts.validate_spot_image_files import ImageOutputLocation, audit_image_f
 PERSISTENCE_OUTPUT_AUDIT_CONTRACT = "PERSISTENCE_OUTPUT_AUDIT_V1"
 _AUDIT_COMPONENT_PATHS = (
     "scripts/persistence_audit_inputs.py",
+    "scripts/persistence_trace_container.py",
     "scripts/validate_spot_image_files.py",
     "backend/FacilityData/persistence_identity.py",
     "backend/FacilityData/persistence_payload.py",
     "backend/FacilityData/persistence_validation.py",
+    "backend/FacilityData/spot_image_history.py",
+    "backend/FacilityData/spot_image_segments.py",
+    "backend/FacilityData/spot_image_fact.py",
+    "backend/FacilityData/spot_image_retention.py",
+    "backend/FacilityData/metadata_publication.py",
 )
 _WRITTEN = {"DATA_WRITTEN_EVIDENCE_PENDING", "COMMITTED"}
 _RECOVERABLE = {"RECOVERY_PENDING", "UNCERTAIN"}
@@ -44,7 +50,9 @@ _CSV_CONFLICTS = {
     "csv_file_end_size_mismatch", "csv_metadata_hash_mismatch", "overlapping_csv_row_locations",
     "csv_runtime_closeout_failed", "recorded_csv_write_failure", "csv_admissions_rejected",
 }
-_TRACE_SEGMENT_GAPS = {"invalid_trace_size_or_termination", "invalid_trace_record_count", "unsupported_trace_schema"}
+_TRACE_SEGMENT_GAPS = {
+    "invalid_trace_size_or_termination", "invalid_trace_record_count", "unsupported_trace_schema", "unpublished_trace_segment",
+}
 _IMAGE_TRACE_GAPS = {
     "image_output_coverage_unconfirmed", "missing_image_trace_segment", "missing_image_output_evidence",
     "missing_image_output_result", "missing_image_acquisition_or_binding", "missing_image_input",
@@ -123,7 +131,24 @@ def _read_temperature_trace(
     positions = {}
     for path in traces:
         try:
-            identity, records, snapshot = read_trace_segment(path.absolute())
+            for identity, records, snapshot in read_trace_segments(path.absolute()):
+                producer, _, segment = identity
+                if identity in headers:
+                    raise ValueError("duplicate_temperature_trace_segment")
+                headers.add(identity)
+                for ordinal, record in enumerate(records):
+                    kind, scope = record.get("kind"), record.get("scope_id")
+                    if not trace_text(kind) or not kind.startswith("temperature_") or not trace_text(scope):
+                        raise ValueError("invalid_temperature_trace_scope")
+                    if records_admission_rejection(record, "temperature"):
+                        issues.add("recorded_temperature_admission_rejection")
+                    scopes.add(scope)
+                    position = f"{segment:019}:{ordinal:04}"
+                    if kind in ("temperature_producer_start", "temperature_producer_stop", "temperature_producer_summary"):
+                        if kind in markers:
+                            raise ValueError("duplicate_temperature_trace_boundary")
+                        markers[kind], positions[kind] = record, position
+                    _index_temperature_record(db, producer, position, record)
         except FileNotFoundError:
             issues.add("missing_temperature_trace_boundary_or_segment")
             continue
@@ -134,23 +159,6 @@ def _read_temperature_trace(
             issues.add(code)
             continue
         inputs.append(snapshot)
-        producer, _, segment = identity
-        if identity in headers:
-            raise ValueError("duplicate_temperature_trace_segment")
-        headers.add(identity)
-        for ordinal, record in enumerate(records):
-            kind, scope = record.get("kind"), record.get("scope_id")
-            if not trace_text(kind) or not kind.startswith("temperature_") or not trace_text(scope):
-                raise ValueError("invalid_temperature_trace_scope")
-            if records_admission_rejection(record, "temperature"):
-                issues.add("recorded_temperature_admission_rejection")
-            scopes.add(scope)
-            position = f"{segment:019}:{ordinal:04}"
-            if kind in ("temperature_producer_start", "temperature_producer_stop", "temperature_producer_summary"):
-                if kind in markers:
-                    raise ValueError("duplicate_temperature_trace_boundary")
-                markers[kind], positions[kind] = record, position
-            _index_temperature_record(db, producer, position, record)
     if len({header[:2] for header in headers}) > 1 or len(scopes) > 1:
         raise ValueError("multiple_temperature_trace_scopes")
     if not headers:

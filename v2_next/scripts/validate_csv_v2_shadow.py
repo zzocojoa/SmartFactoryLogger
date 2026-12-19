@@ -8,7 +8,7 @@ import json
 import math
 import re
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -27,6 +27,8 @@ from backend.FacilityData.changeover_candidate_resolution_fact import (
     PROCESS_PHASE_EVENT_RULE_VERSION,
     PROCESS_PHASE_EVENT_SCHEMA_VERSION,
 )
+from backend.FacilityData.spot_image_fact import SPOT_IMAGE_FACT_COLUMNS, SPOT_IMAGE_FACT_FILENAME, _bounded_fact_rows
+from backend.FacilityData.spot_image_history import closed_history, expects_history
 from backend.FacilityData.spot_image_linkage_fact import (
     SPOT_IMAGE_LINKAGE_FACT_COLUMNS,
     SPOT_IMAGE_LINKAGE_RULE_VERSION,
@@ -2042,6 +2044,34 @@ def validate_spot_image_fact_manifest(
 
     fact_path = spot_image_fact_path if spot_image_fact_path is not None else Path(fact_path_text)
     summary["spot_image_fact_verified_file"] = fact_path.name
+    try:
+        expected = expects_history(metadata) or "segments" in manifest
+        local_root = (spot_image_fact_final_manifest_path or metadata_path).parent
+        if spot_image_fact_path is None and (expected or (local_root / "spot_image_fact.parts.json").exists()):
+            fact_path = local_root / SPOT_IMAGE_FACT_FILENAME
+        history = closed_history(fact_path)
+        if expected and not history:
+            return failures + ["spot_image_fact segmented history required"], summary
+        if history:
+            if spot_image_fact_final_manifest_path and manifest != history.manifest:
+                return failures + ["spot_image_fact final manifest differs from closed history"], summary
+            history.confirm_manifest(manifest)
+            original = metadata.get("spot_image_fact_manifest")
+            if isinstance(original, dict) and original is not manifest:
+                history.confirm_manifest(original)
+            _check_image_rows(history.rows(), SPOT_IMAGE_FACT_COLUMNS, fact_path, failures)
+            summary.update(spot_image_fact_validation_source="shutdown_segments",
+                           spot_image_fact_verified_file=history.catalog.name,
+                           spot_image_fact_manifest_fact_file=history.catalog.name,
+                           spot_image_fact_manifest_row_count=str(history.count),
+                           spot_image_fact_actual_row_count=str(history.count),
+                           spot_image_fact_row_count_match="true",
+                           spot_image_fact_manifest_sha256=history.digest,
+                           spot_image_fact_actual_sha256=history.digest,
+                           spot_image_fact_sha256_match="true")
+            return failures, summary
+    except (ValueError, OSError) as exc:
+        return failures + [f"spot_image_fact history check failed: {exc}"], summary
     if not fact_path.exists():
         if spot_image_fact_path is not None:
             failures.append("spot_image_fact override path does not exist")
@@ -2067,7 +2097,7 @@ def validate_spot_image_fact_manifest(
     with ExitStack() as stack:
         try:
             handle = stack.enter_context(fact_path.open("r", encoding="utf-8-sig", newline=""))
-            reader = csv.reader(handle)
+            reader = stack.enter_context(closing(_bounded_fact_rows(handle)))
             header = next(reader, None)
             if header is None:
                 raise ValueError("CSV file is empty")
@@ -2090,33 +2120,39 @@ def validate_spot_image_fact_manifest(
 
         if not actual_row_count:
             return failures, summary
-        indices = {column: header.index(column) for column in SPOT_IMAGE_FACT_REQUIRED_COLUMNS}
-        fact_parent = fact_path.parent.resolve()
         handle.seek(0)
-        reader = csv.reader(handle)
-        next(reader)  # Header already checked on the same open file.
-        for row_number, row in enumerate(reader, start=2):
-            if len(row) != len(header):
-                failures.append(f"spot_image_fact row {row_number} has {len(row)} columns, expected {len(header)}")
-                continue
-            row_sha = row[indices["spot_image_sha256"]].strip()
-            if not _is_sha256_text(row_sha):
-                failures.append(f"spot_image_fact row {row_number} spot_image_sha256 must be lowercase SHA-256")
-            link_status = row[indices["spot_image_link_status"]].strip()
-            if link_status not in SPOT_IMAGE_LINK_STATUSES:
-                failures.append(f"spot_image_fact row {row_number} spot_image_link_status={link_status!r} is invalid")
-            linked_key = row[indices["spot_image_linked_observation_key"]].strip()
-            if link_status == "fresh" and ":" not in linked_key:
-                failures.append(f"spot_image_fact row {row_number} fresh link requires spot_image_linked_observation_key")
-            image_path = row[indices["spot_image_path"]].strip()
-            if _is_unsafe_relative_path(image_path):
-                failures.append(f"spot_image_fact row {row_number} spot_image_path must be a safe relative path")
-                continue
-            resolved_image_path = (fact_parent / image_path).resolve()
-            if not _is_within_directory(resolved_image_path, fact_parent):
-                failures.append(f"spot_image_fact row {row_number} spot_image_path escapes the log directory")
-
+        reader = stack.enter_context(closing(_bounded_fact_rows(handle)))
+        try:
+            next(reader)
+            _check_image_rows(reader, header, fact_path, failures)
+        except (csv.Error, UnicodeError, OSError):
+            failures.append("spot_image_fact CSV changed or failed during row checks")
     return failures, summary
+
+
+def _check_image_rows(reader, header: list[str], fact_path: Path, failures: list[str]) -> None:
+    indices = {column: header.index(column) for column in SPOT_IMAGE_FACT_REQUIRED_COLUMNS}
+    fact_parent = fact_path.parent.resolve()
+    for row_number, row in enumerate(reader, start=2):
+        if len(row) != len(header):
+            failures.append(f"spot_image_fact row {row_number} has {len(row)} columns, expected {len(header)}")
+            continue
+        row_sha = row[indices["spot_image_sha256"]].strip()
+        if not _is_sha256_text(row_sha):
+            failures.append(f"spot_image_fact row {row_number} spot_image_sha256 must be lowercase SHA-256")
+        link_status = row[indices["spot_image_link_status"]].strip()
+        if link_status not in SPOT_IMAGE_LINK_STATUSES:
+            failures.append(f"spot_image_fact row {row_number} spot_image_link_status={link_status!r} is invalid")
+        linked_key = row[indices["spot_image_linked_observation_key"]].strip()
+        if link_status == "fresh" and ":" not in linked_key:
+            failures.append(f"spot_image_fact row {row_number} fresh link requires spot_image_linked_observation_key")
+        image_path = row[indices["spot_image_path"]].strip()
+        if _is_unsafe_relative_path(image_path):
+            failures.append(f"spot_image_fact row {row_number} spot_image_path must be a safe relative path")
+            continue
+        resolved_image_path = (fact_parent / image_path).resolve()
+        if not _is_within_directory(resolved_image_path, fact_parent):
+            failures.append(f"spot_image_fact row {row_number} spot_image_path escapes the log directory")
 
 
 def _new_process_phase_fact_summary(summary_prefix: str, fact_path: Path | None) -> dict[str, str]:
@@ -2445,10 +2481,21 @@ def validate_spot_image_linkage_fact_manifest(
         failures.append("spot_image_linkage_report path does not exist")
         return failures, summary
 
-    selected_spot_image_fact_path = spot_image_fact_path or _spot_image_fact_path_from_metadata(metadata)
+    selected_spot_image_fact_path = spot_image_fact_path or (
+        v2_path.with_name(SPOT_IMAGE_FACT_FILENAME) if expects_history(metadata)
+        else _spot_image_fact_path_from_metadata(metadata))
     if selected_spot_image_fact_path is None or not selected_spot_image_fact_path.exists():
         failures.append("spot_image_linkage requires a readable spot_image_fact.csv")
         return failures, summary
+    try:
+        history = closed_history(selected_spot_image_fact_path)
+        if expects_history(metadata) and not history:
+            raise ValueError("segmented image history required")
+        initial = metadata.get("spot_image_fact_manifest")
+        if history and isinstance(initial, dict):
+            history.confirm_manifest(initial)
+    except (ValueError, OSError) as exc:
+        return failures + [f"spot_image_linkage history check failed: {exc}"], summary
 
     output_failures, output_summary = validate_spot_image_linkage_outputs(
         source_csv_path=v2_path,
@@ -2483,7 +2530,7 @@ def validate_spot_image_linkage_fact_manifest(
         if source_sha and not source_sha_matches:
             failures.append(f"{manifest_key}.source_csv_sha256 does not match v2 CSV")
 
-        actual_image_fact_sha = hashlib.sha256(selected_spot_image_fact_path.read_bytes()).hexdigest()
+        actual_image_fact_sha = output_summary.get("spot_image_linkage_actual_image_sha256", "")
         image_fact_sha = summary["spot_image_linkage_manifest_spot_image_fact_sha256"]
         image_fact_sha_matches = bool(image_fact_sha and image_fact_sha == actual_image_fact_sha)
         summary["spot_image_linkage_spot_image_fact_sha256_match"] = _bool_text(image_fact_sha_matches)

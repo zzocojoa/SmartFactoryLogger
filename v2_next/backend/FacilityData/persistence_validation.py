@@ -10,7 +10,7 @@ from pathlib import Path
 import sqlite3
 import stat
 import tempfile
-from typing import Any, BinaryIO, Sequence
+from typing import Any, BinaryIO, Iterator, Sequence
 
 from backend.FacilityData.persistence_payload import csv_parser_field_limit
 from backend.FacilityData.persistence_identity import CSV_PERSISTENCE_IDENTITY_VERSION, is_csv_persistence_identity
@@ -229,6 +229,46 @@ def _terminal_output_issues(database: sqlite3.Connection, summary: dict[str, Any
 
 def _file_signature(info: os.stat_result) -> tuple[int, int, int, int]:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _trace_input_signature(path: Path) -> tuple[int, int, int, int]:
+    if path.suffix.lower() in (".pending", ".open"):
+        raise ValueError("unpublished_trace_segment")
+    for component in (*reversed(path.parents), path):
+        info = component.lstat()
+        if (stat.S_ISLNK(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            raise ValueError("symlink_or_reparse_point")
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError("invalid_trace_file")
+    return _file_signature(info)
+
+
+def _iter_csv_trace_payloads(paths: Sequence[Path], issues: set[str]) -> Iterator[tuple[Path, bytes]]:
+    for path in paths:
+        try:
+            if path.suffix.lower() == ".tracepack":
+                from scripts.persistence_trace_container import inspect_sealed_pack, iter_verified_sealed_frames
+                snapshot = inspect_sealed_pack(path)
+                for _, raw in iter_verified_sealed_frames(path, snapshot):
+                    yield path, raw
+                continue
+            before = _trace_input_signature(path)
+            with path.open("rb") as handle:
+                if _file_signature(os.fstat(handle.fileno())) != before:
+                    raise ValueError("trace_changed_during_read")
+                raw = handle.read(TRACE_SEGMENT_BYTE_LIMIT + 1)
+                if _file_signature(os.fstat(handle.fileno())) != before:
+                    raise ValueError("trace_changed_during_read")
+            if _trace_input_signature(path) != before:
+                raise ValueError("trace_changed_during_read")
+            yield path, raw
+        except ValueError as error:
+            issues.add(str(error))
+        except RecursionError:
+            issues.add("invalid_segment_header")
+        except OSError:
+            issues.add("trace_read_error")
 
 
 def _runtime_closeout_issues(summary: dict[str, Any]) -> tuple[set[str], bool]:
@@ -821,6 +861,7 @@ def _validate_csv_trace(paths: Sequence[Path], database: sqlite3.Connection, dat
     configuration_issues: set[str] = set()
     file_issues: set[str] = set()
     checked_rows = 0
+    header_fields = {"schema_version", "producer_instance_id", "writer_instance_id", "segment_id"}
     roots: list[tuple[Path, Path]] = []
     for root in data_roots:
         try:
@@ -831,13 +872,10 @@ def _validate_csv_trace(paths: Sequence[Path], database: sqlite3.Connection, dat
                 roots.append((root.absolute(), resolved))
         except (OSError, ValueError, RuntimeError):
             byte_issues.add("invalid_csv_data_root")
-    for path in paths:
-        try:
-            with path.open("rb") as handle:
-                raw = handle.read(TRACE_SEGMENT_BYTE_LIMIT + 1)
-        except OSError:
-            issues.add("trace_read_error")
-            continue
+    segment_count = sum(path.suffix.lower() != ".tracepack" for path in paths)
+    for path, raw in _iter_csv_trace_payloads(paths, issues):
+        if path.suffix.lower() == ".tracepack":
+            segment_count += 1
         if len(raw) > TRACE_SEGMENT_BYTE_LIMIT:
             issues.add("segment_byte_limit")
             continue
@@ -881,6 +919,9 @@ def _validate_csv_trace(paths: Sequence[Path], database: sqlite3.Connection, dat
                     raise ValueError("Invalid trace record")
             except (ValueError, RecursionError):
                 issues.add("invalid_trace_record")
+                continue
+            if "kind" not in record and header_fields <= record.keys():
+                issues.add("unexpected_trace_segment_header")
                 continue
             records += 1
             issues.update(_index_admission(database, record, header.get("producer_instance_id")))
@@ -1001,10 +1042,10 @@ def _validate_csv_trace(paths: Sequence[Path], database: sqlite3.Connection, dat
             "csv_integrity_scope": "CSV_CURRENT_PRODUCER_OWNED_RANGES",
             "csv_integrity_status": csv_integrity_status, "csv_integrity_issues": sorted(csv_integrity_issues),
             "status": "INCOMPLETE" if incomplete else "NOT_EVALUATED",
-            "issues": sorted(issues), "segment_count": len(paths), "record_count": records,
+            "issues": sorted(issues), "segment_count": segment_count, "record_count": records,
             "admission_summary_count": summaries, "admission_totals": totals, "data_integrity_status": "NOT_EVALUATED",
             "csv_settings_identity": csv_settings_identity,
-            "runtime_closeout_status": ("INCOMPLETE" if closeout_issues else "VERIFIED"
+            "runtime_closeout_status": ("INCOMPLETE" if closeout_issues or "container_changed_during_read" in issues else "VERIFIED"
                                         if closeout_evaluated and summaries == 1 else "NOT_EVALUATED"),
             "checked_csv_rows": checked_rows,
             "checked_csv_files": checked_files,

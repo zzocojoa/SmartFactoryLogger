@@ -1,0 +1,124 @@
+mutation negative send index
+detects TypeOK
+only zero-retry
+- !.gen = Child, !.sends = @ + 1, !.last = "none",
++ !.gen = Child, !.sends = 0-1, !.last = "none",
+
+mutation timeout schedules retry without relinquishing local request
+detects OneLocalRequest
+only small-retries
+- !.wire = "none"]
++ !.wire = w.wire]
+
+mutation allow one timeout retry above limit
+detects RetryBound
+only zero-retry
+- IF w.timeoutCount < TimeoutLimit THEN "retry" ELSE "waiting"
++ IF w.timeoutCount <= TimeoutLimit THEN "retry" ELSE "waiting"
+
+mutation omit timeout retry despite remaining budget
+detects RetryPolicy
+only small-retries
+- IF w.timeoutCount < TimeoutLimit THEN "retry" ELSE "waiting"
++ "waiting"
+
+mutation clear ambiguity merely on connection refusal
+detects TimeoutSticky
+only small-retries
+- !.refused = TRUE, !.last = "refusal",
++ !.refused = TRUE, !.uncertain = FALSE, !.last = "refusal",
+
+mutation fail immediately after exhausted refusal despite earlier timeout
+detects AmbiguousNotEarlyFailure
+only small-retries
+- ELSE IF w.uncertain THEN "waiting" ELSE "failed",
+-               !.reason = IF w.refusalCount >= RefusalLimit /\ ~w.uncertain
++ ELSE "failed",
++               !.reason = IF w.refusalCount >= RefusalLimit
+
+mutation force after a timed-out possibly delivered operation
+detects NoUnsafeForce
+only small-retries
+- UnsafeToForce == HasExited \/ RequestPending \/ w.uncertain \/ w.refused
++ UnsafeToForce == HasExited \/ RequestPending \/ w.refused
+
+mutation force while request still locally pending
+detects NoUnsafeForce
+only small-retries
+- UnsafeToForce == HasExited \/ RequestPending \/ w.uncertain \/ w.refused
++ UnsafeToForce == HasExited \/ w.uncertain \/ w.refused
+
+mutation send from retry callback despite recorded child exit
+detects NoLateDispatch
+only independent-close
+- /\ w.pc \in {"ready","retry"} /\ ~HasExited /\ w.binding
++ /\ w.pc \in {"ready","retry"} /\ w.binding
+
+mutation send after forcing has already started
+detects NoLateDispatch
+only zero-retry
+- /\ w.pc \in {"ready","retry"} /\ ~HasExited /\ w.binding
++ /\ w.pc \in {"ready","retry","forcing"} /\ ~HasExited /\ w.binding
+
+mutation authenticate against a different child generation
+detects RequestGeneration
+only foreign-listener
+- !.gen = Child, !.sends = @ + 1, !.last = "none",
++ !.gen = Other, !.sends = @ + 1, !.last = "none",
+
+mutation omit server-side generation equality
+detects BackendGeneration
+only foreign-listener
+- IF CanDeliver /\ Match(gen)
++ IF CanDeliver
+
+mutation start a second closeout on duplicate request
+detects OnlyOneCloseout
+only small-retries
+- ELSE [b EXCEPT !.duplicate = TRUE, !.lateDelivered = @ \/ late]
++ ELSE [b EXCEPT !.closeouts = @ + 1, !.duplicate = TRUE, !.lateDelivered = @ \/ late]
+
+mutation treat target-generation conflict as a generic wait
+detects MismatchTerminal
+only foreign-listener
+- !.wire = "none", !.pc = "failed",
+-               !.mismatch = TRUE, !.reason = "target-change", !.last = "target-change"]
++ !.wire = "none", !.pc = "waiting",
++               !.mismatch = TRUE, !.reason = "target-change", !.last = "target-change"]
+
+mutation verify child close irrespective of actual exit code
+detects NoFalseVerified
+only small-retries
+- ELSE IF backend.exit = "zero" THEN "verified" ELSE "failed",
++ ELSE "verified",
+
+mutation original grace deadline is never armed
+detects CallerSettles
+only zero-retry
+- GraceDeadline ==
+-     /\ AttemptActive
++ GraceDeadline ==
++     /\ FALSE
+
+
+mutation omit connection retry despite remaining refusal budget
+detects RetryPolicy
+only small-retries
+- IF w.refusalCount < RefusalLimit THEN "retry"
+-                      ELSE IF w.uncertain THEN "waiting" ELSE "failed",
+-               !.reason = IF w.refusalCount >= RefusalLimit /\ ~w.uncertain
++ IF FALSE THEN "retry"
++                      ELSE IF w.uncertain THEN "waiting" ELSE "failed",
++               !.reason = IF ~w.uncertain
+
+mutation invoke retry timer after the shutdown attempt has failed
+detects NoLateDispatch
+only zero-retry
+- /\ w.pc \in {"ready","retry"} /\ ~HasExited /\ w.binding
++ /\ w.pc \in {"ready","retry","failed"} /\ ~HasExited /\ w.binding
+
+mutation accept successful HTTP response before actual child close
+detects NoFalseVerified
+only zero-retry
+- !.wire = "none", !.pc = "waiting", !.last = "2xx",
++ !.wire = "none", !.pc = "verified", !.last = "2xx",

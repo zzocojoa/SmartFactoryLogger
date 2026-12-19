@@ -154,6 +154,7 @@ test('backend graceful-shutdown client sends the authenticated closeout request'
   const phases = [];
   const resultPromise = shutdownWith(harness, {
     onPhase: (phase) => phases.push(phase),
+    generationId: 'generation-one',
   });
   const response = harness.respond(202);
   response.emit('end');
@@ -165,6 +166,8 @@ test('backend graceful-shutdown client sends the authenticated closeout request'
   assert.equal(harness.request.options.path, '/api/control/shutdown');
   assert.equal(harness.request.options.method, 'POST');
   assert.equal(harness.request.options.headers['X-SFL-Control-Token'], 'test-control-token');
+  assert.equal(harness.request.options.headers['X-SFL-Backend-Generation'], 'generation-one');
+  assert.equal(harness.request.options.agent, false);
   assert.deepEqual(JSON.parse(harness.request.body), { reason: 'electron_exit' });
   assert.equal(response.resumed, true);
   assert.deepEqual(phases, [
@@ -254,6 +257,15 @@ test('backend health client fails closed on HTTP, timeout, socket, and premature
   }
 });
 
+test('shutdown wall-clock deadline also expires before socket establishment', async () => {
+  const harness = createRequestHarness();
+  await assert.rejects(shutdownWith(harness, { timeoutMs: 20 }), {code:'SFL_SHUTDOWN_TIMEOUT'});
+  const replacement = createRequestHarness();
+  const pending = shutdownWith(replacement);
+  replacement.respond(409).emit('end');
+  await assert.rejects(pending, {code:'SFL_SHUTDOWN_TARGET_CHANGED'});
+});
+
 test('backend graceful-shutdown client rejects HTTP, timeout, and socket failures', async () => {
   const httpHarness = createRequestHarness();
   const httpPromise = shutdownWith(httpHarness);
@@ -264,7 +276,7 @@ test('backend graceful-shutdown client rejects HTTP, timeout, and socket failure
   const timeoutHarness = createRequestHarness();
   const timeoutPromise = shutdownWith(timeoutHarness);
   timeoutHarness.request.timeoutCallback();
-  await assert.rejects(timeoutPromise, /timed out/);
+  await assert.rejects(timeoutPromise, {code:'SFL_SHUTDOWN_TIMEOUT'});
 
   const errorHarness = createRequestHarness();
   const errorPromise = shutdownWith(errorHarness);
@@ -358,6 +370,112 @@ test('authenticated shutdown request completes the process lifecycle without for
     token: 'integration-control-token',
     body: { reason: 'electron_exit' },
   });
+});
+
+test('a shutdown whose first HTTP response never arrives is retried and closes normally', async (t) => {
+  const child = new EventEmitter();
+  child.pid = 4321;
+  child.exitCode = null;
+  child.signalCode = null;
+  let requests = 0;
+  const server = http.createServer((request, response) => {
+    request.resume();
+    request.on('end', () => {
+      requests += 1;
+      assert.equal(request.headers['x-sfl-control-token'], 'retry-control-token');
+      if (requests === 1) return;
+      response.writeHead(200);
+      response.end();
+      setImmediate(() => {
+        child.exitCode = 0;
+        child.emit('close', 0, null);
+      });
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    return new Promise((resolve) => server.close(resolve));
+  });
+  const result = await stopProcessTree(child, {
+    killTree: (_pid, _signal, callback) => {
+      child.signalCode = 'SIGKILL';
+      callback(null);
+      child.emit('close', null, 'SIGKILL');
+    },
+    requestGracefulStop: () => requestBackendGracefulShutdown({
+      controlToken: 'retry-control-token',
+      port: server.address().port,
+      reason: 'electron_exit',
+      timeoutMs: 60,
+    }),
+    graceMs: 2_500,
+  });
+  assert.equal(result.forced, false);
+  assert.equal(result.exitCode, 0);
+  assert.equal(requests, 2);
+});
+
+test('shutdown reaches an authenticated listener that opens after the first refusal', async (t) => {
+  const child = new EventEmitter();
+  child.pid = 4321;
+  child.exitCode = null;
+  child.signalCode = null;
+  const reserve = http.createServer();
+  await new Promise((resolve) => reserve.listen(0, '127.0.0.1', resolve));
+  const { port } = reserve.address();
+  await new Promise((resolve) => reserve.close(resolve));
+
+  const received = [];
+  let refused = 0;
+  let forced = 0;
+  const server = http.createServer((request, response) => {
+    received.push([request.method, request.url, request.headers['x-sfl-control-token']]);
+    request.resume();
+    request.on('end', () => {
+      response.writeHead(200);
+      response.end();
+      setImmediate(() => {
+        child.exitCode = 0;
+        child.emit('close', 0, null);
+      });
+    });
+  });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const result = await stopProcessTree(child, {
+    requestGracefulStop: async () => {
+      try {
+        await requestBackendGracefulShutdown({
+          controlToken: 'integration-control-token',
+          port,
+          reason: 'electron_exit',
+          timeoutMs: 500,
+        });
+      } catch (error) {
+        if (error.code === 'ECONNREFUSED' && ++refused === 1) {
+          await new Promise((resolve, reject) => {
+            server.once('error', reject);
+            server.listen(port, '127.0.0.1', resolve);
+          });
+        }
+        throw error;
+      }
+    },
+    killTree: (_pid, signal, callback) => {
+      forced += 1;
+      callback(null);
+      child.signalCode = signal;
+      child.emit('close', null, signal);
+    },
+    graceMs: 4_000,
+  });
+
+  assert.equal(refused, 1);
+  assert.equal(result.forced, false);
+  assert.equal(result.exitCode, 0);
+  assert.equal(forced, 0);
+  assert.deepEqual(received, [['POST', '/api/control/shutdown', 'integration-control-token']]);
 });
 
 test('Electron before-quit delegates shutdown transport to the tested control client', () => {

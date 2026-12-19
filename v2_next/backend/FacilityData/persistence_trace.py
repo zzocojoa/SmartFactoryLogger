@@ -15,6 +15,9 @@ from backend.FacilityData.persistence_payload import PayloadBudgetExceeded, enco
 from backend.FacilityData.freshness import clock_domain_id
 from backend.FacilityData.spot_image_fact import _probe_storage_directory
 from backend.FacilityData.persistence_pressure import StoragePressureSample
+from backend.Observability.persistence_timing import (
+    active_persistence_timing, end_temperature_stage, start_temperature_stage,
+)
 
 TRACE_SEGMENT_RECORD_LIMIT = 1000
 TRACE_PENDING_SEGMENT_LIMIT = 2
@@ -24,6 +27,26 @@ TRACE_READBACK_BYTES = 4096
 TRACE_FLUSH_INTERVAL_SEC = 1.0
 TRACE_PROBE_WORKSPACE_BYTES = 128
 ADMISSION_REJECTION_RANGE_LIMIT = 4096
+
+
+def create_persistence_trace_writer(root: Path, producer_id: str, *, stream: str,
+                                    config_generation: int | None = None,
+                                    application_scope: bool = False) -> PersistenceTraceWriter:
+    """Select the app's trace format at the start of an independently owned run."""
+    mode = os.environ.get("SFL_PERSISTENCE_TRACE_FORMAT", "legacy-v1")
+    if mode == "legacy-v1":
+        return PersistenceTraceWriter(root, producer_id, config_generation=config_generation)
+    if mode != "container-v2":
+        raise ValueError("Unsupported SFL_PERSISTENCE_TRACE_FORMAT")
+    from scripts.persistence_trace_container import TraceContainerWriter
+    trace_base = None
+    if application_scope:
+        trace_base = root.parent if stream == "csv" else root.parent.parent
+        root = trace_base / "container-v2" / stream / root.name
+    return TraceContainerWriter(root, producer_id, config_generation=config_generation,
+                                retain_open_handle=True, coalesce_small_frames=stream == "temperature",
+                                defer_owner=True, durable_receipts=True,
+                                recovery_base=trace_base, recovery_stream=stream)
 
 
 @dataclass(frozen=True)
@@ -117,6 +140,22 @@ class AdmissionRejectionLedger:
             self._claimed = self._ranges.popleft()
         return self._claimed
 
+    def claim_matching_range(self, status: str, reason: str) -> AdmissionRejectionRange | None:
+        if self._claimed is not None or not self._ranges:
+            return None
+        first = self._ranges[0]
+        if first.status != status or first.reason != reason:
+            return None
+        return self.claim_range()
+
+    def has_incompatible_ranges(self, status: str, reason: str) -> bool:
+        if self._claimed is not None and (self._claimed.status != status or self._claimed.reason != reason):
+            return True
+        return any(item.status != status or item.reason != reason for item in self._ranges)
+
+    def has_staged_ranges(self) -> bool:
+        return bool(self._staged)
+
     def acknowledge_range(self, claimed: AdmissionRejectionRange) -> None:
         if claimed is None or claimed is not self._claimed:
             raise ValueError("Only the currently claimed rejection range may be acknowledged")
@@ -163,6 +202,8 @@ class _TraceSegment:
 
 
 class PersistenceTraceWriter:
+    format_name = "legacy-v1"
+
     def __init__(self, root: Path, producer_id: str, *, clock: Callable[[], float] = time.monotonic,
                  config_generation: int | None = None):
         self.root = root
@@ -199,6 +240,16 @@ class PersistenceTraceWriter:
         self._processing_due_monotonic: float | None = None
         self._blocked_workspace_bytes = 0
         self._last_error: str | None = None
+
+    def seal(self) -> bool:
+        """V1 publishes each segment independently; closure only checks the drain."""
+        with self._writer_lock, self._lock:
+            return (not self._segments and not self._manual_recovery_required
+                    and self._uncertain_access_handle is None)
+
+    def release_resources(self) -> bool:
+        """V1 does not keep a normal publication handle open between segments."""
+        return True
 
     def append(self, record: Mapping[str, Any]) -> int | None:
         with self._lock:
@@ -291,10 +342,12 @@ class PersistenceTraceWriter:
 
     @staticmethod
     def _file_identity(path: Path) -> tuple[int, int, int, int]:
+        stage = start_temperature_stage()
         try:
             info = path.lstat()
         except FileNotFoundError as exc:
             raise _TraceContentUncertain("trace_publication_missing") from exc
+        end_temperature_stage(stage, "path_identity")
         if not stat.S_ISREG(info.st_mode) or not info.st_ino:
             raise _TraceContentUncertain("trace_publication_identity_unavailable")
         return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
@@ -354,6 +407,19 @@ class PersistenceTraceWriter:
 
     def probe_storage(self) -> None:
         """Owner-only idle destination check; pending publications take priority."""
+        # A pending startup record prevents the directory probe. Verify that
+        # first publication now instead of waiting for the batching interval.
+        # Advance only its deadline: the normal writer still owns retry,
+        # readback and commit, even if another flush wins the writer lock.
+        with self._lock:
+            publish_first = (self._current_storage_availability == "unknown"
+                             and bool(self._segments) and self._segments[0].sequence == 1
+                             and not self._manual_recovery_required)
+            if publish_first:
+                self._segments[0].flush_due_monotonic = min(self._segments[0].flush_due_monotonic, self.clock())
+        if publish_first:
+            self.flush()
+            return
         with self._writer_lock:
             with self._lock:
                 if (self._manual_recovery_required or self._segments
@@ -401,7 +467,12 @@ class PersistenceTraceWriter:
                 self._next_probe_monotonic = checked + self._probe_retry_delay_seconds
 
     def flush(self, *, force: bool = False) -> bool:
+        timing = active_persistence_timing()
+        started = time.perf_counter_ns() if timing is not None else 0
+        temperature_enabled = timing is not None and timing.temperature_enabled(self.root)
+        temperature_detail = None
         with self._writer_lock:
+            writer_acquired = time.perf_counter_ns() if temperature_enabled else 0
             with self._lock:
                 if self._manual_recovery_required:
                     return False
@@ -424,7 +495,12 @@ class PersistenceTraceWriter:
                 self._processing_oldest_monotonic = segment.created_monotonic
                 self._processing_due_monotonic = segment.flush_due_monotonic
             try:
+                if temperature_enabled:
+                    temperature_detail = timing.begin_temperature(self.root, segment.sequence, writer_acquired)
                 publication = self._publish(segment)
+                published = time.perf_counter_ns() if timing is not None else 0
+                self._confirm_publication(segment, publication)
+                confirmed = time.perf_counter_ns() if timing is not None else 0
             except OSError as exc:
                 with self._lock:
                     self._failure_count += 1
@@ -444,6 +520,8 @@ class PersistenceTraceWriter:
                         self._next_retry_monotonic = self._availability_checked_monotonic + self._retry_delay_seconds
                 return False
             finally:
+                if temperature_enabled:
+                    timing.end_temperature()
                 with self._lock:
                     self._processing_bytes = 0
                     self._processing_oldest_monotonic = None
@@ -460,13 +538,20 @@ class PersistenceTraceWriter:
                 self._probe_failed = False
                 self._probe_retry_delay_seconds = 1.0
                 self._next_probe_monotonic = self._availability_checked_monotonic + 1.0
-                self._committed_sequence = segment.sequence
+                committed_sequence = segment.sequence
+                self._committed_sequence = committed_sequence
                 self._segments.popleft()
                 del segment  # Drop encoded bytes before another producer reuses their budget.
                 available = TRACE_PENDING_BYTE_LIMIT - sum(item.size for item in self._segments) - TRACE_READBACK_BYTES
                 if self._blocked_workspace_bytes <= available:
                     self._blocked_workspace_bytes = 0
-                return True
+        if timing is not None:
+            timing.commit(self.root, committed_sequence, started, published, confirmed, temperature_detail)
+        return True
+
+    def _confirm_publication(self, segment: _TraceSegment,
+                             publication: tuple[Path, tuple[int, int, int, int]]) -> None:
+        """Finish any additional confirmation before exposing the committed sequence."""
 
     def storage_pressure_sample(self, *, enabled: bool = True, writer_alive: bool = True) -> StoragePressureSample:
         state = self.snapshot()
@@ -505,7 +590,8 @@ class PersistenceTraceWriter:
                     admission_blocked_reason = "trace_segments_full"
             if self._manual_recovery_required:
                 admission_blocked_reason = "trace_manual_recovery"
-            return {"pending_records": sum(len(segment.records) for segment in self._segments),
+            return {"trace_format": self.format_name,
+                    "pending_records": sum(len(segment.records) for segment in self._segments),
                     "oldest_pending_monotonic": self._segments[0].created_monotonic if self._segments else None,
                     "stage_due_monotonic": min((segment.flush_due_monotonic for segment in self._segments), default=None),
                     "clock_domain": clock_domain_id(),

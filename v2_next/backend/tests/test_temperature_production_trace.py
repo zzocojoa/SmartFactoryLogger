@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import tempfile
 import threading
@@ -61,6 +62,39 @@ class TemperatureProductionRecorderTests(unittest.TestCase):
             ranges = [row for row in records if row.get('kind') == 'temperature_disposition_range']
             self.assertEqual({(row['first_producer_seq'], row['last_producer_seq'], row['status']) for row in ranges},
                              {(1, 1, 'DISABLED'), (3, 3, 'REJECTED_CLOSED')})
+
+    def test_application_container_scope_seals_before_successful_close(self):
+        from scripts.persistence_trace_container import iter_sealed_frames
+        with tempfile.TemporaryDirectory() as folder, patch.dict(
+                os.environ, {'SFL_PERSISTENCE_TRACE_FORMAT': 'container-v2'}):
+            recorder = self.make_recorder(Path(folder))
+            for sequence in (1, 2):
+                recorder.note_produced(sequence)
+                self.assertEqual(recorder.prepare(sequence, None, self.identity(sequence)).result.status, 'DISABLED')
+            self.assertTrue(recorder.close(3))
+            self.assertEqual(recorder.snapshot()['trace']['trace_format'], 'container-v2')
+            self.assertEqual(list(recorder.trace_root.glob('*.open')), [])
+            self.assertFalse((recorder.trace_root/'.container-owner').exists())
+            records = [json.loads(line) for path in sorted(recorder.trace_root.glob('*.tracepack'))
+                       for _, payload in iter_sealed_frames(path) for line in payload.splitlines()[1:]]
+            summary, = [row for row in records if row['kind'] == 'temperature_producer_summary']
+            self.assertEqual(summary['produced_count'], 2)
+            self.assertEqual(summary['committed_exclusion_count'], 2)
+
+    def test_application_container_seal_failure_never_reports_terminal_success(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict(
+                os.environ, {'SFL_PERSISTENCE_TRACE_FORMAT': 'container-v2'}):
+            recorder = self.make_recorder(Path(folder))
+            recorder.note_produced(1)
+            recorder.prepare(1, None, self.identity(1))
+            with patch.object(recorder._trace, '_seal_file', side_effect=OSError('synthetic seal failure')):
+                self.assertFalse(recorder.close(3))
+            state = recorder.snapshot()
+            self.assertTrue(state['writer_failed'] and state['trace']['manual_recovery_required'])
+            self.assertFalse(state['terminal_evidence_committed'] or state['evidence_complete'])
+            self.assertFalse(state['writer_alive'])
+            self.assertEqual(len(list(recorder.trace_root.glob('*.open'))), 1)
+            self.assertTrue((recorder.trace_root/'.container-owner').exists())
 
     def test_unbound_production_cannot_close_and_late_binding_still_finishes(self):
         with tempfile.TemporaryDirectory() as folder:

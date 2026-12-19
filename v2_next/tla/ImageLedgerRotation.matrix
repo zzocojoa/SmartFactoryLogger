@@ -1,0 +1,34 @@
+spec ImageLedgerRotation.tla
+check INVARIANTS TypeOK UniqueRows SealedUnchanged NoUnaccountedRows Capacity CatalogConsistent AckIsDurable SealAfterAck NoEmptyRotation DatesMonotonic ReplayNeverRotates RejectOversizeBeforeWrites OriginalRetained NoFalseClose
+check PROPERTIES WaitReturns OwnerReturns
+reach EmptyClose | empty
+reach OutputTransferredNotAcked | both-five
+reach WaitForAck | both-five
+reach TimeoutBeforeSeal | both-five
+reach ExactFull | both-five
+reach BothBoundaries | both-five
+reach DateOnly | date-five
+reach SizeOnly | size-three
+reach RetagEmpty | empty-date
+reach ReplayBoundary | both-five
+reach ClockReversal | both-five
+reach CrashBeforeHeader | both-five
+reach CrashAfterHeader | both-five
+reach CrashAfterRegistration | both-five
+reach RecoveryWithoutHeader | both-five
+reach RecoveryWithHeader | both-five
+reach RecoveryWithReceipt | both-five
+reach UncertainFailure | partial-one
+reach OversizeRejected | oversized
+run empty | Items=0 Limit=4 HeaderBytes=1 StartUsed=1 Profile="normal" FailAt={}
+run one | Items=1 Limit=4 HeaderBytes=1 StartUsed=1 Profile="normal" FailAt={}
+run both-five | Items=5 Limit=4 HeaderBytes=1 StartUsed=1 Profile="normal" FailAt={}
+run date-five | Items=5 Limit=8 HeaderBytes=1 StartUsed=1 Profile="normal" FailAt={}
+run size-three | Items=3 Limit=3 HeaderBytes=1 StartUsed=1 Profile="normal" FailAt={}
+run empty-date | Items=1 Limit=4 HeaderBytes=1 StartUsed=1 Profile="empty-date" FailAt={}
+run oversized | Items=1 Limit=4 HeaderBytes=1 StartUsed=1 Profile="oversize" FailAt={}
+run partial-one | Items=1 Limit=4 HeaderBytes=1 StartUsed=1 Profile="normal" FailAt={1}
+run legacy-mega | Items=3 Limit=4 HeaderBytes=1 StartUsed=8 Profile="normal" FailAt={}
+run real-cap-five | Items=5 Limit=33554432 HeaderBytes=512 StartUsed=33553920 Profile="physical" FailAt={}
+
+run backward-size-five | Items=5 Limit=3 HeaderBytes=1 StartUsed=1 Profile="backward-size" FailAt={}

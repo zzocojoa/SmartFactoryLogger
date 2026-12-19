@@ -1,0 +1,41 @@
+mutation force solely because a later acquisition is unresolved
+detects NoUnnecessaryEarlyCommit
+only healthy
+- Force == RequiredForce
++ Force == RequiredForce \/ s.ticket="unresolved"
+
+mutation acknowledge head without data and confirmation
+detects AckAfterDurability
+only healthy
+-          /\ s'=[s EXCEPT !.phase="writing", !.receiptIncluded=(s.receipt="published"),
++          /\ s'=[s EXCEPT !.phase="acknowledged", !.receiptIncluded=(s.receipt="published"),
+
+mutation acknowledge output not included in this frame
+detects ReceiptForExactFrame
+only healthy
+-        /\ s'=[s EXCEPT !.phase="acknowledged", !.receiptAck=s.receiptIncluded]
++        /\ s'=[s EXCEPT !.phase="acknowledged", !.receiptAck=TRUE]
+
+mutation report clean close before outstanding acquisition settles
+detects CleanTruth
+only healthy
+- CleanClose == /\ s.frozen /\ s.phase="acknowledged" /\ s.ticket#"unresolved"
++ CleanClose == /\ s.frozen /\ s.phase="acknowledged"
+
+mutation make normal deadline unable to start publication
+detects DueProgress
+only healthy
+- Start == /\ s.phase="staged" /\ ~s.retryPending /\ ~s.manual /\ (s.due \/ Force)
++ Start == /\ s.phase="staged" /\ ~s.retryPending /\ ~s.manual /\ Force
+
+mutation reset head deadline when next output accepted
+detects NoHeadDeadlineReset
+only healthy
+-           /\ s'=[s EXCEPT !.ticket="accepted", !.outputs=[sink \in Sinks |-> "pending"]]
++           /\ s'=[s EXCEPT !.ticket="accepted", !.outputs=[sink \in Sinks |-> "pending"], !.due=FALSE]
+
+mutation record an invalid acquisition disposition
+detects TypeOK
+only healthy
+- SettleExcluded == /\ s.ticket="unresolved" /\ s'=[s EXCEPT !.ticket="excluded"]
++ SettleExcluded == /\ s.ticket="unresolved" /\ s'=[s EXCEPT !.ticket="invalid"]

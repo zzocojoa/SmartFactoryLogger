@@ -306,7 +306,7 @@ class CsvInputTests(unittest.TestCase):
             self.assertEqual(ctx.receipt['input_binding_status'], 'FAIL')
 
     def test_image_ledger_limit_does_not_expand_other_input_limits(self):
-        for role, size in (('v2', 2 * 1024**3 + 1), ('image', 4 * 1024**3 + 1)):
+        for role, size in (('v2', 2 * 1024**3 + 1), ('image', 8 * 1024**3 + 1)):
             folder, data, roles = self.prepare(role)
             expected = {name: fact(data / name) for name in roles.values()}
             expected[roles[role]]['bytes'] = size

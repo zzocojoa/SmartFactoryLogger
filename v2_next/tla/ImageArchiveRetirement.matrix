@@ -1,0 +1,48 @@
+spec ImageArchiveRetirement.tla
+check INVARIANTS TypeOK LeaseOwnership QualityLeaseHeld PendingEvidence DeletionAuthorized NoUnaccountedRemoval OneDisposition RetirementConfirmed AbortPreservesSource RuntimeMetadataGate ReplayExactOriginal NoReplayAppend
+check PROPERTIES RetireCompletes RecoverCompletes LiveCompletes
+reach PendingWithSource | retire-good
+reach ArmedBeforeClose | retire-good
+reach AbortedPendingPresent | retire-good
+reach AbortedPendingAbsent | retire-good
+reach RetiredSuccessfully | retire-good
+reach RecoveryPreserves | recover-present
+reach RecoveryConfirms | recover-absent
+reach RecoveryAfterProtected | recover-protected-later
+reach RecoveryRejectedPending | recover-bad-marker
+reach LiveBlocksRetirement | integrated
+reach PendingBlocksLive | live-pending
+reach NativeMissingRejected | live-missing
+reach ReplayConfirmed | live-archive-pinned
+reach DamageAfterMaterialize | live-archive-unpinned
+reach LiveAbandoned | live-archive-pinned
+reach QualityProtectedRejected | retire-protected
+
+run retire-good | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run retire-protected | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=FALSE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run retire-unapproved | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=FALSE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run retire-tool-missing | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=FALSE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run retire-open-source | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=FALSE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run retire-copy-busy | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=TRUE
+run retire-source-changed | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=FALSE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run retire-corrupt-bytes | Mode="retire" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=FALSE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-present | Mode="recover" InitialMarker="pending" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-absent | Mode="recover" InitialMarker="pending" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-bad-marker | Mode="recover" InitialMarker="pending" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=FALSE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-damaged | Mode="recover" InitialMarker="pending" InitialSource=FALSE SourceSame=TRUE InitialArchive=FALSE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-source-changed | Mode="recover" InitialMarker="pending" InitialSource=TRUE SourceSame=FALSE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-approval-mismatch | Mode="recover" InitialMarker="pending" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=FALSE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-no-tool | Mode="recover" InitialMarker="pending" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=FALSE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run recover-protected-later | Mode="recover" InitialMarker="pending" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=FALSE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-pending | Mode="live" InitialMarker="pending" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-pending-absent | Mode="live" InitialMarker="pending" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-missing | Mode="live" InitialMarker="none" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-native | Mode="live" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-archive-pinned | Mode="live" InitialMarker="retired" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-archive-unpinned | Mode="live" InitialMarker="retired" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=FALSE CopyBusy=FALSE
+run live-wrong-row | Mode="live" InitialMarker="retired" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=FALSE LivePins=TRUE CopyBusy=FALSE
+run live-bad-bytes | Mode="live" InitialMarker="retired" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=FALSE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-double | Mode="live" InitialMarker="retired" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-invalid-marker | Mode="live" InitialMarker="retired" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=FALSE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run live-no-tool | Mode="live" InitialMarker="retired" InitialSource=FALSE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=FALSE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE
+run integrated | Mode="all" InitialMarker="none" InitialSource=TRUE SourceSame=TRUE InitialArchive=TRUE MarkerValid=TRUE Approved=TRUE Eligible=TRUE InitialQuality=TRUE SourceClosed=TRUE ToolReady=TRUE BytesValid=TRUE ExactRow=TRUE LivePins=TRUE CopyBusy=FALSE

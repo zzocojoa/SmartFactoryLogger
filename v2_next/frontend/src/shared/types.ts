@@ -209,6 +209,8 @@ export interface StoragePersistenceStatus {
   pressure_state: 'NORMAL' | 'PRESSURED' | 'PERSISTENCE_BLOCKED' | null;
   sample_age_seconds: number | null;
   pending_recovery: number | null;
+  image_manifest_pending?: boolean | null;
+  image_manual_recovery_required?: boolean | null;
   destinations: StorageDestinationStatus[];
   historical_integrity: {
     scope: 'runtime_failure_counters';

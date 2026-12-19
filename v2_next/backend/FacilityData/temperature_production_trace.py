@@ -16,7 +16,7 @@ from uuid import uuid4
 from backend.FacilityData.persistence_identity import temperature_persistence_identity
 from backend.FacilityData.persistence_pressure import StoragePressureSample
 from backend.FacilityData.persistence_trace import (
-    AdmissionRejectionRange, PersistenceTraceWriter,
+    AdmissionRejectionRange, create_persistence_trace_writer,
     TRACE_FLUSH_INTERVAL_SEC, TRACE_SEGMENT_RECORD_LIMIT,
 )
 from backend.FacilityData.spot_observation_queue import FactAdmissionBinding, FactAdmissionResult
@@ -52,7 +52,9 @@ class TemperatureProductionRecorder:
         self.trace_root = root / '.sfl_trace' / self._stream_name / self.scope_id
         # This generation identifies the fixed run trace anchor, not the data
         # destination generation captured separately for each production ID.
-        self._trace = PersistenceTraceWriter(self.trace_root, producer_id, config_generation=0)
+        self._trace = create_persistence_trace_writer(self.trace_root, producer_id, stream=self._stream_name,
+                                                     config_generation=0, application_scope=True)
+        self.trace_root = self._trace.root
         self._state_lock = threading.Lock()
         self._append_lock = threading.Lock()
         self._wake = threading.Event()
@@ -241,6 +243,15 @@ class TemperatureProductionRecorder:
             self._claim_token = None
             self._claimed = None
 
+    def _append_disposition_range(self, item: AdmissionRejectionRange) -> int | None:
+        with self._append_lock:
+            return self._trace.append({
+                'kind': f'{self._stream_name}_disposition_range', 'scope_id': self.scope_id,
+                'first_producer_seq': item.first_sequence, 'last_producer_seq': item.last_sequence,
+                'status': item.status, 'reason': item.reason,
+                'config_generation': item.config_generation or None,
+            })
+
     def _turn(self) -> bool:
         for _ in range(TRACE_SEGMENT_RECORD_LIMIT):
             self._acknowledge()
@@ -254,14 +265,7 @@ class TemperatureProductionRecorder:
                 self._claimed = self._ledger.claim_range()
             if self._claimed is not None:
                 if self._claim_token is None:
-                    item = self._claimed
-                    with self._append_lock:
-                        self._claim_token = self._trace.append({
-                            'kind': f'{self._stream_name}_disposition_range', 'scope_id': self.scope_id,
-                            'first_producer_seq': item.first_sequence, 'last_producer_seq': item.last_sequence,
-                            'status': item.status, 'reason': item.reason,
-                            'config_generation': item.config_generation or None,
-                        })
+                    self._claim_token = self._append_disposition_range(self._claimed)
                 # Flush existing capacity even when append failed. The same
                 # claim stays owned until this writer commits its exact token.
                 self._trace.flush(force=True)
@@ -300,6 +304,12 @@ class TemperatureProductionRecorder:
                 self._trace.flush(force=True)
                 trace = self._trace.snapshot()
                 if self._summary_token is not None and trace['committed_segment_seq'] >= self._summary_token:
+                    if not self._trace.seal():
+                        if self._required_outputs is not None:
+                            self._required_outputs.fail()
+                        with self._state_lock:
+                            self._writer_failed = True
+                        return True
                     with self._state_lock:
                         self._terminal_evidence_committed = True
                         self._evidence_complete = not state['details_incomplete'] and not trace['incomplete']
@@ -334,4 +344,14 @@ class TemperatureProductionRecorder:
             with self._state_lock:
                 self._writer_failed = True
         finally:
-            self._finished.set()
+            released = False
+            try:
+                released = self._trace.release_resources()
+            finally:
+                if not released:
+                    with self._state_lock:
+                        self._writer_failed = True
+                        self._evidence_complete = False
+                        if self._required_outputs is not None:
+                            self._output_evidence_complete = False
+                self._finished.set()

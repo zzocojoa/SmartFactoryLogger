@@ -153,6 +153,38 @@ class ImageOutputEvidenceTests(unittest.TestCase):
         self.assertEqual(counts['image_fact']['RECOVERY_PENDING'], 1)
         self.assertFalse(self.publisher.snapshot()['all_outputs_committed'])
 
+    def test_closeout_wait_requests_trace_owner_and_requires_matching_ack(self):
+        result = self.result(self.accept())
+        self.assertTrue(self.publisher.publish(result))
+        self.publisher._wake.clear()
+        completed = threading.Event()
+        errors = []
+
+        def wait():
+            try:
+                self.publisher.wait_for_committed(result, 2.)
+            except Exception as error:
+                errors.append(error)
+            finally:
+                completed.set()
+
+        waiter = threading.Thread(target=wait)
+        waiter.start()
+        try:
+            self.assertTrue(self.publisher._wake.wait(1.))
+            self.assertTrue(self.publisher.commit_requested())
+            self.assertFalse(completed.is_set())
+            self.assertTrue(self.trace.flush(force=True))
+            self.assertFalse(completed.is_set())
+            self.publisher.acknowledge()
+            self.assertTrue(completed.wait(1.))
+            self.assertFalse(self.publisher.commit_requested())
+            self.assertEqual(errors, [])
+        finally:
+            self.publisher.fail()
+            waiter.join(3.)
+        self.assertFalse(waiter.is_alive())
+
     def test_partial_and_recovered_results_share_token_without_committing_jpeg_twice(self):
         intent = self.accept()
         partial = self.result(intent, 'RECOVERY_PENDING')

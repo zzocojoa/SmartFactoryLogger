@@ -1,0 +1,52 @@
+mutation increment the request count twice
+detects TypeOK
+only no-retry-boundary
+-             /\ attempts' = attempts + 1
++             /\ attempts' = attempts + 2
+
+mutation start a second request before the response
+detects OneRequestSlot
+only first-retry
+- MayDispatch == /\ (pc = "queued" \/ (pc = "retry" /\ retry))
++ MayDispatch == /\ (pc \in {"queued", "request"} \/ (pc = "retry" /\ retry))
+
+mutation force when the refused request was never accepted
+detects NoForceBeforeAcceptance
+only first-retry
+- GraceForce == /\ grace /\ accepted
++ GraceForce == /\ grace /\ (accepted \/ refused)
+
+mutation force after exit before close is delivered
+detects NoForceAfterExit
+only first-retry
+-               /\ child # "exited"
+-               /\ Settle("forced", "none")
++               /\ Settle("forced", "none")
+
+mutation allow retry after process exit before close delivery
+detects NoRequestsAfterExit
+only first-retry
+- MayDispatch == /\ (pc = "queued" \/ (pc = "retry" /\ retry))
+-                /\ child # "exited"
++ MayDispatch == /\ (pc = "queued" \/ (pc = "retry" /\ retry))
++                /\ child \in {"starting", "listening", "exited"}
+
+mutation leave a retry timer pending after lifecycle settlement
+detects SettledClearsTimers
+only first-retry
+-     /\ retry' = FALSE
+-     /\ grace' = FALSE
++     /\ retry' = retry
++     /\ grace' = FALSE
+
+mutation omit the scheduled retry after a refusal
+detects RetryWaitIsArmed
+only first-retry
+-             /\ retry' = TRUE
++             /\ retry' = FALSE
+
+mutation drop the deadline callback from the scheduler
+detects EventuallySettled
+only first-retry
+-         /\ WF_vars(Deadline) /\ WF_vars(Close)
++         /\ WF_vars(Close)

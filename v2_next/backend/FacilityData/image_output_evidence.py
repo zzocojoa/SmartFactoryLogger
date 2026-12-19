@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import deque
 import threading
+import time
 from typing import Any, Callable
 
 from backend.FacilityData.persistence_outcomes import CURRENT_OUTPUT_STATES, CURRENT_STATE_CONTRACT
@@ -172,6 +173,8 @@ class ImageOutputPublisher:
                  wake: threading.Event, scope_id: str) -> None:
         self._trace, self._append_lock, self._wake, self.scope_id = trace, append_lock, wake, scope_id
         self._lock = threading.RLock()
+        self._commit_changed = threading.Condition(self._lock)
+        self._commit_waiters = 0
         self._acks: deque[tuple[int, ImageOutputResult]] = deque()
         self._counts = {sink: dict.fromkeys(CURRENT_OUTPUT_STATES, 0) for sink in IMAGE_OUTPUT_SINKS}
         self._accepted = self._reported = self._open_sources = 0
@@ -246,6 +249,7 @@ class ImageOutputPublisher:
     def acknowledge(self) -> None:
         committed = self._trace.snapshot()['committed_segment_seq']
         with self._lock:
+            acknowledged = False
             while self._acks and self._acks[0][0] <= committed:
                 _, result = self._acks.popleft()
                 intent = result._intent
@@ -258,6 +262,39 @@ class ImageOutputPublisher:
                         self._counts[sink]['COMMITTED'] += 1
                         intent._states[sink] = 'COMMITTED'
                 result._acknowledged, result._record = True, None
+                acknowledged = True
+            if acknowledged:
+                self._commit_changed.notify_all()
+
+    def commit_requested(self) -> bool:
+        """An owner is waiting to hand off a physical image ledger part."""
+        with self._lock:
+            return self._commit_waiters > 0
+
+    def wait_for_committed(self, result: ImageOutputResult, timeout_sec: float) -> None:
+        """Wait outside the native/file locks for both original sink receipts."""
+        deadline = time.monotonic() + timeout_sec
+        with self._commit_changed:
+            self._commit_waiters += 1
+            try:
+                while True:
+                    intent = result._intent
+                    if intent._publisher is not self or not result._published or self._failed:
+                        raise RuntimeError('Image output evidence cannot be confirmed')
+                    if result._acknowledged:
+                        if (intent._versions == result._versions
+                                and all(state == 'COMMITTED' for state in intent._states.values())):
+                            return
+                        raise RuntimeError('Image output evidence is unresolved')
+                    if self._sealed:
+                        raise RuntimeError('Image output publisher closed before acknowledgement')
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise RuntimeError('Image output evidence acknowledgement timed out')
+                    self._wake.set()
+                    self._commit_changed.wait(remaining)
+            finally:
+                self._commit_waiters -= 1
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
@@ -280,7 +317,9 @@ class ImageOutputPublisher:
     def seal(self) -> None:
         with self._lock:
             self._sealed = True
+            self._commit_changed.notify_all()
 
     def fail(self) -> None:
         with self._lock:
             self._failed = True
+            self._commit_changed.notify_all()

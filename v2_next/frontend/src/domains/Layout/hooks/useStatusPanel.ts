@@ -118,7 +118,7 @@ const resolveStorageNotice = (health: HealthSnapshot | null, refreshDelayed: boo
     const destinations = storage.destinations;
     const hasOutput = (state: keyof NonNullable<StorageDestinationStatus['output_states']>['counts']) =>
       destinations.some(destination => (destination.output_states?.counts[state] ?? 0) > 0);
-    if (destinations.some(destination => destination.manual_recovery_required)) {
+    if (storage.image_manual_recovery_required || destinations.some(destination => destination.manual_recovery_required)) {
       return notice('저장 복구 필요', '자동 복구로 처리할 수 없는 기록이 있습니다.', 'error');
     }
     if (hasOutput('FAILED')) {
@@ -138,6 +138,9 @@ const resolveStorageNotice = (health: HealthSnapshot | null, refreshDelayed: boo
     }
     if (hasOutput('DATA_WRITTEN_EVIDENCE_PENDING')) {
       return notice('저장 확인 대기', '파일은 기록됐고 저장을 확인하는 기록은 아직 작성되지 않았습니다.');
+    }
+    if (storage.image_manifest_pending) {
+      return notice('저장 확인 대기', '이미지 원장 준비 또는 저장 확인 중입니다.');
     }
     if (storage.pressure_state === 'PRESSURED') {
       return notice('저장 부하 높음', '저장 대기량이나 처리 시간이 제한에 가까워졌습니다.');

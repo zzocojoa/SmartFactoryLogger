@@ -92,7 +92,7 @@ class SpotImageRetentionTests(unittest.TestCase):
                 writer._cleanup_retention(time.time())
             self.assertEqual(len(visited), 2)
 
-    def test_slices_finish_without_waiting_another_hour_and_preserve_nonmanaged_files(self):
+    def test_slices_finish_without_waiting_another_hour_and_preserve_unreviewed_files(self):
         now = time.time()
         with tempfile.TemporaryDirectory() as directory, self.writer(directory, retention_days=1) as writer:
             expired = self.make_files(writer.capture_root, 600, modified=now - 172800)
@@ -110,11 +110,13 @@ class SpotImageRetentionTests(unittest.TestCase):
             # Read back the representable timestamp to test a strict boundary.
             os.utime(boundary, (now - 86400, now - 86400))
             now = boundary.stat().st_mtime + 86400
-            with patch.object(spot_image_fact.time, "perf_counter", return_value=0.0):
+            with patch.object(spot_image_fact.time, "perf_counter", return_value=0.0), \
+                    patch.object(writer, "_is_managed_capture_file", wraps=writer._is_managed_capture_file) as visited:
                 writer._cleanup_retention(now)
                 self.assertTrue(any(path.exists() for path in expired))
                 self.complete(writer, now)
-            self.assertTrue(all(not path.exists() for path in expired))
+                self.assertGreaterEqual(visited.call_count, 600)
+            self.assertTrue(all(path.exists() for path in expired))
             self.assertTrue(all(path.read_bytes() == b"operator-owned" for path in preserved))
             self.assertEqual(boundary.read_bytes(), b"boundary")
             self.assertEqual(writer.last_cleanup_at, now)
@@ -224,8 +226,9 @@ class SpotImageRetentionTests(unittest.TestCase):
             self.assertTrue(files[0].exists())
             writer._cleanup_retention(now + 3600)
             self.complete(writer, now + 3600)
-            self.assertFalse(files[0].exists())
-            self.assertFalse(files[0].parent.exists())
+            self.assertTrue(files[0].exists())
+            self.assertTrue(files[0].parent.exists())
+            self.assertEqual(writer.last_cleanup_at, now + 3600)
 
     @contextmanager
     def worker_state(self, writer):
@@ -324,9 +327,11 @@ class SpotImageRetentionTests(unittest.TestCase):
                 raise queue.Empty
 
             with patch.object(pending, "get", side_effect=next_event), \
-                    patch.object(spot_image_fact.time, "perf_counter", return_value=0.0):
+                    patch.object(spot_image_fact.time, "perf_counter", return_value=0.0), \
+                    patch.object(writer, "_is_managed_capture_file", wraps=writer._is_managed_capture_file) as visited:
                 api._spot_image_capture_worker()
-            self.assertTrue(all(not path.exists() for path in expired))
+                self.assertGreaterEqual(visited.call_count, 300)
+            self.assertTrue(all(path.exists() for path in expired))
             self.assertEqual(pending.unfinished_tasks, 0)
             self.assertEqual(api._spot_image_capture_written_count, 1)
             self.assertEqual(api._spot_image_capture_failure_count, 0)

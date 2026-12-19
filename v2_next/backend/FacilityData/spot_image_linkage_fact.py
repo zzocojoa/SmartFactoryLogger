@@ -2,12 +2,17 @@ from __future__ import annotations
 
 import csv
 import json
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import closing
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
+
+from .spot_image_fact import SPOT_IMAGE_FACT_COLUMNS, _bounded_fact_rows
+from .spot_image_history import ClosedImageHistory, closed_history
 
 
 SPOT_IMAGE_LINKAGE_SCHEMA_VERSION = "1.0.0"
@@ -78,72 +83,113 @@ def infer_spot_image_linkage_facts(
     _require_columns(source_rows, SOURCE_CSV_REQUIRED_COLUMNS, "source CSV")
     _require_columns(image_fact_rows, SPOT_IMAGE_FACT_LINKAGE_REQUIRED_COLUMNS, "spot_image_fact")
 
-    source_file_id = f"sha256:{source_csv_sha256}"
-    image_rows_by_observation_key: dict[str, list[tuple[int, Mapping[str, object]]]] = defaultdict(list)
-    for row_number, row in enumerate(image_fact_rows, start=2):
+    return _infer(source_rows, enumerate(image_fact_rows, start=2), source_csv_sha256)
+
+
+def _history_rows(history: ClosedImageHistory):
+    for number, row in enumerate(history.rows(), start=2):
+        yield number, dict(zip(SPOT_IMAGE_FACT_COLUMNS, row, strict=True))
+
+
+def _legacy_image_rows(path: Path):
+    with path.open("r", encoding="utf-8-sig", newline="") as stream, closing(_bounded_fact_rows(stream)) as reader:
+        header = next(reader, [])
+        if len(set(header)) != len(header) or not set(SPOT_IMAGE_FACT_LINKAGE_REQUIRED_COLUMNS) <= set(header):
+            raise ValueError("spot_image_fact missing or duplicate columns")
+        for number, row in enumerate((row for row in reader if row), start=2):
+            if len(row) != len(header):
+                raise ValueError(f"spot_image_fact row {number} has {len(row)} columns, expected {len(header)}")
+            yield number, dict(zip(header, row, strict=True))
+
+
+@dataclass
+class _ImageMatch:
+    count: int = 0
+    first: tuple[int, Mapping[str, object]] | None = None
+
+
+def _collect_matches(source_rows, numbered_images) -> tuple[dict[str, _ImageMatch], int]:
+    # Keep at most one candidate per source observation. Once ambiguous,
+    # only its exact count matters, even for a very large historical ledger.
+    keys = {_text(row, "spot_observation_key") for row in source_rows} - {""}
+    by_key: dict[str, _ImageMatch] = {}
+    total_rows = 0
+    for row_number, row in numbered_images:
+        total_rows += 1
         observation_key = _text(row, "spot_image_linked_observation_key")
-        if observation_key:
-            image_rows_by_observation_key[observation_key].append((row_number, row))
+        if observation_key not in keys:
+            continue
+        match = by_key.setdefault(observation_key, _ImageMatch())
+        match.count += 1
+        match.first = (row_number, row) if match.count == 1 else None
+    return by_key, total_rows
 
-    facts: list[dict[str, str]] = []
-    for source_row_number, source_row in enumerate(source_rows, start=2):
-        observation_key = _text(source_row, "spot_observation_key")
-        realtime_capture_id = _text(source_row, "spot_image_capture_id_nearest")
-        matches = image_rows_by_observation_key.get(observation_key, []) if observation_key else []
 
-        fact = {
-            "spot_image_linkage_schema_version": SPOT_IMAGE_LINKAGE_SCHEMA_VERSION,
-            "linkage_rule_version": SPOT_IMAGE_LINKAGE_RULE_VERSION,
-            "source_file_id": source_file_id,
-            "source_csv_sha256": source_csv_sha256,
-            "source_csv_row_number": str(source_row_number),
-            "sample_seq": _text(source_row, "sample_seq"),
-            "timestamp_utc": _text(source_row, "timestamp_utc"),
-            "spot_observation_key": observation_key,
-            "linkage_status": "",
-            "unmatched_reason": "",
-            "match_count": str(len(matches)),
-            "matched_spot_image_capture_id": "",
-            "matched_spot_image_path": "",
-            "matched_spot_image_sha256": "",
-            "matched_spot_image_link_status": "",
-            "matched_spot_image_link_age_ms": "",
-            "image_fact_row_number": "",
-            "realtime_spot_image_capture_id_nearest": realtime_capture_id,
-            "realtime_pointer_status": "not_applicable",
-        }
+def _infer(source_rows, numbered_images, source_csv_sha256: str) -> list[dict[str, str]]:
+    matches, _ = _collect_matches(source_rows, numbered_images)
+    return [_linkage_row(source_row, number, source_csv_sha256, matches)
+            for number, source_row in enumerate(source_rows, start=2)]
 
-        if not fact["sample_seq"] or not fact["timestamp_utc"]:
-            fact["linkage_status"] = "invalid_source_row"
-            fact["unmatched_reason"] = "source_row_missing_sample_seq_or_timestamp_utc"
-        elif not observation_key:
-            fact["linkage_status"] = "no_observation_key"
-            fact["unmatched_reason"] = "spot_observation_key_blank"
-        elif not matches:
-            fact["linkage_status"] = "no_image_fact"
-            fact["unmatched_reason"] = "no_matching_spot_image_fact"
-        elif len(matches) > 1:
-            fact["linkage_status"] = "ambiguous"
-            fact["unmatched_reason"] = "multiple_spot_image_facts_for_observation_key"
+
+def _linkage_row(source_row, source_row_number: int, source_csv_sha256: str,
+                 matches_by_key: Mapping[str, _ImageMatch]) -> dict[str, str]:
+    source_file_id = f"sha256:{source_csv_sha256}"
+    observation_key = _text(source_row, "spot_observation_key")
+    realtime_capture_id = _text(source_row, "spot_image_capture_id_nearest")
+    matches = matches_by_key.get(observation_key, _ImageMatch())
+    fact = {
+        "spot_image_linkage_schema_version": SPOT_IMAGE_LINKAGE_SCHEMA_VERSION,
+        "linkage_rule_version": SPOT_IMAGE_LINKAGE_RULE_VERSION,
+        "source_file_id": source_file_id,
+        "source_csv_sha256": source_csv_sha256,
+        "source_csv_row_number": str(source_row_number),
+        "sample_seq": _text(source_row, "sample_seq"),
+        "timestamp_utc": _text(source_row, "timestamp_utc"),
+        "spot_observation_key": observation_key,
+        "linkage_status": "",
+        "unmatched_reason": "",
+        "match_count": str(matches.count),
+        "matched_spot_image_capture_id": "",
+        "matched_spot_image_path": "",
+        "matched_spot_image_sha256": "",
+        "matched_spot_image_link_status": "",
+        "matched_spot_image_link_age_ms": "",
+        "image_fact_row_number": "",
+        "realtime_spot_image_capture_id_nearest": realtime_capture_id,
+        "realtime_pointer_status": "not_applicable",
+    }
+
+    if not fact["sample_seq"] or not fact["timestamp_utc"]:
+        fact["linkage_status"] = "invalid_source_row"
+        fact["unmatched_reason"] = "source_row_missing_sample_seq_or_timestamp_utc"
+    elif not observation_key:
+        fact["linkage_status"] = "no_observation_key"
+        fact["unmatched_reason"] = "spot_observation_key_blank"
+    elif not matches.count:
+        fact["linkage_status"] = "no_image_fact"
+        fact["unmatched_reason"] = "no_matching_spot_image_fact"
+    elif matches.count > 1:
+        fact["linkage_status"] = "ambiguous"
+        fact["unmatched_reason"] = "multiple_spot_image_facts_for_observation_key"
+    else:
+        assert matches.first is not None
+        image_fact_row_number, image_fact = matches.first
+        matched_capture_id = _text(image_fact, "spot_image_capture_id")
+        fact["linkage_status"] = "matched"
+        fact["matched_spot_image_capture_id"] = matched_capture_id
+        fact["matched_spot_image_path"] = _normalized_relative_path(_text(image_fact, "spot_image_path"))
+        fact["matched_spot_image_sha256"] = _text(image_fact, "spot_image_sha256")
+        fact["matched_spot_image_link_status"] = _text(image_fact, "spot_image_link_status")
+        fact["matched_spot_image_link_age_ms"] = _text(image_fact, "spot_image_link_age_ms")
+        fact["image_fact_row_number"] = str(image_fact_row_number)
+        if not realtime_capture_id:
+            fact["realtime_pointer_status"] = "blank"
+        elif realtime_capture_id == matched_capture_id:
+            fact["realtime_pointer_status"] = "same_as_posthoc"
         else:
-            image_fact_row_number, image_fact = matches[0]
-            matched_capture_id = _text(image_fact, "spot_image_capture_id")
-            fact["linkage_status"] = "matched"
-            fact["matched_spot_image_capture_id"] = matched_capture_id
-            fact["matched_spot_image_path"] = _normalized_relative_path(_text(image_fact, "spot_image_path"))
-            fact["matched_spot_image_sha256"] = _text(image_fact, "spot_image_sha256")
-            fact["matched_spot_image_link_status"] = _text(image_fact, "spot_image_link_status")
-            fact["matched_spot_image_link_age_ms"] = _text(image_fact, "spot_image_link_age_ms")
-            fact["image_fact_row_number"] = str(image_fact_row_number)
-            if not realtime_capture_id:
-                fact["realtime_pointer_status"] = "blank"
-            elif realtime_capture_id == matched_capture_id:
-                fact["realtime_pointer_status"] = "same_as_posthoc"
-            else:
-                fact["realtime_pointer_status"] = "different"
+            fact["realtime_pointer_status"] = "different"
 
-        facts.append(fact)
-    return facts
+    return fact
 
 
 def write_spot_image_linkage_fact(
@@ -165,13 +211,14 @@ def write_spot_image_linkage_artifacts(
     report_output_path: Path,
 ) -> tuple[list[dict[str, str]], dict[str, Any]]:
     source_rows = _read_csv_dicts(source_csv_path)
-    image_fact_rows = _read_csv_dicts(spot_image_fact_path)
+    history = closed_history(spot_image_fact_path)
     source_csv_sha = _file_sha256(source_csv_path)
-    facts = infer_spot_image_linkage_facts(
-        source_rows,
-        image_fact_rows,
-        source_csv_sha256=source_csv_sha,
-    )
+    _require_columns(source_rows, SOURCE_CSV_REQUIRED_COLUMNS, "source CSV")
+    if history:
+        facts = _infer(source_rows, _history_rows(history), source_csv_sha)
+        spot_image_fact_path = history.catalog
+    else:
+        facts = _infer(source_rows, _legacy_image_rows(spot_image_fact_path), source_csv_sha)
     write_spot_image_linkage_fact(fact_output_path, facts)
     report = build_spot_image_linkage_report(
         source_csv_path=source_csv_path,
@@ -179,6 +226,8 @@ def write_spot_image_linkage_artifacts(
         linkage_fact_path=fact_output_path,
         facts=facts,
     )
+    if history:
+        history.confirm()
     report_output_path.parent.mkdir(parents=True, exist_ok=True)
     report_output_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     return facts, report
@@ -194,7 +243,10 @@ def build_spot_image_linkage_report(
     status_counts = Counter(str(row.get("linkage_status") or "") for row in facts)
     pointer_counts = Counter(str(row.get("realtime_pointer_status") or "") for row in facts)
     source_row_count = _csv_row_count(source_csv_path)
-    image_fact_row_count = _csv_row_count(spot_image_fact_path)
+    history = closed_history(spot_image_fact_path)
+    if history:
+        spot_image_fact_path = history.catalog
+    image_fact_row_count = history.count if history else _csv_row_count(spot_image_fact_path)
     fact_row_count, linkage_fact_sha = _fact_file_stats(linkage_fact_path)
     report: dict[str, Any] = {
         "schema_version": SPOT_IMAGE_LINKAGE_SCHEMA_VERSION,
@@ -245,6 +297,9 @@ def build_spot_image_linkage_fact_manifest(
     row_count, fact_sha = _fact_file_stats(fact_path)
     report_sha = _file_sha256(report_path) if report_path.exists() else None
     source_csv_sha = _file_sha256(source_csv_path)
+    history = closed_history(spot_image_fact_path)
+    if history:
+        spot_image_fact_path = history.catalog
     spot_image_fact_sha = _file_sha256(spot_image_fact_path) if spot_image_fact_path.exists() else None
     return {
         "fact_kind": "spot_image_linkage_fact",
@@ -272,13 +327,15 @@ def validate_spot_image_linkage_outputs(
     summary = _new_validation_summary(linkage_fact_path, linkage_report_path)
     failures: list[str] = []
     source_sha = _file_sha256(source_csv_path)
-    image_fact_sha = _file_sha256(spot_image_fact_path)
 
     try:
+        history = closed_history(spot_image_fact_path)
+        if history:
+            spot_image_fact_path = history.catalog
         source_header, source_rows = _read_csv(source_csv_path)
-        image_header, image_rows = _read_csv(spot_image_fact_path)
         fact_header, fact_rows = _read_csv(linkage_fact_path)
-    except OSError as exc:
+        summary["spot_image_linkage_actual_image_sha256"] = _file_sha256(spot_image_fact_path)
+    except (OSError, ValueError) as exc:
         return [f"spot_image_linkage artifact read failed: {exc.__class__.__name__}"], summary
 
     summary["spot_image_linkage_fact_actual_row_count"] = str(len(fact_rows))
@@ -287,12 +344,9 @@ def validate_spot_image_linkage_outputs(
     summary["spot_image_linkage_spot_image_fact_sha256_match"] = "true"
 
     source_missing = [column for column in SOURCE_CSV_REQUIRED_COLUMNS if column not in source_header]
-    image_missing = [column for column in SPOT_IMAGE_FACT_LINKAGE_REQUIRED_COLUMNS if column not in image_header]
     fact_missing = [column for column in SPOT_IMAGE_LINKAGE_FACT_COLUMNS if column not in fact_header]
     if source_missing:
         failures.append("source CSV header missing columns: " + ", ".join(source_missing))
-    if image_missing:
-        failures.append("spot_image_fact header missing columns: " + ", ".join(image_missing))
     if fact_missing:
         failures.append("spot_image_linkage_fact header missing columns: " + ", ".join(fact_missing))
     if failures:
@@ -300,7 +354,6 @@ def validate_spot_image_linkage_outputs(
 
     for label, header, rows in (
         ("source CSV", source_header, source_rows),
-        ("spot_image_fact", image_header, image_rows),
         ("spot_image_linkage_fact", fact_header, fact_rows),
     ):
         for row_number, row in enumerate(rows, start=2):
@@ -316,13 +369,12 @@ def validate_spot_image_linkage_outputs(
             f"spot_image_linkage_fact rows={len(fact_rows)}, expected source CSV rows={len(source_rows)}"
         )
 
-    image_rows_by_key: dict[str, list[tuple[int, dict[str, str]]]] = defaultdict(list)
-    for row_number, image_row in enumerate(_rows_as_dicts(image_header, image_rows), start=2):
-        key = image_row["spot_image_linked_observation_key"].strip()
-        if key:
-            image_rows_by_key[key].append((row_number, image_row))
-
     source_dicts = _rows_as_dicts(source_header, source_rows)
+    try:
+        numbered = _history_rows(history) if history else _legacy_image_rows(spot_image_fact_path)
+        image_rows_by_key, image_row_count = _collect_matches(source_dicts, numbered)
+    except (ValueError, OSError, csv.Error, UnicodeError) as exc:
+        return [f"spot_image_linkage history check failed: {exc}"], summary
     fact_dicts = _rows_as_dicts(fact_header, fact_rows)
     status_counts: Counter[str] = Counter()
     pointer_counts: Counter[str] = Counter()
@@ -348,7 +400,7 @@ def validate_spot_image_linkage_outputs(
         spot_image_fact_path=spot_image_fact_path,
         linkage_fact_path=linkage_fact_path,
         source_row_count=len(source_rows),
-        image_fact_row_count=len(image_rows),
+        image_fact_row_count=image_row_count,
         fact_row_count=len(fact_rows),
         status_counts=status_counts,
         pointer_counts=pointer_counts,
@@ -364,92 +416,28 @@ def _validate_linkage_row(
     fact_row: Mapping[str, str],
     source_csv_row_number: int,
     source_sha: str,
-    image_rows_by_key: Mapping[str, list[tuple[int, Mapping[str, str]]]],
+    image_rows_by_key: Mapping[str, _ImageMatch],
 ) -> list[str]:
-    failures: list[str] = []
     row_label = f"spot_image_linkage_fact row {source_csv_row_number}"
-    source_file_id = f"sha256:{source_sha}"
-    expected_key = source_row["spot_observation_key"].strip()
-    matches = image_rows_by_key.get(expected_key, []) if expected_key else []
-
-    expected_values = {
-        "spot_image_linkage_schema_version": SPOT_IMAGE_LINKAGE_SCHEMA_VERSION,
-        "linkage_rule_version": SPOT_IMAGE_LINKAGE_RULE_VERSION,
-        "source_file_id": source_file_id,
-        "source_csv_sha256": source_sha,
-        "source_csv_row_number": str(source_csv_row_number),
-        "sample_seq": source_row["sample_seq"].strip(),
-        "timestamp_utc": source_row["timestamp_utc"].strip(),
-        "spot_observation_key": expected_key,
-        "realtime_spot_image_capture_id_nearest": source_row["spot_image_capture_id_nearest"].strip(),
-    }
-    for column, expected in expected_values.items():
-        if fact_row[column].strip() != expected:
-            failures.append(f"{row_label} {column} does not match source CSV")
-
-    status = fact_row["linkage_status"].strip()
-    if status not in LINKAGE_STATUSES:
-        failures.append(f"{row_label} linkage_status={status!r} is invalid")
-        return failures
-    pointer_status = fact_row["realtime_pointer_status"].strip()
-    if pointer_status not in REALTIME_POINTER_STATUSES:
-        failures.append(f"{row_label} realtime_pointer_status={pointer_status!r} is invalid")
-
-    try:
-        match_count = int(fact_row["match_count"].strip())
-    except ValueError:
-        failures.append(f"{row_label} match_count must be an integer")
-        match_count = -1
-    if match_count != len(matches):
-        failures.append(f"{row_label} match_count does not match spot_image_fact")
-
-    if status == "matched":
-        if len(matches) != 1:
-            failures.append(f"{row_label} matched status requires exactly one spot_image_fact row")
-        else:
-            image_row_number, image_row = matches[0]
-            expected_image_values = {
-                "matched_spot_image_capture_id": image_row["spot_image_capture_id"].strip(),
-                "matched_spot_image_path": _normalized_relative_path(image_row["spot_image_path"].strip()),
-                "matched_spot_image_sha256": image_row["spot_image_sha256"].strip(),
-                "matched_spot_image_link_status": image_row["spot_image_link_status"].strip(),
-                "matched_spot_image_link_age_ms": image_row["spot_image_link_age_ms"].strip(),
-                "image_fact_row_number": str(image_row_number),
-            }
-            for column, expected in expected_image_values.items():
-                if fact_row[column].strip() != expected:
-                    failures.append(f"{row_label} {column} does not match spot_image_fact")
-            image_path = fact_row["matched_spot_image_path"].strip()
-            if _is_unsafe_relative_path(image_path):
-                failures.append(f"{row_label} matched_spot_image_path must be a safe relative path")
-            if not _is_sha256_text(fact_row["matched_spot_image_sha256"].strip()):
-                failures.append(f"{row_label} matched_spot_image_sha256 must be lowercase SHA-256")
-            realtime_id = expected_values["realtime_spot_image_capture_id_nearest"]
-            expected_pointer = "blank"
-            if realtime_id:
-                expected_pointer = (
-                    "same_as_posthoc"
-                    if realtime_id == fact_row["matched_spot_image_capture_id"].strip()
-                    else "different"
-                )
-            if pointer_status != expected_pointer:
-                failures.append(f"{row_label} realtime_pointer_status must be {expected_pointer!r}")
-    else:
-        for column in (
-            "matched_spot_image_capture_id",
-            "matched_spot_image_path",
-            "matched_spot_image_sha256",
-            "matched_spot_image_link_status",
-            "matched_spot_image_link_age_ms",
-            "image_fact_row_number",
-        ):
-            if fact_row[column].strip():
-                failures.append(f"{row_label} {column} must be blank when linkage_status={status!r}")
-        if pointer_status != "not_applicable":
-            failures.append(f"{row_label} realtime_pointer_status must be 'not_applicable'")
-        if not fact_row["unmatched_reason"].strip():
-            failures.append(f"{row_label} unmatched_reason must be populated")
-
+    expected = _linkage_row(source_row, source_csv_row_number, source_sha, image_rows_by_key)
+    failures = []
+    for column, value in expected.items():
+        actual = fact_row[column].strip()
+        if column == "match_count":
+            try:
+                if int(actual) == int(value):
+                    continue
+            except ValueError:
+                failures.append(f"{row_label} match_count must be an integer")
+                continue
+        elif actual == value:
+            continue
+        failures.append(f"{row_label} {column} does not match expected linkage")
+    if fact_row["linkage_status"].strip() == "matched":
+        if _is_unsafe_relative_path(fact_row["matched_spot_image_path"].strip()):
+            failures.append(f"{row_label} matched_spot_image_path must be a safe relative path")
+        if not _is_sha256_text(fact_row["matched_spot_image_sha256"].strip()):
+            failures.append(f"{row_label} matched_spot_image_sha256 must be lowercase SHA-256")
     return failures
 
 
@@ -604,7 +592,11 @@ def _csv_row_count(path: Path) -> int:
 
 
 def _file_sha256(path: Path) -> str:
-    return sha256(path.read_bytes()).hexdigest()
+    digest = sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _text(row: Mapping[str, object], key: str) -> str:

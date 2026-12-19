@@ -13,6 +13,7 @@ import httpx
 
 from .base import BasePLCDriver
 from .spot_api import get_cached_spot_temp, get_spot_diagnostics
+from backend.Observability.health_timing import finish_plc_health_wait, start_plc_health_wait
 from backend.FacilityData.freshness import clock_domain_id, finite_number, plc_required_input_status, plc_source_age_at_sample
 from backend.FacilityData.schemas import FactoryData
 from backend import config
@@ -1320,7 +1321,9 @@ class RealPLCDriver(BasePLCDriver):
         ls_current_downtime_sec = 0.0
         if self.ls_in_error and self.ls_error_started is not None:
             ls_current_downtime_sec = max(0.0, now - self.ls_error_started)
+        wait_started = start_plc_health_wait()
         with self._snapshot_lock:
+            finish_plc_health_wait("driver_snapshot", wait_started)
             ext_snapshot_at = self._ext_snapshot_at
             ext_snapshot_error = self._ext_snapshot_error
             ext_process_input_status = self._ext_required_input_status(self._ext_snapshot)

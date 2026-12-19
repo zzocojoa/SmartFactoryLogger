@@ -68,19 +68,25 @@ class FrontendRoutingHealthTests(unittest.TestCase):
     def test_frontend_status_reports_runtime_class_and_missing_assets(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            dist_path = self.write_frontend_dist(root)
+            dist_path = self.write_frontend_dist(root).resolve()
             candidate_specs = [
                 backend_app.FrontendResolutionCandidateSpec("sidecar", "project", dist_path),
             ]
 
-            ready_status = backend_app.get_frontend_static_status(
-                dist_path,
-                "frozen",
-                "sidecar",
-                "project",
-                "selected",
-                candidate_specs,
-            )
+            with patch.object(
+                backend_app,
+                "get_frontend_missing_assets",
+                wraps=backend_app.get_frontend_missing_assets,
+            ) as inspect_assets:
+                ready_status = backend_app.get_frontend_static_status(
+                    dist_path,
+                    "frozen",
+                    "sidecar",
+                    "project",
+                    "selected",
+                    candidate_specs,
+                )
+            inspect_assets.assert_called_once_with(dist_path)
 
             self.assertEqual(ready_status["frontend_runtime_class"], "portable-sidecar")
             self.assertEqual(ready_status["frontend_runtime_warning"], "none")

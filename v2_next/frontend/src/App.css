@@ -5064,8 +5064,7 @@ body {
   contain: paint;
 }
 
-/* Three staggered border waves retain motion without repainting blur/masks,
-   resizing 14 rings or animating the card's shadows (software Electron too). */
+/* The moving wave supplements the static outline without animating the card's shadows. */
 .operator-card-alert-rings {
   position: absolute;
   inset: 4px;
@@ -5081,12 +5080,8 @@ body {
   border-radius: var(--card-radius);
   pointer-events: none;
   opacity: 0;
-  animation: operator-alert-border-wave 3.6s linear infinite;
+  animation: operator-alert-border-wave 1.8s linear infinite;
 }
-
-/* Negative phases make the warning move immediately, including nonce restarts. */
-.operator-card-alert-ring:nth-child(2) { animation-delay: -1.2s; }
-.operator-card-alert-ring:nth-child(3) { animation-delay: -2.4s; }
 
 .operator-card.operator-card-alert-active {
   border-color: rgb(255 17 85 / 0.82);

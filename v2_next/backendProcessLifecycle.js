@@ -2,6 +2,10 @@
 
 const { randomUUID } = require('node:crypto');
 
+const GRACEFUL_CONNECT_RETRY_MS = 1_000;
+const GRACEFUL_CONNECT_RETRY_LIMIT = 30;
+const GRACEFUL_TIMEOUT_RETRY_LIMIT = 3;
+
 function isProcessMissingError(error) {
   if (!error) {
     return false;
@@ -74,6 +78,12 @@ function stopProcessTree(child, options) {
     let forcing = false;
     let graceTimer = null;
     let forceCloseTimer = null;
+    let gracefulRetryTimer = null;
+    let connectionRefused = false;
+    let deliveryUncertain = false;
+    let requestPending = false;
+    let connectionRetries = 0;
+    let timeoutRetries = 0;
 
     const cleanup = () => {
       if (graceTimer !== null) {
@@ -81,6 +91,9 @@ function stopProcessTree(child, options) {
       }
       if (forceCloseTimer !== null) {
         clearTimer(forceCloseTimer);
+      }
+      if (gracefulRetryTimer !== null) {
+        clearTimer(gracefulRetryTimer);
       }
       child.removeListener('close', onClose);
     };
@@ -143,6 +156,18 @@ function stopProcessTree(child, options) {
       if (settled || forcing) {
         return;
       }
+      if (hasProcessExited(child)) {
+        fail(new Error('Backend exit was recorded without completing process close.'));
+        return;
+      }
+      if (deliveryUncertain || requestPending) {
+        fail(new Error('Backend shutdown delivery is unconfirmed at the deadline.'));
+        return;
+      }
+      if (connectionRefused) {
+        fail(new Error('Backend shutdown connection was not established before the deadline.'));
+        return;
+      }
       forcing = true;
       notifyPhase('force-stop-start', { pid: child.pid });
       log(`Backend graceful stop timed out for PID ${child.pid}; forcing termination.`);
@@ -172,33 +197,79 @@ function stopProcessTree(child, options) {
       });
     };
 
+    const requestShutdown = async () => {
+      if (settled || forcing || hasProcessExited(child)) {
+        return;
+      }
+      requestPending = true;
+      try {
+        notifyPhase('graceful-request-call-start', { pid: child.pid });
+        const request = requestGracefulStop();
+        notifyPhase('graceful-request-call-returned', { pid: child.pid });
+        await request;
+        requestPending = false;
+        if (settled || forcing || hasProcessExited(child)) {
+          return;
+        }
+        connectionRefused = false;
+        deliveryUncertain = false;
+        notifyPhase('graceful-request-resolved', { pid: child.pid });
+      } catch (error) {
+        requestPending = false;
+        if (settled || forcing || hasProcessExited(child)) {
+          return;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        notifyPhase('graceful-request-rejected', {
+          pid: child.pid,
+          error_name: error?.name ?? 'Error',
+          error_message: message,
+        });
+        if (error?.code === 'SFL_SHUTDOWN_TARGET_CHANGED') {
+          fail(error);
+          return;
+        }
+        // The control endpoint schedules at most one active shutdown for the
+        // authenticated backend generation. A timeout may have lost its reply.
+        let retryPhase;
+        let retryCount;
+        if (error?.code === 'ECONNREFUSED') {
+          connectionRefused = true;
+          if (connectionRetries < GRACEFUL_CONNECT_RETRY_LIMIT) {
+            retryPhase = 'graceful-connect-retry';
+            retryCount = ++connectionRetries;
+          }
+        } else if (error?.code === 'SFL_SHUTDOWN_TIMEOUT') {
+          deliveryUncertain = true;
+          if (timeoutRetries < GRACEFUL_TIMEOUT_RETRY_LIMIT) {
+            retryPhase = 'graceful-timeout-retry';
+            retryCount = ++timeoutRetries;
+          }
+        }
+        if (retryPhase) {
+          notifyPhase(retryPhase, { pid: child.pid, retry: retryCount });
+          gracefulRetryTimer = setTimer(() => {
+            gracefulRetryTimer = null;
+            void requestShutdown();
+          }, GRACEFUL_CONNECT_RETRY_MS);
+          return;
+        }
+        log(`Backend graceful shutdown request failed for PID ${child.pid}: ${message}`);
+        // A refusal after a timeout cannot rule out an earlier accepted request.
+        // Keep waiting for its close receipt; never force-kill on this uncertainty.
+        if (connectionRefused && !deliveryUncertain) {
+          fail(new Error(`Backend shutdown connection could not be established: ${message}`, { cause: error }));
+        }
+      }
+    };
+
     notifyPhase('lifecycle-armed-start', { pid: child.pid, grace_ms: graceMs });
     child.once('close', onClose);
     graceTimer = setTimer(forceStop, graceMs);
     notifyPhase('lifecycle-armed-complete', { pid: child.pid, grace_ms: graceMs });
     if (typeof requestGracefulStop === 'function') {
       notifyPhase('graceful-request-queued', { pid: child.pid });
-      Promise.resolve()
-        .then(() => {
-          notifyPhase('graceful-request-call-start', { pid: child.pid });
-          const request = requestGracefulStop();
-          notifyPhase('graceful-request-call-returned', { pid: child.pid });
-          return request;
-        })
-        .then(() => {
-          notifyPhase('graceful-request-resolved', { pid: child.pid });
-        })
-        .catch((error) => {
-          notifyPhase('graceful-request-rejected', {
-            pid: child.pid,
-            error_name: error?.name ?? 'Error',
-            error_message: String(error?.message ?? error),
-          });
-          if (!settled) {
-            const message = error instanceof Error ? error.message : String(error);
-            log(`Backend graceful shutdown request failed for PID ${child.pid}: ${message}`);
-          }
-        });
+      queueMicrotask(() => { void requestShutdown(); });
     }
   });
 }

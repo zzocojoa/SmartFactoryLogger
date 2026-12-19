@@ -275,6 +275,22 @@ class TemperatureProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([row['spot_observation_key'] for row in csv.DictReader(handle)], [f'u04-boundary:{seq}'])
         self.assertEqual(spot._spot_temperature_production.trace_root.parents[2], self.root)
 
+    async def test_application_container_temperature_fact_direct_audit(self):
+        from scripts.validate_persistence_outputs import audit_temperature_outputs
+        self.stack.enter_context(patch.dict(os.environ, {'SFL_PERSISTENCE_TRACE_FORMAT': 'container-v2'}))
+        spot.config.SPOT_OBSERVATION_FACT_ENABLED = True
+        await self.start()
+        with patch.object(spot, '_SPOT_RUNTIME_GIT_COMMIT', 'a' * 40):
+            self.assertTrue((await self.refresh()).accepted)
+            self.assertTrue((await self.refresh()).accepted)
+        fact = spot._spot_observation_queue.admission_binding.destination_path
+        self.assertTrue(await spot._stop_spot_poll_loop())
+        recorder = spot._spot_temperature_production
+        traces = sorted(recorder.trace_root.glob('*.tracepack'))
+        result = audit_temperature_outputs([(str(fact), fact)], traces)
+        self.assertEqual(result['status'], 'VERIFIED', result)
+        self.assertEqual(result['accepted_count'], 2)
+
     async def test_applied_temperature_settings_follow_the_fact_and_its_closeout(self):
         from backend.app import app
         from backend.FacilityData.spot_observation_fact import build_spot_observation_fact_manifest

@@ -1,0 +1,9 @@
+spec ImageRetentionReceipt.tla
+check INVARIANTS TypeOK NoFalseExpired NoWrongDeletion NoUnapprovedDeletion NoClobber ImmutableFact PendingNotComplete ManualAfterRestore
+run all | Profile=0
+reach ReachedProtectedIntent | all
+reach ReachedChangedGeneration | all
+reach ReachedUncommittedDelete | all
+reach ReachedExpired | all
+reach ReachedRestoreCollision | all
+reach ReachedRestoredThenMissing | all

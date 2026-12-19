@@ -13,6 +13,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1807,6 +1808,12 @@ class CsvImageStartupTests(unittest.TestCase):
         fact = seed.write_capture(image_bytes=b'preserved capture', captured_at=1793106000.0,
                            source_url='http://spot.invalid/image.jpg', source='test',
                            image_age_ms=None, link_checked_at=None, observation_snapshot=None)
+        # The live owner skips unreviewed cleanup entirely. Simulate a valid
+        # receipt database from earlier activity so this test still exercises
+        # closure of a genuinely opened directory scan.
+        from backend.FacilityData.spot_image_retention import _write_db, RETENTION_FILENAME
+        with _write_db(root / RETENTION_FILENAME, create=True):
+            pass
         original = seed.fact_path.read_bytes()
         capture_bytes = b'capture queued before cleanup failed'
         scandir = os.scandir
@@ -2156,6 +2163,1020 @@ class CsvImageStartupTests(unittest.TestCase):
         self.assertEqual(final['fact_path'], str(writer.fact_path))
         self.assertEqual(final['row_count'], writer.fact_row_count)
         self.assertEqual(final['sha256'], writer.fact_sha256)
+
+
+class CsvPayloadEngineReservationTests(unittest.TestCase):
+    def test_csv_output_reservation_matches_rendered_record_at_boundaries(self):
+        from backend.FacilityData import persistence_payload as payload
+        from backend.FacilityData.repository import (
+            CSV_ROW_DIGEST_BYTES, CSV_ROW_READBACK_BYTES, _csv_output_workspace,
+        )
+
+        rows = [(), ("",), ('é,"', "\r\n", "가😀")]
+        rows.extend(("x" * (length - 3) + "😀",) for length in (32767, 32768, 32769))
+        native = payload._native_payload
+        with ExitStack() as hooks:
+            spy = (hooks.enter_context(patch.object(native, "csv_record_sizes_if_exact",
+                                                    wraps=native.csv_record_sizes_if_exact))
+                   if native is not None else None)
+            for index, row in enumerate(rows):
+                buffer = io.StringIO(newline="")
+                csv.writer(buffer).writerow(row)
+                rendered = buffer.getvalue()
+                count = len(rendered)
+                encoded = len(rendered.encode("utf-8"))
+                highest = max(map(ord, rendered), default=0)
+                width = 1 if highest <= 0xff else 2 if highest <= 0xffff else 4
+                reservation = (2 * (count // 32768 + 1) * 32768 * 4
+                               + count * width + 2 * encoded + 3 + io.DEFAULT_BUFFER_SIZE
+                               + CSV_ROW_READBACK_BYTES + 3 * CSV_ROW_DIGEST_BYTES)
+                with self.subTest(fields=len(row), characters=count):
+                    with patch.object(payload, "_native_payload", None):
+                        self.assertEqual(_csv_output_workspace(row), reservation)
+                    self.assertEqual(_csv_output_workspace(row), reservation)
+                    if spy is not None:
+                        self.assertEqual(spy.call_count, index + 1)
+                        self.assertIs(spy.call_args.args[0], row)
+            with self.assertRaisesRegex(ValueError, "^Unpaired surrogate in fact CSV output$"):
+                _csv_output_workspace(("\uD800",))
+
+
+class ImageStartupScanTests(unittest.TestCase):
+    header = ','.join(spot_image_fact.SPOT_IMAGE_FACT_COLUMNS).encode('ascii') + b'\r\n'
+    separators = b',' * (len(spot_image_fact.SPOT_IMAGE_FACT_COLUMNS) - 1)
+
+    def test_image_fact_token_count_lean_vectors(self):
+        vectors = [
+            (False, [32], b'', 0), (False, [32, 32], b'', 1), (False, [32, 32, 32], b'', 2),
+            (True, [], b'', None), (True, [0], b'', None), (True, [31], b'', None),
+            (True, [32], b'', 1), (True, [33], b'', None), (True, [32, 32], b'', 2),
+            (True, [31, 33], b'', None), (True, [33, 31], b'', None), (False, [32, 31, 33], b'', None),
+            *((True, [32], token, None) for token in (b',', b'\n', b'"', b'\r')),
+        ]
+        self.assertEqual(len(spot_image_fact.SPOT_IMAGE_FACT_COLUMNS), 33)
+        self.assertEqual(len(vectors), 16)
+        for seen, widths, tail, expected in vectors:
+            block = b''.join(self.header if not seen and i == 0 else b','*width+b'\n'
+                             for i, width in enumerate(widths)) + tail
+            with self.subTest(seen=seen, widths=widths, tail=tail):
+                self.assertEqual(spot_image_fact._count_simple_fact_rows(block, seen), expected)
+
+    def test_ignored_characters_must_not_merge_two_physical_records(self):
+        for token in (b'X', '값'.encode(), b'\x00', b'\r', b'"'):
+            data = self.separators + b'\r' + token + b'\n'
+            self.assertIsNone(spot_image_fact._count_simple_fact_rows(data, True))
+        self.assertIsNone(spot_image_fact._count_simple_fact_rows(b'\xff' + self.separators + b'\n', True))
+        self.assertIsNone(spot_image_fact._count_simple_fact_rows(b'X'*spot_image_fact.SPOT_IMAGE_FACT_ROW_BYTE_LIMIT
+                                                       + self.separators + b'\n', True))
+
+    def test_all_bounded_delimiter_inputs_against_record_shape(self):
+        # Mirror ImageFactTokenCount.bounded, but use the original header bytes
+        # and the schema width as an independent acceptance oracle.
+        checked = 0
+        for nrows in range(3):
+            for widths in product(range(35), repeat=nrows):
+                body = b''.join(b','*n + b'\n' for n in widths)
+                for seen, tail in product((True, False), (b'', b',', b'\n', b'"', b'\r')):
+                    raw = (b'' if seen else self.header) + body + tail
+                    valid = raw and not tail and all(n == len(spot_image_fact.SPOT_IMAGE_FACT_COLUMNS)-1 for n in widths)
+                    expected = nrows if valid else None
+                    self.assertEqual(spot_image_fact._count_simple_fact_rows(raw, seen), expected, (widths, seen, tail))
+                    checked += 1
+        self.assertEqual(checked, 12610)
+
+    def test_mixed_endings_and_quoted_newline_with_every_split_in_the_first_row(self):
+        first = '"한,글\r\n두""번째"'.encode() + self.separators + b'\r\n'
+        data = b'\xef\xbb\xbf' + self.header + first + b'plain' + self.separators + b'\n'
+        expected = list(csv.reader(io.StringIO(data.decode('utf-8-sig'), newline=''), strict=True))
+        self.assertEqual(len(expected), 3)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root/spot_image_fact.SPOT_IMAGE_FACT_FILENAME
+            path.write_bytes(data)
+            for shift in range(len(first) + 1):
+                with (self.subTest(shift=shift), patch.object(spot_image_fact, '_STARTUP_SCAN_MIN_BYTES', 1),
+                      patch.object(spot_image_fact, '_STARTUP_SCAN_BUFFER_BYTES', len(self.header)+3+shift)):
+                    writer = spot_image_fact.SpotImageCaptureWriter(root, root/'images')
+                    self.assertEqual(writer.try_manifest_stats(), (2, hashlib.sha256(data).hexdigest(), True))
+            self.assertEqual(path.read_bytes(), data)
+
+    def test_one_quoted_block_does_not_force_reread_of_remaining_history(self):
+        rows = b'"a,b"' + self.separators + b'\r\n' + (b'plain' + self.separators + b'\n')*500
+        data = self.header + rows
+        with (tempfile.TemporaryDirectory() as temp, patch.object(spot_image_fact, '_STARTUP_SCAN_MIN_BYTES', 1),
+              patch.object(spot_image_fact, '_STARTUP_SCAN_BUFFER_BYTES', 2048),
+              patch.object(spot_image_fact.SpotImageCaptureWriter, '_load_fact_row_count', side_effect=AssertionError)):
+            root = Path(temp)
+            (root/spot_image_fact.SPOT_IMAGE_FACT_FILENAME).write_bytes(data)
+            writer = spot_image_fact.SpotImageCaptureWriter(root, root/'images')
+            self.assertEqual(writer.try_manifest_stats(), (501, hashlib.sha256(data).hexdigest(), True))
+
+    def test_corrupt_history_never_looks_ready_and_is_not_modified(self):
+        for bad in (b'"open' + self.separators + b'\n', b'"a"x' + self.separators + b'\n',
+                    self.separators + b'\rX\n', self.separators[:-1] + b'\n' + self.separators + b',\n',
+                    b'incomplete' + self.separators):
+            with (self.subTest(bad=bad), tempfile.TemporaryDirectory() as temp,
+                  patch.object(spot_image_fact, '_STARTUP_SCAN_MIN_BYTES', 1)):
+                root = Path(temp)
+                path = root/spot_image_fact.SPOT_IMAGE_FACT_FILENAME
+                data = self.header + bad
+                path.write_bytes(data)
+                writer = spot_image_fact.SpotImageCaptureWriter(root, root/'images')
+                self.assertFalse(writer.try_manifest_stats()[2])
+                self.assertEqual(writer.probe_storage_destinations(captured_at=time.time())[0]
+                                 ['current_storage_availability'], 'blocked')
+                self.assertEqual(path.read_bytes(), data)
+
+
+class ImageSegmentBoundaryTests(unittest.TestCase):
+    def setUp(self):
+        from backend.FacilityData import spot_image_segments
+        self.seg = spot_image_segments
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.photos = self.root / "spot_images"
+        self.path = self.root / spot_image_fact.SPOT_IMAGE_FACT_FILENAME
+        self.payload = io.BytesIO()
+        Image.new("RGB", (36, 25), (14, 29, 56)).save(self.payload, format="JPEG")
+
+    def session(self):
+        return self.seg.image_segment_session(self.root, self.photos)
+
+    def capture(self, n):
+        return dict(capture_id=f"spotimg_20261215T071100000000Z_{n:032x}",
+                    captured_at=2_000_000_000.0, image_bytes=self.payload.getvalue(), source="upstream",
+                    image_age_ms=0., link_checked_at=2_000_000_000.0, source_url="http://127.0.0.1/mock",
+                    observation_snapshot=dict(spot_service_instance_id="segment-test", spot_poll_seq=n,
+                        spot_last_poll_completed_at="2033-05-18T03:33:20Z"))
+
+    def legacy(self):
+        owner = SpotImageCaptureWriter(self.root, self.photos)
+        owner.write_capture(**self.capture(1))
+        return owner.manifest_snapshot("live")
+
+    def split(self):
+        old = self.legacy()
+        self.seg.prepare_legacy_image_parts(self.root, self.photos, old)
+        with patch.object(self.seg, "STARTUP_SEGMENT_BYTES", old.identity[2]), self.session() as session:
+            session.write_capture(**self.capture(3))
+            return session.writer.fact_path
+
+    def test_boundary_original_retained_same_id_restores_missing_jpeg_without_fact_append(self):
+        tail = self.split()
+        files = {p: p.read_bytes() for p in (self.path, tail)}
+        for picture in self.photos.rglob("*.jpg"):
+            picture.unlink()
+        observed = {}
+        with self.session() as session:
+            for key in (1, 3):
+                session.write_capture(**self.capture(key), on_output=lambda sink, state, digest, identity:
+                                      observed.update({(key, sink): (state, identity)}))
+            self.assertEqual(session.writer.written_count, 0)
+        self.assertEqual(len(list(self.photos.rglob("*.jpg"))), 2)
+        for key, p in [(1, self.path), (3, tail)]:
+            self.assertEqual(p.read_bytes(), files[p])
+            self.assertEqual(observed[key, "image_fact"], ("ALREADY_COMMITTED", self.seg._stamp(p)[:4]))
+        self.assertEqual([p.rows for p in self.seg.closed_image_parts(self.root)], [1, 1])
+
+    def test_live_rollover_counts_exact_utf8_row_and_replays_without_rotation(self):
+        first = self.capture(1)
+        first['source_url'] = 'http://mock/온도,"image"'
+        with self.session() as session:
+            session.write_capture(**first)
+        limit = self.path.stat().st_size
+        before = self.path.read_bytes()
+        with (patch.object(self.seg, '_utc_storage_day', return_value='2099-12-18') as clock,
+              self.seg.image_segment_session(self.root, self.photos, segment_byte_limit=limit) as session):
+            # The already full legacy part is still readable, and a replay is
+            # never an append. The next two equal-size rows force live splits.
+            session.write_capture(**first)
+            second = dict(first, capture_id=self.capture(2)['capture_id'])
+            third = dict(first, capture_id=self.capture(3)['capture_id'])
+            session.write_capture(**second)
+            self.assertEqual(session.writer.fact_path.stat().st_size, limit)
+            clock.return_value = '2099-12-19'
+            session.write_capture(**third)
+            self.assertEqual(session.writer.fact_path.stat().st_size, limit)
+            session.write_capture(**second)
+            self.assertEqual(session.sealed_rows, 2)
+        self.assertEqual(self.path.read_bytes(), before)
+        parts = self.seg.closed_image_parts(self.root)
+        self.assertEqual([part.rows for part in parts], [1, 1, 1])
+        self.assertEqual([part.stamp[2] for part in parts], [limit] * 3)
+        self.assertEqual([part.storage_day for part in parts[1:]], ['2099-12-18', '2099-12-19'])
+
+    def test_live_utc_midnight_reversal_and_late_id(self):
+        with patch.object(self.seg, '_utc_storage_day', return_value='2026-12-18') as clock:
+            with self.session() as session:
+                session.write_capture(**self.capture(3))
+                clock.return_value = '2026-12-19'
+                session.write_capture(**self.capture(3))
+                self.assertFalse(session.sealed)
+                session.write_capture(**self.capture(2))
+                clock.return_value = '2026-12-17'
+                session.write_capture(**self.capture(1))
+            parts = self.seg.closed_image_parts(self.root)
+            self.assertEqual([(part.rows, part.storage_day) for part in parts], [(1, '2026-12-18'), (2, '2026-12-19')])
+            with self.session() as session:
+                session.write_capture(**self.capture(4))
+        self.assertEqual([(part.rows, part.storage_day) for part in self.seg.closed_image_parts(self.root)],
+                         [(1, '2026-12-18'), (3, '2026-12-19')])
+
+    def test_empty_header_day_change_reuses_file_and_oversized_row_has_no_output(self):
+        with patch.object(self.seg, '_utc_storage_day', return_value='2026-12-18') as clock:
+            with self.session():
+                pass
+            clock.return_value = '2026-12-19'
+            with self.assertRaisesRegex(ValueError, 'image_fact_segment_row_byte_limit'):
+                with self.seg.image_segment_session(self.root, self.photos, segment_byte_limit=len(self.seg._HEADER)+10) as session:
+                    session.write_capture(**self.capture(1))
+            self.assertTrue(session.failed)
+            self.assertEqual(self.path.read_bytes(), self.seg._HEADER)
+            self.assertEqual(self.seg._names(self.root), {self.path.name})
+            self.assertFalse(self.photos.exists())
+            with self.assertRaisesRegex(RuntimeError, 'pending recovery required'):
+                self.seg.closed_image_parts(self.root)
+
+    def test_empty_header_is_reused_across_midnight_and_restarts(self):
+        with patch.object(self.seg, '_utc_storage_day', return_value='2026-12-18') as clock:
+            with self.session():
+                pass
+            clock.return_value = '2026-12-19'
+            with self.session() as session:
+                clock.return_value = '2026-12-20'
+                session.write_capture(**self.capture(1))
+                self.assertEqual(session.writer.fact_path, self.path)
+        self.assertEqual([(p.rows, p.storage_day) for p in self.seg.closed_image_parts(self.root)], [(1, '2026-12-20')])
+
+    def test_live_header_publication_failure_does_not_admit_next_capture(self):
+        publish = self.seg._publish
+        with patch.object(self.seg, '_utc_storage_day', return_value='2026-12-18') as clock:
+            with self.assertRaisesRegex(OSError, 'new header commit'):
+                with self.session() as session:
+                    session.write_capture(**self.capture(1))
+                    clock.return_value = '2026-12-19'
+                    def fail_header(root, photos, parts, active):
+                        if len(parts) == 2:
+                            raise OSError('new header commit')
+                        return publish(root, photos, parts, active)
+                    with patch.object(self.seg, '_publish', side_effect=fail_header):
+                        session.write_capture(**self.capture(2))
+        self.assertEqual(len(list(self.photos.rglob('*.jpg'))), 1)
+        self.seg.reconcile_image_segments(self.root, self.photos, confirmed=None)
+        self.assertEqual([part.rows for part in self.seg.closed_image_parts(self.root)], [1, 0])
+
+    def test_live_catalog_limit_keeps_original_pending_part(self):
+        with patch.object(self.seg, '_utc_storage_day', return_value='2026-12-18') as clock:
+            with self.assertRaisesRegex(RuntimeError, 'catalog limit'):
+                with self.session() as session:
+                    session.write_capture(**self.capture(1))
+                    catalog = self.root / self.seg._CATALOG
+                    before = catalog.read_bytes()
+                    first = self.path.read_bytes()
+                    clock.return_value = '2026-12-19'
+                    with patch.object(self.seg, '_MAX_CATALOG_BYTES', len(before)):
+                        session.write_capture(**self.capture(2))
+        self.assertEqual(catalog.read_bytes(), before)
+        self.assertEqual(self.path.read_bytes(), first)
+        self.assertEqual(self.seg._names(self.root), {self.path.name})
+        self.assertEqual(len(list(self.photos.rglob('*.jpg'))), 1)
+
+    def test_closeout_detects_same_size_edit_during_synchronization(self):
+        original_fsync = os.fsync
+        with self.assertRaisesRegex(RuntimeError, 'changed during segment synchronization'):
+            with self.session() as session:
+                session.write_capture(**self.capture(1))
+                original = self.path.read_bytes()
+                before = self.path.stat()
+                def edit_after_sync(fd):
+                    original_fsync(fd)
+                    time.sleep(.02)
+                    self.path.write_bytes(original.replace(b'upstream', b'tampered'))
+                    os.utime(self.path, ns=(before.st_atime_ns, before.st_mtime_ns))
+                with patch.object(self.seg.os, 'fsync', side_effect=edit_after_sync):
+                    session._finish()
+        self.assertEqual(self.path.stat().st_size, before.st_size)
+        self.assertEqual(self.path.stat().st_mtime_ns, before.st_mtime_ns)
+        self.assertTrue(session.failed)
+        with self.assertRaisesRegex(RuntimeError, 'pending recovery required'):
+            self.seg.closed_image_parts(self.root)
+
+    def test_live_rotation_requires_durable_previous_output_ack(self):
+        from backend.FacilityData.image_output_evidence import ImageOutputPublisher
+        from backend.FacilityData.persistence_trace import PersistenceTraceWriter
+        trace = PersistenceTraceWriter(self.root/'trace', 'image-producer', config_generation=0)
+        publisher = ImageOutputPublisher(trace, threading.Lock(), threading.Event(), 'test')
+        destinations = (('image_fact', str(self.path)), ('image_jpeg', str(self.photos)))
+        with patch.object(self.seg, '_utc_storage_day', return_value='2026-12-18') as clock:
+            writer = self.seg.QueuedImageWriter(self.root, self.photos, evidence_wait_seconds=.01)
+            try:
+                args = self.capture(1)
+                intent = publisher.intent(args['capture_id'], 1, destinations)
+                intent.claim(args['capture_id'], 1, destinations)
+                publisher.accept(intent)
+                attempt = publisher.attempt(intent, b's'*32)
+                writer.write_capture(**args, on_output=attempt.data)
+                result = attempt.finish()
+                self.assertTrue(publisher.publish(result))
+                writer.record_output(result)
+                clock.return_value = '2026-12-19'
+                with self.assertRaisesRegex(RuntimeError, 'acknowledgement timed out'):
+                    writer.write_capture(**self.capture(2))
+                self.assertTrue(writer.session.failed)
+                self.assertEqual(len(list(self.photos.rglob('*.jpg'))), 1)
+                self.assertEqual(self.seg._names(self.root), {self.path.name})
+            finally:
+                with self.assertRaisesRegex(RuntimeError, 'unresolved segment queue'):
+                    writer.finish(None, clean=False)
+
+    def test_live_rotation_exposes_one_coherent_snapshot_without_waiting_for_trace(self):
+        from backend.FacilityData.image_output_evidence import ImageOutputPublisher
+        from backend.FacilityData.persistence_trace import PersistenceTraceWriter
+        trace = PersistenceTraceWriter(self.root/'trace', 'image-producer', config_generation=0)
+        publisher = ImageOutputPublisher(trace, threading.Lock(), threading.Event(), 'test')
+        destinations = (('image_fact', str(self.path)), ('image_jpeg', str(self.photos)))
+        with patch.object(self.seg, '_utc_storage_day', return_value='2026-12-18') as clock:
+            writer = self.seg.QueuedImageWriter(self.root, self.photos, evidence_wait_seconds=3.)
+            args = self.capture(1)
+            intent = publisher.intent(args['capture_id'], 1, destinations)
+            intent.claim(args['capture_id'], 1, destinations)
+            publisher.accept(intent)
+            attempt = publisher.attempt(intent, b's'*32)
+            writer.write_capture(**args, on_output=attempt.data)
+            result = attempt.finish()
+            self.assertTrue(publisher.publish(result))
+            writer.record_output(result)
+            publisher._wake.clear()
+            clock.return_value = '2026-12-19'
+
+            def acknowledge_while_rotating():
+                if not publisher._wake.wait(2.):
+                    raise RuntimeError('no rollover receipt requested')
+                view = writer.try_manifest_view()
+                self.assertTrue(trace.flush(force=True))
+                publisher.acknowledge()
+                return view
+
+            try:
+                with ThreadPoolExecutor(1) as executor:
+                    during = executor.submit(acknowledge_while_rotating)
+                    writer.write_capture(**self.capture(2))
+                    self.assertIsNone(during.result(timeout=3.))
+                stats, metadata = writer.try_manifest_view()
+                self.assertEqual(stats[0], 1)
+                self.assertEqual(metadata['segments']['total_rows'], 2)
+                self.assertEqual(metadata['segments']['count'], 2)
+                self.assertEqual(metadata['fact_filename'], self.seg._name(1))
+                writer.finish(writer.manifest_snapshot('all'), clean=True)
+                self.assertEqual(writer.receipt.total_rows, 2)
+            finally:
+                if not writer.session.closed:
+                    with self.assertRaisesRegex(RuntimeError, 'unresolved segment queue'):
+                        writer.finish(None, clean=False)
+
+    def test_overlapping_id_ranges_and_rollback_preserve_observation_links(self):
+        from backend.FacilityData.spot_image_linkage_fact import (
+            infer_spot_image_linkage_facts, validate_spot_image_linkage_outputs, write_spot_image_linkage_artifacts,
+        )
+        self.split()
+        with patch.object(self.seg, "STARTUP_SEGMENT_BYTES", 1), self.session() as session:
+            for key in (4, 2, 3, 2, 1):
+                session.write_capture(**self.capture(key))
+        parts = self.seg.closed_image_parts(self.root)
+        self.assertEqual([p.rows for p in parts], [1, 1, 2])
+        dst = self.root / "rollback"
+        dst.mkdir()
+        export = dst/self.path.name
+        self.assertEqual(self.seg.export_legacy_image_facts(self.root, export), 4)
+        with self.assertRaises(FileExistsError):
+            self.seg.export_legacy_image_facts(self.root, export)
+        with export.open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual([row["spot_image_capture_id"] for row in rows],
+                         [self.capture(k)["capture_id"] for k in (1, 3, 4, 2)])
+        source = [dict(sample_seq=str(k), timestamp_utc="2033-05-18T03:33:20Z",
+                       spot_observation_key=f"segment-test:{k}",
+                       spot_image_capture_id_nearest=self.capture(k)["capture_id"]) for k in (1, 2, 3, 4)]
+        links = infer_spot_image_linkage_facts(source, rows, source_csv_sha256="a"*64)
+        self.assertEqual([r["linkage_status"] for r in links], ["matched"]*4)
+        self.assertEqual([r["realtime_pointer_status"] for r in links], ["same_as_posthoc"]*4)
+        self.assertEqual([r["image_fact_row_number"] for r in links], ["2", "5", "3", "4"])
+        csv_path = dst / "synthetic.csv"
+        with csv_path.open("x", encoding="utf-8-sig", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(source[0]))
+            writer.writeheader()
+            writer.writerows(source)
+        linked, report = dst/"linkage.csv", dst/"linkage.json"
+        write_spot_image_linkage_artifacts(source_csv_path=csv_path, spot_image_fact_path=export,
+                                          fact_output_path=linked, report_output_path=report)
+        errors, stats = validate_spot_image_linkage_outputs(source_csv_path=csv_path, spot_image_fact_path=export,
+                                                           linkage_fact_path=linked, linkage_report_path=report)
+        self.assertEqual(errors, [])
+        self.assertEqual(stats["spot_image_linkage_matched_rows"], "4")
+        old = SpotImageCaptureWriter(dst, dst/"spot_images")
+        self.assertEqual(old.try_manifest_stats(), (4, hashlib.sha256(export.read_bytes()).hexdigest(), True))
+        old.write_capture(**self.capture(5))
+        self.assertEqual(old.fact_row_count, 5)
+        self.assertEqual(sum(p.rows for p in self.seg.closed_image_parts(self.root)), 4)
+
+    def test_conflict_aborts_even_if_caller_catches_error(self):
+        tail = self.split()
+        saved = self.path.read_bytes(), tail.read_bytes()
+        with self.assertRaisesRegex(RuntimeError, "session unavailable"):
+            with self.session() as session:
+                before = session.writer.manifest_snapshot("live")
+                with self.assertRaisesRegex(RuntimeError, "conflicts"):
+                    session.write_capture(**dict(self.capture(1), source="different"))
+        self.assertEqual((self.path.read_bytes(), tail.read_bytes()), saved)
+        with self.assertRaisesRegex(RuntimeError, "pending recovery"), self.session():
+            self.fail()
+        self.seg.reconcile_image_segments(self.root, self.photos, confirmed=before)
+        self.assertEqual(sum(p.rows for p in self.seg.closed_image_parts(self.root)), 2)
+
+    def test_recover_verified_append_but_never_recreate_missing_active(self):
+        tail = self.split()
+        with self.assertRaisesRegex(RuntimeError, "interrupted"):
+            with self.session() as session:
+                session.write_capture(**self.capture(2))
+                confirmed = session.writer.manifest_snapshot("live")
+                raise RuntimeError("interrupted")
+        with self.assertRaises(RuntimeError):
+            self.seg.closed_image_parts(self.root)
+        with self.assertRaisesRegex(RuntimeError, "receipt required"):
+            self.seg.reconcile_image_segments(self.root, self.photos, confirmed=None)
+        self.seg.reconcile_image_segments(self.root, self.photos, confirmed=confirmed)
+        with self.session() as session:
+            session.write_capture(**self.capture(2))
+            self.assertEqual(session.writer.written_count, 0)
+        self.assertEqual(sum(p.rows for p in self.seg.closed_image_parts(self.root)), 3)
+        with self.assertRaises(FileNotFoundError), self.session():
+            tail.unlink()
+        with self.assertRaises(RuntimeError):
+            self.seg.reconcile_image_segments(self.root, self.photos, confirmed=None)
+        self.assertFalse(tail.exists())
+
+    def test_interrupted_header_publication_recovers_only_exact_header(self):
+        old = self.legacy()
+        self.seg.prepare_legacy_image_parts(self.root, self.photos, old)
+        publish = self.seg._publish
+        def stop_second(root, photos, parts, active):
+            if len(parts) == 2:
+                raise OSError("before active commit")
+            publish(root, photos, parts, active)
+        with (patch.object(self.seg, "STARTUP_SEGMENT_BYTES", 1),
+              patch.object(self.seg, "_publish", side_effect=stop_second),
+              self.assertRaisesRegex(OSError, "before active commit"), self.session()):
+            self.fail()
+        with self.assertRaises(RuntimeError), self.session():
+            self.fail()
+        self.seg.reconcile_image_segments(self.root, self.photos, confirmed=None)
+        with self.session() as session:
+            session.write_capture(**self.capture(1))
+            session.write_capture(**self.capture(2))
+        self.assertEqual([p.rows for p in self.seg.closed_image_parts(self.root)], [1, 1])
+
+    def test_reservation_without_file_is_recoverable(self):
+        with (patch.object(self.seg, "_reserve_header", side_effect=OSError("no file")),
+              self.assertRaises(OSError), self.session()):
+            self.fail()
+        self.assertFalse(self.path.exists())
+        self.seg.reconcile_image_segments(self.root, self.photos, confirmed=None)
+        with self.session() as session:
+            session.write_capture(**self.capture(1))
+        self.assertEqual(self.seg.closed_image_parts(self.root)[0].rows, 1)
+
+    def test_tampered_sealed_segment_same_length_and_restored_mtime_blocks_reopen(self):
+        tail = self.split()
+        old = self.path.stat()
+        before = self.path.read_bytes()
+        time.sleep(.02)
+        self.path.write_bytes(before.replace(b"upstream", b"tampered"))
+        self.assertNotEqual(self.path.read_bytes(), before)
+        os.utime(self.path, ns=(old.st_atime_ns, old.st_mtime_ns))
+        with self.assertRaisesRegex(RuntimeError, "changed segment"), self.session():
+            self.fail()
+        self.assertTrue(tail.exists())
+
+    def test_truncated_prefix_is_not_a_new_receipt(self):
+        old = self.legacy()
+        before = self.path.read_bytes()
+        self.path.write_bytes(before[:-2])
+        with self.assertRaises(RuntimeError):
+            self.seg.prepare_legacy_image_parts(self.root, self.photos, old)
+        self.assertFalse((self.root/self.seg._CATALOG).exists())
+        self.assertEqual(self.path.read_bytes(), before[:-2])
+
+    def test_lock_stale_session_path_binding_and_unknown_part(self):
+        self.split()
+        with self.session() as current:
+            with self.assertRaises(OSError), self.session():
+                self.fail()
+        with self.assertRaises(RuntimeError):
+            current.write_capture(**self.capture(2))
+        with (self.assertRaisesRegex(RuntimeError, "capture path mismatch"),
+              self.seg.image_segment_session(self.root, self.root/"other")):
+            self.fail()
+        extra = self.root/"spot_image_fact.part-00000003.csv"
+        extra.write_bytes(b"must not overwrite")
+        with self.assertRaisesRegex(RuntimeError, "missing or unknown"), self.session():
+            self.fail()
+        self.assertEqual(extra.read_bytes(), b"must not overwrite")
+
+    def test_duplicate_legacy_rows_internally_consistent_hash_still_rejected(self):
+        self.legacy()
+        with self.path.open("ab") as out:
+            out.write(self.path.read_bytes().splitlines(keepends=True)[1])
+        owner = SpotImageCaptureWriter(self.root, self.photos)
+        with self.assertRaisesRegex(RuntimeError, "duplicate capture ID"):
+            self.seg.prepare_legacy_image_parts(self.root, self.photos, owner.manifest_snapshot("live"))
+        self.assertFalse((self.root/self.seg._CATALOG).exists())
+
+    def test_unconfirmed_header_tail_and_previously_published_rows_cannot_be_overwritten(self):
+        with (patch.object(self.seg, "_reserve_header", side_effect=OSError("unavailable")),
+              self.assertRaises(OSError), self.session()):
+            self.fail()
+        self.path.write_bytes(b"partial")
+        with self.assertRaises(RuntimeError):
+            self.seg.reconcile_image_segments(self.root, self.photos, confirmed=None)
+        self.assertEqual(self.path.read_bytes(), b"partial")
+        with self.assertRaises(RuntimeError):
+            self.seg.closed_image_parts(self.root)
+
+    def test_stale_receipt_cannot_accept_a_new_tail(self):
+        self.split()
+        with self.assertRaisesRegex(RuntimeError, "interrupted"), self.session() as session:
+            stale = session.writer.manifest_snapshot("live")
+            session.write_capture(**self.capture(5))
+            raise RuntimeError("interrupted")
+        with self.assertRaisesRegex(RuntimeError, "receipt"):
+            self.seg.reconcile_image_segments(self.root, self.photos, confirmed=stale)
+        with self.assertRaisesRegex(RuntimeError, "pending recovery"), self.session():
+            self.fail()
+
+    def test_permissions_do_not_cross_thread_and_unknown_append_cannot_commit(self):
+        with self.assertRaisesRegex(RuntimeError, "unaccounted append"), self.session() as session:
+            with ThreadPoolExecutor(1) as pool:
+                with self.assertRaisesRegex(RuntimeError, "wrong session owner"):
+                    pool.submit(session.write_capture, **self.capture(8)).result(timeout=3)
+            self.assertEqual(session.writer.written_count, 0)
+            session.writer.write_capture(**self.capture(1))
+        with self.assertRaisesRegex(RuntimeError, "pending recovery"):
+            self.seg.closed_image_parts(self.root)
+
+    def test_corrupt_catalog_never_accepted_as_clean(self):
+        self.split()
+        path = self.root / self.seg._CATALOG
+        record = json.loads(path.read_bytes())
+        record["body"]["parts"][0]["rows"] += 1
+        path.write_text(json.dumps(record), encoding="ascii")
+        with self.assertRaisesRegex(RuntimeError, "invalid catalog"), self.session():
+            self.fail()
+
+    def test_replacement_of_a_sealed_file_is_detected_even_with_exact_copy(self):
+        self.split()
+        temp = self.root / "replacement.csv"
+        temp.write_bytes(self.path.read_bytes())
+        temp.replace(self.path)
+        with self.assertRaisesRegex(RuntimeError, "changed segment"), self.session():
+            self.fail()
+
+    def test_legacy_is_not_scanned_or_bound_implicitly(self):
+        old = self.legacy()
+        with (patch.object(self.seg, "_ordered_part", side_effect=AssertionError),
+              self.assertRaisesRegex(RuntimeError, "offline legacy preparation"), self.session()):
+            self.fail()
+        with patch.object(self.seg, "_validation_ids", side_effect=AssertionError):
+            part = self.seg.prepare_legacy_image_parts(self.root, self.photos, old)
+        self.assertEqual(part.smallest, self.capture(1)["capture_id"])
+        with self.assertRaises(RuntimeError):
+            self.seg.prepare_legacy_image_parts(self.root, self.photos, old)
+        with self.session() as session:
+            self.assertEqual(session.writer.fact_path, self.path)
+            session.write_capture(**self.capture(1))
+        self.assertEqual(self.seg.closed_image_parts(self.root)[0].rows, 1)
+
+    def test_late_disorder_and_quotes_use_strict_scan_and_preserve_true_extrema(self):
+        writer = SpotImageCaptureWriter(self.root, self.photos)
+        for n in (3, 5, 1, 4):
+            writer.write_capture(**self.capture(n))
+        receipt = writer.manifest_snapshot("live")
+        self.assertIsNone(self.seg._ordered_part(self.path, receipt))
+        with patch.object(self.seg, "_inspect", wraps=self.seg._inspect) as strict:
+            part = self.seg.prepare_legacy_image_parts(self.root, self.photos, receipt)
+            self.assertEqual(strict.call_count, 1)
+        self.assertEqual((part.smallest, part.largest),
+                         (self.capture(1)["capture_id"], self.capture(5)["capture_id"]))
+        with self.session() as session:
+            session.write_capture(**self.capture(3))
+            session.write_capture(**dict(self.capture(6), source='two,lines\nsecond'))
+        self.assertEqual(self.seg.closed_image_parts(self.root)[0].rows, 5)
+        receipt = session.writer.manifest_snapshot("live")
+        self.assertIsNone(self.seg._ordered_part(self.path, receipt))
+        with self.seg._validation_ids() as ids:
+            self.assertEqual(self.seg._inspect(self.path, 5, receipt.sha256, ids).rows, 5)
+
+    def test_ordered_shortcut_never_skips_duplicate_across_chunks(self):
+        self.legacy()
+        header, first = self.path.read_bytes().splitlines(keepends=True)
+        original = self.capture(1)["capture_id"].encode()
+        count = 262144 // len(first) + 4
+        with self.path.open("wb") as handle:
+            handle.write(header)
+            for n in range(1, count+1):
+                handle.write(first.replace(original, self.capture(n)["capture_id"].encode()))
+            handle.write(first)
+        receipt = SpotImageCaptureWriter(self.root, self.photos).manifest_snapshot("live")
+        self.assertEqual(receipt.row_count, count+1)
+        self.assertIsNone(self.seg._ordered_part(self.path, receipt))
+        with self.assertRaisesRegex(RuntimeError, "duplicate capture ID"):
+            self.seg.prepare_legacy_image_parts(self.root, self.photos, receipt)
+        self.assertFalse((self.root/self.seg._CATALOG).exists())
+
+    def test_absence_reuse_is_per_id_and_only_within_this_write(self):
+        with self.session() as session:
+            session.write_capture(**self.capture(1))
+            session.write_capture(**self.capture(4))
+            writer = session.writer
+            with patch.object(writer, "_load_known_facts_by_capture_id",
+                              wraps=writer._load_known_facts_by_capture_id) as scans:
+                # All timestamps are older than the latest observation, so
+                # the original mtime heuristic would trigger a second scan.
+                session.write_capture(**self.capture(2))
+                self.assertEqual(scans.call_count, 1)
+                self.assertIsNone(writer.checked_miss)
+                session.write_capture(**self.capture(5))
+                self.assertEqual(scans.call_count, 1)
+                session.write_capture(**self.capture(2))
+                self.assertEqual(scans.call_count, 2)
+                self.assertEqual(writer.written_count, 4)
+        with self.assertRaisesRegex(RuntimeError, "conflicts"), self.session() as session:
+            session.write_capture(**dict(self.capture(2), source="changed"))
+        self.assertIsNone(session.writer.checked_miss)
+
+    def test_negative_lookup_cleared_on_output_failure_and_startup_stays_pending(self):
+        with self.assertRaisesRegex(OSError, "lost output"), self.session() as session:
+            with patch.object(session.writer, "_append_fact", side_effect=OSError("lost output")):
+                session.write_capture(**self.capture(1))
+        self.assertIsNone(session.writer.checked_miss)
+        with self.assertRaisesRegex(RuntimeError, "pending recovery"), self.session():
+            self.fail()
+
+    @unittest.skipUnless(os.name == "nt", "Windows file leases")
+    def test_read_lease_refuses_mutation_until_worker_exit_and_keeps_replay(self):
+        self.split()
+        with self.session() as session:
+            self.assertEqual(session._unleased, ())
+            for op in (lambda: self.path.open("r+b"), lambda: self.path.rename(self.root/"swap.csv"),
+                       lambda: self.path.unlink()):
+                with self.assertRaises(PermissionError):
+                    op()
+            session.write_capture(**self.capture(1))
+            self.assertEqual(session.writer.written_count, 0)
+        with self.path.open("r+b"):
+            pass
+
+    @unittest.skipUnless(os.name == "nt", "Windows file leases")
+    def test_lease_registration_failure_does_not_leak_the_handle(self):
+        self.split()
+        with patch.object(self.seg._SealedFiles, "callback", side_effect=MemoryError("registration")):
+            with self.assertRaises(MemoryError), self.session():
+                self.fail()
+        with self.path.open("r+b"):
+            pass
+        self.assertEqual(len(self.seg.closed_image_parts(self.root)), 2)
+
+    @unittest.skipUnless(os.name == "nt", "Windows file leases")
+    def test_competing_editor_refuses_open_and_releases_earlier_leases(self):
+        tail = self.split()
+        catalog = self.root/self.seg._CATALOG
+        previous = catalog.read_bytes()
+        with tail.open("r+b"), patch.object(self.seg, "STARTUP_SEGMENT_BYTES", 1):
+            with self.assertRaises(OSError), self.session():
+                self.fail()
+            with self.path.open("r+b"):
+                pass
+        self.assertEqual(catalog.read_bytes(), previous)
+        self.assertEqual(len(self.seg.closed_image_parts(self.root)), 2)
+
+    def test_unleased_part_still_checked_on_every_write(self):
+        self.split()
+        with patch.object(self.seg, "_READ_LEASE_LIMIT", 0):
+            with self.assertRaisesRegex(RuntimeError, "changed segment"), self.session() as session:
+                self.assertEqual(len(session._unleased), 1)
+                self.path.write_bytes(self.path.read_bytes() + b"\r\n")
+                session.write_capture(**self.capture(4))
+            self.assertEqual(session.writer.written_count, 0)
+
+
+class ImageSegmentWorkerTests(unittest.TestCase):
+    def setUp(self):
+        from backend.FacilityData import spot_image_segments as segments
+        self.seg = segments
+        stack = self.enterContext(ExitStack())
+        # Catalog and historical trace identities share the original physical path.
+        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+        self.photos = self.root / "spot_images"
+        self.path = self.root / spot_image_fact.SPOT_IMAGE_FACT_FILENAME
+        for k, v in dict(LOG_PATH=self.root, SPOT_IMAGE_CAPTURE_ENABLED=True, SPOT_IMAGE_CAPTURE_MODE="all",
+                         SPOT_IMAGE_CAPTURE_PATH="spot_images", SPOT_IMAGE_CAPTURE_MIN_INTERVAL_SEC=0,
+                         SPOT_IMAGE_CAPTURE_RETENTION_DAYS=1, SPOT_IMAGE_CAPTURE_LINK_TO_OBSERVATION=False).items():
+            stack.enter_context(patch.object(spot_api.config, k, v))
+        stack.enter_context(patch.object(spot_api, "_spot_image_production", None))
+        stack.enter_context(patch.object(segments, "STARTUP_SEGMENT_BYTES", 1))
+        self.addCleanup(spot_api._reset_spot_image_capture_state_for_tests)
+        spot_api._reset_spot_image_capture_state_for_tests()
+        self.logger = CSVLoggerService(require_runtime_manifest_state=True)
+        self.logger.apply_config(log_path=self.root, auto_save=True, csv_v1_enabled=False, csv_v2_enabled=True)
+        buffer = io.BytesIO()
+        Image.new("RGB", (17, 20), (38, 58, 12)).save(buffer, format="JPEG")
+        self.jpeg = buffer.getvalue()
+        with segments.image_segment_session(self.root, self.photos):
+            pass
+
+    def enqueue(self, n, *, flush=True):
+        result = spot_api._maybe_enqueue_spot_image_capture(
+            image_bytes=self.jpeg, captured_at=1793100000.0+n, image_url="http://127.0.0.1/mock",
+            source="upstream", capture_id=f"spotimg_20261215T071100000000Z_{n:032x}")
+        self.assertEqual(result.status, "ACCEPTED")
+        if flush:
+            self.assertTrue(spot_api.flush_spot_image_capture_queue(4))
+
+    def finish(self):
+        self.assertTrue(spot_api.stop_spot_image_capture_for_shutdown(5))
+        sid, receipts = spot_api.get_spot_image_manifest_snapshots()
+        self.assertTrue(sid)
+        for receipt in receipts:
+            self.logger.write_spot_image_fact_final_manifest(snapshot=receipt, shutdown_id=sid)
+        return sid, receipts
+
+    def test_closed_history_inspects_every_jpeg_and_rejects_missing_middle_pair(self):
+        from scripts.validate_spot_image_files import audit_image_files
+        from scripts.validate_csv_v2_shadow import validate_spot_image_fact_manifest
+        from backend.FacilityData.spot_image_linkage_fact import write_spot_image_linkage_artifacts
+
+        self.enqueue(1)
+        self.finish()
+        spot_api._reset_spot_image_capture_state_for_tests()
+        self.enqueue(2)
+        self.finish()
+        parts = self.seg.closed_image_parts(self.root)
+        self.assertEqual([part.rows for part in parts], [0, 1, 1])
+        final = self.root / spot_image_fact.SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME
+        middle = self.root / parts[1].name
+        with middle.open(encoding="utf-8-sig", newline="") as handle:
+            image = self.root / next(csv.DictReader(handle))["spot_image_path"]
+        output = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        result = audit_image_files(self.path, self.photos, output / "verified")
+        self.assertEqual(result["status"], "PASS", result["issue_counts"])
+        self.assertEqual((result["fact_row_count"], result["checked_file_count"]), (2, 2))
+        meta = self.root / "v2.metadata.json"
+        errors, summary = validate_spot_image_fact_manifest({}, meta, self.path, final)
+        self.assertFalse(errors, errors)
+        self.assertEqual(summary["spot_image_fact_actual_row_count"], "2")
+        image.rename(output / "missing.jpg")
+        partial = audit_image_files(self.path, self.photos, output / "missing-photo")
+        self.assertEqual(partial["status"], "FAIL")
+        self.assertEqual(partial["issue_counts"]["missing_file"], 1)
+        middle.rename(output / "missing.csv")
+        with self.assertRaises(ValueError):
+            audit_image_files(self.path, self.photos, output / "missing-pair")
+        self.assertTrue(validate_spot_image_fact_manifest({}, meta, self.path, final)[0])
+        source = output / "v2.csv"
+        source.write_text("sample_seq,timestamp_utc,spot_observation_key,spot_image_capture_id_nearest\n")
+        with self.assertRaises(ValueError):
+            write_spot_image_linkage_artifacts(source_csv_path=source, spot_image_fact_path=self.path,
+                fact_output_path=output / "result.csv", report_output_path=output / "report.json")
+        self.assertFalse((output / "result.csv").exists())
+        with self.assertRaises(RuntimeError):
+            self.seg.export_legacy_image_facts(self.root, output / self.path.name)
+        self.assertFalse((output / self.path.name).exists())
+
+    def test_closed_history_cannot_pass_with_stale_or_incomplete_evidence(self):
+        from backend.FacilityData.spot_image_history import closed_history
+        from scripts.validate_spot_image_files import audit_image_files
+        from scripts.validate_csv_v2_shadow import validate_spot_image_fact_manifest
+        from scripts.persistence_generation_audit import _segmented_image_status
+        from scripts.infer_spot_image_linkage_for_csv import infer_spot_image_linkage_from_csv
+        self.enqueue(1)
+        self.finish()
+        history = closed_history(self.path)
+        catalog = history.catalog
+        final = self.root / spot_image_fact.SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME
+        pins = {p: {"sha256": hashlib.sha256(p.read_bytes()).hexdigest()}
+                for p in (catalog, final, history.paths[-1])}
+        self.assertEqual(_segmented_image_status(self.root, history.manifest, pins), "INCOMPLETE")
+        output = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        meta = output / "copy.metadata.json"
+        expected = {"schema_metadata": {"spot_image_linkage_policy": {"authoritative_fact_file": catalog.name}},
+                    "spot_image_fact_manifest": history.manifest}
+        meta.write_text(json.dumps(expected), encoding="utf-8")
+        alone = output / self.path.name
+        alone.write_bytes(self.path.read_bytes())
+        self.assertTrue(validate_spot_image_fact_manifest(expected, meta, alone)[0])
+        with self.assertRaises(ValueError):
+            infer_spot_image_linkage_from_csv(input_path=output/"copy.csv", spot_image_fact_path=alone,
+                                              fact_output_path=output/"f.csv", report_output_path=output/"r.json")
+        for label, change in (
+            ("shutdown", {"image_shutdown_id": ""}),
+            ("count", {"segments": {**history.manifest["segments"], "count": 1}}),
+            ("digest", {"segments": {**history.manifest["segments"], "sha256": "0"*64}}),
+            ("destination", {"capture_root": str(self.root / "elsewhere")}),
+            ("active", {"fact_path": str(self.path)}),
+        ):
+            with self.subTest(label=label):
+                final.write_text(json.dumps({**history.manifest, **change}), encoding="utf8")
+                with self.assertRaises(ValueError):
+                    audit_image_files(self.path, self.photos, output / label)
+        final.write_text(json.dumps(history.manifest), encoding="utf8")
+        extra = self.root / "spot_image_fact.part-00000007.csv"
+        extra.write_bytes(self.path.read_bytes())
+        with self.assertRaises(ValueError):
+            closed_history(self.path)
+        extra.rename(output / extra.name)
+        # Mutate a relocated copy. Restoring bytes in place still changes the
+        # source's NTFS change time and must prevent the next session.
+        import shutil
+        copied = output / "relocated"
+        shutil.copytree(self.root, copied)
+        latest = copied / history.paths[-1].name
+        data = latest.read_bytes()
+        latest.write_bytes(data.replace(b"upstream", b"UPSTREAM", 1))
+        self.assertNotEqual(latest.read_bytes(), data)
+        with self.assertRaises(ValueError):
+            audit_image_files(copied / catalog.name, copied / self.photos.name, output / "altered")
+        with self.seg.image_segment_session(self.root, self.photos):
+            with self.assertRaises(ValueError):
+                closed_history(catalog)
+        with self.assertRaises(ValueError):
+            closed_history(catalog)  # New catalog, old final manifest.
+        final.rename(output / final.name)
+        with self.assertRaises(ValueError):
+            closed_history(catalog)
+        catalog.rename(output / catalog.name)
+        with self.assertRaises(ValueError):
+            closed_history(self.path)
+
+    def test_queue_live_snapshot_stop_and_all_part_pins(self):
+        from scripts.persistence_generation_audit import _compare_sidecar
+        self.enqueue(1)
+        self.enqueue(2)
+        running = self.logger._spot_image_fact_manifest(self.root, wait_for_manifest=False)
+        self.assertTrue(running["fact_path"].endswith("part-00000001.csv"))
+        self.assertEqual(running["segments"]["total_rows"], 2)
+        self.assertIsNone(running["segments"]["sha256"])
+        self.assertEqual(spot_api.get_spot_image_capture_health()["segments"], running["segments"])
+        self.assertEqual(1, len([s for s in spot_api.get_spot_image_storage_pressure_samples()
+                                 if s.sink_id == "image_fact" and s.active]))
+        with self.assertRaises(RuntimeError):
+            self.logger.write_spot_image_fact_final_manifest(self.root)
+        sid, (receipt,) = self.finish()
+        self.assertEqual((receipt.part_count, receipt.total_rows), (2, 2))
+        self.assertEqual([p.rows for p in self.seg.closed_image_parts(self.root)], [0, 2])
+        stem = self.root/"sample.csv"
+        sidecar = stem.with_suffix(".metadata.json")
+        sidecar.write_text(json.dumps({"spot_image_fact_manifest": running}))
+        final = self.root/spot_image_fact.SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME
+        manifest = json.loads(final.read_text("utf8"))
+        def check(**kwargs):
+            final.write_text(json.dumps({**manifest, **kwargs}), encoding="utf8")
+            pins = {p: {"sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in self.root.iterdir()
+                    if p.is_file() and p.suffix != ".lock"}
+            return _compare_sidecar(stem, {1}, pins, sid)["image"]
+        self.assertEqual(check(), "VERIFIED")
+        sidecar.write_text(json.dumps({"spot_image_fact_manifest": {**running, "capture_root": str(self.root / "other")}}))
+        self.assertEqual(check(), "FAIL")
+        sidecar.write_text(json.dumps({"spot_image_fact_manifest": running}))
+        self.assertEqual(check(image_shutdown_id="other"), "FAIL")
+        self.assertEqual(check(segments={**manifest["segments"], "total_rows": 3}), "FAIL")
+        self.path.write_bytes(self.path.read_bytes() + b"\r\n")
+        self.assertEqual(check(), "FAIL")
+        with self.assertRaises(RuntimeError):
+            self.logger.write_spot_image_fact_final_manifest(snapshot=receipt, shutdown_id=sid)
+
+    def test_queued_path_change_and_switch_back_publishes_once_per_root(self):
+        other = self.root/"next"
+        other.mkdir()
+        with self.seg.image_segment_session(other, other/"spot_images"):
+            pass
+        with patch.object(spot_api, "_start_spot_image_capture_worker"):
+            self.enqueue(1, flush=False)
+            with patch.object(spot_api.config, "LOG_PATH", other):
+                self.enqueue(2, flush=False)
+            self.enqueue(3, flush=False)
+        spot_api._start_spot_image_capture_worker()
+        self.assertTrue(spot_api.flush_spot_image_capture_queue(5))
+        _, receipts = self.finish()
+        self.assertEqual({r.ledger_path.parent: (r.part_count, r.total_rows) for r in receipts},
+                         {self.root: (3, 2), other: (2, 1)})
+        self.assertEqual([p.rows for p in self.seg.closed_image_parts(self.root)], [0, 1, 1])
+        self.assertEqual([p.rows for p in self.seg.closed_image_parts(other)], [0, 1])
+
+    def test_timeout_cannot_publish_or_release_the_lease(self):
+        started, release = threading.Event(), threading.Event()
+        append = self.seg._ActiveWriter._append_fact
+        def delayed(writer, fact):
+            started.set()
+            self.assertTrue(release.wait(5))
+            return append(writer, fact)
+        with patch.object(self.seg._ActiveWriter, "_append_fact", delayed):
+            try:
+                self.enqueue(1, flush=False)
+                self.assertTrue(started.wait(3))
+                self.assertFalse(spot_api.stop_spot_image_capture_for_shutdown(.01))
+                self.assertFalse(spot_api.get_spot_image_capture_shutdown_status()["writes_drained"])
+                with self.assertRaises(OSError):
+                    self.seg.closed_image_parts(self.root)
+            finally:
+                release.set()
+            self.assertTrue(spot_api.flush_spot_image_capture_queue(4))
+        _, (receipt,) = self.finish()
+        self.assertEqual(receipt.total_rows, 1)
+
+    def test_failed_append_holds_event_and_requires_reconciliation_before_replay(self):
+        self.enqueue(1)
+        owner = spot_api._spot_image_capture_writer
+        proof = owner.manifest_snapshot("all")
+        with patch.object(self.seg._ActiveWriter, "_append_fact", side_effect=OSError("disk failure")):
+            self.enqueue(2, flush=False)
+            spot_api._spot_image_capture_thread.join(3)
+        self.assertFalse(spot_api.stop_spot_image_capture_for_shutdown())
+        state = spot_api.get_spot_image_capture_shutdown_status()
+        self.assertEqual((state["written_count"], state["unfinished_tasks"], state["pending_recovery"]), (1, 1, 1))
+        self.assertFalse(state["writes_drained"])
+        with self.assertRaises(RuntimeError):
+            spot_api.get_spot_image_manifest_snapshots()
+        self.assertFalse((self.root/spot_image_fact.SPOT_IMAGE_FACT_FINAL_MANIFEST_FILENAME).exists())
+        with self.assertRaisesRegex(RuntimeError, "pending recovery"):
+            self.seg.closed_image_parts(self.root)
+        pending = spot_api._spot_image_capture_recovery
+        self.assertEqual(pending.image_bytes, self.jpeg)
+        self.assertTrue(pending.capture_id.endswith("02"))
+        self.seg.reconcile_image_segments(self.root, self.photos, confirmed=proof)
+        spot_api._reset_spot_image_capture_state_for_tests()
+        self.enqueue(1)
+        self.enqueue(2)
+        self.finish()
+        self.assertEqual([p.rows for p in self.seg.closed_image_parts(self.root)], [0, 1, 1])
+
+    def test_retention_expiry_and_replay_restore_jpeg_without_duplicate_row(self):
+        from backend.FacilityData.spot_image_retention import review_closed_captures
+        self.enqueue(1)
+        old, = self.photos.rglob("*.jpg")
+        os.utime(old, (1, 1))
+        unrelated = old.with_name("manual.jpg")
+        unrelated.write_bytes(b"preserve")
+        os.utime(unrelated, (1, 1))
+        self.finish()
+        review_closed_captures(self.root, self.photos, {old.stem: 'ordinary'}, reviewer='synthetic-QA')
+        spot_api._reset_spot_image_capture_state_for_tests()
+        self.enqueue(2)
+        owner = spot_api._spot_image_capture_writer
+        owner.session.writer.last_cleanup_at = 0
+        self.enqueue(3)
+        deadline = time.monotonic() + 3
+        while old.exists() and time.monotonic() < deadline:
+            time.sleep(.02)
+        self.assertFalse(old.exists())
+        self.assertEqual(unrelated.read_bytes(), b"preserve")
+        self.enqueue(1)
+        self.assertEqual(old.read_bytes(), self.jpeg)
+        _, (receipt,) = self.finish()
+        self.assertEqual((receipt.total_rows, receipt.row_count), (3, 2))
+
+    def test_missing_catalog_cannot_silently_revert_to_legacy(self):
+        (self.root/"spot_image_fact.parts.json").unlink()
+        original = self.path.read_bytes()
+        self.enqueue(1, flush=False)
+        spot_api._spot_image_capture_thread.join(3)
+        self.assertFalse(spot_api.stop_spot_image_capture_for_shutdown())
+        self.assertEqual(self.path.read_bytes(), original)
+        self.assertEqual(spot_api.get_spot_image_capture_shutdown_status()["pending_recovery"], 1)
+
+    def test_startup_only_does_not_invent_an_image_or_allow_a_foreground_owner(self):
+        from backend.FacilityData.drivers.spot_api import FactPersistencePending
+        before = (self.root/"spot_image_fact.parts.json").read_bytes()
+        with self.assertRaises(FactPersistencePending):
+            spot_api._get_spot_image_capture_writer()
+        self.assertEqual((self.root/"spot_image_fact.parts.json").read_bytes(), before)
+        spot_api._request_spot_image_manifest_initialization()
+        _, (receipt,) = self.finish()
+        self.assertEqual((receipt.part_count, receipt.row_count, receipt.total_rows), (2, 0, 0))
+        self.assertFalse(list(self.photos.rglob("*.jpg")))
+
+    def test_catalog_close_error_blocks_publication_and_keeps_the_last_row(self):
+        self.enqueue(1)
+        active = spot_api._spot_image_capture_writer
+        proof = active.manifest_snapshot("all")
+        with patch.object(self.seg, "_publish", side_effect=OSError("publish interrupted")):
+            self.assertFalse(spot_api.stop_spot_image_capture_for_shutdown(5))
+        self.assertTrue(spot_api.get_spot_image_capture_shutdown_status()["owner_release_failed"])
+        with self.assertRaises(RuntimeError):
+            spot_api.get_spot_image_manifest_snapshots()
+        with self.assertRaisesRegex(RuntimeError, "pending recovery"):
+            self.seg.closed_image_parts(self.root)
+        self.seg.reconcile_image_segments(self.root, self.photos, confirmed=proof)
+        self.assertEqual([p.rows for p in self.seg.closed_image_parts(self.root)], [0, 1])
 
 
 if __name__ == '__main__':
