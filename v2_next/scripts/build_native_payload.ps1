@@ -19,7 +19,7 @@ function Invoke-NativeBuildStep([scriptblock]$Command, [string]$Description) {
 
 Push-Location $root
 try {
-    Invoke-NativeBuildStep { & $python -c 'import platform, struct, sys; assert sys.version_info[:2] == (3,12) and platform.machine() == "AMD64" and struct.calcsize("P") == 8 and sys.prefix != sys.base_prefix' } 'CPython 3.12 x64 venv check'
+    Invoke-NativeBuildStep { & $python -c 'import platform, struct, sys; assert sys.version_info[:2] == (3,12) and platform.machine() == ''AMD64'' and struct.calcsize(''P'') == 8 and sys.prefix != sys.base_prefix' } 'CPython 3.12 x64 venv check'
     Invoke-NativeBuildStep { & $rustup toolchain install $toolchain --profile minimal } 'Pinned Rust toolchain setup'
     Invoke-NativeBuildStep { & $python -m pip install --disable-pip-version-check --require-virtualenv --require-hashes --only-binary=:all: -r $lock } 'Pinned maturin installation'
     $env:PYO3_PYTHON = $python
