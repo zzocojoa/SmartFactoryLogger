@@ -54,7 +54,7 @@ class ClosedImageLedgerTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name) / "native"
+        self.root = Path(temp.name).resolve() / "native"
         self.root.mkdir()
         self.photos = self.root / "spot_images"
         self.photos.mkdir()

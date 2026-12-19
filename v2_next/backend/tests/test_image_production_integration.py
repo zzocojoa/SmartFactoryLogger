@@ -26,7 +26,7 @@ class ImageProductionIntegrationTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.releases = []
         for name, value in {
             'LOG_PATH': str(self.root), 'SPOT_OBSERVATION_FACT_ENABLED': False,

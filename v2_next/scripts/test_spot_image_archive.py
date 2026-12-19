@@ -26,7 +26,7 @@ class ImageArchiveTests(unittest.TestCase):
         self.assertIsNotNone(zstd, 'test requires the real zstd executable')
         self.zstd = Path(zstd)
         self.limits = archive.ArchiveLimits(0, 16 * 1024**2, 0)
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.photos = self.root / 'spot_images'
         self.base = self.root / image.SPOT_IMAGE_FACT_FILENAME
         self.enterContext(patch.object(segments, 'STARTUP_SEGMENT_BYTES', 1))

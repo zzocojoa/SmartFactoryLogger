@@ -382,7 +382,7 @@ def run_child(root: Path, recover: bool, segmented: bool = False) -> None:
 class TerminalIntegrationTests(unittest.TestCase):
     def test_segmented_image_temperature_and_csv_terminal_drain(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             env = dict(os.environ, APPDATA=str(root/'appdata'), SFL_CONFIG_PATH=str(root/'config.ini'),
                        V2_MODE='MOCK', PYTHONDONTWRITEBYTECODE='1', PYTHONUTF8='1',
                        SFL_PERSISTENCE_TRACE_FORMAT='legacy-v1')

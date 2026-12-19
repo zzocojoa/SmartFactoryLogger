@@ -41,7 +41,8 @@ def write_rows(path, values):
 class ImageLedgerConsumerTests(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
-        self.root = Path(directory)
+        # Model an original, canonical ledger destination before copying its evidence.
+        self.root = Path(directory).resolve()
         self.single = self.root/'single'
         self.split = self.root/'split'
         self.single.mkdir(); self.split.mkdir()

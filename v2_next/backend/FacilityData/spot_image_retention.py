@@ -318,7 +318,8 @@ def _guard_directories(directory: Path, *, create: bool = False) -> Iterator[Non
             actual = buffer.value
             if actual.startswith("\\\\?\\"):
                 actual = actual[4:]
-            _check(os.path.normcase(os.path.normpath(actual)) == os.path.normcase(os.path.normpath(str(path))),
+            expected = path.resolve(strict=True)
+            _check(os.path.normcase(os.path.normpath(actual)) == os.path.normcase(str(expected)),
                    "retention opened an unexpected directory")
         yield
 

@@ -2874,7 +2874,8 @@ class ImageSegmentWorkerTests(unittest.TestCase):
         from backend.FacilityData import spot_image_segments as segments
         self.seg = segments
         stack = self.enterContext(ExitStack())
-        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        # Catalog and historical trace identities share the original physical path.
+        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.photos = self.root / "spot_images"
         self.path = self.root / spot_image_fact.SPOT_IMAGE_FACT_FILENAME
         for k, v in dict(LOG_PATH=self.root, SPOT_IMAGE_CAPTURE_ENABLED=True, SPOT_IMAGE_CAPTURE_MODE="all",
