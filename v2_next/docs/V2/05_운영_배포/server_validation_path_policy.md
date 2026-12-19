@@ -57,6 +57,30 @@ $action = New-ScheduledTaskAction -Execute (Join-Path $runRoot 'HiddenRecoveryHo
 결과 파일을 함께 확인한다. 기존 콘솔을 닫기 전에는 운영 앱이 그 콘솔에 연결되어 있는지 확인한다. 연결 여부가 불확실하면
 콘솔을 강제로 종료하지 않는다. 회귀 검증은 `scripts/server-runtime/test-hidden-recovery-host.ps1`을 새 합성 시험 폴더에서 실행한다.
 
+### 임시 진단 실행의 종료와 메모리 제한
+
+서버에서 실행하는 독립적인 임시 진단에는 [BoundedDiagnosticHost.cs](../../../scripts/server-runtime/BoundedDiagnosticHost.cs)를
+GUI 실행 파일로 빌드한 `BoundedDiagnosticHost.exe`를 사용한다. Windows Job Object에 작업 프로세스와 그 자식들을 생성 시점부터
+포함시켜 실행기의 비정상 종료, 제한 시간 경과, 진단 종료 후 남은 자식 프로세스를 처리한다. 진단에는 실행별 시간과 전체 작업의
+커밋 메모리 상한을 전달한다. 짧은 상태 조회는 60초·512MiB부터 시작하고, 장시간의 승인된 계측에는 작업에 맞는 값을 지정한다.
+운영 앱을 기동하고 유지하는 복구에는 위 `HiddenRecoveryHost.exe`를 적용한다.
+
+```powershell
+$compiler = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+& $compiler /nologo /target:winexe /out:BoundedDiagnosticHost.exe BoundedDiagnosticHost.cs
+if ($LASTEXITCODE -ne 0) { throw 'Diagnostic host build failed' }
+$workerHash = (Get-FileHash -LiteralPath (Join-Path $runRoot 'diagnose.ps1')).Hash
+$process = Start-Process -FilePath (Join-Path $runRoot 'BoundedDiagnosticHost.exe') `
+    -ArgumentList ('diagnose.ps1 ' + $workerHash + ' 60 512') -WorkingDirectory $runRoot -Wait -PassThru
+$process.ExitCode
+```
+
+진단의 표준 출력과 오류는 각각 2MiB까지 기록한다. 실행기 로그 `diagnostic-host.log`의 `job_remaining=0`과 종료 코드를 확인하며,
+코드 124는 시간 초과, 125는 출력 한도 초과, 2는 정상 종료 요청 뒤 남은 자식 프로세스 정리를 뜻한다.
+메모리 상한을 넘기는 할당은 운영체제가 제한한다. 진단 결과 JSON은 [Read-DiagnosticJson.ps1](../../../scripts/server-runtime/Read-DiagnosticJson.ps1)로
+완료된 파일의 크기를 먼저 확인하고 기본 1MiB 이내에서 읽는다. 대용량 자료는 원본을 직접 역직렬화하기 전에 스트리밍으로 필요한 수치를 집계한다.
+개발 검증은 `scripts/server-runtime/test-bounded-diagnostic-host.ps1`로 실행한다.
+
 ## 서버 최종 복사까지 Codex가 담당
 
 ### 2026-10-19 승인된 SSH 전달 방법

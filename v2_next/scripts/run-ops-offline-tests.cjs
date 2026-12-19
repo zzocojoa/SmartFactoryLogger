@@ -110,6 +110,12 @@ try {
     '-Helper', path.join(repo, 'scripts/server-stage-v1026/repair-root-inbox-acl.ps1'),
     '-OutputRoot', path.join(repo, 'artifacts', 'ops-offline-' + id),
   ], /"result"\s*:\s*"ROOT_INBOX_ACL_LOCAL_TEST_PASS"/);
+  ps(desktop, 'scripts/server-runtime/test-hidden-recovery-host.ps1', [
+    '-OutputRoot', path.join(root, 'recovery-host'),
+  ], /"result"\s*:\s*"PASS"/);
+  ps(desktop, 'scripts/server-runtime/test-bounded-diagnostic-host.ps1', [
+    '-OutputRoot', path.join(root, 'diagnostic-host'),
+  ], /"result"\s*:\s*"PASS"/);
 } finally {
   fs.writeFileSync(path.join(root, 'summary.json'), JSON.stringify({
     schema_version: 'ops-offline-tests-v1', results, fixture_root: root,
