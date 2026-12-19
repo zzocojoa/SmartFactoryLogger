@@ -33,6 +33,30 @@ C:\Users\user\Desktop\SmartFactory\
 가장 긴 최종 산출물 경로를 기존 PowerShell 5.1 예산(240자)에 맞춰 시험한다.
 기존 canary의 긴 runtime_validation 하위 경로를 그대로 이식해 예산을 넘기지 않는다.
 
+### 운영 앱 복구 도우미의 콘솔 창 방지
+
+사용자 화면 세션에서 운영 앱을 복구하는 예약 작업에는 [HiddenRecoveryHost.cs](../../../scripts/server-runtime/HiddenRecoveryHost.cs)를
+Windows GUI 실행 파일로 빌드한 `HiddenRecoveryHost.exe`를 사용한다. PowerShell을 예약 작업의 직접 실행 파일로 지정하면
+`-WindowStyle Hidden`을 사용해도 Windows Terminal 창이 남을 수 있다. 실행기는 해시가 일치하는 같은 폴더의 복구 스크립트를
+`CreateNoWindow` 방식으로 실행하고 스크립트가 종료되면 종료 코드를 전달한다. 복구 스크립트는 기존 방식으로 상세 결과 파일을 남기며,
+실행기 자체의 기동·종료 정보는 `hidden-recovery-host.log`, PowerShell의 출력과 오류는 `recovery-stdout.log`와
+`recovery-stderr.log`에 남는다.
+
+새 실행 폴더에서 다음과 같이 빌드·검증된 실행기와 복구 스크립트를 함께 전달한다. 기존 실행 묶음은 보존한다.
+
+```powershell
+$compiler = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+& $compiler /nologo /target:winexe /out:HiddenRecoveryHost.exe HiddenRecoveryHost.cs
+if ($LASTEXITCODE -ne 0) { throw 'Recovery host build failed' }
+$workerHash = (Get-FileHash -LiteralPath (Join-Path $runRoot 'recover.ps1')).Hash
+$action = New-ScheduledTaskAction -Execute (Join-Path $runRoot 'HiddenRecoveryHost.exe') `
+    -Argument ('recover.ps1 ' + $workerHash) -WorkingDirectory $runRoot
+```
+
+기존 대상·권한·실행 조건 확인과 정상 종료·저장 복귀 검증은 함께 적용한다. 실행기 또는 스크립트가 실패하면 종료 코드와
+결과 파일을 함께 확인한다. 기존 콘솔을 닫기 전에는 운영 앱이 그 콘솔에 연결되어 있는지 확인한다. 연결 여부가 불확실하면
+콘솔을 강제로 종료하지 않는다. 회귀 검증은 `scripts/server-runtime/test-hidden-recovery-host.ps1`을 새 합성 시험 폴더에서 실행한다.
+
 ## 서버 최종 복사까지 Codex가 담당
 
 ### 2026-10-19 승인된 SSH 전달 방법
