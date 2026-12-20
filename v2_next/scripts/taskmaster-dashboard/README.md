@@ -1,5 +1,24 @@
 # Task Master 구현 현황 대시보드
 
+## 용량 표시와 다중 플랜 개발 검증
+
+현재 체크아웃의 .taskmaster/tasks/tasks.json에 등록된 플랜을 선택 메뉴에서 연다. master 전용 증거와 문서는 다른 플랜에 연결하지 않는다. 전환 시험에는 임시로 만든 두 플랜을 사용한다.
+
+Windows에서 v2_next로 이동한 뒤 다음 순서로 독립 실행을 확인한다. PowerShell 7, Git, Node.js 22 및 Chromium이 필요하다.
+
+~~~powershell
+npm ci --ignore-scripts
+npx playwright install chromium
+npm run artifacts:test
+npm run artifacts:plans
+npm run taskmaster:dashboard:ui
+node scripts/artifact-local-check.cjs kit
+~~~
+
+kit는 현재 저장소의 실제 HEAD와 추적 파일 변경 여부를 기존 패키징 도구로 확인한다. 커밋을 포함한 Git 이력과 깨끗한 체크아웃이 필요하다. 검사 결과는 사용자 로컬 SmartFactoryWork/checks 폴더에 생성된다. 개발 PC의 기존 8766 프로세스나 다른 소스 사본은 필요하지 않다.
+
+외부 용량은 로컬에서 별도로 제공된 관측값이 있는 경우에만 표시한다. 대시보드는 외부 장비에 직접 연결하지 않는다.
+
 Windows 개발 PC에서 `open.ps1`을 실행하면 로컬 서버와 브라우저가 열린다. 이미 같은 저장소의 서버가 실행 중이면 재사용한다.
 
 ```powershell

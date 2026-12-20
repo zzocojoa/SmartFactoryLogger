@@ -4,6 +4,9 @@
   "description": "Smart Factory Logger V2 Dashboard",
   "main": "main.js",
   "scripts": {
+    "artifacts:test": "node --test scripts/artifact-work.test.cjs scripts/taskmaster-dashboard/server.test.cjs",
+    "artifacts:plans": "node scripts/taskmaster-dashboard/check-multi-storage.cjs",
+    "artifacts": "node scripts/artifact-work.cjs",
     "taskmaster:dashboard": "node scripts/taskmaster-dashboard/server.cjs",
     "taskmaster:dashboard:test": "node --test scripts/taskmaster-dashboard/server.test.cjs",
     "taskmaster:dashboard:ui": "node scripts/taskmaster-dashboard/browser-check.cjs",

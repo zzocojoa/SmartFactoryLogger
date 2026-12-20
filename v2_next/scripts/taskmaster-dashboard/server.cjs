@@ -6,6 +6,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 
+const workspace = require('../artifact-work.cjs');
 const SOURCES = {
   tasks: '.taskmaster/tasks/tasks.json',
   remaining: 'docs/04-report/http-persistence-integrity-remaining-20261028.report.md',
@@ -59,11 +60,16 @@ function gitInfo(root) {
   catch {return {branch:null,commit:null,worktree:null};}
 }
 
-function parseTasks(text) {
-  const source=JSON.parse(text);
-  if (!Array.isArray(source.master?.tasks)) throw new Error('master 태그의 작업 목록이 없습니다.');
+function listProjects(source){
+  return Object.entries(source)
+    .filter(([tag,plan])=>/^[a-z0-9][a-z0-9_-]*$/i.test(tag)&&Array.isArray(plan?.tasks))
+    .map(([tag,plan])=>({tag,title:String(plan.metadata?.title||tag)}));
+}
+function parseTasks(text,tag='master') {
+  const source=typeof text==='string'?JSON.parse(text):text;
+  if (!Object.hasOwn(source,tag)||!Array.isArray(source[tag]?.tasks)) throw new Error('선택한 태그의 작업 목록이 없습니다.');
   const ids=new Set();
-  return source.master.tasks.map(task=>{
+  return source[tag].tasks.map(task=>{
     const id=String(task.id);
     if (!/^\d+$/.test(id)||ids.has(id)||!STATUS.has(task.status)||typeof task.title!=='string') throw new Error('작업 ID·상태·제목을 확인해 주세요.');
     ids.add(id);
@@ -240,6 +246,10 @@ function latestEvidence(progress, evidenceRoot) {
   const matches=[...progress.matchAll(/\]\(([^)\r\n]*(?:verification[^)\r\n]*|(?:shipped|pair)-readback)\.json)\)/g)];
   if (!matches.length) return {status:'unavailable',message:'연결된 검증 기록이 없습니다.'};
   const candidate=path.resolve(matches.at(-1)[1]);
+  if (!inside(path.resolve(evidenceRoot),candidate)) {
+    const runs=path.join(workspace.workRoot(),'runs');
+    if (inside(runs,candidate)) evidenceRoot=runs;
+  }
   if (!inside(path.resolve(evidenceRoot),candidate)) return {status:'unavailable',message:'검증 기록의 허용 경로를 확인할 수 없습니다.'};
   try {
     const real=fs.realpathSync(candidate), root=fs.realpathSync(evidenceRoot);
@@ -540,12 +550,19 @@ function stagedModelProgress(repoRoot, evidenceRoot, taskStatus) {
         active.ended?'finalizing':active.sample?.fresh?(active.restoring?'restoring':'running'):'unknown'}};
 }
 
-function snapshot(repoRoot,evidenceRoot,readGit=gitInfo) {
-  const text=Object.fromEntries(Object.entries(SOURCES).map(([key,file])=>[key,read(path.join(repoRoot,file))]));
-  const tasks=parseTasks(text.tasks), subs=tasks.flatMap(t=>t.subtasks);
+function snapshot(repoRoot,evidenceRoot,readGit=gitInfo,tag='master') {
+  const legacy=tag==='master';
+  const sources=legacy?SOURCES:{tasks:SOURCES.tasks};
+  const text=Object.fromEntries(Object.entries(sources).map(([key,file])=>[key,read(path.join(repoRoot,file))]));
+  const source=JSON.parse(text.tasks);
+  const projects=listProjects(source);
+  const project=projects.find(p=>p.tag===tag);
+  if(!project)throw Error('등록되지 않은 플랜입니다.');
+  const tasks=parseTasks(source,tag), subs=tasks.flatMap(t=>t.subtasks);
   const counts={total:subs.length,done:0,'in-progress':0,pending:0,other:0};
   for (const s of subs) {if (['done','in-progress','pending'].includes(s.status)) counts[s.status]++;else counts.other++;}
-  const phases=PHASES.map(p=>{
+  const groups=legacy?PHASES:tasks.map(t=>({id:'T'+t.id,title:t.title,taskIds:[t.id]}));
+  const phases=groups.map(p=>{
     const children=tasks.filter(t=>p.taskIds.includes(t.id)), items=children.flatMap(t=>t.subtasks);
     if (children.length!==p.taskIds.length) throw new Error(`${p.id} 작업 연결을 확인해 주세요.`);
     const done=items.filter(s=>s.status==='done').length;
@@ -553,11 +570,23 @@ function snapshot(repoRoot,evidenceRoot,readGit=gitInfo) {
       children.some(t=>t.status==='blocked')?'blocked':'pending';
     return {...p,status,total:items.length,done,remaining:items.length-done};
   });
+  const taskSource=path.join(repoRoot,SOURCES.tasks), git=readGit(repoRoot);
+  const current=subs.filter(s=>s.status==='in-progress');
+  if(!legacy){
+    const ready=tasks.filter(t=>t.dependencies.every(id=>tasks.some(x=>x.id===id&&x.status==='done')))
+      .flatMap(t=>t.subtasks.filter(s=>['pending','in-progress'].includes(s.status)&&
+        s.dependencies.every(id=>t.subtasks.some(x=>x.id===id&&x.status==='done'))));
+    const next=current[0]||ready[0];
+    const updatedAt=fs.statSync(taskSource).mtime.toISOString();
+    return {schema:'sfl-taskmaster-dashboard-v1',observedAt:new Date().toISOString(),repoRoot,tag,projects,
+      revision:digest(JSON.stringify({tag,text,git})),git,counts,phases,tasks,current,
+      readyTaskIds:ready.map(s=>s.id),nextAction:next?.title||null,latestTitle:project.title,
+      activityUpdatedAt:updatedAt,modelProgress:null,evidence:{status:'unavailable'},
+      separateIssues:[],documents:[],source:{file:SOURCES.tasks,sha256:digest(text.tasks),updatedAt}};
+  }
   const next=text.remaining.match(/\*\*바로 다음 작업:\*\*([^\n]+)/)?.[1]?.trim()||null;
   const latestTitle=[...text.progress.matchAll(/^## (.+)$/gm)].filter(m=>m[1]!=='현재 상태').at(-1)?.[1]||null;
-  const taskSource=path.join(repoRoot,SOURCES.tasks), git=readGit(repoRoot);
   const activityUpdatedAt=fs.statSync(path.join(repoRoot,SOURCES.progress)).mtime.toISOString();
-  const current=subs.filter(s=>s.status==='in-progress');
   const releaseModelTask=subs.find(task=>task.id==='11.2' && typeof task.details==='string' &&
     task.details.includes('DrainTerminates') && task.details.includes('CallerReturns'));
   const modelTaskId=releaseModelTask?.id??'8.3';
@@ -565,7 +594,7 @@ function snapshot(repoRoot,evidenceRoot,readGit=gitInfo) {
   const modelProgress=releaseModelTask||['in-progress','blocked','done'].includes(modelStatus)?
     (releaseModelTask?fullCandidateProgress(repoRoot):null)??stagedModelProgress(repoRoot,evidenceRoot,modelStatus):null;
   const structureRevision=digest(JSON.stringify({text,git,activityUpdatedAt}));
-  return {schema:'sfl-taskmaster-dashboard-v1',observedAt:new Date().toISOString(),repoRoot,tag:'master',
+  return {schema:'sfl-taskmaster-dashboard-v1',observedAt:new Date().toISOString(),repoRoot,tag,projects,
     structureRevision,revision:digest(JSON.stringify({structureRevision,modelProgress})),
     git,counts,phases,tasks,current,nextAction:next,modelTaskId,modelProgress,
     latestTitle,activityUpdatedAt,evidence:latestEvidence(text.progress,evidenceRoot),
@@ -584,8 +613,22 @@ function createServer({repoRoot=path.resolve(__dirname,'../..'),evidenceRoot=pat
     if (req.headers.origin&&!['http://127.0.0.1:'+port,'http://localhost:'+port].includes(req.headers.origin)) {res.writeHead(403);res.end('Origin refused');return;}
     if (req.method!=='GET') {res.writeHead(405,{Allow:'GET'});res.end('Read only');return;}
     const url=new URL(req.url,'http://127.0.0.1');
-    if (url.pathname==='/api/state') {
-      try {const body=JSON.stringify(snapshot(repoRoot,evidenceRoot,readGit));res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});res.end(body);}
+    if (url.pathname==='/api/storage') {
+      try {
+        const state=workspace.status();
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});
+        res.end(JSON.stringify(state));
+      } catch {
+        res.writeHead(503);res.end('Storage unavailable');
+      }
+      return;
+    }
+    if (url.pathname==='/api/state'||url.pathname==='/api/projects') {
+      try {
+        const body=JSON.stringify(url.pathname==='/api/projects'
+          ?listProjects(JSON.parse(read(path.join(repoRoot,SOURCES.tasks))))
+          :snapshot(repoRoot,evidenceRoot,readGit,url.searchParams.get('project')??'master'));
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});res.end(body);}
       catch (error) {res.writeHead(503,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify({error:'SOURCE_UNAVAILABLE',message:error.message}));}
       return;
     }

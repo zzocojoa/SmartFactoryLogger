@@ -9,7 +9,8 @@ if($dashboardState){
     if($dashboardState.schema -ne 'sfl-taskmaster-dashboard-v1' -or $dashboardState.repoRoot -ne $dashboardRoot){throw 'This port belongs to another dashboard. Choose another -Port.'}
 }else{
     $dashboardNode=(Get-Command node -ErrorAction Stop).Source
-    $dashboardLog=Join-Path ([Environment]::GetFolderPath('Desktop')) ('SmartFactory\TASKDASH_'+(Get-Date -Format 'yyyyMMdd_HHmmss')+'_'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    $dashboardLog=& $dashboardNode (Join-Path $dashboardRoot 'scripts/artifact-work.cjs') dashboard $Port
+    if($LASTEXITCODE -ne 0 -or !$dashboardLog){throw 'Dashboard log directory unavailable'}
     New-Item -ItemType Directory -Path $dashboardLog | Out-Null
     $dashboardProcess=Start-Process -FilePath $dashboardNode -ArgumentList @(('"'+(Join-Path $PSScriptRoot 'server.cjs')+'"'),'--port',"$Port") -WorkingDirectory $dashboardRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $dashboardLog 'stdout.log') -RedirectStandardError (Join-Path $dashboardLog 'stderr.log')
     $dashboardProcess.Id | Set-Content -LiteralPath (Join-Path $dashboardLog 'pid.txt')
