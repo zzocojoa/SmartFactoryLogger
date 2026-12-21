@@ -573,13 +573,14 @@ function snapshot(repoRoot,evidenceRoot,readGit=gitInfo,tag='master') {
   const taskSource=path.join(repoRoot,SOURCES.tasks), git=readGit(repoRoot);
   const current=subs.filter(s=>s.status==='in-progress');
   if(!legacy){
-    const ready=tasks.filter(t=>t.dependencies.every(id=>tasks.some(x=>x.id===id&&x.status==='done')))
+    const ready=tasks.filter(t=>['pending','in-progress'].includes(t.status)&&t.dependencies.every(id=>tasks.some(x=>x.id===id&&x.status==='done')))
       .flatMap(t=>t.subtasks.filter(s=>['pending','in-progress'].includes(s.status)&&
         s.dependencies.every(id=>t.subtasks.some(x=>x.id===id&&x.status==='done'))));
-    const next=current[0]||ready[0];
+    const actionable=ready.filter(s=>s.status==='in-progress');
+    const next=actionable[0]||ready[0];
     const updatedAt=fs.statSync(taskSource).mtime.toISOString();
     return {schema:'sfl-taskmaster-dashboard-v1',observedAt:new Date().toISOString(),repoRoot,tag,projects,
-      revision:digest(JSON.stringify({tag,text,git})),git,counts,phases,tasks,current,
+      revision:digest(JSON.stringify({tag,text,git})),git,counts,phases,tasks,current:actionable,
       readyTaskIds:ready.map(s=>s.id),nextAction:next?.title||null,latestTitle:project.title,
       activityUpdatedAt:updatedAt,modelProgress:null,evidence:{status:'unavailable'},
       separateIssues:[],documents:[],source:{file:SOURCES.tasks,sha256:digest(text.tasks),updatedAt}};

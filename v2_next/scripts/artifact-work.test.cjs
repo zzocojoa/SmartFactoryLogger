@@ -7,6 +7,10 @@ const os=require('node:os');
 const art=require('./artifact-work.cjs');
 const {createServer}=require('./taskmaster-dashboard/server.cjs');
 const GB=1e9;
+// Exercise reservation math independently of the machine's free space.
+delete process.env.SFL_MIN_FREE_GB;
+const fakeVolume=()=>({blocks:800,bavail:500,bsize:1e9});
+test.beforeEach(t=>{t.mock.method(fs,'statfsSync',fakeVolume);});
 test('external observations are optional and independent of the local budget',t=>{
   const root=fixture(t);
   const file=path.join(root,'inventory','external.json');
@@ -59,6 +63,55 @@ test('disk and project budgets account for concurrent reservations',()=>{
   assert.equal(art.budget(300*GB,0,0,1).allowed,false);
   assert.throws(()=>art.budget(500*GB,0,0,-1));
 });
+test('warning never becomes part of the output path',()=>{
+  const logs=[],warnings=[];
+  art.reportRun({dir:'folder with spaces',warning:true},s=>logs.push(s),s=>warnings.push(s));
+  assert.deepEqual(logs,['folder with spaces']);
+  assert.deepEqual(warnings,['Storage warning']);
+});
+
+test('local free-space policy keeps defaults and rejects malformed overrides',()=>{
+  assert.equal(art.budget(120*GB,0,0,GB,art.limits('50')).allowed,true);
+  assert.equal(art.budget(50*GB,0,0,1,art.limits('50')).allowed,false);
+  assert.throws(()=>art.limits('0'));
+  assert.throws(()=>art.limits('5GB'));
+});
+
+test('small volumes require explicit configuration and keep the project cap',t=>{
+  const root=fixture(t);
+  t.mock.method(fs,'statfsSync',p=>{
+    assert.equal(p,root);
+    return {blocks:200,bavail:120,bsize:GB};
+  });
+  assert.throws(()=>art.begin('qa',GB,root),/budget/);
+  process.env.SFL_MIN_FREE_GB='50';
+  try {
+    const run=art.begin('qa',55*GB,root);
+    assert.equal(run.warning,true);
+    assert.equal(art.status(root).policy.min,50*GB);
+    assert.equal(art.budget(500*GB,100*GB,0,1).allowed,false);
+    art.finish(run.id,true,root);
+  } finally {delete process.env.SFL_MIN_FREE_GB;}
+});
+
+test('lock recovery refuses live, unknown and remote owners and preserves reservations',async t=>{
+  const root=fixture(t), lock=path.join(root,'inventory','usage.lock');
+  const active=art.begin('qa',1,root);
+  fs.mkdirSync(lock);
+  assert.throws(()=>art.unlock(root),/owner/i);
+  const owner={pid:process.pid,host:os.hostname(),token:require('node:crypto').randomUUID()};
+  const marker=path.join(lock,'owner-'+owner.token+'.json');
+  fs.writeFileSync(marker,JSON.stringify(owner));
+  assert.throws(()=>art.unlock(root),/running/);
+  const pid=Number(require('node:child_process').execFileSync(process.execPath,['-p','process.pid']));
+  fs.writeFileSync(marker,JSON.stringify({...owner,pid,host:'other-host'}));
+  assert.throws(()=>art.unlock(root),/owner/i);
+  fs.writeFileSync(marker,JSON.stringify({...owner,pid}));
+  art.unlock(root);
+  assert.equal(art.status(root).reserved,1);
+  art.finish(active.id,true,root);
+});
+
 test('profile receipt fits the empty report budget without dropping history',t=>{
   const root=fixture(t);
   for(const ok of [true,false]){
@@ -147,7 +200,7 @@ test('a crashed process leaves a reservation until checked recovery',async t=>{
   assert.throws(()=>art.recover(active.id,root),/still running/);
   const {execFile}=require('node:child_process');
   const launch=require('node:util').promisify(execFile);
-  const script="const a=require(process.argv[1]);try {console.log(a.begin('interrupted',60e9,process.argv[2]).id)}catch(e){if(!/budget|locked/.test(e.message))throw e;console.log('blocked')}";
+  const script="require('node:fs').statfsSync="+fakeVolume.toString()+";const a=require(process.argv[1]);try {console.log(a.begin('interrupted',60e9,process.argv[2]).id)}catch(e){if(!/budget|locked/.test(e.message))throw e;console.log('blocked')}";
   const results=await Promise.all([1,2].map(()=>launch(process.execPath,['-e',script,require.resolve('./artifact-work.cjs'),root])));
   const ids=results.map(r=>r.stdout.trim()).filter(x=>x!=='blocked');
   assert.equal(ids.length,1);

@@ -14,13 +14,24 @@ function workRoot(explicit) {
   return path.resolve(root);
 }
 
-function budget(free, used, reserved, extra) {
+function limits(value=process.env.SFL_MIN_FREE_GB) {
+  if(value===undefined)return {min:300*GB,warn:400*GB};
+  if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)*GB*2))
+    throw Error('SFL_MIN_FREE_GB must be a positive whole number of GB');
+  const min=Number(value)*GB;
+  return {min,warn:Math.ceil(min*4/3)};
+}
+function reportRun(run,output=console.log,warn=console.error){
+  output(run.dir);
+  if(run.warning)warn('Storage warning');
+}
+function budget(free, used, reserved, extra, policy=limits()) {
   if (![free, used, reserved, extra].every(n=>Number.isSafeInteger(n) && n>=0))
     throw Error('Invalid storage estimate');
   const remaining = free-reserved-extra;
   const peak = used+reserved+extra;
-  return {remaining,peak,allowed:remaining>=300*GB && peak<=100*GB,
-    warning:remaining<400*GB || peak>=60*GB};
+  return {remaining,peak,allowed:remaining>=policy.min && peak<=100*GB,
+    warning:remaining<policy.warn || peak>=60*GB};
 }
 
 function read(file, initial) {
@@ -33,10 +44,13 @@ function write(file,obj,compact=false) {
   fs.renameSync(tmp,file);
 }
 function status(root=workRoot()) {
-  const d = fs.statfsSync(path.parse(root).root);
+  // Query the containing volume, including mounted drives.
+  let volume=root;
+  while(!fs.existsSync(volume)&&path.dirname(volume)!==volume)volume=path.dirname(volume);
+  const d=fs.statfsSync(volume);
   const data = read(path.join(root,'inventory','usage.json'),{used:0,active:{}});
   const reserved=Object.values(data.active).reduce((n,r)=>n+r.bytes,0);
-  const free=d.bavail*d.bsize;
+  const free=d.bavail*d.bsize, policy=limits();
   let external=null;
   try {
     const snapshot=read(path.join(root,'inventory','external.json'),null);
@@ -48,12 +62,38 @@ function status(root=workRoot()) {
   }catch{/* External data must never block a local run. */}
   return {total:d.blocks*d.bsize,review:data.review||null,free,external,reserved,used:data.used,updated:data.updated||null,
     legacy:read(path.join(root,'inventory','legacy.json'),null),
-    ...budget(free,data.used,reserved,0)};
+    policy,...budget(free,data.used,reserved,0,policy)};
+}
+function requireStopped(pid){
+  if(!Number.isSafeInteger(pid)||pid<=0||pid>2147483647)throw Error('Invalid owner');
+  try {
+    process.kill(pid,0);
+    throw Error('Owner is still running');
+  } catch(e) {if(e.code!=='ESRCH')throw e;}
+}
+function unlock(explicit){
+  const root=workRoot(explicit);
+  const lock=path.join(root,'inventory','usage.lock');
+  if(fs.realpathSync(lock)!==lock||!fs.lstatSync(lock).isDirectory())throw Error('Unexpected lock path');
+  const entries=fs.readdirSync(lock);
+  if(entries.length!==1||!/^owner-[a-f0-9-]{36}\.json$/.test(entries[0]))throw Error('Unknown lock owner');
+  const marker=path.join(lock,entries[0]);
+  const stat=fs.lstatSync(marker);
+  if(!stat.isFile()||stat.nlink!==1||stat.size>1024)throw Error('Invalid owner file');
+  const owner=read(marker,null);
+  if(owner?.host!==os.hostname()||entries[0]!=='owner-'+owner.token+'.json')throw Error('Unknown lock owner');
+  requireStopped(owner.pid);
+  // Only the inspected UUID can be removed, even if another operator recovered first.
+  fs.unlinkSync(marker);
+  fs.rmdirSync(lock);
+  return {released:owner.pid};
 }
 function update(root, callback, waitMs=0) {
   const dir=path.join(root,'inventory');
   fs.mkdirSync(dir,{recursive:true});
   const lock=path.join(dir,'usage.lock');
+  const token=randomUUID();
+  const marker=path.join(lock,'owner-'+token+'.json');
   const deadline=performance.now()+waitMs;
   for(;;){
     try{fs.mkdirSync(lock);break;}
@@ -62,6 +102,12 @@ function update(root, callback, waitMs=0) {
       if(performance.now()>=deadline)throw Error('Storage registry locked. Check the owner before retrying.');
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25);
     }
+  }
+  try {
+    fs.writeFileSync(marker,JSON.stringify({pid:process.pid,host:os.hostname(),token}),{flag:'wx'});
+  } catch(e) {
+    if(!fs.readdirSync(lock).length)fs.rmdirSync(lock);
+    throw e;
   }
   try {
     const file=path.join(dir,'usage.json');
@@ -75,7 +121,7 @@ function update(root, callback, waitMs=0) {
     data.updated=new Date().toISOString();
     write(file,data);
     return result;
-  } finally {fs.rmdirSync(lock);}
+  } finally {fs.unlinkSync(marker);fs.rmdirSync(lock);}
 }
 function begin(task,bytes,explicit) {
   if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(task)) throw Error('Invalid task');
@@ -141,11 +187,7 @@ function recover(id,explicit) {
   const active=read(path.join(root,'inventory','usage.json'),{active:{}}).active;
   if(!Object.hasOwn(active,id))throw Error('Unknown reservation');
   const run=active[id];
-  if(!Number.isSafeInteger(run.pid)||run.pid<=0)throw Error('Invalid owner');
-  try {
-    process.kill(run.pid,0);
-    throw Error('Owner is still running');
-  } catch(e) {if(e.code!=='ESRCH')throw e;}
+  requireStopped(run.pid);
   // The operator must also verify that no child tool is still writing.
   return finish(id,false,root);
 }
@@ -209,10 +251,11 @@ function finish(id,success,explicit,previews=[]) {
     return result;
   },5000);
 }
-module.exports={readReceipt,workRoot,status,begin,finish,measure,budget,reconcile,recover,preview,clearPreviews};
+module.exports={limits,reportRun,unlock,readReceipt,workRoot,status,begin,finish,measure,budget,reconcile,recover,preview,clearPreviews};
 if(require.main===module){
   const [command,task,bytes]=process.argv.slice(2);
   if(command==='status') console.log(JSON.stringify(status()));
+  else if(command==='unlock' && task==='--confirmed-no-writers')console.log(JSON.stringify(unlock()));
   else if(command==='recover' && bytes==='--confirmed-no-writers')console.log(JSON.stringify(recover(task)));
   else if(command==='reconcile')console.log(JSON.stringify(reconcile()));
   else if(command==='dashboard' && /^\d{1,5}$/.test(task))
@@ -228,7 +271,7 @@ if(require.main===module){
     const args=process.argv.slice(5);
     if(args.some(a=>/^(-output(root|path)|--out)(:|=|$)/i.test(a)))throw Error('Use direct invocation for explicit output');
     const run=begin(task,Number(bytes));
-    console.log(run.dir,run.warning?'Storage warning':'');
+    reportRun(run);
     let ok=false;
     try {
       const [exe,...params]=tools[task];

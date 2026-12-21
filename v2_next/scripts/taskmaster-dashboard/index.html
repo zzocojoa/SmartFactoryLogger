@@ -261,7 +261,7 @@ async function refreshSpace(){
     if(!response.ok)throw Error();
     const s=await response.json();
     $('space').textContent=gb(s.free)+' 여유 / '+gb(s.total)+(s.allowed?(s.warning?' · 주의':''):' · 대용량 작업 보류');
-    $('space-detail').textContent='신규 실행 종료분 '+gb(s.used)+' · 예약 '+gb(s.reserved)+
+    $('space-detail').textContent='여유 하한 '+gb(s.policy.min)+' · 신규 실행 종료분 '+gb(s.used)+' · 예약 '+gb(s.reserved)+
       ' · 기존 자료 '+(s.legacy?'정리 당시 '+gb(s.legacy.reclaimed)+' 확보 · 보류 '+s.legacy.held+'건 · '+s.legacy.date:'미집계')+
       ' · 집계 '+(s.updated?new Date(s.updated).toLocaleString('ko-KR'):'미확인')+
       ' · 조회 '+new Date().toLocaleTimeString('ko-KR')+

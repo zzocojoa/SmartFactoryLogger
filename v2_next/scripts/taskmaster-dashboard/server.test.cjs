@@ -32,6 +32,20 @@ async function fixture(t,realGit=false) {
   return {root,tasks,files,url:`http://127.0.0.1:${server.address().port}`,server};
 }
 
+test('non-actionable parents and unmet dependencies cannot recommend children',async t=>{
+  const f=await fixture(t);
+  const tasks=['blocked','cancelled','deferred','review','done','pending','pending'].map((status,i)=>({
+    id:i+1,title:'parent',status,dependencies:i===5?[1]:[],subtasks:[
+      {id:1,title:'step '+i,status:i===0?'in-progress':'pending'},
+      {id:2,title:'waiting',status:'in-progress',dependencies:[1]}]
+  }));
+  fs.writeFileSync(path.join(f.root,f.files.tasks),JSON.stringify({local:{tasks}}));
+  const state=await (await fetch(f.url+'/api/state?project=local')).json();
+  assert.deepEqual(state.readyTaskIds,['7.1']);
+  assert.equal(state.nextAction,'step 6');
+  assert.deepEqual(state.current,[]);
+});
+
 test('local plans resolve their own tasks without master documents or another checkout',async t=>{
   const f=await fixture(t);
   const plan={metadata:{title:'Independent'},tasks:[
