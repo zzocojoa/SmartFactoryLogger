@@ -1159,7 +1159,11 @@ class SpotImageCaptureWriter:
                 # Without an actual review there is no eligible deletion.
                 # Avoid traversing the existing image tree on the live owner.
                 return
-            self._retention_scan = self._retention_steps(now - self.retention_days * 86400.0)
+            # Float seconds schedule scans only. Keep the expiry boundary on
+            # the same integer clock as both pre-delete checks, even on a
+            # Windows tick where float conversion would round into the future.
+            cutoff_ns = time.time_ns() - self.retention_days * 86400 * 10**9
+            self._retention_scan = self._retention_steps(cutoff_ns)
         # Bound work between captures, including directory enumeration. An OS
         # call itself cannot be preempted; this is a cooperative time budget.
         deadline = time.perf_counter() + 0.010
@@ -1210,7 +1214,7 @@ class SpotImageCaptureWriter:
                 self._unclosed_retention_directories.append((directory, resource, entries))
                 raise
 
-    def _retention_steps(self, cutoff: float) -> Generator[None, None, None]:
+    def _retention_steps(self, cutoff_ns: int) -> Generator[None, None, None]:
         def walk(directory: Path, depth: int) -> Generator[None, None, bool]:
             removed_child = False
             # Path.iterdir/glob can materialize an entire directory. Keep only
@@ -1227,10 +1231,10 @@ class SpotImageCaptureWriter:
                             child_removed = yield from walk(path, depth + 1)
                             removed_child = removed_child or child_removed
                     elif entry.name.startswith("spotimg_"):
-                        if self._is_managed_capture_file(path) and path.stat().st_mtime < cutoff:
+                        if self._is_managed_capture_file(path) and path.stat().st_mtime_ns < cutoff_ns:
                             if (self.log_path / RETENTION_FILENAME).is_file():
                                 expire_reviewed_capture(
-                                    self.log_path, self.capture_root, path, cutoff_ns=int(cutoff * 1_000_000_000),
+                                    self.log_path, self.capture_root, path, cutoff_ns=cutoff_ns,
                                     retention_days=self.retention_days, generation=self.config_generation,
                                     guard=(lambda: cast(Callable[[int], ContextManager[bool]], self.retention_guard)(
                                         self.config_generation))

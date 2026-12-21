@@ -98,6 +98,26 @@ class ImageRetentionTests(unittest.TestCase):
         self.assertEqual(rows[0]['retention_receipt']['identity'][2], len(self.jpeg))
         self.assertEqual(self.writer.fact_path.read_bytes(), old_fact)
 
+    def test_expiry_uses_exact_windows_tick_and_preserves_boundary(self):
+        # The same Windows clock tick rounds 56 ns into the future via float seconds.
+        tick = 1_797_800_000_000_000_200
+        cutoff = tick - 7 * 86400 * 10**9
+        self.assertGreater(int((tick / 10**9 - 7 * 86400) * 10**9), cutoff)
+        for path, stamp in zip(self.paths[:3], (cutoff - 100, cutoff, cutoff + 100)):
+            os.utime(path, ns=(stamp, stamp))
+            self.assertEqual(path.stat().st_mtime_ns, stamp)
+        with patch.object(image.time, 'time_ns', return_value=tick - 100):
+            self.review((0, 1, 2))
+        self.writer.retention_days = 7
+        self.writer.last_cleanup_at = 0
+        with patch.object(image.time, 'time_ns', return_value=tick), patch.object(
+                image.time, 'perf_counter', return_value=0.0):
+            self.writer._cleanup_retention(tick / 10**9)
+        self.assertFalse(self.paths[0].exists())
+        self.assertTrue(self.paths[1].exists())
+        self.assertTrue(self.paths[2].exists())
+        self.assertEqual(self.assess(0).status, 'EXPIRED')
+
     def test_live_owner_without_review_does_not_traverse_image_tree(self):
         self.writer.retention_days = 7
         self.writer.last_cleanup_at = 0
