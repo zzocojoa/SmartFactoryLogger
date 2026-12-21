@@ -32,6 +32,47 @@ async function fixture(t,realGit=false) {
   return {root,tasks,files,url:`http://127.0.0.1:${server.address().port}`,server};
 }
 
+test('non-actionable parents and unmet dependencies cannot recommend children',async t=>{
+  const f=await fixture(t);
+  const tasks=['blocked','cancelled','deferred','review','done','pending','pending'].map((status,i)=>({
+    id:i+1,title:'parent',status,dependencies:i===5?[1]:[],subtasks:[
+      {id:1,title:'step '+i,status:i===0?'in-progress':'pending'},
+      {id:2,title:'waiting',status:'in-progress',dependencies:[1]}]
+  }));
+  fs.writeFileSync(path.join(f.root,f.files.tasks),JSON.stringify({local:{tasks}}));
+  const state=await (await fetch(f.url+'/api/state?project=local')).json();
+  assert.deepEqual(state.readyTaskIds,['7.1']);
+  assert.equal(state.nextAction,'step 6');
+  assert.deepEqual(state.current,[]);
+});
+
+test('local plans resolve their own tasks without master documents or another checkout',async t=>{
+  const f=await fixture(t);
+  const plan={metadata:{title:'Independent'},tasks:[
+    {id:1,title:'Plan',status:'pending',subtasks:[
+      {id:1,title:'First',status:'pending'},
+      {id:2,title:'Second',status:'pending',dependencies:[1]}]}
+  ]};
+  const file=path.join(f.root,f.files.tasks);
+  const store={master:{tasks:f.tasks},independent:plan};
+  fs.writeFileSync(file,JSON.stringify(store));
+  fs.unlinkSync(path.join(f.root,f.files.remaining));
+  const list=await (await fetch(f.url+'/api/projects')).json();
+  assert.deepEqual(list.map(p=>p.tag),['master','independent']);
+  const url=f.url+'/api/state?project=independent';
+  const first=await (await fetch(url)).json();
+  assert.equal(first.counts.total,2);
+  assert.deepEqual(first.readyTaskIds,['1.1']);
+  assert.deepEqual(first.documents,[]);
+  assert.equal(first.evidence.status,'unavailable');
+  plan.tasks[0].subtasks[0].status='done';
+  fs.writeFileSync(file,JSON.stringify(store));
+  assert.deepEqual((await (await fetch(url)).json()).readyTaskIds,['1.2']);
+  for(const tag of ['missing','__proto__','../master']){
+    assert.equal((await fetch(f.url+'/api/state?project='+encodeURIComponent(tag))).status,503);
+  }
+});
+
 test('reads actual source on every request and preserves all source bytes',async t=>{
   const f=await fixture(t), taskfile=path.join(f.root,f.files.tasks);
   const before=fs.readFileSync(taskfile), first=await (await fetch(f.url+'/api/state')).json();
@@ -334,6 +375,28 @@ test('latest scope evidence requires an actual matching native log hash',async t
   assert.notEqual(state.activityUpdatedAt,state.evidence.native.completedAt,'new activity must not inherit an older test timestamp');
   fs.appendFileSync(path.join(f.root,'regression-r2.log'),'changed');
   state=await (await fetch(f.url+'/api/state')).json();assert.equal(state.evidence.status,'unconfirmed');assert.equal(state.evidence.native,null);
+});
+
+test('managed evidence can be verified outside the desktop root while unrelated paths stay excluded',async t=>{
+  const f=await fixture(t),old=process.env.SFL_WORK_ROOT;
+  const managed=fs.mkdtempSync(path.join(os.tmpdir(),'sfl-evidence-'));
+  t.after(()=>{
+    if(old===undefined)delete process.env.SFL_WORK_ROOT;else process.env.SFL_WORK_ROOT=old;
+    assert.equal(path.dirname(managed),os.tmpdir());fs.rmSync(managed,{recursive:true});
+  });
+  process.env.SFL_WORK_ROOT=managed;
+  const folder=path.join(managed,'runs','20000101','test','evidence');
+  fs.mkdirSync(folder,{recursive:true});
+  for(const dir of [folder,managed]){
+    const log=path.join(dir,'regression.log'),file=path.join(dir,'verification.json');
+    const text='Ran 1 test in 0.123s\n\nOK\n';
+    fs.writeFileSync(log,text);
+    fs.writeFileSync(file,JSON.stringify({native:{log_sha256:hash(text),exit_code:0}}));
+    fs.writeFileSync(path.join(f.root,f.files.progress),'[proof]('+file.replaceAll('\\','/')+')');
+    const state=await(await fetch(f.url+'/api/state')).json();
+    if(dir===folder)assert.equal(state.evidence.status,'verified');
+    else assert.match(state.evidence.message,/허용 경로/);
+  }
 });
 
 async function postcheckFixture(t) {

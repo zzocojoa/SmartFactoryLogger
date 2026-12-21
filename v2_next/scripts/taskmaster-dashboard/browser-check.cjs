@@ -2,14 +2,18 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const os=require('node:os');
+const work=require('../artifact-work.cjs');
 const crypto=require('node:crypto');
 const {chromium}=require('playwright');
 const {createServer}=require('./server.cjs');
 
 (async()=>{
   const root=path.resolve(__dirname,'../..');
-  const output=fs.mkdtempSync(path.join(os.homedir(),'Desktop/SmartFactory/TASKDASH_QA_'));
+  const run=work.begin('dashboard-qa',50e6);
+  const output=path.join(run.dir,'evidence');
+  const previews=[];
+  let ok=false;
+  try {
   const taskFile=path.join(root,'.taskmaster/tasks/tasks.json');
   const hash=()=>crypto.createHash('sha256').update(fs.readFileSync(taskFile)).digest('hex');
   const before=hash(), server=createServer();
@@ -55,7 +59,8 @@ const {createServer}=require('./server.cjs');
       assert.ok((await page.locator('#evidence').innerText()).includes(String(state.evidence.measurement.runs)));
       assert.ok(!(await page.locator('#evidence').innerText()).includes('개 시험'));
     }
-    await page.screenshot({path:path.join(output,'desktop.png'),fullPage:true});
+    await page.waitForFunction(()=>document.getElementById('space').textContent.includes('GB'));
+    previews.push(work.preview(run,'desktop.png',await page.screenshot({fullPage:true})));
     assert.ok((await page.locator('#activity-date').innerText()).includes('문서 갱신'));
     const checked=await page.locator('#checked').innerText();
     await page.waitForTimeout(5300);assert.notEqual(await page.locator('#checked').innerText(),checked,'polling should actually refresh');
@@ -102,9 +107,10 @@ const {createServer}=require('./server.cjs');
     }
     if(state.modelProgress?.runtime?.history.length>1)assert.equal(await runtime.locator('.runtime-plot').count(),2);
     const stableStructure=await page.evaluate(()=>data.structureRevision);
+    const runtimeFixture=state.modelProgress?.runtime ?? {history:[],phase:'running',limits:{disk:null,memory:null}};
     const modelOnly={...state,structureRevision:stableStructure,revision:'runtime-only-ui-probe',
       modelProgress:{...state.modelProgress,condition:'DrainTerminates',loggedAt:'2026-11-26 00:45:10',distinct:78000,queued:18000,
-        runtime:{...state.modelProgress.runtime,processed:60000,saved:null,restoration:null}}};
+        runtime:{...runtimeFixture,processed:60000,saved:null,restoration:null}}};
     await page.route('**/api/state',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(modelOnly)}));
     await page.locator('#refresh').click();
     await page.waitForFunction(()=>document.getElementById('runtime-counts').textContent.includes('60,000'));
@@ -113,7 +119,7 @@ const {createServer}=require('./server.cjs');
     await page.waitForFunction(()=>data.revision!=='runtime-only-ui-probe');
     const restoreOnly={...state,structureRevision:stableStructure,revision:'restore-only-ui-probe',
       modelProgress:{...state.modelProgress,condition:'DrainTerminates',distinct:null,queued:null,loggedAt:null,
-        runtime:{...state.modelProgress.runtime,phase:'restoring',failure:null,
+        runtime:{...runtimeFixture,phase:'restoring',failure:null,
           saved:{processed:356351112,queued:57350084},restoration:{stage:'frontier',records:2097152,total:356350364}}}};
     await page.route('**/api/state',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(restoreOnly)}));
     await page.locator('#refresh').click();
@@ -128,7 +134,7 @@ const {createServer}=require('./server.cjs');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'runtime details fit in-app view');
     assert.equal(await page.locator('.table-wrap').evaluate(element=>getComputedStyle(element).maxHeight),'none');
     await runtime.locator('summary').scrollIntoViewIfNeeded();
-    await page.screenshot({path:path.join(output,'runtime-model.png')});
+    previews.push(work.preview(run,'runtime-model.png',await page.screenshot({})));
     await page.setViewportSize({width:1540,height:1080});
     await page.locator('#phases [data-phase="U04"]').click();
     await page.locator('#rows [data-task="8.4"]').click();
@@ -154,20 +160,21 @@ const {createServer}=require('./server.cjs');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'long evidence paths must wrap within the mobile layout');
     await page.unroute('**/api/state');await page.locator('#refresh').click();
     await page.waitForFunction(()=>data.revision!=='mobile-long-path-probe');
-    await page.screenshot({path:path.join(output,'mobile.png'),fullPage:true});
+    previews.push(work.preview(run,'mobile.png',await page.screenshot({fullPage:true})));
     await page.setViewportSize({width:1540,height:1080});
     await page.locator(`#rows [data-task="${current.id}"]`).click();
     await page.locator('#evidence-details summary').click();
     await page.evaluate(()=>window.scrollTo(0,0));
     const detailBox=await page.locator('#detail').boundingBox(), evidenceBox=await page.locator('#evidence').boundingBox();
     assert.ok(evidenceBox.y>=detailBox.y+detailBox.height,'evidence must remain below task detail');
-    await page.screenshot({path:path.join(output,'desktop-final.png'),fullPage:true});
+    previews.push(work.preview(run,'desktop-final.png',await page.screenshot({fullPage:true})));
     const doc=await browser.newPage();await doc.goto(url+'/document/remaining');assert.ok((await doc.locator('pre').innerText()).includes('U05'));
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(hash(),before);
     const result={status:'PASS',url,counts:state.counts,current:state.current.map(t=>t.id),evidence:state.evidence.status,
       checks:['actual state and current task','model gate placement and preserved expansion on refresh','evidence scope and remaining limitations','document-only next action refresh','Git-only worktree refresh','five phase navigation','task detail and dependencies','search and status filter',
         'completed work view','5-second polling','503 stale state and recovery','1540px and390px layouts','source documents','no external requests/page errors','task source unchanged'],
       sourceSha256:before,output};
-    fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+    fs.writeFileSync(path.join(output,'result.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));ok=true;
   } finally {if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
+  } finally {work.finish(run.id,ok,undefined,previews);}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -3131,12 +3131,22 @@ class ImageSegmentWorkerTests(unittest.TestCase):
         review_closed_captures(self.root, self.photos, {old.stem: 'ordinary'}, reviewer='synthetic-QA')
         spot_api._reset_spot_image_capture_state_for_tests()
         self.enqueue(2)
-        owner = spot_api._spot_image_capture_writer
-        owner.session.writer.last_cleanup_at = 0
         self.enqueue(3)
-        deadline = time.monotonic() + 3
-        while old.exists() and time.monotonic() < deadline:
-            time.sleep(.02)
+        # Retention deliberately refuses deletion while any capture is queued.
+        # Arm only after the last flush and wait for the durable expiry result.
+        expired = threading.Event()
+        expire = spot_image_fact.expire_reviewed_capture
+
+        def observe_expiry(*args, **kwargs):
+            result = expire(*args, **kwargs)
+            if result:
+                expired.set()
+            return result
+
+        with patch.object(spot_image_fact, "expire_reviewed_capture", observe_expiry):
+            owner = spot_api._spot_image_capture_writer
+            owner.session.writer.last_cleanup_at = 0
+            self.assertTrue(expired.wait(3), "reviewed JPEG expiry did not complete while idle")
         self.assertFalse(old.exists())
         self.assertEqual(unrelated.read_bytes(), b"preserve")
         self.enqueue(1)

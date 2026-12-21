@@ -141,7 +141,7 @@ const main = async () => {
     };
 
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+    fs.writeFileSync(outPath, `${JSON.stringify(payload, null, process.argv.includes('--compact-json') ? 0 : 2)}\n`, 'utf8');
     process.stdout.write(`${outPath}\n`);
   } finally {
     await browser.close();
